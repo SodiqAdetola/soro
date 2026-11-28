@@ -261,7 +261,9 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 
 - [ ] T036 [P] Create the dev and test fixture course in `content/fixtures/yo-from-en-dev/`. It has
   one unit with two lessons and 12 exercises each, covering every reading/writing type, marked
-  `approved` by a fixture reviewer `fixture-reviewer`. The pack builder must refuse to publish
+  `approved` by a fixture reviewer `fixture-reviewer`. Fixtures use made-up or test sentences,
+  never real launch content (which lives in the private content repository, T157). State this in
+  `content/fixtures/README.md`. The pack builder must refuse to publish
   fixtures to production (a guard in T033: `--env prod` rejects anything under
   `content/fixtures/`).
 - [ ] T037 [P] Create the matching synthetic fixture course in

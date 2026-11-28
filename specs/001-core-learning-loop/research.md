@@ -491,8 +491,9 @@ options above.
   address, so it is suitable for the spike only. **Production needs** a verified sending domain,
   a check that the provider's processing region and terms meet the UK/EU data rule, and a review
   of Resend against other providers.
-- The first send failed with "Error sending email change email". Re-entering the SMTP username
-  and API key fixed it; the root cause was not confirmed from provider logs.
+- The first send failed with "Error sending email change email". **The cause is unconfirmed**: the
+  Resend log was not checked. The failure went away after the SMTP username and API key were
+  re-entered.
 - **Code format**: this project issued **8-digit** numeric codes, not the 6 digits the Supabase
   docs describe. The spec's assumption ("numeric and short enough to type easily") still holds,
   but the app's code field must accept the configured length rather than assume 6.
