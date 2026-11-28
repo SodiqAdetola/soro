@@ -335,11 +335,11 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 
 ### Backend skeleton
 
-- [ ] T048 Initialise the Supabase project in `backend/supabase/` (`config.toml` with the London
-  or EU region noted). Create the first migration
+- [X] T048 Initialise the Supabase project in `backend/supabase/` (`config.toml` with the London
+  or EU region noted; Supabase CLI 3.4 generates `config.jsonc`, which is used instead). Create the first migration
   `backend/supabase/migrations/0001_roles.sql`, with a role helper `auth_role()` that reads
   `app_metadata.role` (learner, reviewer, admin) and an RLS convention.
-- [ ] T049 [P] Set up the pgTAP test harness in `backend/tests/pgtap/`, run by
+- [X] T049 [P] Set up the pgTAP test harness in `backend/tests/pgtap/`, run by
   `pnpm --filter backend test` against `supabase start`. Also set up the Deno test harness for
   Edge Functions in `backend/tests/functions/`.
 - [X] T050 [P] Create a shared Edge Function module in `backend/supabase/functions/_shared/`
@@ -350,7 +350,7 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   - zod input validation.
 
   Add tests in `backend/tests/functions/shared.test.ts`.
-- [ ] T051 Create the migration `backend/supabase/migrations/0002_ai_usage.sql` for data-model.md
+- [X] T051 Create the migration `backend/supabase/migrations/0002_ai_usage.sql` for data-model.md
   tables `ai_calls` and `ai_budgets`, with admin-only RLS and no learner audio or text columns.
   Add pgTAP tests in `backend/tests/pgtap/ai-usage.test.sql`. This is created before the AI
   gateway (T121) and the review migration (T128).
@@ -606,7 +606,7 @@ spec User Story 5.
 
   Copy lives in `frontend/locales/en/age.json`. T084 must pass.
 - [ ] T089 [US5] **R-03**: confirm the Supabase email-code length, expiry and rate limits, custom
-  SMTP in the UK or EU, and `pg_cron` availability. Apply them in `backend/supabase/config.toml`
+  SMTP in the UK or EU, and `pg_cron` availability. Apply them in `backend/supabase/config.jsonc`
   (10-minute expiry, 5 attempts, 5 codes per hour, per spec Assumptions), and record the result in
   research.md R-03.
 - [ ] T090 [US5] Create the migration `backend/supabase/migrations/0006_identity.sql`. It covers

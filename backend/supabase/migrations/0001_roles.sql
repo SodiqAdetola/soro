@@ -22,7 +22,10 @@
 -- granted explicitly.
 alter default privileges in schema public revoke all on tables from anon, authenticated;
 alter default privileges in schema public revoke all on sequences from anon, authenticated;
-alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
+alter default privileges in schema public revoke execute on functions from anon, authenticated;
+-- EXECUTE on functions is granted to PUBLIC globally, and a per-schema rule cannot revoke a global
+-- default, so this one is global (for functions created by this role, which runs the migrations).
+alter default privileges revoke execute on functions from public;
 
 -- The caller's role: 'learner', 'reviewer' or 'admin'; 'none' for an unknown value, and
 -- 'anon' when there is no signed-in user at all.
