@@ -26,10 +26,15 @@ speakers, on iOS and Android phones.
 Uncertain items are recorded as research tasks in [research.md](./research.md) Part B, not
 assumed. The largest are:
 
-- speech-checking feasibility (R-05);
+- speech-checking feasibility (R-05). Platform recognisers are tried first, then AI speech
+  models, then verification mode. Speaking ships only if a source passes, and the source is
+  chosen per language in configuration;
 - Yoruba text-to-speech quality (R-13);
 - the Supabase anonymous-to-email-code link (R-02);
-- Nigeria cross-border data transfer (R-14).
+- VoiceOver and TalkBack behaviour for Yoruba text (R-18).
+
+A Nigeria launch is out of scope for this feature. It is a future decision gated on R-14
+(cross-border data transfer).
 
 ## Technical Context
 
@@ -66,8 +71,7 @@ and CI. Deno for Supabase Edge Functions. Hermes in the app.
 
 **Target Platform**:
 
-- iOS **16.4+**. Current Expo SDKs require 16.4 (R-01). This needs a spec amendment from "16+";
-  the hardware floor does not change.
+- iOS **16.4+** (spec FR-057, amended to match current Expo SDKs; R-01 confirms).
 - Android 9+ (API 28) phones with 2 GB of RAM.
 - The app is smoke-tested on iPad in iPhone compatibility mode.
 - There is also a minimal web deletion page.
@@ -91,14 +95,14 @@ monolith. There are no microservices.
 - Recordings are never stored.
 - No date of birth is stored.
 - Learner data stays in the UK or EU.
-- The Nigeria launch is gated on R-14.
+- Launch markets: the UK, US and Canada only. Not offered in Nigerian storefronts.
 
 **Scale/Scope**:
 
 - Launch: one course (`yo-from-en`), at least one unit of about 5–8 lessons with 10–15 exercises
   each, and 14 exercise types.
 - About 25 screens.
-- 4 launch countries.
+- 3 launch countries (UK, US and Canada).
 - Scale is early-stage: thousands, not millions, of learners. The hosted Supabase tiers are
   enough, and capacity is not a design driver.
 
@@ -112,7 +116,7 @@ recorded below for constitution v1.1.0.*
 | I | Language-Agnostic Core | `engine/` has no language literals. Everything is keyed by `languageCode`. Courses are a target taught from a base (`yo-from-en`). Adding a language means adding a profile, content and review. | ✅ PASS |
 | II | Data-Driven Language Profiles | The profile declares script, direction, segmentation, `dimensions[].marks`, `toneBearing` (including syllabic nasals), `unmarkedValue`, input equivalences and `reviewBaseline` ([data-model](./data-model.md)). All comparison uses NFC. `zz-synthetic` runs every engine suite. New capabilities are added as generic profile fields (e.g. `segmentation: custom` names a strategy, never a language). | ✅ PASS |
 | III | Teach Strictly, Accept Leniently | Strictness is set per exercise and per dimension. `acceptedWithDifferences` always carries `differences` and the correct form ([engine contract](./contracts/engine-api.md)). Pack build rejects text that is not NFC. | ✅ PASS |
-| IV | AI Safety Gate (v1.1.0) | All items, AI-drafted or human-authored, go through `in_review → approved` by a native-speaker reviewer for the language. AI checks only flag. Packs contain only approved items and are signed, and the device verifies them offline. Corrections and withdrawals use a revision feed that reaches downloaded lessons (FR-013). Provenance is stored on every item and every AI call. The gateway refuses learner-facing tasks that generate target-language output. Speech checking returns only an outcome, never generated target-language content. | ✅ PASS |
+| IV | AI Safety Gate (v1.1.0) | All items, AI-drafted or human-authored, go through `in_review → approved` by a native-speaker reviewer for the language. AI checks only flag. Packs contain only approved items and are signed, and the device verifies them offline. Corrections and withdrawals use a revision feed that reaches downloaded lessons (FR-013). Provenance is stored on every item and every AI call. The gateway refuses learner-facing tasks that generate target-language output. Speech checking returns only per-word recognised or not-recognised results and an outcome. It never returns generated target-language content, and the text shown is always the approved expected phrase. | ✅ PASS |
 | V | Structural i18n | ICU locale files and lint against hardcoded strings. Interface, base and target language are separate fields. Layout uses logical properties, with an RTL pseudo-locale test. Backend errors return `messageKey`s, never English. | ✅ PASS |
 | VI | Offline-First | Packs install atomically and resume. Progress is written after each answer. The sync outbox is idempotent. The merge is deterministic (grow-only sets plus HLC last-writer-wins), and it is documented and property-tested. | ✅ PASS |
 | VII | Test-First Core Engine | The TDD scope is profile loading, validation and classification, NFC, the safety gate (pack verification, gateway task policy, `content verify`) and the sync merge. Tests are written first, in Vitest and fast-check, and include `zz-synthetic`. Other code ships with tests. | ✅ PASS (enforced in tasks) |
@@ -121,12 +125,13 @@ recorded below for constitution v1.1.0.*
 | X | Accessibility & UX Consistency | WCAG 2.2 AA tokens, with a contrast check in CI. Touch targets are at least 44 pt. Feedback uses text and icons, not only colour. Target text carries a Yoruba language tag for screen readers. Listening exercises have alternatives. Components come from a shared design system in `frontend/src/ui/`. | ✅ PASS |
 | Platform | Data packaged offline; profiles and content versioned separately from code; release tooling blocks items that are not approved | `content/` plus `tools/pack build` and `content verify`, which CI makes blocking. | ✅ PASS |
 | Workflow | PR plus CI (tests, lint, type checks, accessibility checks) on every change | GitHub Actions on every PR. Branch protection on `main` is a setup task. | ✅ PASS (setup task) |
-| Device floor | Android 9 / 2 GB, iOS 16(.4)+, ≤ 3 MB lessons, < 60 MB app | Expo's Android floor is 7+. iOS needs 16.4+, so the spec should be amended (R-01). Pack size limits are enforced at build. App size is measured in R-01 and checked at release. | ⚠️ PASS with amendment proposed |
-| Data protection (Nigeria) | NDPA 2023 and GAID 2025: Nigerian learners' data stored in the UK or EU is a cross-border transfer | Data is minimised: no date of birth, no answer text in events, no stored audio. Data is held in one UK or EU region. Deletion works in the app and on the web. The lawful transfer basis, the DPIA filing and the controller registration are **R-14 (LEGAL)**, and the Nigeria release is blocked until they are done. UK, US and Canada are unaffected. | ⚠️ PASS for design; launch-gated |
-| Children's data | UK AADC, COPPA, PIPEDA | Neutral age screen, 13+ (18+ in Nigeria), teen defaults (no marketing, learning events off, neutral invitations). Legal sign-off is R-15. | ⚠️ PASS for design; launch-gated |
+| Device floor | Android 9 / 2 GB, iOS 16.4+, ≤ 3 MB lessons, < 60 MB app | Expo's Android floor is 7+ and its iOS floor is 16.4+, which matches the amended FR-057. Pack size limits are enforced at build. App size is measured in R-01 and checked at release. | ✅ PASS |
+| Data protection (launch markets) | UK GDPR and DPA 2018, US state privacy laws, Canada PIPEDA. Nigeria (NDPA 2023, GAID 2025) applies only to a future launch. | Data is minimised: no date of birth, no answer text in events, no stored audio. Data is held in one UK or EU region. Deletion works in the app and on the web. Soro is not offered in Nigerian storefronts, so no Nigeria cross-border transfer happens at launch. **R-14 (LEGAL)** blocks only a future Nigeria launch. | ✅ PASS for design |
+| Children's data | UK AADC, COPPA, PIPEDA | Neutral age screen with a minimum of 13 in all three launch markets. Teen defaults: no marketing, learning events off, neutral invitations. The country comes from the device region (R-15 revisits this before any market where region spoofing is common). Legal sign-off is R-15. | ⚠️ PASS for design; launch-gated on R-15 |
 
-**Gate result**: **PASS.** There are no unjustified violations. Three items have conditions: the
-iOS 16.4 amendment, R-14 and R-15. None of them blocks design.
+**Gate result**: **PASS.** There are no unjustified violations. One item has a condition: the
+legal sign-off for children's data (R-15). It does not block design. R-14 now blocks only a
+future Nigeria launch.
 
 **Post-design re-check (after Phase 1)**: **PASS.** The contracts keep `engine/` free of `ai/` and
 of the platform. Every state change goes through role-checked backend functions, which spec 002
@@ -201,9 +206,15 @@ content/
 `backend/` and `tools/` import `ai/`, enforced by an ESLint `no-restricted-imports` rule. The
 dependency direction is acyclic:
 `content-schema ← engine ← {frontend, backend, tools}` and `content-schema ← ai ← {backend, tools}`.
+`frontend/` may import **types only** from `ai/interfaces` (for `SpeechSource`), never provider
+adapters. The speech source for each language comes from configuration (`ai/config/routing.json`,
+copied into the signed `course-config.json`), not code (research A11).
 
 ## Phasing (input to `/speckit-tasks`)
 
+0. **First spikes (run before or alongside Foundation)**:
+   - **R-04**: Hermes Unicode normalisation. The engine's correctness on the device depends on it.
+   - **R-02**: Supabase anonymous-to-account linking. The backend choice depends on it.
 1. **Foundation**: the monorepo, CI and branch protection, `content-schema`, `engine/` (TDD),
    the `zz-synthetic` profile and the Yoruba profile.
 2. **P1, User Story 1**: reading/writing exercises, the lesson runner and feedback UI, with local
@@ -211,9 +222,18 @@ dependency direction is acyclic:
 3. **P2, User Stories 4 and 5**: packs, offline use and downloads; Supabase identity and sync;
    accounts; deletion and the web deletion page; the age screen.
 4. **P2, User Story 2**: listening, once audio is decided (R-08, R-13).
-5. **P3, User Story 3**: speaking, gated on R-05. The fallbacks ship regardless.
+5. **P3, User Story 3**: speaking. The per-word scorer in `engine/speech/`, the `SpeechSource`
+   interface, skipping or replacing exercises, and the configuration switch all ship regardless.
+   Each source adapter (platform, gateway transcribe, gateway verify) is built only once R-05
+   selects it. If R-05 finds no viable source, launch with `speech.yo.source = "none"`; the rest
+   of the loop does not depend on speaking.
 6. **Content pipeline**: `tools/` and `ai/`, which run in parallel from phase 2.
-7. **Launch gates**: R-14 (Nigeria), R-15, the real-device checks, and the screen-reader pass.
+7. **Launch gates**: R-15, R-18, the real-device checks, and the screen-reader pass. R-14 gates
+   only a future Nigeria launch.
+
+**Launch-critical, non-engineering**: recruit 2–3 Standard Yoruba native-speaker reviewers. They
+are needed for the R-12 and R-13 eval sets and blind reviews, and for approving all launch content
+(Principle IV). Start this immediately, because it lies on the critical path for content.
 
 ## Complexity Tracking
 

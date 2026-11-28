@@ -103,10 +103,9 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   - `expo-localization` for the device region and locale.
 
   Builds are created with EAS Build.
-- **Device floor: needs a spec amendment.** Current Expo SDKs (56 and later) require **iOS 16.4+**.
-  The spec says iOS 16+.
+- **Device floor**: current Expo SDKs (56 and later) require **iOS 16.4+**. The spec has been
+  amended to match (FR-057).
   - Any device that runs iOS 16 can update to 16.4, so the hardware floor does not change.
-  - FR-057 and SC-019 should still be amended to say "iOS 16.4+".
   - Android 9 (API 28) is above Expo's Android floor (Android 7+).
 
   See R-01.
@@ -198,7 +197,9 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 ### A10. Age screen (FR-044)
 
 - **Decision**:
-  - The country comes from the device region (`expo-localization`) at first launch.
+  - The country comes from the device region (`expo-localization`) at first launch. This is
+    sufficient for the launch markets (UK, US and Canada). R-15 revisits it before any market
+    where region spoofing is common.
   - `content/policy/regional-age-policy.json` maps each country to its minimum age, as versioned
     data.
   - The date of birth is held only in component memory, and the age band is computed on the
@@ -207,24 +208,57 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   - Admitted results are attached to the identity at sign-in.
   - The cutoff is never shown in the UI copy.
 
-### A11. Speech checking (FR-022–FR-026) — provisional, R-05 SPIKE
+### A11. Speech checking (FR-022–FR-026): durable architecture; the source is chosen by R-05
 
-- **Decision (architecture only)**: The speech-checking pipeline is:
-  1. Record on the device.
-  2. Speech-to-text through the `ai/` `SpeechToText` interface: on the device if a viable
-     recogniser exists, otherwise through the backend AI gateway.
-  3. Approximate-word matching in `engine/speech/`. The matcher normalises with NFC, strips the
-     profile's tone marks, applies the profile's input equivalences, then aligns tokens. It
-     accepts the answer when the token-level edit distance to any accepted answer is at or below
-     a threshold the profile sets.
-  4. Discard the audio.
-
-  The matcher is language-agnostic. Tolerating tone variation comes from the profile declaring
-  which marks to strip. Every failure path returns `unavailable`, and the frontend then falls
-  back to a typed answer or self-assessment (FR-025).
-- **Provider and model**: undecided until R-05.
-- **Privacy rule fixed now**: whatever provider is chosen MUST support zero retention and no use
-  of audio for training. Otherwise it is disqualified (FR-026).
+- **Decision: the architecture is fixed now, and the source is configuration.**
+  1. **Per-word scoring always runs in `engine/speech/`** ([engine contract](./contracts/engine-api.md)).
+     - **Input**: candidate text (one transcript or several best guesses), or per-word results
+       from verification mode, plus the expected phrase or phrases.
+     - **Output**: per expected word, `recognised` or `notRecognised`. The attempt is accepted when
+       the recognised share is at or above the exercise's threshold. The default is lenient (60%,
+       calibrated in R-05).
+     - **Method**: candidate and expected text are segmented with the profile's tokenizer,
+       normalised with NFC, and the profile's `speech.stripDimensions` (tone for Yoruba) and
+       input equivalences are applied. Words are then aligned (Needleman–Wunsch on tokens), and a
+       word counts as recognised when its normalised character edit-distance ratio is at or below
+       `profile.speech.maxWordEditRatio`.
+     - **Properties**: the scorer is language-agnostic and tested against `zz-synthetic`.
+  2. **The speech source** is chosen per language in `ai/config/routing.json`, under the
+     `speech.<languageCode>` key. The value is
+     `{source: "platform" | "gatewayTranscribe" | "gatewayVerify" | "none", locale?, onDeviceOnly?}`.
+     - `tools/pack build` copies the resolved speech setting into the signed course configuration
+       (`course-config.json`). The app knows the source offline, and cannot be tricked into
+       using another source.
+     - The backend gateway reads the same file to choose the provider and model.
+     - Changing the source is a configuration change plus a release. It is never a frontend or
+       engine code change.
+  3. **Sources**, all behind one frontend interface `SpeechSource` (types from `ai/interfaces`):
+     - **(a) `platform`**: iOS Speech framework or Android SpeechRecognizer, through an Expo native
+       module (R-05a picks the module). Returns candidate text.
+     - **(b) `gatewayTranscribe`**: audio is sent to `ai-gateway/speech-check`, which calls
+       `SpeechToText.transcribe`. Returns candidate text.
+     - **(c) `gatewayVerify`**: audio plus the expected phrases are sent to the gateway, which
+       calls `SpeechToText.verify`, and an audio-capable model returns per-word judgements. The
+       engine still applies the threshold and alignment, so scoring stays consistent.
+     - **`none`**: speaking exercises are removed from sessions, and the option to speak instead of
+       typing is hidden (FR-025).
+  4. **Availability**: `SpeechSource.isAvailable()` checks the microphone permission, consent,
+     connectivity when the source needs it, and whether the platform recogniser supports the
+     locale. Any `false` or failure means the exercise is skipped or replaced (FR-025, the same
+     as "can't speak now"). There is no self-assessment and no replay.
+  5. **Audio** is held only in memory or a temporary file until scored, then deleted. It is never
+     played back (FR-026).
+- **Privacy rule fixed now**:
+  - Every off-device source MUST guarantee zero retention and no training on learner audio.
+    Otherwise it is disqualified.
+  - Platform recognisers can send audio to Apple or Google when on-device recognition for the
+    locale is unavailable. Android 9 has no on-device recogniser API; that API arrived in
+    Android 12.
+  - So `platform` is allowed only in `onDeviceOnly` mode, unless R-05 confirms that the
+    off-device processing terms meet the rule.
+- **Rationale**: Keeping scoring in the engine means every source is judged the same way, and the
+  scorer gets TDD and synthetic-language tests (Principle VII). Keeping the source in
+  configuration lets each language use the simplest source that passes R-05.
 
 ### A12. Audio and images (FR-058)
 
@@ -271,7 +305,9 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   - **Interfaces**:
     - `TextGenerator.generate<T>(task, input, schema)`: structured output validated with zod
       against `content-schema`;
-    - `SpeechToText.transcribe(audio, languageCode)`;
+    - `SpeechToText.transcribe(audio, languageCode)` and
+      `SpeechToText.verify(audio, expectedPhrases, languageCode)`. Both return results that
+      `engine/speech/` scores per word;
     - `TextToSpeech.synthesize(text, languageCode, voice)`.
   - **Providers** are adapters registered by name. The per-task provider choice lives in
     configuration (`ai/config/routing.json`), never in code that the engine or frontend import.
@@ -354,11 +390,11 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 
 | ID | Status | Question | Exit criteria | Blocks |
 |---|---|---|---|---|
-| R-01 | OPEN | Which Expo SDK is current, and what are its minimum OS versions? Search results suggest SDK 58 is current, with iOS 16.4+ and Android 7+. Can the installed app stay under 60 MB? | Expo's official SDK table records the iOS and Android minimums. A blank Expo app plus the planned modules is built with EAS for Android (per-ABI split) and iOS, and the installed size is measured on a real device. The installed size is ≤ 40 MB, leaving room for packs. **Spec amendment proposed: iOS 16.4+.** | Frontend scaffold |
+| R-01 | OPEN | Which Expo SDK is current, and what are its minimum OS versions? Search results suggest SDK 58 is current, with iOS 16.4+ and Android 7+. Can the installed app stay under 60 MB? | Expo's official SDK table records the iOS and Android minimums. A blank Expo app plus the planned modules is built with EAS for Android (per-ABI split) and iOS, and the installed size is measured on a real device. The installed size is ≤ 40 MB, leaving room for packs. The spec is now amended to iOS 16.4+ (FR-057). | Frontend scaffold |
 | R-02 | SPIKE | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
 | R-03 | OPEN | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
 | R-04 | OPEN | Does Hermes in the current Expo SDK implement `String.prototype.normalize` fully (NFC/NFD), including for Yoruba combining sequences (e.g. ọ́ = ọ + U+0301)? | The engine test suite passes inside a Hermes test harness, not only in Node. | Engine on device |
-| R-05 | SPIKE | Speech checking for Yoruba. Candidates: (a) platform recognisers (iOS Speech framework, Android SpeechRecognizer) and whether they support `yo` / `yo-NG` on or off the device; (b) cloud speech-to-text services that list Yoruba support; (c) open models that support Yoruba (Whisper variants, Meta MMS, community fine-tunes), self-hosted or on the device. | Test set: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, plus a native-speaker "clearly different phrase" set. Per candidate, record: acceptance rate, rejection rate, p50 and p95 latency on a budget Android phone over 3G/4G, cost per 1,000 checks, where audio is processed, and **whether audio is retained or used for training** (zero retention is required). Recommend one, or recommend shipping speaking with self-assessment only. **SC-008 is committed only after this.** | Speaking (User Story 3) |
+| R-05 | SPIKE | Speech checking for Yoruba. Candidates are evaluated **in this order**: **(R-05a)** platform recognisers: the iOS Speech framework and Android SpeechRecognizer, whether they support `yo` / `yo-NG`, on the device or off it, on the floor devices, and which Expo module exposes them; **(R-05b)** AI speech-to-text models through the gateway: cloud services and open models with Yoruba support (Whisper variants, Meta MMS, community fine-tunes); **(R-05c)** verification mode: audio-capable models given the recording plus the expected phrases, returning per-word results. | **Same test set for every candidate**: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, with per-word labels, plus a native-speaker set of clearly different phrases and deliberately mispronounced or substituted words. **Scores for each candidate**: per-word accuracy (recognised and not-recognised rates, SC-008); overall acceptance and rejection rates; p50 and p95 latency on the floor Android device over 3G/4G; cost per 1,000 checks; where audio is processed; and **whether audio is retained or used for training** (zero retention is required). Also calibrate the default threshold and `maxWordEditRatio`. **Selection rule**: per language, choose the simplest source in a→b→c order that passes SC-008 and the privacy rule. If none passes, set `speech.yo.source = "none"`: speaking is not offered at launch, and is enabled by configuration later. **SC-008 is committed only after this.** | Speaking (User Story 3) |
 | R-06 | OPEN | Does the current `expo-file-system` API support resumable, Range-based downloads that survive the app being killed? Do Supabase Storage and its CDN honour Range requests? | A prototype: kill the app at 50% of a 3 MB pack; it resumes on relaunch with no re-fetched bytes (SC-020). | Offline downloads |
 | R-07 | SPIKE | Does the anonymous identity survive reinstall? On iOS, the Keychain behaviour across uninstall on iOS 16.4–current. On Android, Google Block Store vs Auto Backup for one small credential, and behaviour on devices without Google Play services. | A behaviour matrix for each platform and OS version. Decide `reinstallSafe` detection. | FR-041 |
 | R-08 | OPEN | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on budget Android speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
@@ -367,10 +403,11 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-11 | OPEN | i18n library: i18next + ICU plugin vs FormatJS on Hermes. Does Hermes support `Intl.PluralRules`, or is a polyfill needed? What is the bundle cost? | A plural and interpolation demo running in Hermes, and a bundle-size delta. | Frontend copy |
 | R-12 | SPIKE | AI text provider comparison for Yoruba. Candidate providers are evaluated on drafting sentences, distractors and accepted alternatives. The eval set is ~300 items verified by native speakers (Standard Yoruba). | Per provider: tone-mark accuracy, underdot accuracy, grammaticality (rated by native speakers), structured-output validity rate, and cost per 100 items. A recommendation per task (drafting, pre-review checks), with the eval scripts committed in `evals/`. | Content pipeline provider config |
 | R-13 | SPIKE | Yoruba text-to-speech. Is AI-generated Yoruba audio good enough to pass native-speaker review? Candidate TTS providers and voices are compared with native-speaker recordings. | A blind review by ≥2 native speakers of ~100 clips per candidate, scoring tone correctness, naturalness and intelligibility at slow speed. Decision: AI audio, native recordings, or a mix (e.g. native recordings for the first units). Includes the recording workflow cost if native audio is needed at launch. | Launch content, pack building |
-| R-14 | LEGAL | Nigeria Data Protection Act (NDPA) 2023 and the GAID 2025. Learner data for Nigerian learners will be stored in a UK or EU region, which is a cross-border transfer. Questions: which lawful basis applies (adequacy, an NDPC-approved transfer instrument, consent, or contract necessity); whether a DPIA must be filed with the NDPC; whether Soro must register as a data controller; and the obligations of the age screen under NDPA child-data rules. Sources suggest the NDPC has not published a formal adequacy list. | Written advice from a Nigerian data-protection practitioner, a DPIA draft, a privacy notice, and any transfer instrument. **Release in Nigeria is blocked until this is done.** UK, US and Canada can launch independently. | Nigeria launch |
-| R-15 | LEGAL | UK Age Appropriate Design Code, plus US COPPA and Canadian PIPEDA, as they apply to a 13+ service with a neutral age screen. Check: the age-screen design; teen defaults; the wording of account invitations for teens. | A sign-off from the legal check, or a list of changes needed. | Launch |
+| R-14 | LEGAL | **Future Nigeria launch only.** Soro is not offered in Nigerian storefronts at launch. Nigeria Data Protection Act (NDPA) 2023 and the GAID 2025: if Soro launches in Nigeria, Nigerian learners' data stored in a UK or EU region is a cross-border transfer. Questions: which lawful basis applies (adequacy, an NDPC-approved transfer instrument, consent, or contract necessity); whether a DPIA must be filed with the NDPC; whether Soro must register as a data controller; and the obligations of the age screen under NDPA child-data rules. Sources suggest the NDPC has not published a formal adequacy list. | Written advice from a Nigerian data-protection practitioner, a DPIA draft, a privacy notice, and any transfer instrument. It also sets the Nigerian age policy (18+, or verified parental consent). **This blocks only a future Nigeria launch.** It does not block the UK, US or Canada launch. | Future Nigeria launch |
+| R-15 | LEGAL | UK Age Appropriate Design Code, plus US COPPA and Canadian PIPEDA, as they apply to a 13+ service with a neutral age screen. Check: the age-screen design; teen defaults; the wording of account invitations for teens; and that using the device region to determine the country is acceptable in the launch markets. **Country determination must be revisited before launching in any market where region spoofing is common.** | A sign-off from the legal check, or a list of changes needed. | Launch |
 | R-16 | OPEN | Content signing key management: where the Ed25519 release key lives (a GitHub Actions secret or a KMS), how it is rotated, and how the app handles more than one trusted public key. | A key-rotation runbook. The app accepts a list of public keys. | Pack building |
 | R-17 | OPEN | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
+| R-18 | SPIKE | How do VoiceOver (iOS 16.4+) and TalkBack (Android 9+) on the floor devices read text tagged as Yoruba? Is a Yoruba voice available, and what happens without one: is the text read with an English voice, spelled out, or skipped? Are tone marks and underdots read sensibly? | A behaviour matrix (platform × OS version × voice available or not) covering words, tone-marked words and feedback strings. A chosen fallback for when no Yoruba voice exists, for example a spoken description from locale strings ("ọkọ̀, with a low tone on the last vowel") alongside a button to play the native audio. **SC-009 depends on this.** | SC-009, the screen-reader release check |
 
 ### Sources consulted for this research (2026-11-28)
 

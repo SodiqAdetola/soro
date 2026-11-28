@@ -57,7 +57,7 @@ These functions serve `tools/` now and spec 002 later.
 
 | Function | Role | Input → Output | Notes |
 |---|---|---|---|
-| `ai-gateway/speech-check` | learner | multipart audio + `{exerciseId, languageCode}` → `{outcome, matched?} \| {unavailable: true}` | The audio is streamed to the provider and never written to storage. The provider runs with zero retention (A11). The cost is logged in `ai_calls`. The budget guard returns `unavailable` when the budget is exceeded. |
+| `ai-gateway/speech-check` | learner | multipart audio + `{exerciseId, languageCode, mode: transcribe\|verify}` → `{candidates[]}` or `{phraseIndex, words[]}`, or `{unavailable: true}`. Per-word scoring is done by the engine (on the device, or in the gateway with the same engine code). | The audio is streamed to the provider and never written to storage. The provider runs with zero retention (A11). The cost is logged in `ai_calls`. The budget guard returns `unavailable` when the budget is exceeded. |
 | `usage_events_ingest` | learner | `{events[]}` → `{accepted, rejected}` | Validates each event against its allow-list. Rejects all events for an identity aged 13–17 that has not opted in (FR-055). |
 
 ## Error model

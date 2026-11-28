@@ -29,7 +29,7 @@ the test language).
 | `dimensions[].marks` | `{ combining: string[], baseLetters?: string[], unmarkedValue?: string }` | For tone: the combining codepoints (e.g. U+0301 high, U+0300 low), with `unmarkedValue: "mid"`. For underdots: combining U+0323, or base-letter pairs. |
 | `dimensions[].toneBearing` | `{ vowels: string[], syllabicNasals: string[] }` (optional) | Yoruba: vowels `a e ẹ i o ọ u`; syllabic nasals `n m`. |
 | `inputEquivalences[]` | `{ typed: string, canonical: string, dimension: id }` | e.g. `{typed:"o", canonical:"ọ", dimension:"underdot"}`. These apply only when that dimension is `lenient` or `ignore`. |
-| `speech` | `{ stripDimensions: id[], maxTokenEditDistance: number, minTokenRecall: number }` | Approximate-word matching parameters (A11). |
+| `speech` | `{ stripDimensions: id[], maxWordEditRatio: number, defaultAcceptThreshold: number }` | Per-word matching parameters (research A11). For Yoruba: strip `tone`, ratio calibrated in R-05, default threshold 0.6. |
 | `reviewBaseline` | string | e.g. `"Standard Yoruba"` (Principle IV). |
 | `screenReaderLang` | BCP 47 | The language tag applied to target-language text for screen readers (FR-030). |
 
@@ -55,8 +55,10 @@ refuses a profile that fails validation.
 | `promptItemIds[]` | ContentItem refs | |
 | `optionItemIds[]` | ContentItem refs | Tiles, options, distractors. |
 | `accepted[]` | `{ text: string, itemId }` | At least one. All are approved content (FR-019). |
-| `strictness` | `{ [dimensionId]: strict\|lenient\|ignore }` | Falls back to the lesson default, then the unit-stage default (Assumptions). |
+| `strictness` | `{ [dimensionId]: strict\|lenient\|ignore }` | An author-set value wins. Otherwise the default from FR-017 applies: `lenient` for typed exercises (`typeTranslation`, `typeMissingWord`, `typeWhatYouHear`, and spoken-instead-of-typed answers) at every stage; `strict` for exercises where the marks are shown (tiles, choice, matching). |
 | `accessibleAlternative` | `{ kind: text\|skip, itemId? }` | Required when `modality = listening` (FR-032). |
+| `speech` | `{ acceptThreshold?: number }` | Speaking exercises only. Falls back to the profile's `defaultAcceptThreshold` (FR-022). |
+| `replacementExerciseId` | ExerciseRef (optional) | Speaking exercises only. A non-speaking exercise for the same item, used when speech is unavailable. If it is missing, the exercise is skipped (FR-025). |
 | `dependsOnItemIds[]` | derived | The union of all item references. Used for withdrawals (FR-013). |
 
 ### ContentItem
@@ -99,15 +101,23 @@ The manifest has this shape:
 
 `manifest.sig` is an Ed25519 signature over the canonical JSON.
 
+### Speech routing — `ai/config/routing.json` → signed `course-config.json`
+
+Speech routing is set per language, as
+`speech.<languageCode> = {source: platform|gatewayTranscribe|gatewayVerify|none, locale?, onDeviceOnly?}`.
+`tools/pack build` copies it into each course's signed configuration, so the app knows the source
+offline. Launch value for Yoruba: set by R-05. If no source passes, it is `none`.
+
 ### RegionalAgePolicy — `content/policy/regional-age-policy.json`
 
 The file has this shape:
 
 ```text
-{version, countries: {GB:{minAge:13}, US:{minAge:13}, CA:{minAge:13}, NG:{minAge:18}}, default:{admit:false}}
+{version, countries: {GB:{minAge:13}, US:{minAge:13}, CA:{minAge:13}}, default:{admit:false}}
 ```
 
-The teen band is `13–17`.
+The teen band is `13–17`. The launch markets are the UK, US and Canada only. Adding a market
+(Nigeria, after R-14) is a data change to this file, not a code change.
 
 ---
 
@@ -168,7 +178,9 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 The shape is:
 
 ```text
-{exerciseId, input: {kind: typed|tiles|selected|spoken|selfAssessed, value?}, outcome: correct|acceptedWithDifferences|incorrect|skipped, differences: [{dimensionId, positions[], expected, actual}]}
+{exerciseId, input: {kind: typed|tiles|selected|spoken, value?}, outcome: correct|acceptedWithDifferences|incorrect|skipped,
+ differences: [{dimensionId, wordIndex, positions[], expected, actual}],
+ words?: [{index, expected, status: recognised|notRecognised}], recognisedShare?}
 ```
 
 Spoken audio is never saved. Only the outcome is kept (FR-026).

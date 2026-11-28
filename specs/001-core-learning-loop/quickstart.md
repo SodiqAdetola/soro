@@ -42,8 +42,8 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
 | # | Flow | Expected outcome | Spec |
 |---|---|---|---|
 | 1 | First launch → age screen with a UK DOB of 20 years ago → first lesson | Admitted. The first exercise appears within 60 s, with no sign-up. | US5-1, SC-012 |
-| 2 | First launch with region NG and DOB 16 years ago | Blocked by a neutral message that shows no cutoff. Relaunch: still blocked. | FR-044, SC-017 |
-| 3 | Lesson with "omo" typed for "Ọmọ" (lenient underdot); "ọkọ" for "ọkọ̀" (strict tone) | Accepted with an underdot note; then incorrect, with a tone error only and the correct forms shown | US1-2, US1-3 |
+| 2 | First launch with region GB and DOB 12 years ago; then a fresh install with region FR (not a launch market) | Both are blocked by a neutral message that shows no cutoff. Relaunch: still blocked. | FR-044, SC-017 |
+| 3 | Lesson with "omo" typed for "Ọmọ" (typed exercise with default strictness); "ọkọ" typed for "ọkọ̀" in an exercise whose author set tone to strict; a word-bank tile placed with the wrong tone (strict by default) | Accepted with an underdot note; then incorrect, with a tone error only; then incorrect for the tile. The correct forms are shown each time. | US1-2, US1-3, FR-017 |
 | 4 | Answer wrong, then finish the lesson | The exercise reappears; the next lesson unlocks | US1-5, US1-6 |
 | 5 | Download a unit → airplane mode → complete 2 lessons → force-quit mid-lesson → resume → reconnect | Resumes at the same exercise. Completions sync, with nothing lost or duplicated. | US4, SC-005, SC-006 |
 | 6 | Kill the app at about 50% of a unit download → relaunch | The download resumes, and no bytes are fetched twice | FR-060, SC-020 |
@@ -51,14 +51,15 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
 | 8 | Delete a downloaded unit | Storage is freed; completions are unchanged | US4-8, FR-039 |
 | 9 | Anonymous progress → create an account with an email code (Mailpit in the local stack) | Same progress, same identity | US5-7, SC-013 |
 | 10 | Sign in on a second emulator | Same completions within 1 min | US5-9, SC-014 |
-| 11 | Speaking with the microphone permission denied, and with airplane mode on | Falls back to typed or self-assessed; the lesson completes | US3-5, SC-007 |
+| 11 | Speaking with the microphone permission denied, and with airplane mode on (gateway source) | Speaking exercises are skipped or replaced, with no penalty; no self-assessment or replay is offered; the lesson completes | US3-5, SC-007 |
 | 12 | Delete the account in the app; separately, request deletion through the web page | All of the learner's rows are gone, including usage events | US5-12, SC-015, SC-018 |
 | 13 | Age band 13–17 → check the settings and the event outbox | Learning events are off by default; no events reach ingest | FR-055 |
 
 ## Manual and release checks
 
-- **Screen reader**: complete one full lesson with VoiceOver and with TalkBack. Tone-marked words
-  are read with the Yoruba language tag, and feedback is described in words (SC-009, FR-030).
+- **Screen reader**: complete one full lesson with VoiceOver and with TalkBack on the floor
+  devices. Tone-marked words are read with the Yoruba language tag, or with the R-18 fallback
+  where no Yoruba voice exists, and feedback is described in words (SC-009, FR-030, R-18).
 - **Real budget device**:
   - transitions run with no visible stutter;
   - feedback appears in ≤ 0.5 s;

@@ -43,7 +43,8 @@ next lesson unlocks.
    accepts unmarked keyboard input for underdots, **When** the learner types "omo", **Then** the
    answer is accepted, the feedback notes an underdot difference, and "Ọmọ" is shown as the
    correct form.
-3. **Given** a type-a-translation exercise whose expected answer is "ọkọ̀" (boat), strict on tone,
+3. **Given** a type-a-translation exercise whose expected answer is "ọkọ̀" (boat), and whose author
+   has explicitly set tone to strict (typed exercises default to lenient),
    **When** the learner types "ọkọ", **Then** the answer is marked incorrect with a tone error and
    no spelling error, and "ọkọ̀" is shown.
 4. **Given** an answer with both a missing tone mark and a missing underdot, **When** feedback is
@@ -99,35 +100,46 @@ The learner meets speaking exercises: listening and repeating a phrase, reading 
 aloud, speaking a translation, and choosing a dialogue response and saying it. In any typing
 exercise, they may speak the answer instead of typing it. The first time they use speech, they
 give explicit consent to use the microphone.
-Speech is judged on whether they said approximately the right words, tolerating accent and tone
-variation. Afterwards they may play their own recording next to the native audio to compare. If
-speech checking is not available, for example offline, the exercise falls back to a typed answer
-or a self-assessment and never blocks the lesson. They can choose "can't speak now" or turn
-speaking off in settings without penalty.
+Speech is checked word by word against the expected phrase, tolerating accent and tone
+variation. The learner sees which word or words were not recognised, even when the attempt is
+accepted overall. If speech checking is not available (for example, the speech source needs a
+connection and the device is offline, or the microphone permission is denied), speaking exercises
+are skipped or replaced by non-speaking exercises, with no penalty. That is the same outcome as
+choosing "can't speak now". They can also turn speaking off in settings without penalty. If no
+speech source for a language passes evaluation, speaking exercises are not offered for that
+language at all, and the rest of the course works the same.
 
 **Why this priority**: Speaking builds confidence, but it depends on consent
 handling, recording and speech checking, which are the parts of the feature most likely to be
 unavailable in some situations.
 
 **Independent Test**: Run a lesson containing speaking exercises, both with and without speech
-checking available. Check consent gating, approximate-word judging, the compare playback,
-the offline fallback, and "can't speak now".
+checking available. Check consent gating, word-by-word results (including unrecognised words on
+an accepted attempt), skipping or replacement when speech checking is unavailable, and "can't speak
+now". Then turn the language's speech source off in configuration, and confirm that lessons
+contain no speaking exercises and still complete.
 
 **Acceptance Scenarios**:
 
 1. **Given** a learner who has not given consent, **When** a speaking exercise first appears,
    **Then** the app asks for explicit consent and explains how recordings are used. If the learner
-   declines, the exercise falls back to a typed or self-assessed answer with no penalty.
+   declines, speaking exercises are skipped or replaced by non-speaking exercises, with no
+   penalty.
 2. **Given** consent and available speech checking, **When** the learner says the expected words
-   with a non-native accent or imperfect tones, **Then** the answer is accepted, and the correct
-   tone-marked form is still shown.
-3. **Given** the learner says clearly different words, **When** the attempt is judged, **Then** it
-   is marked incorrect and the exercise reappears later in the lesson.
-4. **Given** a completed speaking attempt, **When** the learner chooses to compare, **Then** they
-   can play their own recording and the native audio one after the other.
-5. **Given** the device is offline and speech checking is not available, **When** a speaking
-   exercise appears, **Then** it offers a typed answer or a self-assessment ("I said it correctly" /
-   "I need more practice"), and the lesson can be completed.
+   with a non-native accent or imperfect tones, **Then** every word is marked as recognised, the
+   attempt is accepted, and the correct tone-marked form is still shown.
+3. **Given** a four-word expected phrase, **When** the learner says three words recognisably and
+   mispronounces one, **Then** each word is marked as recognised or not recognised. The one
+   unrecognised word is identified, using text or an icon and not only colour, and is announced by
+   screen readers. The attempt is accepted if the share of recognised words meets the exercise's
+   threshold, and the unrecognised word is still marked.
+4. **Given** the learner says clearly different words, **When** the attempt is judged, **Then** the
+   share of recognised words is below the threshold, the attempt is marked incorrect with the
+   unrecognised words identified, and the exercise reappears later in the lesson.
+5. **Given** speech checking is unavailable (the speech source needs a connection and the device is
+   offline, the microphone permission is denied or revoked, or the service fails), **When** a
+   speaking exercise would appear, **Then** it is skipped or replaced by a non-speaking exercise,
+   with no penalty, and the lesson can be completed.
 6. **Given** a typing exercise and speaking enabled, **When** the learner chooses to speak the
    answer, **Then** the spoken answer is judged and feedback is given in the same way as for
    speaking exercises.
@@ -139,7 +151,8 @@ the offline fallback, and "can't speak now".
 ### User Story 4 - Learn fully offline without losing progress (Priority: P2)
 
 The learner downloads one or more lessons while connected. Later, with no connectivity, they
-complete those lessons in full: text, audio and the speaking fallbacks. Their progress is saved on
+complete those lessons in full: text and audio, with speaking exercises skipped or replaced
+whenever speech checking needs a connection. Their progress is saved on
 the device, and it syncs once connectivity returns. Progress is never lost, even if the app is
 closed mid-lesson or the device restarts. They can delete downloaded lessons to free storage
 without losing progress. If approved content in a downloaded lesson is later corrected or
@@ -159,8 +172,8 @@ unchanged.
 1. **Given** a lesson is available online, **When** the learner downloads it, **Then** a clear
    indicator shows that it is available offline, including its audio and images.
 2. **Given** the device is offline and a lesson is downloaded, **When** the learner takes the lesson,
-   **Then** every exercise works, except that speech checking falls back as described in User Story
-   3.
+   **Then** every exercise works. Speaking exercises whose speech source needs a connection are
+   skipped or replaced, as described in User Story 3.
 3. **Given** a lesson in progress offline, **When** the app is force-closed and reopened, **Then** the
    learner can resume the lesson from where they left off, or restart it, and earlier completions are
    intact.
@@ -219,7 +232,7 @@ rate-limited. Then delete the account and confirm that its data is gone.
    middle of a lesson, and never so often that it gets in the way of learning.
 5. **Given** a first launch, **When** the learner enters a date of birth on the age screen,
    **Then** the screen does not reveal the cutoff. A learner below their country's minimum (13 in
-   the UK, US and Canada; 18 in Nigeria) is not admitted, sees a neutral message, and nothing
+   the UK, US and Canada at launch) is not admitted, sees a neutral message, and nothing
    beyond the screen's result is stored. A learner at or above the minimum is admitted.
 6. **Given** a learner who signs up or signs in with email, **When** they enter their address,
    **Then** a one-time code is sent to it. Entering the code signs them in and verifies the
@@ -271,8 +284,12 @@ rate-limited. Then delete the account and confirm that its data is gone.
   already arrived.
 - Wi-Fi-only is on and the device is on mobile data when a correction or withdrawal is published.
   The update waits for Wi-Fi. In the meantime, lessons use the copy already on the device.
-- The learner revokes microphone permission mid-lesson. Speaking exercises fall back without
-  error.
+- The learner revokes microphone permission mid-lesson. The remaining speaking exercises are
+  skipped or replaced without error or penalty.
+- A typed answer differs from the expected answer in two words. The feedback identifies both
+  words, and the dimension of each difference.
+- In a language whose profile does not use spaces between words, per-word results use the
+  profile's segmentation, never spaces.
 - A content item that is not approved somehow appears in a lesson package. It must not be shown to
   the learner.
 - An item is withdrawn while the learner is in the middle of a lesson that contains it, offline.
@@ -353,7 +370,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
   answer was correct, accepted with differences, or incorrect.
 - **FR-016**: The system MUST classify differences between the learner's answer and the expected
   answer according to the feature dimensions declared in the active language profile. Each
-  dimension MUST be reported separately. For Yoruba, those dimensions are tone (wrong or missing
+  dimension MUST be reported separately, and the feedback MUST identify the specific word or words
+  that contain each difference (words as segmented by the profile). For Yoruba, those dimensions are tone (wrong or missing
   tone mark, including on syllabic nasals) and underdot/spelling (ọ, ẹ, ṣ and other letter
   differences).
 - **FR-017**: Each exercise MUST define a strictness level for each declared dimension:
@@ -366,6 +384,16 @@ rate-limited. Then delete the account and confirm that its data is gone.
   lenient mode cannot tell an omitted mark apart from the unmarked tone, so an unmarked syllable
   is always accepted in lenient mode. This is intended. In strict mode it is an error, and
   FR-018 still shows the correct form.
+
+  **Defaults**: Typed answers MUST NOT require marks that standard keyboards cannot easily
+  produce. Where the author has not set strictness:
+  - in typed exercises (typing a translation, a missing word, or what you hear), tone and underdot
+    default to **lenient** at every unit stage;
+  - in exercises where the marks are already shown to the learner (word tiles, multiple choice,
+    matching), tone and underdot default to **strict**.
+
+  The correct form is always shown after answering (FR-018). Content authors can still set
+  strictness per exercise and per dimension, which overrides these defaults.
 - **FR-018**: Whenever an accepted answer differs from the expected answer in any declared dimension,
   the feedback MUST show the fully correct form and identify the difference.
 - **FR-019**: Exercises with multiple valid answers MUST accept any of the approved alternatives.
@@ -378,20 +406,39 @@ rate-limited. Then delete the account and confirm that its data is gone.
 
 **Speaking**
 
-- **FR-022**: Speech MUST be judged on whether the learner said approximately the expected words,
-  tolerating accent and tone variation. Tone accuracy of speech MUST NOT be scored.
-- **FR-023**: After a speaking attempt, the learner MUST be able to play their own recording and the
-  native audio to compare them.
+- **FR-022**: Speech MUST be checked word by word against the expected phrase or phrases, tolerating
+  accent and tone variation. Tone accuracy of speech MUST NOT be scored.
+  - Each word in the expected phrase is marked as recognised or not recognised.
+  - An attempt is accepted when the share of recognised words meets a threshold set per exercise.
+    The default is lenient.
+  - Unrecognised words MUST still be marked when the attempt is accepted.
+  - The per-word comparison MUST be the same for every speech source, and MUST use the language
+    profile's normalisation, tone tolerance and input equivalences.
+  - The speech source for each language MUST be selected in configuration, never in code. The
+    options are a platform speech recogniser, an AI speech model through the Soro backend, or a
+    verification mode, in which an audio-capable model judges the recording against the expected
+    phrases. Changing a language's speech source MUST NOT require frontend or engine code changes.
+- **FR-023**: Per-word results MUST be shown so that the learner sees exactly which word or words
+  were not recognised. Word states MUST NOT rely on colour alone (FR-031), and MUST be announced by
+  screen readers. Typed-answer feedback identifies the affected words in the same way (FR-016).
 - **FR-024**: Before the first recording, the system MUST obtain explicit consent. That consent
   MUST explain the use of recordings and MUST be revocable in settings. Without consent, speaking
-  exercises MUST fall back as described in FR-025.
-- **FR-025**: When speech checking is unavailable (offline, permission denied, consent not given,
-  service failure), speaking exercises MUST fall back to a typed answer or a
-  self-assessment, and MUST never block lesson completion.
-- **FR-026**: Recordings MUST be used only to judge the current answer and to allow the comparison
-  playback. They MUST be discarded when the learner leaves the exercise, and MUST NOT be stored or
-  shared. If speech checking happens off the device, the recording MUST NOT be kept there after
+  exercises MUST be handled as described in FR-025.
+- **FR-025**: When speech checking is unavailable, speaking exercises MUST be skipped or replaced by
+  non-speaking exercises, with no penalty, the same outcome as "can't speak now" (FR-027). This
+  covers: a speech source that needs a connection while the device is offline; microphone
+  permission denied or revoked; consent not given; and service failure. The option to speak
+  instead of typing (FR-009) is hidden while speech checking is unavailable. Lesson completion
+  MUST NOT be affected.
+  If no speech source for a language passes evaluation, that language's lessons MUST NOT include
+  speaking exercises, and the option to speak instead of typing MUST be hidden. Speaking is
+  enabled by configuration once a source passes. No other part of the learning loop may depend on
+  speaking.
+- **FR-026**: Recordings MUST be used only to judge the current answer, then discarded. They MUST
+  NOT be played back, stored or shared. If speech checking happens off the device, the recording MUST NOT be kept there after
   the answer is judged. This feature MUST NOT offer an opt-in to keep recordings.
+  - Any off-device speech provider MUST guarantee zero retention and no training on learner
+    audio.
 
 **Skipping and accessibility**
 
@@ -461,8 +508,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **FR-044**: Before the first lesson, every new learner MUST pass a neutral age screen:
   - The screen asks for a date of birth without revealing the cutoff.
   - The minimum age is set per country as configurable data, not code. At launch it is 13 in the
-    UK, US and Canada, and 18 in Nigeria (where the Nigeria Data Protection Act treats under-18s as
-    children who need verified parental consent).
+    UK, US and Canada, which are the only launch markets. Other markets are added later as
+    policy data.
   - Learners below their country's minimum MUST NOT be admitted.
   - Only the screen's result MUST be stored: whether the learner was admitted, and whether they are
     13–17 or an adult. The date of birth MUST NOT be stored.
@@ -534,7 +581,7 @@ rate-limited. Then delete the account and confirm that its data is gone.
 
 **Devices and data use**
 
-- **FR-057**: The app MUST work smoothly on Android 9+ phones with 2 GB of RAM and on iOS 16+.
+- **FR-057**: The app MUST work smoothly on Android 9+ phones with 2 GB of RAM and on iOS 16.4+.
   Performance MUST be verified on at least one real budget Android device at that floor, not only
   on emulators.
 - **FR-058**: A typical lesson download MUST be at most 3 MB, with audio and images compressed. The
@@ -563,9 +610,10 @@ rate-limited. Then delete the account and confirm that its data is gone.
   `language_code`, and carries its provenance (AI-drafted or human-authored), its review status and
   reviewer, the variety it was reviewed against, a version, and its status (active, corrected or
   withdrawn).
-- **Answer Attempt**: A learner's response to an exercise, typed, tiled, selected, spoken or
-  self-assessed. It records the outcome (correct, accepted with differences, incorrect, skipped)
-  and the differences classified by dimension.
+- **Answer Attempt**: A learner's response to an exercise: typed, tiled, selected or spoken. It
+  records the outcome (correct, accepted with differences, incorrect, skipped), the differences
+  classified by dimension and by word, and, for spoken answers, each expected word's status
+  (recognised or not recognised). It never includes the recording.
 - **Learner Progress**: For each lesson: completion and unlock state, the in-progress attempt, and a
   sync state. It is merged deterministically on sync, and does not depend on whether the lesson is
   downloaded.
@@ -579,7 +627,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
   account. It owns all Learner Progress and Settings, and the age-screen result (admitted, plus
   13–17 or adult), never a date of birth.
 - **Regional Age Policy**: Configurable data that maps a country to its minimum learner age and any
-  age-specific defaults. Launch values: UK, US and Canada 13; Nigeria 18.
+  age-specific defaults. Launch values: UK, US and Canada 13. No other country is admitted at
+  launch.
 - **Account**: A learner's sign-in, using an email verified by a one-time code, Google or Apple. It
   links to one Learner Identity, can be recovered through support, and allows progress on multiple
   devices. It can be signed out of, and
@@ -598,19 +647,26 @@ rate-limited. Then delete the account and confirm that its data is gone.
   cross-misclassification.
 - **SC-004**: 0 instances of unapproved target-language text or audio reach learners, as measured
   by content audits of released lesson packages.
-- **SC-005**: 100% of downloaded lessons can be completed in airplane mode, including lessons with
-  speaking exercises.
+- **SC-005**: 100% of downloaded lessons can be completed in airplane mode. Lessons containing
+  speaking exercises also complete, with any speaking exercise whose speech source needs a
+  connection skipped or replaced, with no penalty.
 - **SC-006**: 0 lesson completions are lost or reverted across force-quit, restart,
   offline-to-online sync and download-deletion test scenarios.
-- **SC-007**: 100% of speaking exercises remain completable when the microphone or speech checking is
-  unavailable.
+- **SC-007**: When the microphone, consent or speech checking is unavailable, 100% of lessons
+  containing speaking exercises still complete, with those exercises skipped or replaced and no
+  penalty recorded. With speaking switched off for a language in configuration, 100% of its
+  lessons complete with no speaking exercises presented.
 - **SC-008**: A panel of target learners (heritage and non-heritage speakers with varied accents)
   saying the expected phrase is accepted in at least 90% of attempts. Recordings of clearly
-  different phrases, made by native speakers, are rejected in at least 90% of attempts.
+  different phrases, made by native speakers, are rejected in at least 90% of attempts. Per word,
+  at least 90% of correctly spoken words are marked recognised, and at least 85% of deliberately
+  mispronounced or substituted words are marked not recognised.
   *Note*: This target is provisional. Whether speech checking for Yoruba is feasible MUST be
   validated during planning before this target is committed.
 - **SC-009**: Every lesson can be completed using only a screen reader, and passes an accessibility
   audit (labels, contrast, text scaling, non-colour feedback) with no critical issues.
+  *Note*: This depends on research task R-18, which checks VoiceOver and TalkBack behaviour for
+  Yoruba-tagged text on the floor devices, and the fallback for when no Yoruba voice exists.
 - **SC-010**: In usability testing, at least 80% of participants describe the experience as modern
   or polished rather than textbook-like.
 - **SC-011**: The full learning-loop test suite passes against both the Yoruba profile and the
@@ -645,14 +701,23 @@ rate-limited. Then delete the account and confirm that its data is gone.
   delivered with its review status. The review tool, including the tooling for issuing corrections
   and withdrawals, is out of scope. This feature only consumes those corrections and withdrawals.
 - **Strictness**: Content authors set strictness per exercise and per dimension. Where it is not
-  set, the default is lenient for tone and underdot in recognition-stage units, and strict in
-  production-stage units.
+  set, the defaults in FR-017 apply: lenient for typed exercises at every stage, and strict where
+  the marks are already shown (tiles, multiple choice, matching).
+- **Future writing helper**: An optional, profile-driven helper bar for characters and tone marks,
+  for learners who want to practise writing with full marks, is a future feature. It is not part
+  of this feature.
 - **Errors**: A tone mark on the wrong vowel counts as a tone error. A missing or substituted
   underdot, or any other letter difference, counts as an underdot/spelling error.
 - **Answer bank**: Each exercise's expected answers, including accepted alternatives, are part of
   the approved content.
-- **Self-assessment**: A self-assessment in the speaking fallback counts the exercise as completed
-  and is not recorded as an error.
+- **Speaking replacement**: When a speaking exercise is replaced, the replacement is a
+  non-speaking exercise for the same item, drawn from the lesson's approved content (for example a
+  listening or typing exercise). When no replacement exists, the exercise is skipped.
+- **Speech threshold**: The default "lenient" threshold accepts an attempt when at least 60% of the
+  expected words are recognised, rounded down, with a minimum of one word. This is calibrated in
+  R-05 before launch. Exercises may set a stricter threshold.
+- **Self-assessment and replay**: Self-assessment and replay-and-compare were removed during
+  revision (2026-11-28). Neither is part of this feature.
 - **Media failures**: Pictures and audio that fail to load cause that exercise to be skipped
   without penalty, rather than blocking the lesson.
 - **Accounts**: Accounts were originally listed as out of scope. They were brought into scope during
@@ -670,16 +735,20 @@ rate-limited. Then delete the account and confirm that its data is gone.
   Passkeys may be added in a future feature.
 - **Usage data retention**: Default retention is 13 months for learning events and 90 days for
   crash reports, to be confirmed in planning and stated in the privacy notice.
-- **Age screen country**: The country used for the age screen comes from the device's region
-  setting at first launch. The app is distributed only in the four launch countries (UK, US,
-  Canada and Nigeria). Any other region is not admitted until a policy is added for it.
+- **Launch markets**: The UK, US and Canada only. Soro is not offered in Nigerian app storefronts
+  at launch. A Nigeria launch is a future decision, gated on research task R-14.
+- **Age screen country**: The device's region setting at first launch is enough to determine the
+  country in the launch markets. The app is distributed only in the three launch markets. Any
+  other region is not admitted until a policy is added for it. Country determination must be
+  revisited (R-15) before launching in any market where region spoofing is common.
 - **Age screen block**: A blocked result is kept on the device to discourage retrying with a
   different date of birth. The block is not linked to any identity or sent to Soro.
-- **Future age work**: Admitting younger learners, and under-18s in Nigeria with verified parental
-  consent, is a future feature.
-- **Excluded**: Tablet layouts and a web learning app (future features), gamification (streaks, XP,
-  gems), leaderboards, Stories, Radio, video calls,
-  roleplay, scoring the tone accuracy of speech, the content-review tool, keeping voice recordings,
+- **Future age work**: Admitting younger learners is a future feature. So is a Nigeria launch,
+  which would need a minimum age of 18, or verified parental consent for under-18s, under the
+  Nigeria Data Protection Act.
+- **Excluded**: Tablet layouts and a web learning app (future features), the character and
+  tone-mark helper bar (future feature), a Nigeria launch (future decision), gamification
+  (streaks, XP, gems), leaderboards, Stories, Radio, video calls, roleplay, scoring the tone accuracy of speech, the content-review tool, keeping voice recordings,
   and any language other than Yoruba (apart from the synthetic test language).
 
 ## Clarifications
@@ -716,10 +785,27 @@ rate-limited. Then delete the account and confirm that its data is gone.
   for everyone. Learning events are off by default for ages 13–17, and on for adults, who can opt
   out. Usage data has a stated retention period and is deleted with the account.
 - Q: What is the oldest and cheapest phone the app must work well on, and how large can a lesson
-  download be? → A: Android 9+ with 2 GB RAM, and iOS 16+. A typical lesson download is at most
-  3 MB, and the installed app is under 60 MB. Learners see the download size first, and can choose
+  download be? → A: Android 9+ with 2 GB RAM, and iOS 16+ (later amended to 16.4+). A typical
+  lesson download is at most 3 MB, and the installed app is under 60 MB. Learners see the download size first, and can choose
   Wi-Fi-only downloads. Interrupted downloads resume, and unchanged content is never re-fetched.
   Performance is verified on a real budget Android device.
+- Revision 2026-11-28 (speaking):
+  - Speech is now checked word by word, with each word marked recognised or not, and accepted
+    against a threshold set per exercise (FR-022, FR-023). Typed feedback also identifies the
+    words.
+  - The speech source is selected per language in configuration (FR-022), and speaking is
+    disabled per language until a source passes R-05 (FR-025).
+  - Self-assessment was removed: unavailable speech now skips or replaces the exercise (FR-025).
+  - Replay-and-compare was removed: the old comparison requirement was replaced by FR-023, User
+    Story 3 scenario 4 was deleted, and the change applies to FR-026.
+  - SC-005, SC-007 and SC-008 were updated.
+- Revision 2026-11-28 (after planning):
+  - The iOS floor was raised to 16.4+ (FR-057), to match current Expo SDK requirements.
+  - Typed answers now default to lenient for tone and underdot at every stage, and strict
+    applies only where the marks are shown (FR-017).
+  - Launch markets were narrowed to the UK, US and Canada. This supersedes the Nigeria age-policy
+    value in the earlier minimum-age answer, and a Nigeria launch is future work, gated on R-14.
+  - SC-009 now depends on R-18.
 - Revision 2026-11-28, following constitution v1.1.0:
   - Added handling for corrected and withdrawn content (FR-013) and deleting downloads (FR-039).
   - Added target platforms (FR-001), the age requirement (FR-044), email verification and recovery

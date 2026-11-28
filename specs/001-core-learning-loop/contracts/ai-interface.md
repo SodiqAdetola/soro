@@ -16,8 +16,15 @@ interface TextGenerator {
 }
 
 interface SpeechToText {
-  transcribe(req: { audio: AudioInput; languageCode: string; zeroRetention: true }): Promise<AiResult<{ transcript: string }>>;
+  // Source (b): candidate text, scored per word by engine/speech
+  transcribe(req: { audio: AudioInput; languageCode: string; zeroRetention: true })
+    : Promise<AiResult<{ candidates: string[] }>>;
+  // Source (c): verification mode, with per-word judgements against the expected phrases
+  verify(req: { audio: AudioInput; expectedPhrases: string[]; languageCode: string; zeroRetention: true })
+    : Promise<AiResult<{ phraseIndex: number; words: { index: number; recognised: boolean }[] }>>;
 }
+// The frontend's platform recogniser (source a) implements the same transcribe shape on the device.
+// The frontend imports only these types, never provider adapters.
 
 interface TextToSpeech {
   synthesize(req: { text: string; languageCode: string; voiceId: string; format: 'aac-m4a' }): Promise<AiResult<{ audio: Uint8Array }>>;
@@ -39,6 +46,11 @@ type Provenance = {
 
 - **Routing**: `ai/config/routing.json` maps `{task, languageCode} → {provider, model}`. Swapping a
   provider is a configuration change plus an eval run. Engine and frontend code never changes.
+  - It also holds `speech.<languageCode> = {source: platform|gatewayTranscribe|gatewayVerify|none, …}`,
+    which is copied into the signed course configuration for the app (research A11).
+  - Every provider used by `gatewayTranscribe` or `gatewayVerify` MUST be configured for zero
+    retention and no training. The router refuses a provider entry without
+    `zeroRetention: true`.
 - **Task registry**: `ai/tasks.ts` declares each task's flags,
   `{learnerFacing, producesTargetLanguage, allowedCallers: ['tools'|'gateway']}`.
   - The gateway refuses any task where `learnerFacing && producesTargetLanguage`, unless the task

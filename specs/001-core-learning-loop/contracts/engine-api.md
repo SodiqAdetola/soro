@@ -32,12 +32,13 @@ validateAnswer(args: {
   outcome: 'correct' | 'acceptedWithDifferences' | 'incorrect';
   matched: string;                          // the accepted answer used for feedback (correct form)
   differences: Difference[];                // one entry per dimension per position
+  wordsWithDifferences: number[];           // indexes of affected words, for feedback (FR-016)
 }
 
 type Difference = {
   dimensionId: DimensionId;                 // from the profile, e.g. 'tone', 'underdot'
   kind: 'missing' | 'wrong' | 'extra' | 'letter';
-  position: { token: number; char: number };
+  position: { token: number; char: number };   // token = word index, as segmented by the profile
   expected: string;
   actual: string;
 };
@@ -53,20 +54,55 @@ type Difference = {
 - `acceptedWithDifferences` always comes with a non-empty `differences` list (FR-018).
 - The engine contains no literal language code checks.
 
-## Speech matching (FR-022)
+## Per-word speech scoring (FR-022, FR-023)
 
 ```ts
-matchSpeech(args: { transcript: string; accepted: string[]; profile: LanguageProfile })
-  : { outcome: 'correct' | 'incorrect'; matched?: string; score: number }
+type WordResult = { index: number; expected: string; status: 'recognised' | 'notRecognised' };
+type SpeechScore = {
+  outcome: 'correct' | 'acceptedWithDifferences' | 'incorrect';
+  matched: string;                 // the expected phrase used (approved text, shown to the learner)
+  words: WordResult[];             // one per word of `matched`, segmented by the profile
+  recognisedShare: number;         // 0..1
+};
+
+// Sources (a) platform and (b) gatewayTranscribe: candidate text
+scoreSpeechCandidates(args: {
+  candidates: string[];            // one transcript or several best guesses
+  expected: string[];              // approved accepted phrases
+  profile: LanguageProfile;
+  acceptThreshold?: number;        // default profile.speech.defaultAcceptThreshold
+}): SpeechScore
+
+// Source (c) gatewayVerify: per-word judgements returned by the model
+scoreVerifiedWords(args: {
+  expected: string[];
+  verified: { phraseIndex: number; words: { index: number; recognised: boolean }[] };
+  profile: LanguageProfile;
+  acceptThreshold?: number;
+}): SpeechScore
 ```
 
-The transcript and the accepted answers are both normalised. The dimensions listed in
-`profile.speech.stripDimensions` are stripped, then tokens are aligned. Tone is never scored.
+**Guarantees**:
+
+- Candidates and expected phrases are segmented by the profile, normalised with NFC, and have
+  `profile.speech.stripDimensions` and input equivalences applied before token alignment. Tone is
+  never scored.
+- With several expected phrases or candidates, the pairing with the highest recognised share is
+  used.
+- `outcome` is `correct` when every word is recognised; `acceptedWithDifferences` when the share
+  is at or above the threshold but some words are not recognised; and `incorrect` otherwise.
+  Unrecognised words are always listed.
+- `scoreVerifiedWords` rejects any judgement whose word indexes do not match the profile's
+  segmentation of the expected phrase, and treats that as `unavailable` at the caller.
+- The scorer has no knowledge of the source. It is tested against fixtures for every source, and
+  against `zz-synthetic`.
 
 ## Lesson runner (FR-021, FR-027 to FR-029)
 
 ```ts
-createLessonSession(lesson, exercises, opts: { listeningEnabled, speakingEnabled, withdrawnItemIds }): Session
+createLessonSession(lesson, exercises, opts: { listeningEnabled, speakingEnabled, speechSource, withdrawnItemIds }): Session
+// speechSource 'none' or speakingEnabled false: speaking exercises are replaced by replacementExerciseId, or skipped
+session.speechUnavailable(): Session  // same effect as skipModality('speaking') for the rest of the lesson
 session.next(): Exercise | null
 session.submit(exerciseId, outcome): Session
 session.skipModality('listening' | 'speaking'): Session
