@@ -400,7 +400,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 
 | ID | Status | Question | Exit criteria | Blocks |
 |---|---|---|---|---|
-| R-01 | OPEN | Which Expo SDK is current, and what are its minimum OS versions? Which of the planned modules run in Expo Go, and which need a development build? | Expo's official SDK table records the iOS and Android minimums. Checked 2026-11-28 at docs.expo.dev/versions/latest: SDK 58 (React Native 0.88) supports Android 7+ and iOS 16.4+, and needs Xcode 26.4+ and Node 22.13+. A blank Expo app with the planned modules is pinned in `frontend/package.json` and runs on the developer's iPhone 15 in Expo Go. The modules that need a development build are listed. There is no installed-size limit (FR-058 amended). | Frontend scaffold |
+| R-01 | DONE (2026-11-28, see "R-01 results") | Which Expo SDK is current, and what are its minimum OS versions? Which of the planned modules run in Expo Go, and which need a development build? | Expo's official SDK table records the iOS and Android minimums. Checked 2026-11-28 at docs.expo.dev/versions/latest: SDK 58 (React Native 0.88) supports Android 7+ and iOS 16.4+, and needs Xcode 26.4+ and Node 22.13+. A blank Expo app with the planned modules is pinned in `frontend/package.json` and runs on the developer's iPhone 15 in Expo Go. The modules that need a development build are listed. There is no installed-size limit (FR-058 amended). | Frontend scaffold |
 | R-02 | DONE for email (2026-11-28); Google and Apple UNTESTED (see "R-02 results") | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
 | R-03 | OPEN (SMTP and code format recorded in "R-03 notes") | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
 | R-04 | PARTIAL (2026-11-28) | Does Hermes in the current Expo SDK implement `String.prototype.normalize` fully (NFC/NFD), including for Yoruba combining sequences (e.g. ọ́ = ọ + U+0301)? | The engine test suite passes inside a Hermes test harness, not only in Node. **Done for the Apple backend** (see "R-04 results" below). **Android deferred** to the pre-release Android check (T158), because Hermes uses a different Unicode backend there. Until then, the engine start-up self-check (T154–T156) fails closed if normalisation is broken. | Engine on device |
@@ -419,7 +419,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-17 | OPEN | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
 | R-18 | SPIKE | How do VoiceOver (on the developer's iPhone 15) and TalkBack (in the pre-release Android check, T158) read text tagged as Yoruba? Is a Yoruba voice available, and what happens without one: is the text read with an English voice, spelled out, or skipped? Are tone marks and underdots read sensibly? | A behaviour matrix (platform × OS version × voice available or not) covering words, tone-marked words and feedback strings. A chosen fallback for when no Yoruba voice exists, for example a spoken description from locale strings ("ọkọ̀, with a low tone on the last vowel") alongside a button to play the native audio. **SC-009 depends on this.** | SC-009, the screen-reader release check |
 
-### R-01 results (2026-11-28, T012, partial)
+### R-01 results (2026-11-28, T012)
 
 - **SDK pinned**: Expo SDK 58 (`expo ~58.1.0`, React Native 0.88.1, React 19.3.0) in
   `frontend/package.json`. Per docs.expo.dev/versions/latest, SDK 58 supports **Android 7+** and
@@ -443,8 +443,23 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 
   So the core lesson loop (User Stories 1, 2 and 4) can be developed in Expo Go. Accounts with
   Google sign-in, crash reporting and speaking need an `expo-dev-client` development build.
-- **Still open**: run the app on the developer's iPhone 15 in Expo Go. A development build comes
-  later; it needs a paid Apple Developer Program membership, and Xcode 26.4+ or EAS Build.
+- **iPhone 15 run in Expo Go (2026-11-28)**: passed. `frontend/App.tsx` is a self-check screen
+  (replaced in T038). It reported SDK 58.0.0 and **6/6 checks passed**: expo-sqlite (in-memory
+  query), expo-secure-store (set/get/delete), expo-file-system (write, read and delete of a
+  Yoruba string in documents), expo-localization, expo-audio (player created and released) and
+  Hermes NFC (ọ + U+0301 composes). expo-image rendered a local asset. The iOS and Expo Go
+  versions were not recorded.
+- **How to run it in Expo Go**:
+  - Start with `npx expo start --go`. Because `expo-dev-client` is installed, plain `expo start`
+    targets a development build.
+  - Scanning the QR code with the Camera opened a Safari redirect, which then failed: "You need to
+    be signed in to Expo Go and Expo CLI". There are two fixes:
+    - sign in to the same free Expo account with `npx expo login` and in Expo Go;
+    - or run `npx expo start --go --offline` and enter `exp://<LAN IP>:8081` manually in Expo Go.
+
+    Which fix was used was not recorded. Contributors need one of the two.
+- **Later**: a development build needs a paid Apple Developer Program membership, and Xcode 26.4+
+  or EAS Build. That cost will be flagged when it is needed.
 
 ### R-02 results (2026-11-28, T011)
 

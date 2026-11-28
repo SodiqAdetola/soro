@@ -105,7 +105,7 @@ on (plan.md Phasing step 0).
 
   Record the outcome and any workaround (a server-side link Edge Function, or switching to
   Firebase) in research.md R-02. Confirm or revise the A3 backend decision.
-- [ ] T012 **SPIKE R-01**: create a blank Expo app in `frontend/` with the planned modules, and pin
+- [X] T012 **SPIKE R-01**: create a blank Expo app in `frontend/` with the planned modules, and pin
   the Expo SDK version in `frontend/package.json`. Record the current Expo SDK's minimum OS
   versions (iOS 16.4+, Android 7+) in research.md R-01. List which planned modules run in Expo Go
   and which need an Expo development build (`expo-dev-client`), and run the app on the
