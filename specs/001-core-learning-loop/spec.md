@@ -283,7 +283,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
   that setting is on), the download resumes from where it stopped, without re-fetching what has
   already arrived.
 - Wi-Fi-only is on and the device is on mobile data when a correction or withdrawal is published.
-  The update waits for Wi-Fi. In the meantime, lessons use the copy already on the device.
+  The withdrawal applies immediately, because it is only metadata. Corrected media waits for
+  Wi-Fi; until then, lessons use the copy already on the device, minus any withdrawn items.
 - The learner revokes microphone permission mid-lesson. The remaining speaking exercises are
   skipped or replaced without error or penalty.
 - A typed answer differs from the expected answer in two words. The feedback identifies both
@@ -444,10 +445,13 @@ rate-limited. Then delete the account and confirm that its data is gone.
 
 - **FR-027**: The learner MUST be able to choose "can't listen now" or "can't speak now" during a
   lesson. This skips all remaining exercises of that kind for the current lesson, and skipped
-  exercises are not recorded as errors.
+  exercises are not recorded as errors. "Can't listen now" also replaces the remaining
+  audio-dependent speaking exercises (listen and repeat, dialogue response) with their declared
+  replacements (FR-032).
 - **FR-028**: The learner MUST be able to turn listening exercises and speaking exercises off
   independently in settings. When one is off, no exercises of that kind are presented, and lesson
-  completion and unlocking are unaffected.
+  completion and unlocking are unaffected. With listening off, audio-dependent speaking exercises
+  are presented as their declared replacements (FR-032).
 - **FR-029**: If skipping or withdrawals leave fewer exercises than the lesson minimum, the lesson
   MUST complete with the exercises that remain. Skipping MUST never make a lesson impossible to
   finish.
@@ -458,7 +462,11 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **FR-031**: Feedback and states MUST NOT rely on colour alone. Every state MUST also be shown with
   text, an icon or a shape.
 - **FR-032**: Every audio-only exercise MUST offer an accessible alternative: a text equivalent,
-  or a skip without penalty.
+  or a skip without penalty. Audio-dependent speaking exercises (listen and repeat, dialogue
+  response) MUST declare a replacement exercise that does not depend on hearing audio, such as a
+  read-aloud or text-based equivalent. The replacement is used when the learner cannot listen.
+  When speech checking is unavailable, a replacement that is itself a speaking exercise is skipped
+  instead (FR-025).
 - **FR-033**: All interface text MUST support dynamic text sizing. All interactive elements MUST meet
   the minimum touch-target size and contrast requirements in the constitution.
 
@@ -587,8 +595,9 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **FR-058**: A typical lesson download MUST be at most 3 MB, with audio and images compressed. The
   installed app MUST stay under 60 MB.
 - **FR-059**: Learners MUST see the download size before downloading a lesson or unit. A "download on
-  Wi-Fi only" setting MUST be available, and when it is on, no lesson downloads or content updates
-  happen over mobile data.
+  Wi-Fi only" setting MUST be available. When it is on, no lesson downloads and no corrected media
+  are fetched over mobile data. Withdrawals (FR-013) are not affected by this setting: they always
+  apply as soon as the device is online, including on mobile data.
 - **FR-060**: Interrupted downloads MUST resume rather than restart. Content already on the device
   MUST NOT be downloaded again unless it has changed (corrections and withdrawals under FR-013
   fetch only the changed items).
@@ -686,8 +695,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
   device or from Soro afterwards.
 - **SC-018**: A learner can request account and data deletion through the web page without the app,
   and 100% of verified requests remove the same data as in-app deletion.
-- **SC-019**: On a real Android 9 phone with 2 GB of RAM, lessons run with no visible stutter during
-  exercise transitions, and feedback appears within the SC-002 target. 95% of lesson downloads
+- **SC-019**: On a real Android 9 phone with 2 GB of RAM, 95% of frames during exercise transitions
+  render in under 32 ms, and feedback appears within the SC-002 target. 95% of lesson downloads
   are 3 MB or smaller, and the installed app is under 60 MB.
 - **SC-020**: In interrupted-download tests, 0 bytes that have already arrived are downloaded again,
   and unchanged content is never re-fetched.
@@ -723,10 +732,7 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **Accounts**: Accounts were originally listed as out of scope. They were brought into scope during
   clarification (2026-11-28) so that sync has a server identity to belong to.
 - **Recordings**: Keeping voice recordings is out of scope. No opt-in to retain them is offered.
-- **Anonymous identities**: Anonymous progress MUST survive reinstalling the app on the same device
-  where the platform allows it. Where the platform does not, progress made before an account is
-  created cannot be recovered after a reinstall, and the account invitation MUST say that progress
-  is at risk (FR-041).
+- **Anonymous identities**: See FR-041 for reinstall survival and the at-risk notice.
 - **Email codes**: Defaults are that codes expire after 10 minutes, a code is rejected after 5
   wrong attempts, and a learner can request at most 5 codes per hour. These are reasonable
   defaults, to be confirmed in planning. Codes are numeric and short enough to type easily.
@@ -789,6 +795,11 @@ rate-limited. Then delete the account and confirm that its data is gone.
   lesson download is at most 3 MB, and the installed app is under 60 MB. Learners see the download size first, and can choose
   Wi-Fi-only downloads. Interrupted downloads resume, and unchanged content is never re-fetched.
   Performance is verified on a real budget Android device.
+- Revision 2026-11-28 (analysis remediation):
+  - Withdrawals apply immediately, including on mobile data with Wi-Fi-only on. Wi-Fi-only covers
+    lesson downloads and corrected media only (FR-059 and the edge case).
+  - Audio-dependent speaking exercises must declare a replacement (FR-032, FR-027, FR-028).
+  - SC-019 now has a frame-time target.
 - Revision 2026-11-28 (speaking):
   - Speech is now checked word by word, with each word marked recognised or not, and accepted
     against a threshold set per exercise (FR-022, FR-023). Typed feedback also identifies the

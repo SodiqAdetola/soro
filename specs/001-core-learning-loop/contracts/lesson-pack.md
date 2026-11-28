@@ -62,5 +62,11 @@ The build fails if any of these hold:
 - text is not NFC;
 - a lesson has fewer than 10 or more than 15 exercises;
 - a listening exercise has no `accessibleAlternative`;
+- an audio-dependent speaking exercise (`listenRepeat`, `dialogueRespond`) has no
+  `replacementExerciseId`, or its replacement depends on hearing audio;
 - the pack's `totalBytes` is over 3 MB (a warning above 2.5 MB);
 - an item has no provenance.
+
+The build **warns**, without failing, when a unit's exercise mix doesn't follow its stage
+(FR-004): a `recognition` unit where most exercises are recall or production, or a `production`
+unit where most are recognition.

@@ -61,7 +61,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
   devices. Tone-marked words are read with the Yoruba language tag, or with the R-18 fallback
   where no Yoruba voice exists, and feedback is described in words (SC-009, FR-030, R-18).
 - **Real budget device**:
-  - transitions run with no visible stutter;
+  - 95% of transition frames render in under 32 ms (SC-019);
   - feedback appears in ≤ 0.5 s;
   - the installed app is < 60 MB;
   - lesson downloads are ≤ 3 MB.

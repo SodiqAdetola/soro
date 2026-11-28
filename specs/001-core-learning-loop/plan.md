@@ -82,7 +82,7 @@ monolith. There are no microservices.
 **Performance Goals**:
 
 - Feedback in ≤ 0.5 s, offline (SC-002).
-- No visible stutter during exercise transitions on the floor device (SC-019).
+- 95% of exercise-transition frames under 32 ms on the floor device (SC-019).
 - Progress syncs across devices in ≤ 1 min (SC-014).
 - First exercise in ≤ 60 s from first launch (SC-012).
 

@@ -55,10 +55,10 @@ refuses a profile that fails validation.
 | `promptItemIds[]` | ContentItem refs | |
 | `optionItemIds[]` | ContentItem refs | Tiles, options, distractors. |
 | `accepted[]` | `{ text: string, itemId }` | At least one. All are approved content (FR-019). |
-| `strictness` | `{ [dimensionId]: strict\|lenient\|ignore }` | An author-set value wins. Otherwise the default from FR-017 applies: `lenient` for typed exercises (`typeTranslation`, `typeMissingWord`, `typeWhatYouHear`, and spoken-instead-of-typed answers) at every stage; `strict` for exercises where the marks are shown (tiles, choice, matching). |
+| `strictness` | `{ [dimensionId]: strict\|lenient\|ignore }` | An author-set value wins. Otherwise the default from FR-017 applies: `lenient` for typed exercises (`typeTranslation`, `typeMissingWord`, `typeWhatYouHear`) at every stage; `strict` for exercises where the marks are shown (tiles, choice, matching). |
 | `accessibleAlternative` | `{ kind: text\|skip, itemId? }` | Required when `modality = listening` (FR-032). |
 | `speech` | `{ acceptThreshold?: number }` | Speaking exercises only. Falls back to the profile's `defaultAcceptThreshold` (FR-022). |
-| `replacementExerciseId` | ExerciseRef (optional) | Speaking exercises only. A non-speaking exercise for the same item, used when speech is unavailable. If it is missing, the exercise is skipped (FR-025). |
+| `replacementExerciseId` | ExerciseRef | Speaking exercises only. **Required** for audio-dependent speaking types (`listenRepeat`, `dialogueRespond`), and optional for the others. The referenced exercise MUST NOT depend on hearing audio (for example `readAloud` or a text-based exercise for the same item) (FR-032). It is used when the learner cannot listen ("can't listen now" or listening turned off). When speech is unavailable, a non-speaking replacement is used; a speaking replacement, or a missing one, means the exercise is skipped (FR-025). |
 | `dependsOnItemIds[]` | derived | The union of all item references. Used for withdrawals (FR-013). |
 
 ### ContentItem

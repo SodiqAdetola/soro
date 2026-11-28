@@ -34,8 +34,8 @@ Downstream artifacts affected (not modified by this command):
     correcting approved content after release, including in downloaded lessons. Its
     "Content" assumption describes content as AI-drafted only. Update the spec before
     /speckit-plan.
-  ⚠ No git repository or CI exists yet. The PR + CI rule needs a repository, a
-    hosted remote and a CI pipeline.
+  ⚠ The git repository and its GitHub remote exist. CI is not set up yet: the PR + CI
+    rule needs the CI pipeline and branch protection (tasks Phase 1).
 
 Deferred TODOs: none.
 -->
