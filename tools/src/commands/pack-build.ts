@@ -31,6 +31,7 @@ import {
   type ContentItem,
   type Exercise,
   type ExerciseType,
+  type LanguageProfile,
   type Lesson,
   type PackManifest,
   type ReleaseKeys,
@@ -135,17 +136,23 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     for (const i of course.error.issues) errors.push(schemaIssue(i, { path: 'course.json' }));
     return done();
   }
-  const { courseId, targetLanguage, units } = course.data;
+  const { courseId, targetLanguage, baseLanguage, units, version: courseVersion } = course.data;
 
-  let profileVersion = '';
-  try {
-    const profile = languageProfileSchema.parse(
-      JSON.parse(readFileSync(path.join(opts.profilesDir, `${targetLanguage}.json`), 'utf8')),
-    );
-    profileVersion = profile.version;
-  } catch {
-    errors.push({ code: 'PROFILE_INVALID', message: `no valid profile for ${targetLanguage}` });
-  }
+  // Both profiles travel in the signed course-config.json: the target's to grade and display
+  // target text, the base language's to grade typed base-language answers (decided 2026-11-28).
+  const readProfile = (code: string): LanguageProfile | undefined => {
+    try {
+      return languageProfileSchema.parse(
+        JSON.parse(readFileSync(path.join(opts.profilesDir, `${code}.json`), 'utf8')),
+      );
+    } catch {
+      errors.push({ code: 'PROFILE_INVALID', message: `no valid profile for ${code}` });
+      return undefined;
+    }
+  };
+  const targetProfile = readProfile(targetLanguage);
+  const baseProfile = readProfile(baseLanguage);
+  const profileVersion = targetProfile?.version ?? '';
 
   const byId = (list: unknown, key: string) =>
     new Map((Array.isArray(list) ? (list as Raw[]) : []).map((x) => [String(x[key]), x]));
@@ -158,11 +165,22 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
   );
   if (!speechRoute.success)
     errors.push({ code: 'ROUTING_INVALID', message: `speech.${targetLanguage}` });
-  const courseConfig = courseConfigSchema.parse({
-    courseId,
-    speech: { [targetLanguage]: speechRoute.success ? speechRoute.data : { source: 'none' } },
-  });
-  const courseConfigBytes = json(courseConfig);
+  // Without both profiles the build has already failed; the other rules still run so every
+  // problem is reported at once, and nothing is written.
+  const courseConfigBytes =
+    targetProfile && baseProfile
+      ? json(
+          courseConfigSchema.parse({
+            courseId,
+            language: {
+              profile: targetProfile,
+              speech: speechRoute.success ? speechRoute.data : { source: 'none' },
+            },
+            baseLanguage: { profile: baseProfile },
+            outline: { courseVersion, units },
+          }),
+        )
+      : new Uint8Array();
 
   const planned: PlannedPack[] = [];
   for (const unit of units) {

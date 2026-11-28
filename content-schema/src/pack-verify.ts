@@ -115,7 +115,18 @@ export function verifyPack(
   const configBytes = files.get('course-config.json');
   if (configBytes) {
     const c = courseConfigSchema.safeParse(parseJson(configBytes));
-    if (!c.success) return fail({ code: 'COURSE_CONFIG_INVALID', path: 'course-config.json' });
+    // The target profile must be exactly the one the signed manifest names, and the outline must
+    // place this pack's lesson in its unit.
+    if (
+      !c.success ||
+      c.data.language.profile.languageCode !== manifest.profile.languageCode ||
+      c.data.language.profile.version !== manifest.profile.version ||
+      !c.data.outline.units.some(
+        (u) => u.unitId === lesson.lesson.unitId && u.lessons.includes(lesson.lesson.lessonId),
+      )
+    ) {
+      return fail({ code: 'COURSE_CONFIG_INVALID', path: 'course-config.json' });
+    }
     courseConfig = c.data;
   }
 

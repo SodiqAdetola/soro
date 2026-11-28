@@ -22,6 +22,7 @@ type ProfileError = { path: (string | number)[]; code: string };  // e.g. code '
 ```ts
 normalize(text: string): string        // NFC; idempotent
 tokenize(text: string, profile: LanguageProfile): Token[]   // uses profile.segmentation, never assumes spaces
+joinWords(words: string[], profile: LanguageProfile): string // inverse for word-bank answers (T060)
 type Token = { index: number; text: string; start: number; end: number }  // offsets into the NFC text
 // segmentation 'custom' uses profile.segmenter, e.g. { strategy: 'separators', separators: ['·'] }
 ```
@@ -65,11 +66,40 @@ validateAnswer(args: {
 type Difference = {
   dimensionId: DimensionId;                 // from the profile, e.g. 'tone', 'underdot'
   kind: 'missing' | 'wrong' | 'extra' | 'letter';
-  position: { token: number; char: number };   // token = word index, as segmented by the profile
+  position: { token: number; char: number };   // token = word index, as segmented by the profile;
+                                               // char = cluster (base + marks) index in that word
   expected: string;
   actual: string;
 };
+
+resolveStrictness(args: {                   // FR-017; T057
+  exercise: Pick<Exercise, 'type' | 'strictness'>;
+  profile: LanguageProfile;
+  lessonDefault?: StrictnessMap;            // Lesson.defaultStrictness
+}): Record<DimensionId, 'strict' | 'lenient' | 'ignore'>
+// Per declared dimension: the exercise's value, else the lesson's default, else lenient for typed
+// types (TYPED_TYPES) and strict for every other type. Undeclared keys are dropped.
 ```
+
+**Classification rules** (T056):
+
+- Each word is split into clusters (a base character and its marks, in NFD). A combining mark
+  that a dimension declares is compared under that dimension. Any other character, including an
+  undeclared mark, is part of the letter.
+- Mark differences: an expected mark that is absent is `missing`. A mark where none is expected is
+  `wrong` if the dimension has an `unmarkedValue`, and `extra` otherwise. Different marks are
+  `wrong`. A declared input equivalence is reported as `missing` in its dimension.
+- Letter (spelling) differences, including missing and extra words, are always errors, whatever
+  the strictness. They are reported as `kind: 'letter'` under the profile's first dimension of kind
+  `letter`. If the profile has none (for example a base-language profile such as `en`, or
+  `zz-synthetic`), the word is listed in `wordsWithDifferences` but no `Difference` is reported,
+  so that only declared dimensions are named.
+- With `ignoreCaseAndPunctuation`, comparison lowercases letters and drops punctuation at either
+  end of each word. Word indexes still count punctuation-only tokens, so they match
+  `tokenize(matched, profile)`.
+- With several accepted answers, the best outcome wins, then the closest alignment.
+- Typed base-language answers (for example `typeTranslation` with `targetToBase`) are graded with
+  the base language's profile (decided 2026-11-28).
 
 **Guarantees** (each covered by property tests and by tests against the synthetic language):
 
@@ -128,6 +158,8 @@ scoreVerifiedWords(args: {
 
 ```ts
 createLessonSession(lesson, exercises, opts: { listeningEnabled, speakingEnabled, speechSource, withdrawnItemIds }): Session
+// T058 implements createLessonSession(lesson, exercises); the opts are added by T079, T106, T116.
+restoreLessonSession(lesson, exercises, state: unknown): Result<Session, 'invalidState' | 'lessonMismatch'>
 // speechSource 'none' or speakingEnabled false: speaking exercises are replaced by replacementExerciseId, or skipped
 session.speechUnavailable(): Session  // same effect as skipModality('speaking') for the rest of the lesson
 session.next(): Exercise | null
@@ -135,8 +167,15 @@ session.submit(exerciseId, outcome): Session
 session.skipModality('listening' | 'speaking'): Session
 session.skipExercise(exerciseId, reason: 'mediaFailure' | 'withdrawn'): Session
 session.isComplete(): boolean
+session.progress(): { done: number; total: number }  // answered correctly; plus distinct queued
 session.serialize(): AttemptState     // persisted after every answer
+type AttemptState = { v: 1; lessonId; queue: string[]; answered: string[];
+  skipped: { exerciseId; reason }[]; skippedModalities: Modality[]; position: number };
 ```
+
+Sessions are immutable: every method that changes state returns a new session. `submit` throws
+if `exerciseId` is not the current exercise. `skipExercise` removes every queued copy of the
+exercise.
 
 ## Sync merge (FR-037, FR-045, FR-046)
 

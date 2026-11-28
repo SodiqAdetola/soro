@@ -70,4 +70,12 @@ export const contrastPairs: readonly { fg: ColorToken; bg: ColorToken; use: Cont
   { fg: 'border', bg: 'surface', use: 'ui' },
   { fg: 'focus', bg: 'background', use: 'ui' },
   { fg: 'primary', bg: 'surface', use: 'ui' },
+  // Feedback panel (T062): text on the outcome surfaces, and their borders.
+  { fg: 'text', bg: 'successSurface', use: 'text' },
+  { fg: 'text', bg: 'dangerSurface', use: 'text' },
+  { fg: 'textMuted', bg: 'successSurface', use: 'text' },
+  { fg: 'textMuted', bg: 'dangerSurface', use: 'text' },
+  { fg: 'success', bg: 'background', use: 'ui' },
+  { fg: 'onPrimary', bg: 'success', use: 'largeText' }, // completion badge (T063)
+  { fg: 'danger', bg: 'background', use: 'ui' },
 ];

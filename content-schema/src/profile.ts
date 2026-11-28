@@ -30,6 +30,11 @@ export const dimensionMarksSchema = z.strictObject({
   baseLetters: z.array(letterSchema).min(1).optional(),
   /** The value an unmarked syllable has, e.g. "mid" (FR-017 note). */
   unmarkedValue: z.string().min(1).optional(),
+  /** Interface locale keys naming the value each mark expresses, e.g. U+0301 →
+   * "dimensionValue.tone.high", so feedback can say "missing high tone" (FR-030). Optional. */
+  valueLabelKeys: z.record(combiningMarkSchema, z.string().min(1)).optional(),
+  /** Locale key naming the unmarked value, e.g. "dimensionValue.tone.mid". Needs unmarkedValue. */
+  unmarkedLabelKey: z.string().min(1).optional(),
 });
 
 export const toneBearingSchema = z.strictObject({
@@ -110,6 +115,25 @@ export const languageProfileSchema = z
         }
         marks.set(m, d.id);
       });
+    });
+
+    p.dimensions.forEach((d, i) => {
+      for (const mark of Object.keys(d.marks.valueLabelKeys ?? {})) {
+        if (!d.marks.combining.includes(mark)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'valueLabelForUndeclaredMark',
+            path: ['dimensions', i, 'marks', 'valueLabelKeys', mark],
+          });
+        }
+      }
+      if (d.marks.unmarkedLabelKey && !d.marks.unmarkedValue) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'unmarkedLabelWithoutValue',
+          path: ['dimensions', i, 'marks', 'unmarkedLabelKey'],
+        });
+      }
     });
 
     p.inputEquivalences.forEach((e, i) => {

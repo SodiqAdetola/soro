@@ -11,7 +11,12 @@
       "kind": "tone",
       "marks": {
         "combining": ["\u0301", "\u0300"],
-        "unmarkedValue": "mid"
+        "unmarkedValue": "mid",
+        "valueLabelKeys": {
+          "\u0301": "dimensionValue.tone.high",
+          "\u0300": "dimensionValue.tone.low"
+        },
+        "unmarkedLabelKey": "dimensionValue.tone.mid"
       },
       "toneBearing": {
         "vowels": ["a", "e", "\u1eb9", "i", "o", "\u1ecd", "u"],
@@ -24,7 +29,8 @@
       "kind": "letter",
       "marks": {
         "combining": ["\u0323"],
-        "baseLetters": ["e", "o", "s"]
+        "baseLetters": ["e", "o", "s"],
+        "valueLabelKeys": { "\u0323": "dimensionValue.underdot.dot" }
       }
     }
   ],

@@ -30,6 +30,30 @@ export const validProfile = () => ({
   screenReaderLang: 'xx',
 });
 
+/** A base-language profile: no dimensions (decided 2026-11-28; contracts/language-bundle.md). */
+export const validBaseProfile = () => ({
+  languageCode: 'en',
+  version: '1.0.0',
+  script: 'Latn',
+  direction: 'ltr',
+  segmentation: 'space',
+  dimensions: [],
+  inputEquivalences: [],
+  speech: { stripDimensions: [], maxWordEditRatio: 0.34, defaultAcceptThreshold: 0.6 },
+  reviewBaseline: 'Standard Test English',
+  screenReaderLang: 'en',
+});
+
+export const validCourseConfig = () => ({
+  courseId: 'xx-from-en',
+  language: { profile: validProfile(), speech: { source: 'none' } },
+  baseLanguage: { profile: validBaseProfile() },
+  outline: {
+    courseVersion: '1.0.0',
+    units: [{ unitId: 'u1', order: 1, stage: 'recognition', lessons: ['l1', 'l2'] }],
+  },
+});
+
 export const validItem = (over: Record<string, unknown> = {}) => ({
   itemId: 'xx.word.one',
   version: 1,

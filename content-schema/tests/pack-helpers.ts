@@ -3,7 +3,7 @@ import * as ed from '@noble/ed25519';
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { canonicalJson } from '../src/canonical-json.ts';
-import { validExercise, validItem, exerciseIds } from './fixtures.ts';
+import { validCourseConfig, validExercise, validItem, exerciseIds } from './fixtures.ts';
 
 ed.hashes.sha512 = sha512;
 
@@ -40,15 +40,14 @@ export function lessonJson(overrides: { items?: unknown[]; exercises?: unknown[]
 type Item = { itemId: string; version: number; provenance: { origin: string } };
 
 /** Builds the files, manifest and signature of a valid pack. */
-export function buildPack(key: { keyId: string; secretKey: Uint8Array }, lesson = lessonJson()) {
+export function buildPack(
+  key: { keyId: string; secretKey: Uint8Array },
+  lesson = lessonJson(),
+  courseConfig: unknown = validCourseConfig(),
+) {
   const files = new Map<string, Uint8Array>([
     ['lesson.json', utf8ToBytes(JSON.stringify(lesson))],
-    [
-      'course-config.json',
-      utf8ToBytes(
-        JSON.stringify({ courseId: 'xx-from-en', speech: { 'xx-test': { source: 'none' } } }),
-      ),
-    ],
+    ['course-config.json', utf8ToBytes(JSON.stringify(courseConfig))],
     ['media/abc.webp', new Uint8Array([1, 2, 3, 4])],
   ]);
   const entries = [...files].map(([path, bytes]) => ({

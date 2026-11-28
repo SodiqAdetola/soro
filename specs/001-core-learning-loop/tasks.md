@@ -378,7 +378,7 @@ answers, check that missed exercises reappear, and check that the next lesson un
 
 ### Tests for User Story 1 (engine tests are TDD and must fail first)
 
-- [ ] T052 [P] [US1] **(TDD)** Write classification tests in
+- [X] T052 [P] [US1] **(TDD)** Write classification tests in
   `engine/tests/unit/validate-yo.test.ts`, covering spec User Story 1 scenarios 2–4 and the edge
   cases:
   - "omo" for "Ọmọ" under the typed lenient default gives `acceptedWithDifferences` with an
@@ -391,17 +391,17 @@ answers, check that missed exercises reappear, and check that the next lesson un
   - `wordsWithDifferences` lists every affected word (FR-016);
   - an exercise with several accepted answers accepts any of them, and feedback uses the closest
     one as the correct form (data-model.md `Exercise.accepted`; FR-019).
-- [ ] T053 [P] [US1] **(TDD)** Write property and synthetic tests in
+- [X] T053 [P] [US1] **(TDD)** Write property and synthetic tests in
   `engine/tests/property/validate.test.ts` and `engine/tests/synthetic/validate.test.ts`.
   Classification must be identical for NFC and NFD input, report only dimensions the profile
   declares, and include the `zz-synthetic` `length` and `custom` dimensions. Every
   `acceptedWithDifferences` result must carry a non-empty `differences` list
   (contracts/engine-api.md guarantees).
-- [ ] T054 [P] [US1] **(TDD)** Write a strictness-defaults test in
+- [X] T054 [P] [US1] **(TDD)** Write a strictness-defaults test in
   `engine/tests/unit/strictness-defaults.test.ts`. Typed exercise types default to `lenient` for
   tone and underdot at every stage. Tiles, choice and matching default to `strict`. An
   author-set value overrides the default (data-model.md `Exercise.strictness`, spec FR-017).
-- [ ] T055 [P] [US1] **(TDD)** Write lesson session tests in `engine/tests/unit/session.test.ts`
+- [X] T055 [P] [US1] **(TDD)** Write lesson session tests in `engine/tests/unit/session.test.ts`
   and `engine/tests/synthetic/session.test.ts`:
   - an incorrect answer is re-queued;
   - `acceptedWithDifferences` counts as correct (FR-021);
@@ -413,28 +413,28 @@ answers, check that missed exercises reappear, and check that the next lesson un
 
 ### Implementation for User Story 1
 
-- [ ] T056 [US1] Implement `validateAnswer` (diffing per dimension and per word, lenient
+- [X] T056 [US1] Implement `validateAnswer` (diffing per dimension and per word, lenient
   equivalences, unmarked-tone handling) in `engine/src/validate/index.ts` and
   `engine/src/classify/index.ts`, so that T052 and T053 pass.
-- [ ] T057 [US1] Implement strictness resolution (the author-set value, then the FR-017 default by
+- [X] T057 [US1] Implement strictness resolution (the author-set value, then the FR-017 default by
   exercise type) in `engine/src/validate/strictness.ts`, so that T054 passes.
-- [ ] T058 [US1] Implement `createLessonSession` and its `next`, `submit`, `skipExercise`,
+- [X] T058 [US1] Implement `createLessonSession` and its `next`, `submit`, `skipExercise`,
   `isComplete` and `serialize` methods in `engine/src/session/index.ts`, so that T055 passes.
-- [ ] T059 [P] [US1] Create the course and unit list screen in `frontend/app/course/index.tsx`.
+- [X] T059 [P] [US1] Create the course and unit list screen in `frontend/app/course/index.tsx`.
   Units appear in order, and only the first lesson is unlocked for a new learner (FR-005). Copy
   lives in `frontend/locales/en/course.json`. Add a test in
   `frontend/tests/components/course-screen.test.tsx`.
-- [ ] T060 [P] [US1] Create exercise components in `frontend/src/exercises/`: `WordBankBuild`,
+- [X] T060 [P] [US1] Create exercise components in `frontend/src/exercises/`: `WordBankBuild`,
   `TypeTranslation`, `TypeMissingWord`, `SelectMissingWord`, `ChooseTranslation`, `MatchPicture`
   and `MatchPairs` (FR-006). Every target text uses `TargetText`. Add component tests in
   `frontend/tests/components/exercises/*.test.tsx`, covering the RTL render and accessibility
   roles.
-- [ ] T061 [US1] Create the lesson runner screen in `frontend/app/lesson/[lessonId].tsx`. It
+- [X] T061 [US1] Create the lesson runner screen in `frontend/app/lesson/[lessonId].tsx`. It
   drives the engine session, writes `attempts` to SQLite after every answer (FR-036), and resumes
   from the saved state. Each saved answer follows the data-model.md "Answer attempt" shape:
   `input.kind` (typed, tiles, selected or spoken), `outcome`, `differences[].wordIndex` and
   `differences[].dimensionId`. The recording is never stored. Add a test in `frontend/tests/components/lesson-runner.test.tsx`.
-- [ ] T062 [US1] Create the feedback panel in `frontend/src/lesson/Feedback.tsx`:
+- [X] T062 [US1] Create the feedback panel in `frontend/src/lesson/Feedback.tsx`:
   - it shows correct, accepted-with-differences or incorrect (FR-015);
   - each dimension gets its own heading (FR-016);
   - affected words and characters are marked with an icon and text, not colour alone (FR-031);
@@ -444,14 +444,14 @@ answers, check that missed exercises reappear, and check that the next lesson un
 
   Copy lives in `frontend/locales/en/feedback.json`. Add a test in
   `frontend/tests/components/feedback.test.tsx`.
-- [ ] T063 [US1] Create the lesson completion screen in `frontend/app/lesson/complete.tsx`: a brief
+- [X] T063 [US1] Create the lesson completion screen in `frontend/app/lesson/complete.tsx`: a brief
   celebration with motion that respects reduce-motion (FR-053). It writes `completions` and
   `unlocks` to SQLite. Add a test in `frontend/tests/components/complete.test.tsx`.
-- [ ] T064 [P] [US1] Create a local progress repository in `frontend/src/sync/local-progress.ts`.
+- [X] T064 [P] [US1] Create a local progress repository in `frontend/src/sync/local-progress.ts`.
   Cover data-model.md device tables `completions`, `unlocks` and `attempts`: grow-only writes, and
   replaying a completed lesson is allowed (FR-005). Add a test in
   `frontend/tests/sync/local-progress.test.ts`.
-- [ ] T065 [US1] Create a dev-only pack seed in `frontend/src/packs/dev-seed.ts`. A script,
+- [X] T065 [US1] Create a dev-only pack seed in `frontend/src/packs/dev-seed.ts`. A script,
   `frontend/scripts/build-dev-seed.ts`, runs `pnpm soro pack build --course yo-from-en-dev --env
   dev` and bundles the output as dev-build assets. On first launch of a dev build, the seed
   installs the packs through the same `verifyPack` signature and approval checks as real packs
@@ -459,7 +459,7 @@ answers, check that missed exercises reappear, and check that the next lesson un
   MUST be excluded from production builds through `frontend/app.config.ts`. Add tests in
   `frontend/tests/packs/dev-seed.test.ts`, covering that a tampered seed pack is refused and that
   the production configuration contains neither the seed nor the dev key.
-- [ ] T066 [US1] Write the Maestro flow `frontend/tests/e2e/us1-lesson.yaml`, following quickstart
+- [X] T066 [US1] Write the Maestro flow `frontend/tests/e2e/us1-lesson.yaml`, following quickstart
   scenarios 3–4 against the dev fixture course installed by the dev seed (T065).
 
 **Checkpoint**: User Story 1 works end to end on the device with local progress. This is the MVP
@@ -538,6 +538,15 @@ changes arrive. Delete the download and check that progress is intact (quickstar
   - it queues corrected files for the next download under Wi-Fi-only (research A7; FR-013).
 
   Add a test in `frontend/tests/packs/updates.test.ts`.
+- [ ] T190 [US4] Fetch the latest course outline when online (decided 2026-11-28). The outline
+  (units, their order and stage, and lesson IDs in order) becomes its own small signed file per
+  course, published with the packs and verified with the same release keys. When online, the app
+  fetches it and uses the newest version available, either that file or the `outline` inside any
+  installed pack's `course-config.json`, so learners see newly added lessons without first
+  downloading a newer lesson. The outline inside packs remains the offline fallback (Phase 3,
+  T059). Cover it in `contracts/lesson-pack.md` and `contracts/backend-api.md`, with tests in
+  `frontend/tests/packs/outline.test.ts` (a newer fetched outline wins, a tampered one is refused,
+  offline falls back to the pack outline).
 - [ ] T079 [US4] Extend the engine session to exclude exercises whose `dependsOnItemIds` intersect
   the withdrawn items, treating them as skipped. This is in `engine/src/session/withdrawn.ts`
   (data-model.md `Exercise.dependsOnItemIds`), with a TDD test in
@@ -883,8 +892,10 @@ network calls.
   T161.
 - [ ] T164 Migrate the existing per-language files into bundles, keeping every existing test
   green:
-  - move `content/profiles/yo.json` to `content/languages/yo/profile.json`, and
-    `content/profiles/zz-synthetic.json` to `content/languages/zz-synthetic/profile.json`;
+  - move `content/profiles/yo.json` to `content/languages/yo/profile.json`,
+    `content/profiles/zz-synthetic.json` to `content/languages/zz-synthetic/profile.json`, and
+    `content/profiles/en.json` (the base-language profile added in Phase 3, 2026-11-28) to
+    `content/languages/en/profile.json`;
   - move any `speech` routing out of `ai/config/routing.json` into each bundle's `speech.json`;
   - create `approval-policy.json` and `policy-changelog.json` (`shadow` for every kind, with a
     `created` entry) for `yo`, `zz-synthetic` and `en`;
@@ -977,7 +988,11 @@ network calls.
     both approver kinds alike;
   - `--env prod` refuses `zz-*` languages, `testOnly` validators, and validators using resources
     that are not `cleared`;
-  - `course-config.json` carries the bundle's profile and speech setting.
+  - `course-config.json` carries the bundle's profile and speech setting. *(Brought forward in
+    Phase 3, 2026-11-28: the build already embeds the target and base profiles and the speech
+    route as `{ language: { profile, speech }, baseLanguage: { profile } }`, `verifyPack` checks
+    the target profile against `manifest.profile`, and the frontend reader uses it. T172/T173
+    switch the source to `loadBundle`.)*
 - [ ] T173 Implement T172 in `tools/src/commands/pack-build.ts`, `tools/src/commands/content-verify.ts`
   and `content-schema/src/pack-verify.ts`, reading bundles through `loadBundle`. This adjusts the
   completed T033 and T034; their existing build rules, signing, and release blocking are unchanged.
@@ -1003,6 +1018,25 @@ network calls.
 - [ ] T175 Implement `tools/src/commands/policy.ts`, so that T174 passes. Add `soro policy lint`
   to `.github/workflows/ci.yml`. CI MUST NOT be given any backend credential for this or any
   other step (contracts/backend-api.md). Backend drift detection is T188 and T189.
+- [ ] T191 [P] **(TDD)** Base-language spelling variants (decided 2026-11-28). Typed
+  base-language answers accept both British and American spellings (for example colour/color,
+  organise/organize). The variants are **data** in the `en` bundle (for example a `variants` list
+  in `content/languages/en/`, validated by a content-schema schema), never hard-coded, and the
+  engine applies whatever variants a profile or bundle declares, with no language literals. A
+  variant match is `correct`, and feedback shows the accepted answer as authored. Tests first, in
+  `engine/tests/unit/validate-variants.test.ts` and against `zz-synthetic` (a synthetic variant
+  list). Do it after T164, which moves `en` into a bundle. Have the project owner review the
+  variant list (docs/launch/reviewers.md).
+- [ ] T192 [P] **(TDD)** Typo tolerance for base-language answers (decided 2026-11-28; constitution
+  "teach strictly, accept leniently"). A small, configurable edit-distance allowance (for example
+  one character for words of at least a configured length), declared as data in the base
+  language's profile or bundle. A typo within the allowance gives `acceptedWithDifferences` with a
+  `typo` note, and the correct form is shown. It MUST NEVER apply to target-language answers,
+  where one letter can change the meaning: the engine enables it only when the profile is used as
+  a base language, and a test proves a target-language profile with the same setting is
+  unaffected. Tests first, in `engine/tests/unit/validate-typo.test.ts`, including
+  `zz-synthetic`. Update contracts/engine-api.md (a `typo` difference kind, or an equivalent
+  field) and the feedback copy (T062). Depends on T191 for the bundle field placement.
 
 **Checkpoint (8a)**: every language is a bundle; nothing can be packed without an approval record
 that is valid under the policy in force when it was approved; `auto_with_audit` cannot be enabled

@@ -28,6 +28,17 @@ directions), `typeMissingWord`, `selectMissingWord`, `chooseTranslation`, `match
 - `pack-versions.json` is written by `soro pack build` and records each pack's version and content
   hash, so unchanged content keeps its pack version.
 
+## End-to-end aids (yo-from-en-dev only)
+
+Two details exist so the Maestro flow `frontend/tests/e2e/us1-lesson.yaml` (T066) can cover
+quickstart scenario 3 with pseudo-words:
+
+- `l1.e01` (word bank, strict by default) has a distractor tile `yo.wAlow` that differs from the
+  answer word only in tone, so a tile placed with the wrong tone is incorrect.
+- `l2.e04` is a typed translation whose author set tone to `strict` (underdot stays at the typed
+  default, lenient). Its answer `ńzà` has no underdots, so typing "nza" is incorrect with tone
+  differences only, including the syllabic nasal.
+
 ## Provisional shapes
 
 Some exercise shapes are not fixed by data-model.md yet, and are settled when the exercise

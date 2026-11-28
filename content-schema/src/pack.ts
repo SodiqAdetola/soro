@@ -8,9 +8,10 @@ import {
   semverSchema,
   sha256HexSchema,
 } from './common.ts';
-import { lessonSchema } from './course.ts';
+import { lessonSchema, unitSchema } from './course.ts';
 import { exerciseSchema } from './exercise.ts';
 import { contentItemSchema } from './item.ts';
+import { languageProfileSchema } from './profile.ts';
 
 export const PACK_FORMAT = 1;
 export const PACK_MAX_BYTES = 3 * 1024 * 1024;
@@ -95,11 +96,31 @@ export const speechRouteSchema = z.strictObject({
   locale: z.string().min(1).optional(),
   onDeviceOnly: z.boolean().optional(),
 });
+export type SpeechRoute = z.infer<typeof speechRouteSchema>;
 
-/** `course-config.json`, copied from `ai/config/routing.json` at build time and signed as a pack
- * file, so the app knows the speech source offline (research A11). */
+/** Units in order, each with its stage and lesson IDs in order (from course.json). */
+export const courseOutlineSchema = z
+  .strictObject({ courseVersion: semverSchema, units: z.array(unitSchema).min(1) })
+  .refine((o) => new Set(o.units.map((u) => u.order)).size === o.units.length, {
+    message: 'duplicateOrder',
+    path: ['units'],
+  })
+  .refine((o) => new Set(o.units.map((u) => u.unitId)).size === o.units.length, {
+    message: 'duplicateUnit',
+    path: ['units'],
+  });
+export type CourseOutline = z.infer<typeof courseOutlineSchema>;
+
+/** `course-config.json`, signed as a pack file so the app has everything it needs offline
+ * (research A11; contracts/lesson-pack.md). It carries the target language's profile and speech
+ * route, and the base language's profile, used to grade typed base-language answers (decided
+ * 2026-11-28). The target profile must be the one `manifest.profile` names. */
 export const courseConfigSchema = z.strictObject({
   courseId: idSchema,
-  speech: z.record(languageCodeSchema, speechRouteSchema),
+  language: z.strictObject({ profile: languageProfileSchema, speech: speechRouteSchema }),
+  baseLanguage: z.strictObject({ profile: languageProfileSchema }),
+  /** The whole course outline, so the course screen works offline (FR-005; T059). When online,
+   * a newer standalone outline may replace it (T190). */
+  outline: courseOutlineSchema,
 });
 export type CourseConfig = z.infer<typeof courseConfigSchema>;

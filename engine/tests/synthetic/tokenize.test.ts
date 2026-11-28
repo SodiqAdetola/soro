@@ -1,7 +1,7 @@
 // T024 (TDD): `none` segmentation gives character tokens (zz-synthetic); marks stay on their base.
 import { describe, expect, it } from 'vitest';
 import { loadProfile } from '../../src/profile/index.ts';
-import { tokenize } from '../../src/tokenize/index.ts';
+import { joinWords, tokenize } from '../../src/tokenize/index.ts';
 import { cloneJson, zzProfileJson } from '../helpers/profiles.ts';
 
 const r = loadProfile(cloneJson(zzProfileJson));
@@ -35,5 +35,11 @@ describe('tokenize: none segmentation (zz-synthetic)', () => {
 
   it('returns no tokens for empty input', () => {
     expect(texts('')).toEqual([]);
+  });
+});
+
+describe('joinWords: none segmentation (zz-synthetic)', () => {
+  it('joins with nothing, so the characters stay one string', () => {
+    expect(joinWords(['\u05D1\u05BC', '\u05DB'], zz)).toBe('\u05D1\u05BC\u05DB');
   });
 });

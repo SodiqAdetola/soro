@@ -1,0 +1,113 @@
+// The installed course, read from verified packs (T059, T061). Every pack is read through
+// verifyPack (reader.ts), and anything that fails is left out. The course outline and the
+// profiles come from the signed course-config.json; with several packs of a course installed,
+// the outline with the newest course version wins (T190 adds a fetched outline).
+import type { CourseOutline, SpeechRoute, TrustedKey, VerifiedPack } from '@soro/content-schema';
+import { loadProfile, type LanguageProfile } from '@soro/engine';
+import type { Db } from '../db/index.ts';
+import { readInstalledPack, type PackFileSource } from './reader.ts';
+import { appTrustedKeys } from './trusted-keys.ts';
+
+export type InstalledLesson = { pack: VerifiedPack; dir: string };
+
+export type InstalledCourse = {
+  courseId: string;
+  outline: CourseOutline;
+  /** The target language's profile, from course-config.json. */
+  profile: LanguageProfile;
+  /** The base language's profile, for typed base-language answers. */
+  baseProfile: LanguageProfile;
+  speech: SpeechRoute;
+  /** Installed and verified lessons, by lesson ID. */
+  lessons: ReadonlyMap<string, InstalledLesson>;
+};
+
+export type ContentDeps = {
+  db: Db;
+  source: PackFileSource;
+  trustedKeys?: readonly TrustedKey[];
+};
+
+const semver = (v: string) => v.split(/[.-]/).slice(0, 3).map(Number);
+function newer(a: string, b: string): boolean {
+  const [x, y] = [semver(a), semver(b)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] ?? 0) > (y[i] ?? 0);
+  return false;
+}
+
+type PackRow = { pack_id: string; path: string };
+
+/** Reads and verifies every installed pack. The course screen uses this; verifying every pack on
+ * each visit is fine for the dev seed, and the pack manager (T077) should keep it fast. */
+export async function loadInstalledCourses(deps: ContentDeps): Promise<InstalledCourse[]> {
+  const rows = await deps.db.getAllAsync<PackRow>(
+    'SELECT pack_id, path FROM packs ORDER BY pack_id',
+  );
+  return coursesFrom(deps, rows);
+}
+
+async function coursesFrom(deps: ContentDeps, rows: PackRow[]): Promise<InstalledCourse[]> {
+  const withdrawn = new Set(
+    (await deps.db.getAllAsync<{ item_id: string }>('SELECT item_id FROM withdrawn_items')).map(
+      (w) => w.item_id,
+    ),
+  );
+  const trustedKeys = deps.trustedKeys ?? appTrustedKeys();
+  const courses = new Map<string, InstalledCourse & { lessons: Map<string, InstalledLesson> }>();
+  for (const row of rows) {
+    const r = await readInstalledPack(row.path, {
+      source: deps.source,
+      withdrawnItemIds: withdrawn,
+      trustedKeys,
+    });
+    if (!r.ok || !r.pack.courseConfig) continue;
+    const config = r.pack.courseConfig;
+    const profile = loadProfile(config.language.profile);
+    const baseProfile = loadProfile(config.baseLanguage.profile);
+    if (!profile.ok || !baseProfile.ok) continue;
+    const lesson: InstalledLesson = { pack: r.pack, dir: row.path };
+    const existing = courses.get(config.courseId);
+    if (!existing) {
+      courses.set(config.courseId, {
+        courseId: config.courseId,
+        outline: config.outline,
+        profile: profile.value,
+        baseProfile: baseProfile.value,
+        speech: config.language.speech,
+        lessons: new Map([[r.pack.lesson.lesson.lessonId, lesson]]),
+      });
+      continue;
+    }
+    existing.lessons.set(r.pack.lesson.lesson.lessonId, lesson);
+    if (newer(config.outline.courseVersion, existing.outline.courseVersion)) {
+      Object.assign(existing, {
+        outline: config.outline,
+        profile: profile.value,
+        baseProfile: baseProfile.value,
+        speech: config.language.speech,
+      });
+    }
+  }
+  return [...courses.values()];
+}
+
+export async function loadInstalledLesson(
+  deps: ContentDeps,
+  lessonId: string,
+): Promise<{ course: InstalledCourse; lesson: InstalledLesson } | undefined> {
+  // packId is `<courseId>.<unitId>.<lessonId>`: only packs ending in the lesson ID can hold it.
+  const rows = (
+    await deps.db.getAllAsync<PackRow>('SELECT pack_id, path FROM packs ORDER BY pack_id')
+  ).filter((r) => r.pack_id.endsWith(`.${lessonId}`));
+  for (const course of await coursesFrom(deps, rows)) {
+    const lesson = course.lessons.get(lessonId);
+    if (lesson) return { course, lesson };
+  }
+  return undefined;
+}
+
+/** Whether a pack for the lesson is installed (the runner verifies it when it is opened). */
+export async function isLessonInstalled(db: Db, lessonId: string): Promise<boolean> {
+  const rows = await db.getAllAsync<PackRow>('SELECT pack_id, path FROM packs');
+  return rows.some((r) => r.pack_id.endsWith(`.${lessonId}`));
+}

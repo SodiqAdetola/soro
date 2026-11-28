@@ -5,7 +5,12 @@
     "outDir": "../dist/tests",
     "types": ["node"]
   },
-  "include": ["../src/**/*.ts", "**/*.ts", "../../content/profiles/*.json"],
+  "include": [
+    "../src/**/*.ts",
+    "**/*.ts",
+    "../../content/profiles/*.json",
+    "../../content/fixtures/zz-synthetic-dev/*.json"
+  ],
   "exclude": ["hermes/run.ts"],
   "references": [{ "path": "../../content-schema" }]
 }

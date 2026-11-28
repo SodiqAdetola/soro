@@ -11,7 +11,9 @@
       "kind": "length",
       "marks": {
         "combining": ["\u05b8"],
-        "unmarkedValue": "short"
+        "unmarkedValue": "short",
+        "valueLabelKeys": { "\u05b8": "dimensionValue.quantity.long" },
+        "unmarkedLabelKey": "dimensionValue.quantity.short"
       }
     },
     {
@@ -20,6 +22,7 @@
       "kind": "custom",
       "marks": {
         "combining": ["\u05bc"],
+        "valueLabelKeys": { "\u05bc": "dimensionValue.glow.dot" },
         "baseLetters": ["\u05d1", "\u05db", "\u05e4"]
       }
     }

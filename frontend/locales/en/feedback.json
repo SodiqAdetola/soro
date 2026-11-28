@@ -1,0 +1,24 @@
+{
+  "correctForm": "Correct answer",
+  "pairsHeading": "Correct pairs",
+  "pair": "{prompt}: {answer}",
+  "otherHeading": "Words to check",
+  "affectedWord": "Word {word} has a difference",
+  "describe": {
+    "missing": "Missing {value} on the {position} of word {word}",
+    "wrong": "Should be {expected}, not {actual}, on the {position} of word {word}",
+    "extra": "Extra {actual} on the {position} of word {word}",
+    "letter": "Word {word} is spelled differently",
+    "wordMissing": "Word {word} is missing",
+    "wordExtra": "There is an extra word",
+    "wordDifferent": "Word {word} is different"
+  },
+  "position": {
+    "vowel": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} vowel",
+    "nasal": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} syllabic nasal",
+    "letter": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} letter"
+  },
+  "noMark": "no mark",
+  "summary": "{status}. Correct answer: {answer}",
+  "mark": "mark"
+}

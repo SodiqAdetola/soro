@@ -11,8 +11,9 @@
 ├── manifest.sig          # hex Ed25519 signature over canonical JSON (RFC 8785) of manifest.json
 ├── lesson.json           # { lesson, exercises, items }: the lesson, its exercises (plus their
 │                         #   replacement exercises) and every item they use (NFC)
-├── course-config.json    # { courseId, language: { profile, speech } }, from the target language's
-│                         #   bundle (contracts/language-bundle.md)
+├── course-config.json    # { courseId, language: { profile, speech }, baseLanguage: { profile },
+│                         #   outline: { courseVersion, units[] } },
+│                         #   from the target and base languages' bundles (contracts/language-bundle.md)
 └── media/
     ├── <sha256>.m4a      # AAC-LC mono 48 kbps (research A12)
     └── <sha256>.webp
@@ -44,6 +45,14 @@
   pack's version and content hash in `pack-versions.json` in the course directory.
 - `items[].policy` names the policy version the item was approved under (FR-064). It is
   recorded for audit. The device does not interpret it beyond checking that it is present.
+- `course-config.json` carries the full target profile and speech route, and the full base-language
+  profile, used to grade typed base-language answers. `verifyPack` rejects it
+  (`COURSE_CONFIG_INVALID`) unless `language.profile` has the `languageCode` and `version` that
+  `manifest.profile` names, and unless `outline` places the pack's lesson in its unit. `outline` is
+  the whole course (units with `order`, `stage` and lesson IDs in order, from `course.json`), so
+  the course screen works offline (FR-005). When online, a newer standalone outline may replace it
+  (T190). Until T164 the build reads profiles from `content/profiles/<code>.json`
+  (decided 2026-11-28; the profile part of T172/T173 brought forward for US1).
 - Pack format 1 is amended in place, because no pack has been released yet.
 - Signing keys and rotation: [docs/dev/content-signing.md](../../../docs/dev/content-signing.md)
   (R-16).

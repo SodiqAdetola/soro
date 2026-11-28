@@ -1,0 +1,236 @@
+// T061: the lesson runner. It drives the engine session, writes the attempt to SQLite after every
+// answer (FR-036) in the data-model.md "Answer attempt" shape, re-queues incorrect answers
+// (FR-021), skips media failures without penalty, resumes from the saved state, and opens the
+// completion screen when the queue is empty.
+import type { Exercise } from '@soro/content-schema';
+import { createLessonSession } from '@soro/engine';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { LessonRunner } from '../../app/lesson/[lessonId].tsx';
+import { loadAttempt } from '../../src/sync/local-progress.ts';
+import { expectAccessible } from '../helpers/a11y.ts';
+import { pseudo } from '../helpers/render-rtl.tsx';
+import { fixture, installedContent, renderScreen } from '../helpers/screen.tsx';
+
+const mockRouter = { push: jest.fn(), replace: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => ({}) }));
+
+beforeEach(() => jest.clearAllMocks());
+
+const items = new Map(fixture.items.map((i) => [i.itemId, i]));
+const text = (id: string) => items.get(id)?.text ?? '';
+const byId = new Map(fixture.exercises.map((e) => [e.exerciseId, e]));
+const l1 = fixture.lessons.find((l) => l.lessonId === 'l1')!;
+
+/** Answers the exercise on screen correctly, through its real component, then presses Check. */
+async function answerCorrectly(e: Exercise) {
+  const accepted = e.accepted[0]!.text;
+  switch (e.type) {
+    case 'wordBankBuild':
+      for (const w of accepted.split(' '))
+        await fireEvent.press(screen.getByRole('button', { name: `Add ${w}` }));
+      break;
+    case 'typeTranslation':
+    case 'typeMissingWord':
+      await fireEvent.changeText(screen.getByLabelText('Your answer'), accepted);
+      break;
+    case 'selectMissingWord':
+    case 'chooseTranslation':
+      await fireEvent.press(
+        screen.getByTestId(`option-${e.optionItemIds!.find((o) => text(o) === accepted)}`),
+      );
+      break;
+    case 'matchPicture':
+      await fireEvent.press(screen.getByRole('radio', { name: accepted }));
+      break;
+    case 'matchPairs':
+      for (const a of e.accepted) {
+        await fireEvent.press(
+          screen.getByTestId(`pair-option-${e.optionItemIds!.find((o) => text(o) === a.text)}`),
+        );
+      }
+      break;
+    default:
+      throw new Error(`no driver for ${e.type}`);
+  }
+  await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
+}
+
+const continueOn = async () =>
+  fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+
+describe('LessonRunner', () => {
+  it('starts at the first exercise with progress 0 of 12', async () => {
+    const c = await installedContent();
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    expect(
+      await screen.findByRole('header', { name: 'Build the sentence from the words below' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '0 of 12' });
+  });
+
+  it('saves the answer before feedback shows, in the Answer attempt shape', async () => {
+    const c = await installedContent();
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    await screen.findByRole('button', { name: 'Check' });
+    await answerCorrectly(byId.get('l1.e01')!);
+    expect(await screen.findByText('Correct')).toBeTruthy();
+    const saved = await loadAttempt(c.db, 'l1');
+    expect(saved?.answers).toEqual([
+      {
+        exerciseId: 'l1.e01',
+        input: { kind: 'tiles', value: byId.get('l1.e01')!.accepted[0]!.text },
+        outcome: 'correct',
+        differences: [],
+      },
+    ]);
+    expect(saved?.session).toMatchObject({ lessonId: 'l1', position: 1, answered: ['l1.e01'] });
+    await continueOn();
+    expect(
+      await screen.findByRole('header', { name: 'Build the sentence from the words below' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '1 of 12' });
+  });
+
+  it('saves differences per dimension and word, and never a recording', async () => {
+    const c = await installedContent();
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    await screen.findByRole('button', { name: 'Check' });
+    // Skip ahead: answer e01 and e02, then type e03 without marks.
+    await answerCorrectly(byId.get('l1.e01')!);
+    await continueOn();
+    await answerCorrectly(byId.get('l1.e02')!);
+    await continueOn();
+    await fireEvent.changeText(await screen.findByLabelText('Your answer'), 'zoke');
+    await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText('Accepted, with differences')).toBeTruthy();
+    const last = (await loadAttempt(c.db, 'l1'))!.answers.at(-1) as {
+      differences: unknown[];
+      outcome: string;
+    };
+    expect(last.outcome).toBe('acceptedWithDifferences');
+    expect(last.differences).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ dimensionId: 'tone', wordIndex: 0, positions: [1, 3] }),
+        expect.objectContaining({ dimensionId: 'underdot', wordIndex: 0, positions: [1, 3] }),
+      ]),
+    );
+    expect(JSON.stringify(last)).not.toMatch(/audio|recording/i);
+  });
+
+  it('re-queues an incorrect answer at the end (FR-021)', async () => {
+    const c = await installedContent();
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    const e01 = byId.get('l1.e01')!;
+    const [first, second] = e01.accepted[0]!.text.split(' ');
+    await fireEvent.press(await screen.findByRole('button', { name: `Add ${second}` }));
+    await fireEvent.press(screen.getByRole('button', { name: `Add ${first}` }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText('Incorrect')).toBeTruthy();
+    const session = (await loadAttempt(c.db, 'l1'))!.session as { queue: string[] };
+    expect(session.queue.at(-1)).toBe('l1.e01');
+    expect(session.queue[0]).toBe('l1.e02');
+  });
+
+  it('runs the whole lesson, with a repeat, then opens the completion screen', async () => {
+    const c = await installedContent();
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    await screen.findByRole('button', { name: 'Check' });
+    // Get the first exercise wrong once: it must come back at the end.
+    await fireEvent.press(
+      screen.getByRole('button', { name: `Add ${text(byId.get('l1.e01')!.optionItemIds![3]!)}` }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
+    await continueOn();
+    const order = [...l1.exerciseIds.slice(1), 'l1.e01'];
+    for (const id of order) {
+      await screen.findByRole('button', { name: 'Check' });
+      await answerCorrectly(byId.get(id)!);
+      await screen.findByTestId('feedback');
+      expect(screen.queryByText('Incorrect')).toBeNull();
+      await continueOn();
+    }
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/lesson/complete',
+      params: { lessonId: 'l1' },
+    });
+  }, 30000);
+
+  it('skips an exercise whose picture fails to load, without penalty', async () => {
+    const c = await installedContent();
+    // Resume just before the first picture exercise.
+    let s = createLessonSession(l1, fixture.exercises);
+    for (const id of l1.exerciseIds.slice(0, 9)) s = s.submit(id, 'correct');
+    await c.db.runAsync(
+      'INSERT INTO attempts (lesson_id, state) VALUES (?, ?)',
+      'l1',
+      JSON.stringify({ session: s.serialize(), answers: [] }),
+    );
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    await fireEvent(await screen.findByTestId('picture-yo.picA'), 'error', {
+      nativeEvent: { error: 'x' },
+    });
+    const saved = (await loadAttempt(c.db, 'l1'))!;
+    expect(saved.session).toMatchObject({
+      skipped: [{ exerciseId: 'l1.e10', reason: 'mediaFailure' }],
+    });
+    expect(saved.answers).toEqual([
+      expect.objectContaining({ exerciseId: 'l1.e10', outcome: 'skipped' }),
+    ]);
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '9 of 11' });
+  });
+
+  it('resumes from the saved state', async () => {
+    const c = await installedContent();
+    let s = createLessonSession(l1, fixture.exercises);
+    for (const id of l1.exerciseIds.slice(0, 7)) s = s.submit(id, 'correct');
+    await c.db.runAsync(
+      'INSERT INTO attempts (lesson_id, state) VALUES (?, ?)',
+      'l1',
+      JSON.stringify({ session: s.serialize(), answers: [] }),
+    );
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    expect(
+      await screen.findByRole('header', { name: 'Choose the correct translation' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '7 of 12' });
+  });
+
+  it('a saved state that is already complete goes straight to the completion screen', async () => {
+    const c = await installedContent();
+    let s = createLessonSession(l1, fixture.exercises);
+    for (const id of l1.exerciseIds) s = s.submit(id, 'correct');
+    await c.db.runAsync(
+      'INSERT INTO attempts (lesson_id, state) VALUES (?, ?)',
+      'l1',
+      JSON.stringify({ session: s.serialize(), answers: [] }),
+    );
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/lesson/complete',
+      params: { lessonId: 'l1' },
+    });
+  });
+
+  it('refuses a lesson that is not installed', async () => {
+    const c = await installedContent(['l1']);
+    await renderScreen(<LessonRunner lessonId="l2" />, c);
+    expect(await screen.findByText("This lesson isn't available")).toBeTruthy();
+  });
+
+  it('refuses a lesson whose pack fails verification', async () => {
+    const d = await installedContent(['l1']);
+    const dir = [...d.store.dirs.keys()][0]!;
+    d.store.dirs.get(dir)!.set('lesson.json', new TextEncoder().encode('{}'));
+    await renderScreen(<LessonRunner lessonId="l1" />, d);
+    expect(await screen.findByText("This lesson isn't available")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+  });
+
+  it('is accessible and renders in RTL', async () => {
+    const c = await installedContent();
+    const s = await renderScreen(<LessonRunner lessonId="l1" />, { ...c, locale: 'qps-rtl' });
+    expect(await screen.findByRole('button', { name: pseudo('Check') })).toBeTruthy();
+    expectAccessible(s);
+  });
+});

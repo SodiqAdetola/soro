@@ -53,3 +53,14 @@ export function useT(): (key: MessageKey, values?: MessageValues) => string {
     [intl],
   );
 }
+
+/** Returns `tKey(key, values)` for keys that come from data, such as a profile's dimension
+ * `labelKey` (Principle V). Returns undefined when the interface language has no such message. */
+export function useTDynamic(): (key: string, values?: MessageValues) => string | undefined {
+  const intl = useIntl();
+  return useCallback(
+    (key: string, values?: MessageValues) =>
+      key in intl.messages ? intl.formatMessage({ id: key }, values) : undefined,
+    [intl],
+  );
+}

@@ -1,7 +1,7 @@
 // T024 (TDD): tokenize follows the profile's segmentation and never assumes spaces.
 import { describe, expect, it } from 'vitest';
 import { loadProfile } from '../../src/profile/index.ts';
-import { tokenize } from '../../src/tokenize/index.ts';
+import { joinWords, tokenize } from '../../src/tokenize/index.ts';
 import { cloneJson, yoProfileJson } from '../helpers/profiles.ts';
 
 const load = (json: unknown) => {
@@ -53,5 +53,22 @@ describe('tokenize: custom separators strategy', () => {
 
   it('drops empty tokens and trims whitespace around them', () => {
     expect(tokenize('|ab || cd |', custom).map((t) => t.text)).toEqual(['ab', 'cd']);
+  });
+});
+
+describe('joinWords (T060: word-bank answers)', () => {
+  it('joins with a space for space segmentation, and round-trips through tokenize', () => {
+    expect(joinWords(['\u1ECCm\u1ECD', 'mi'], yo)).toBe('\u1ECCm\u1ECD mi');
+    expect(texts(joinWords(['a', 'b'], yo))).toEqual(['a', 'b']);
+  });
+
+  it('joins with the first separator for custom segmentation', () => {
+    const custom = load({
+      ...cloneJson(yoProfileJson as object),
+      segmentation: 'custom',
+      segmenter: { strategy: 'separators', separators: ['\u00B7', '|'] },
+    });
+    expect(joinWords(['a', 'b'], custom)).toBe('a\u00B7b');
+    expect(tokenize(joinWords(['a', 'b'], custom), custom).map((t) => t.text)).toEqual(['a', 'b']);
   });
 });

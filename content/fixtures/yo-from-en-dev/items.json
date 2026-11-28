@@ -19,6 +19,25 @@
     "withdrawn": false
   },
   {
+    "itemId": "yo.wAlow",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "z\u1ecd\u0300k\u1eb9\u0300",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
     "itemId": "en.wA",
     "version": 1,
     "languageCode": "en",

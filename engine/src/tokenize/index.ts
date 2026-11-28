@@ -70,3 +70,16 @@ function splitOnSeparators(text: string, separators: readonly string[]): Span[] 
   flush(text.length);
   return spans;
 }
+
+/** Joins words (for example word-bank tiles) into one answer that `tokenize` splits back into
+ * the same words: a space for `space`, nothing for `none`, the first separator for `custom`. */
+export function joinWords(words: readonly string[], profile: LanguageProfile): string {
+  switch (profile.segmentation) {
+    case 'space':
+      return words.join(' ');
+    case 'none':
+      return words.join('');
+    case 'custom':
+      return words.join(profile.segmenter?.separators[0] ?? ' ');
+  }
+}

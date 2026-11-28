@@ -10,8 +10,17 @@ const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
 const load = (f: string) => JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
 
 describe('content/profiles', () => {
-  it('includes yo and zz-synthetic', () => {
-    expect(files.sort()).toEqual(expect.arrayContaining(['yo.json', 'zz-synthetic.json']));
+  it('includes yo, zz-synthetic and the base language en', () => {
+    expect(files.sort()).toEqual(
+      expect.arrayContaining(['en.json', 'yo.json', 'zz-synthetic.json']),
+    );
+  });
+
+  it('en is a base-language profile: Latin, LTR, space-segmented, no dimensions (2026-11-28)', () => {
+    const en = languageProfileSchema.parse(load('en.json'));
+    expect([en.script, en.direction, en.segmentation]).toEqual(['Latn', 'ltr', 'space']);
+    expect(en.dimensions).toEqual([]);
+    expect(en.inputEquivalences).toEqual([]);
   });
 
   it.each(files)('%s validates and is named after its languageCode', (f) => {
@@ -44,7 +53,18 @@ describe('content/profiles', () => {
       syllabicNasals: ['n', 'm'],
     });
     const dot = yo.dimensions.find((d) => d.id === 'underdot')!;
-    expect(dot.marks).toEqual({ combining: ['\u0323'], baseLetters: ['e', 'o', 's'] });
+    expect(dot.marks).toEqual({
+      combining: ['\u0323'],
+      baseLetters: ['e', 'o', 's'],
+      valueLabelKeys: { '\u0323': 'dimensionValue.underdot.dot' },
+    });
+    // Value names for screen-reader feedback (FR-030; 2026-11-28): acute high, grave low, mid
+    // unmarked.
+    expect(tone.marks.valueLabelKeys).toEqual({
+      '\u0301': 'dimensionValue.tone.high',
+      '\u0300': 'dimensionValue.tone.low',
+    });
+    expect(tone.marks.unmarkedLabelKey).toBe('dimensionValue.tone.mid');
     expect(yo.inputEquivalences.map((e) => [e.typed, e.canonical])).toEqual([
       ['o', '\u1ECD'],
       ['e', '\u1EB9'],

@@ -5,14 +5,14 @@
     "direction": "baseToTarget",
     "modality": "readWrite",
     "promptItemIds": ["en.p1"],
-    "optionItemIds": ["yo.wA", "yo.wB", "yo.wC", "yo.wH"],
+    "optionItemIds": ["yo.wA", "yo.wB", "yo.wC", "yo.wH", "yo.wAlow"],
     "accepted": [
       {
         "text": "z\u1ecd\u0301k\u1eb9\u0300 v\u00e0\u1e63\u00ed",
         "itemId": "yo.p1"
       }
     ],
-    "dependsOnItemIds": ["en.p1", "yo.wA", "yo.wB", "yo.wC", "yo.wH", "yo.p1"]
+    "dependsOnItemIds": ["en.p1", "yo.wA", "yo.wB", "yo.wC", "yo.wH", "yo.wAlow", "yo.p1"]
   },
   {
     "exerciseId": "l1.e02",
@@ -229,17 +229,20 @@
   {
     "exerciseId": "l2.e04",
     "type": "typeTranslation",
-    "direction": "targetToBase",
+    "direction": "baseToTarget",
     "modality": "readWrite",
-    "promptItemIds": ["yo.wE"],
+    "promptItemIds": ["en.wE"],
     "optionItemIds": [],
     "accepted": [
       {
-        "text": "test word E",
-        "itemId": "en.wE"
+        "text": "\u0144z\u00e0",
+        "itemId": "yo.wE"
       }
     ],
-    "dependsOnItemIds": ["yo.wE", "en.wE"]
+    "dependsOnItemIds": ["en.wE", "yo.wE"],
+    "strictness": {
+      "tone": "strict"
+    }
   },
   {
     "exerciseId": "l2.e05",

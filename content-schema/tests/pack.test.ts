@@ -1,7 +1,7 @@
 // T017: pack manifest, pack lesson and course configuration schemas.
 import { describe, expect, it } from 'vitest';
 import { courseConfigSchema, packManifestSchema } from '../src/pack.ts';
-import { clone, messages, validManifest } from './fixtures.ts';
+import { clone, messages, validCourseConfig, validManifest } from './fixtures.ts';
 
 const parse = (m: unknown) => packManifestSchema.safeParse(m);
 
@@ -48,18 +48,35 @@ describe('packManifestSchema (contracts/lesson-pack.md)', () => {
   });
 });
 
-describe('courseConfigSchema (speech routing)', () => {
+describe('courseConfigSchema (profiles and speech routing)', () => {
+  const withSource = (source: string) => {
+    const c = validCourseConfig();
+    return { ...c, language: { ...c.language, speech: { source } } };
+  };
   it.each(['platform', 'gatewayTranscribe', 'gatewayVerify', 'none'])(
     'accepts source %s',
     (source) => {
-      expect(
-        courseConfigSchema.safeParse({ courseId: 'c', speech: { 'xx-test': { source } } }).success,
-      ).toBe(true);
+      expect(courseConfigSchema.safeParse(withSource(source)).success).toBe(true);
     },
   );
   it('rejects an unknown source', () => {
+    expect(courseConfigSchema.safeParse(withSource('cloud')).success).toBe(false);
+  });
+  it('requires the course outline (decided 2026-11-28)', () => {
+    const { outline: _o, ...noOutline } = validCourseConfig();
+    expect(courseConfigSchema.safeParse(noOutline).success).toBe(false);
+  });
+  it('rejects an outline with duplicate unit orders', () => {
+    const c = validCourseConfig();
+    c.outline.units.push({ unitId: 'u2', order: 1, stage: 'mixed', lessons: ['l3'] });
+    expect(courseConfigSchema.safeParse(c).success).toBe(false);
+  });
+  it('requires the target and the base-language profile', () => {
+    const { baseLanguage: _b, ...noBase } = validCourseConfig();
+    expect(courseConfigSchema.safeParse(noBase).success).toBe(false);
+    const c = validCourseConfig();
     expect(
-      courseConfigSchema.safeParse({ courseId: 'c', speech: { xx: { source: 'cloud' } } }).success,
+      courseConfigSchema.safeParse({ ...c, language: { speech: c.language.speech } }).success,
     ).toBe(false);
   });
 });

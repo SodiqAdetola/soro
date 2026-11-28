@@ -1,0 +1,33 @@
+{
+  "wordBankBuild": {
+    "instruction": "‮Build the sentence from the words below‬"
+  },
+  "typeTranslation": {
+    "instruction": "‮Type the translation‬"
+  },
+  "typeMissingWord": {
+    "instruction": "‮Type the missing word‬"
+  },
+  "selectMissingWord": {
+    "instruction": "‮Choose the missing word‬"
+  },
+  "chooseTranslation": {
+    "instruction": "‮Choose the correct translation‬"
+  },
+  "matchPicture": {
+    "instruction": "‮Choose the matching picture‬"
+  },
+  "matchPairs": {
+    "instruction": "‮Match each word with its translation‬",
+    "pairA11y": "{prompt}‮, matched with ‬{answer}",
+    "unmatched": "‮Not matched yet‬"
+  },
+  "answerInput": "‮Your answer‬",
+  "answerBuilt": "‮Your answer: ‬{answer}",
+  "answerEmpty": "‮Your answer is empty‬",
+  "removeTile": "‮Remove ‬{word}",
+  "addTile": "‮Add ‬{word}",
+  "blank": "‮blank‬",
+  "selected": "‮Selected‬",
+  "pictureFailed": "‮This picture couldn''t load‬"
+}

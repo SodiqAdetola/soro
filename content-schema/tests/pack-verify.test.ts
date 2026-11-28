@@ -3,7 +3,7 @@ import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { describe, expect, it } from 'vitest';
 import { trustedKeysFrom, verifyPack } from '../src/pack-verify.ts';
 import { buildPack, keyPair, lessonJson, sign, trusted } from './pack-helpers.ts';
-import { validExercise, validItem } from './fixtures.ts';
+import { validCourseConfig, validExercise, validItem } from './fixtures.ts';
 
 const key = keyPair('rel-test-01');
 const other = keyPair('rel-test-02');
@@ -20,7 +20,9 @@ describe('verifyPack', () => {
     if (r.ok) {
       expect(r.value.manifest.packId).toBe('xx-from-en.u1.l1');
       expect(r.value.lesson.exercises).toHaveLength(10);
-      expect(r.value.courseConfig?.speech['xx-test']?.source).toBe('none');
+      expect(r.value.courseConfig?.language.speech.source).toBe('none');
+      expect(r.value.courseConfig?.language.profile.languageCode).toBe('xx-test');
+      expect(r.value.courseConfig?.baseLanguage.profile.languageCode).toBe('en');
       expect(r.value.withdrawnExerciseIds).toEqual([]);
     }
   });
@@ -71,6 +73,41 @@ describe('verifyPack', () => {
         ],
       });
       expect(list.map((k) => k.keyId)).toEqual(['a', 'b']);
+    });
+  });
+
+  describe('course-config.json (profiles carried in the signed pack, decided 2026-11-28)', () => {
+    it('rejects a target profile that is not the one the manifest names', () => {
+      const config = validCourseConfig();
+      config.language.profile.version = '9.9.9';
+      const { manifest, sig, files } = buildPack(key, lessonJson(), config);
+      const r = verifyPack(manifest, sig, files, keys, none);
+      expect(r.ok ? null : r.error).toEqual({
+        code: 'COURSE_CONFIG_INVALID',
+        path: 'course-config.json',
+      });
+    });
+
+    it('rejects an outline that does not place the pack lesson in its unit', () => {
+      const config = validCourseConfig();
+      config.outline.units[0]!.lessons = ['l2'];
+      const { manifest, sig, files } = buildPack(key, lessonJson(), config);
+      expect(code(verifyPack(manifest, sig, files, keys, none))).toBe('COURSE_CONFIG_INVALID');
+    });
+
+    it('rejects an invalid profile', () => {
+      const config = validCourseConfig();
+      (config.baseLanguage.profile as { segmentation: string }).segmentation = 'words';
+      const { manifest, sig, files } = buildPack(key, lessonJson(), config);
+      expect(code(verifyPack(manifest, sig, files, keys, none))).toBe('COURSE_CONFIG_INVALID');
+    });
+
+    it('rejects the old shape without profiles', () => {
+      const { manifest, sig, files } = buildPack(key, lessonJson(), {
+        courseId: 'xx-from-en',
+        speech: { 'xx-test': { source: 'none' } },
+      });
+      expect(code(verifyPack(manifest, sig, files, keys, none))).toBe('COURSE_CONFIG_INVALID');
     });
   });
 

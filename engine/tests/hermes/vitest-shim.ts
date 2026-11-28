@@ -85,16 +85,50 @@ function show(value: unknown): string {
   }
 }
 
+// Asymmetric matchers (expect.objectContaining) are objects carrying a test function.
+const ASYMMETRIC = Symbol('asymmetric');
+type Asymmetric = { [ASYMMETRIC]: (actual: unknown) => boolean; toJSON: () => unknown };
+const isAsymmetric = (v: unknown): v is Asymmetric =>
+  typeof v === 'object' && v !== null && ASYMMETRIC in v;
+
 function deepEqual(a: unknown, b: unknown): boolean {
+  if (isAsymmetric(b)) return b[ASYMMETRIC](a);
   if (Object.is(a, b)) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (a instanceof Set || b instanceof Set) {
+    if (!(a instanceof Set && b instanceof Set) || a.size !== b.size) return false;
+    return [...a].every((x) => [...b].some((y) => deepEqual(x, y)));
+  }
+  if (a instanceof Map || b instanceof Map) {
+    if (!(a instanceof Map && b instanceof Map) || a.size !== b.size) return false;
+    return [...a].every(([k, v]) => b.has(k) && deepEqual(v, b.get(k)));
+  }
   const ka = Object.keys(a);
   const kb = Object.keys(b);
   if (ka.length !== kb.length) return false;
   return ka.every((k) =>
     deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
   );
+}
+
+/** Vitest's toMatchObject: every property of `expected` matches; arrays match element-wise. */
+function matchObject(actual: unknown, expected: unknown): boolean {
+  if (isAsymmetric(expected)) return expected[ASYMMETRIC](actual);
+  if (Array.isArray(expected)) {
+    return (
+      Array.isArray(actual) &&
+      actual.length === expected.length &&
+      expected.every((e, i) => matchObject(actual[i], e))
+    );
+  }
+  if (typeof expected === 'object' && expected !== null) {
+    if (typeof actual !== 'object' || actual === null) return false;
+    return Object.keys(expected).every((k) =>
+      matchObject((actual as Record<string, unknown>)[k], (expected as Record<string, unknown>)[k]),
+    );
+  }
+  return deepEqual(actual, expected);
 }
 
 function matchers(actual: unknown, negate: boolean) {
@@ -112,6 +146,16 @@ function matchers(actual: unknown, negate: boolean) {
     toBeTruthy: () => check(Boolean(actual), 'to be truthy'),
     toBeFalsy: () => check(!actual, 'to be falsy'),
     toBeGreaterThan: (n: number) => check((actual as number) > n, `to be > ${n}`),
+    toBeNull: () => check(actual === null, 'to be null'),
+    toMatchObject: (expected: unknown) =>
+      check(matchObject(actual, expected), `to match object ${show(expected)}`),
+    toContain: (item: unknown) =>
+      check(
+        typeof actual === 'string'
+          ? actual.includes(item as string)
+          : (actual as unknown[]).some((x) => Object.is(x, item)),
+        `to contain ${show(item)}`,
+      ),
     toHaveLength: (n: number) =>
       check((actual as { length: number }).length === n, `to have length ${n}`),
     toThrow: (expected?: unknown) => {
@@ -127,7 +171,8 @@ function matchers(actual: unknown, negate: boolean) {
         threw &&
         (expected === undefined ||
           (typeof expected === 'function' && error instanceof (expected as new () => unknown)) ||
-          (typeof expected === 'string' && String((error as Error)?.message).includes(expected)));
+          (typeof expected === 'string' && String((error as Error)?.message).includes(expected)) ||
+          (expected instanceof RegExp && expected.test(String((error as Error)?.message))));
       check(
         matches,
         `to throw${expected ? ' ' + String((expected as { name?: string }).name ?? expected) : ''}`,
@@ -139,6 +184,11 @@ function matchers(actual: unknown, negate: boolean) {
 export function expect(actual: unknown) {
   return Object.assign(matchers(actual, false), { not: matchers(actual, true) });
 }
+
+expect.objectContaining = (expected: Record<string, unknown>): Asymmetric => ({
+  [ASYMMETRIC]: (actual: unknown) => matchObject(actual, expected),
+  toJSON: () => ({ objectContaining: expected }),
+});
 
 // ---- runner --------------------------------------------------------------------------------
 

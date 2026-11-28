@@ -49,6 +49,7 @@ export default tseslint.config(
       '.claude/**',
       'specs/**',
       '**/.hermes-harness/**',
+      'frontend/src/packs/dev-seed.generated.ts', // T065, generated and gitignored
     ],
   },
   js.configs.recommended,

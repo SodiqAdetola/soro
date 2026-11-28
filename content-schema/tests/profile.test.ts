@@ -135,4 +135,39 @@ describe('languageProfileSchema', () => {
     };
     expect(parse(p).success).toBe(true);
   });
+
+  describe('mark value labels (FR-030; decided 2026-11-28)', () => {
+    const withTone = (marks: Record<string, unknown>) => {
+      const p = validProfile();
+      p.dimensions[0]!.marks = { ...p.dimensions[0]!.marks, ...marks };
+      return p;
+    };
+
+    it('accepts locale keys for declared marks and for the unmarked value', () => {
+      const p = withTone({
+        valueLabelKeys: {
+          '\u0301': 'dimensionValue.tone.high',
+          '\u0300': 'dimensionValue.tone.low',
+        },
+        unmarkedLabelKey: 'dimensionValue.tone.mid',
+      });
+      expect(parse(p).success).toBe(true);
+    });
+
+    it('rejects a label for a mark the dimension does not declare', () => {
+      const p = withTone({ valueLabelKeys: { '\u0323': 'dimensionValue.tone.dot' } });
+      expect(messages(parse(p))).toContain('valueLabelForUndeclaredMark');
+    });
+
+    it('rejects a key that is not a single combining mark', () => {
+      const p = withTone({ valueLabelKeys: { a: 'dimensionValue.tone.a' } });
+      expect(parse(p).success).toBe(false);
+    });
+
+    it('rejects an unmarked label without an unmarked value', () => {
+      const p = validProfile();
+      p.dimensions[1]!.marks = { ...p.dimensions[1]!.marks, unmarkedLabelKey: 'x.y' } as never;
+      expect(messages(parse(p))).toContain('unmarkedLabelWithoutValue');
+    });
+  });
 });

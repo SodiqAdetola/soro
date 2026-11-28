@@ -15,4 +15,22 @@ export {
   type SelfCheckResult,
 } from './normalize/self-check.ts';
 export { loadProfile, type LanguageProfile, type ProfileError } from './profile/index.ts';
-export { tokenize, type Token } from './tokenize/index.ts';
+export { joinWords, tokenize, type Token } from './tokenize/index.ts';
+export {
+  validateAnswer,
+  type Outcome,
+  type Strictness,
+  type StrictnessLevel,
+  type ValidateArgs,
+  type ValidationResult,
+} from './validate/index.ts';
+export { resolveStrictness } from './validate/strictness.ts';
+export type { Difference, DifferenceKind, DimensionId } from './classify/index.ts';
+export {
+  createLessonSession,
+  restoreLessonSession,
+  type AttemptState,
+  type RestoreError,
+  type Session,
+  type SkipReason,
+} from './session/index.ts';

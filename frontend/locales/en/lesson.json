@@ -1,0 +1,20 @@
+{
+  "progressLabel": "Lesson progress",
+  "check": "Check",
+  "continue": "Continue",
+  "close": "Close lesson",
+  "unavailable": {
+    "title": "This lesson isn't available",
+    "body": "It may not be downloaded yet, or it failed its safety check. Go back and choose another lesson."
+  },
+  "back": "Back to the course",
+  "complete": {
+    "title": "Lesson complete!",
+    "body": "You answered {count, plural, one {# exercise} other {# exercises}}.",
+    "nextUnlocked": "The next lesson is now unlocked.",
+    "courseDone": "You've finished every lesson in this course.",
+    "next": "Next lesson",
+    "replay": "Practise again",
+    "toCourse": "Back to the course"
+  }
+}

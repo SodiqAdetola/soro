@@ -43,6 +43,9 @@ async function build(
   return { result: await buildPacks(o), outDir: o.outDir, courseDir: o.courseDir };
 }
 
+const readProfile = (code: string): unknown =>
+  JSON.parse(readFileSync(path.join(repoRoot, 'content/profiles', `${code}.json`), 'utf8'));
+
 const codes = (issues: { code: string }[]) => issues.map((i) => i.code);
 
 describe('soro pack build', () => {
@@ -86,9 +89,17 @@ describe('soro pack build', () => {
     expect(verified.ok ? 'ok' : verified.error).toBe('ok');
     if (verified.ok) {
       expect(verified.value.manifest.profile).toEqual({ languageCode: 'yo', version: '1.0.0' });
+      // The profiles travel in the signed pack (decided 2026-11-28; contracts/lesson-pack.md).
       expect(verified.value.courseConfig).toEqual({
         courseId: 'yo-from-en-test',
-        speech: { yo: { source: 'none' } },
+        language: { profile: readProfile('yo'), speech: { source: 'none' } },
+        baseLanguage: { profile: readProfile('en') },
+        // The whole course outline, so the course screen works offline (T059).
+        outline: { courseVersion: expect.any(String), units: expect.any(Array) },
+      });
+      expect(verified.value.courseConfig?.outline.units[0]).toMatchObject({
+        unitId: 'u1',
+        lessons: ['l1'],
       });
       // Only items the lesson uses are packed.
       expect(verified.value.lesson.items.map((i) => i.itemId).sort()).toEqual([
@@ -271,6 +282,36 @@ describe('soro pack build', () => {
       expect(codes(mixed.result.warnings)).not.toContain('STAGE_MIX');
       const ok = await build();
       expect(codes(ok.result.warnings)).not.toContain('STAGE_MIX');
+    });
+  });
+
+  describe('profiles (carried in course-config.json)', () => {
+    const profilesWithout = (code: string) => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'soro-profiles-'));
+      for (const f of readdirSync(path.join(repoRoot, 'content/profiles'))) {
+        if (f.endsWith('.json') && f !== `${code}.json`) {
+          writeFileSync(
+            path.join(dir, f),
+            readFileSync(path.join(repoRoot, 'content/profiles', f)),
+          );
+        }
+      }
+      return dir;
+    };
+
+    it('fails when the base language has no valid profile', async () => {
+      const { result } = await build(() => {}, { profilesDir: profilesWithout('en') });
+      expect(result.errors).toContainEqual(
+        expect.objectContaining({
+          code: 'PROFILE_INVALID',
+          message: expect.stringContaining('en'),
+        }),
+      );
+    });
+
+    it('fails when the target language has no valid profile', async () => {
+      const { result } = await build(() => {}, { profilesDir: profilesWithout('yo') });
+      expect(codes(result.errors)).toContain('PROFILE_INVALID');
     });
   });
 

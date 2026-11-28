@@ -23,8 +23,10 @@ content/languages/<languageCode>/
 
 - The directory name MUST equal `languageCode` in every file in it.
 - A **base-language bundle** (for example `en`, for the base-language copy inside exercises) needs
-  only `approval-policy.json` and `policy-changelog.json`. It has no profile unless the language is
-  also used as a course's target language.
+  `profile.json`, `approval-policy.json` and `policy-changelog.json` (amended 2026-11-28). Typed
+  base-language answers are graded through the same engine path as target-language answers, and
+  future base languages (for example French) have marks that typed answers must handle. A base
+  profile may declare no dimensions, as `en` does.
 - `zz-*` codes are reserved for synthetic test languages. Their bundles are never packed with
   `--env prod`.
 - Every part is validated by a zod schema in `content-schema/src/bundle.ts`. The loader
@@ -283,7 +285,7 @@ interface Validator {
   readonly testOnly?: boolean;
   validate(req: {
     item: ContentItem;                 // NFC text or media reference
-    profile: LanguageProfile | null;   // null for base-language bundles
+    profile: LanguageProfile;          // base-language bundles have one too (amended 2026-11-28)
     resources: ResolvedResource[];     // only cleared resources the config references
     options: Record<string, unknown>;
   }): Promise<CheckResult>;
