@@ -1,0 +1,20 @@
+{
+  "name": "@soro/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@soro/content-schema": "workspace:^"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "fast-check": "4.11.0",
+    "tsx": "^4.23.15"
+  },
+  "scripts": {
+    "test:hermes": "tsx tests/hermes/run.ts"
+  }
+}

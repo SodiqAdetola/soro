@@ -1,0 +1,128 @@
+// @ts-check
+// ESLint flat config for the Soro monorepo.
+//
+// Package boundaries (plan.md "Structure decision", tasks T003):
+//   content-schema <- engine <- {frontend, backend, tools}
+//   content-schema <- ai     <- {backend, tools}
+// - engine/src may import only relative modules and @soro/content-schema (research A2: the engine
+//   runs unchanged in Hermes, Node and Deno, so no Node built-ins, React Native, Expo or Deno APIs).
+// - Only backend/ and tools/ (and ai/ itself) may import @soro/ai.
+// - frontend/ may import types only, and only from @soro/ai/interfaces.
+// - No package reaches into another package through a relative path; use the package name.
+//
+// Each file group gets exactly one `@typescript-eslint/no-restricted-imports` entry, because a
+// later flat-config entry for the same rule replaces an earlier one rather than merging with it.
+
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import prettier from 'eslint-config-prettier';
+import globals from 'globals';
+
+const PACKAGES = ['engine', 'content-schema', 'ai', 'backend', 'frontend', 'tools', 'evals'];
+
+/** Relative imports that climb into another workspace package. */
+const crossPackageRelative = {
+  regex: `^(\\.\\./)+(${PACKAGES.join('|')})(/|$)`,
+  message: 'Import other workspace packages by name (@soro/<package>), not by relative path.',
+};
+
+const aiForbidden = {
+  regex: '^@soro/ai(/|$)',
+  message: 'Only backend/ and tools/ may import @soro/ai (plan.md Structure decision).',
+};
+
+/** @param {object[]} patterns */
+const restrict = (patterns) => ({
+  '@typescript-eslint/no-restricted-imports': ['error', { patterns }],
+});
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '**/.expo/**',
+      '.specify/**',
+      '.claude/**',
+      'specs/**',
+      '**/.hermes-harness/**',
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+    },
+  },
+  {
+    // Node-only code: repo tooling, scripts and test runners.
+    files: ['*.{js,ts}', 'tools/**', 'evals/**', '**/tests/**', 'backend/**'],
+    languageOptions: { globals: globals.node },
+  },
+
+  // Default for every package not listed below: no @soro/ai, no cross-package relative paths.
+  { files: ['**/*.{ts,tsx,js,mjs}'], rules: restrict([aiForbidden, crossPackageRelative]) },
+
+  // backend/, tools/ and ai/ may import @soro/ai.
+  {
+    files: ['backend/**', 'tools/**', 'ai/**'],
+    rules: restrict([crossPackageRelative]),
+  },
+
+  // engine/src: ECMAScript standard library and @soro/content-schema only.
+  {
+    files: ['engine/src/**'],
+    rules: restrict([
+      {
+        regex: '^(?!\\.{1,2}/|@soro/content-schema(/|$))',
+        message:
+          'engine/ may import only relative modules and @soro/content-schema (research A2: no Node, React Native, Expo, Deno or other packages).',
+      },
+      crossPackageRelative,
+    ]),
+  },
+
+  // content-schema sits at the bottom of the graph: it may not import other workspace packages.
+  {
+    files: ['content-schema/**'],
+    rules: restrict([
+      {
+        regex: '^@soro/(?!content-schema(/|$))',
+        message: 'content-schema/ must not depend on other workspace packages.',
+      },
+      crossPackageRelative,
+    ]),
+  },
+
+  // frontend/: type-only imports from @soro/ai/interfaces; nothing else from @soro/ai.
+  {
+    files: ['frontend/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@soro/ai/interfaces',
+              allowTypeImports: true,
+              message: 'frontend/ may import only types from @soro/ai/interfaces.',
+            },
+          ],
+          patterns: [
+            {
+              regex: '^@soro/ai(?!/interfaces$)(/|$)',
+              message:
+                'frontend/ must not import @soro/ai runtime code or provider adapters; use `import type` from @soro/ai/interfaces.',
+            },
+            crossPackageRelative,
+          ],
+        },
+      ],
+    },
+  },
+
+  prettier,
+);

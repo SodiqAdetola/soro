@@ -1,0 +1,26 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./content-schema"
+    },
+    {
+      "path": "./engine"
+    },
+    {
+      "path": "./engine/tests/hermes"
+    },
+    {
+      "path": "./ai"
+    },
+    {
+      "path": "./tools"
+    },
+    {
+      "path": "./evals"
+    },
+    {
+      "path": "./tsconfig.config.json"
+    }
+  ]
+}

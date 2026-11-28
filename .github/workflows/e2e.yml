@@ -1,0 +1,19 @@
+# End-to-end flows with Maestro on an Android emulator (research A16).
+# STUB until R-10 (T145) gets Maestro running against an Expo development build in Actions.
+name: E2E
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  maestro-android:
+    name: Maestro (Android emulator)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stub until R-10
+        run: echo "Maestro E2E is not set up yet. See tasks T145 (R-10)."

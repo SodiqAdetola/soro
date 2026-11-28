@@ -1,0 +1,31 @@
+{
+  "name": "soro",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=9"
+  },
+  "scripts": {
+    "typecheck": "tsc -b && pnpm --filter @soro/frontend exec tsc --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:hermes": "pnpm --filter @soro/engine run test:hermes",
+    "a11y": "pnpm -r --if-present run a11y",
+    "soro": "pnpm --filter @soro/tools exec tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10",
+    "@types/node": "24",
+    "eslint": "10",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "4.1.12"
+  }
+}

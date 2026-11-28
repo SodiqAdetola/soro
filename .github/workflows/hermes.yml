@@ -1,0 +1,53 @@
+# Runs the engine test suite inside Hermes (research R-04, tasks T153), only when engine/ changes.
+# The Hermes CLI is built from source at the tag pinned in build-hermes.sh and cached, so the
+# slow build only happens when that script (and so the tag) changes.
+# On Linux, Hermes uses its ICU Unicode backend. iOS uses CoreFoundation and Android uses Java, so
+# this complements the device checks (T158) rather than replacing them.
+name: Hermes
+
+on:
+  pull_request:
+    paths:
+      - 'engine/**'
+      - '.github/workflows/hermes.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'engine/**'
+      - '.github/workflows/hermes.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hermes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hermes:
+    name: engine tests in Hermes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Restore cached Hermes binary
+        id: hermes-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/soro/hermes/*/build/bin/hermes
+          key: hermes-${{ runner.os }}-${{ hashFiles('engine/tests/hermes/build-hermes.sh') }}
+
+      - name: Build Hermes (cache miss only)
+        if: steps.hermes-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libicu-dev
+          engine/tests/hermes/build-hermes.sh
+
+      - run: pnpm test:hermes

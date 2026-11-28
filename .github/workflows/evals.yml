@@ -1,0 +1,27 @@
+# Evals run on demand only, never on pull requests (research A16).
+# STUB until the eval command exists (Phase 8, `pnpm soro eval`).
+name: Evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Eval task to run (for example speech, drafting, tts)
+        required: true
+      language:
+        description: Language code
+        required: true
+        default: yo
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stub until the eval command exists
+        env:
+          EVAL_TASK: ${{ inputs.task }}
+          EVAL_LANGUAGE: ${{ inputs.language }}
+        run: echo "Evals are not set up yet (task=$EVAL_TASK, language=$EVAL_LANGUAGE)."

@@ -1,0 +1,40 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Logs and temp files
+*.log
+*.tmp
+*.swp
+
+# Environment and secrets (constitution IX)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Expo / React Native
+.expo/
+web-build/
+frontend/ios/
+frontend/android/
+*.apk
+*.aab
+*.ipa
+
+# Local tool caches
+.hermes-harness/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Claude Code local settings
+.claude/settings.local.json
+engine/.hermes-harness/

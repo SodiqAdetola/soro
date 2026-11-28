@@ -63,37 +63,37 @@ on (plan.md Phasing step 0).
 
 - [x] T001 The feature branch `001-core-learning-loop` exists and is pushed to origin, with the
   `specs/001-core-learning-loop/` documents committed. Already done; nothing to do.
-- [ ] T002 Create the root workspace files on `001-core-learning-loop`: `package.json` (engines:
+- [X] T002 Create the root workspace files on `001-core-learning-loop`: `package.json` (engines:
   Node 24, pnpm 9), `pnpm-workspace.yaml` (listing `engine`, `content-schema`, `ai`, `backend`,
   `frontend`, `tools`, `evals`) and `.nvmrc`. Then create `tsconfig.base.json` with `strict: true`,
   `noUncheckedIndexedAccess`, ES2022 modules and per-package project references. Create the stubs `engine/tsconfig.json`,
   `content-schema/tsconfig.json`, `ai/tsconfig.json`, `tools/tsconfig.json` and
   `evals/tsconfig.json`.
-- [ ] T003 [P] Configure ESLint (flat config) and Prettier in `eslint.config.js` and
+- [X] T003 [P] Configure ESLint (flat config) and Prettier in `eslint.config.js` and
   `.prettierrc`. Add `no-restricted-imports` rules from the plan's Structure decision:
   - `engine/` may import nothing outside the ECMAScript standard library and `content-schema`;
   - only `backend/` and `tools/` may import `ai/` provider adapters;
   - `frontend/` may import types only from `ai/interfaces`.
-- [ ] T004 [P] Create the Vitest workspace in `vitest.config.ts` (`test.projects`; Vitest 4 removed
+- [X] T004 [P] Create the Vitest workspace in `vitest.config.ts` (`test.projects`; Vitest 4 removed
   `vitest.workspace.ts`), with projects for `engine`,
   `content-schema`, `ai` and `tools`. Add a fast-check dev dependency to `engine/package.json`.
-- [ ] T005 [P] Add root scripts `typecheck`, `lint`, `test`, `a11y` and `soro` (which runs the
+- [X] T005 [P] Add root scripts `typecheck`, `lint`, `test`, `a11y` and `soro` (which runs the
   `tools` CLI) in `package.json`.
-- [ ] T006 Create the CI workflow in `.github/workflows/ci.yml`. On every pull request it runs
+- [X] T006 Create the CI workflow in `.github/workflows/ci.yml`. On every pull request it runs
   `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm a11y`. It also runs secret scanning
   (gitleaks) and sets `AI_LIVE=0`, as constitution v1.1.0 Workflow requires. The
   `pnpm soro content verify` step is added by T034, once the command exists (decided 2026-11-28:
   no stubbed safety gate).
-- [ ] T007 [P] Create `.github/workflows/e2e.yml` (nightly and on dispatch; a Maestro Android
+- [X] T007 [P] Create `.github/workflows/e2e.yml` (nightly and on dispatch; a Maestro Android
   emulator job, a stub until R-10) and `.github/workflows/evals.yml` (`workflow_dispatch` only).
-- [ ] T008 [P] Document the branch protection for `main` (a pull request is required, all CI checks
+- [X] T008 [P] Document the branch protection for `main` (a pull request is required, all CI checks
   must pass, no direct pushes) and apply it with `gh api`. Record the settings in
   `docs/dev/branch-protection.md`.
-- [ ] T009 [P] Create `docs/launch/reviewers.md` to track the launch-critical recruitment of 2–3
+- [X] T009 [P] Create `docs/launch/reviewers.md` to track the launch-critical recruitment of 2–3
   Standard Yoruba native-speaker reviewers (plan.md Phasing). Include the selection criteria, the
   contract, the reviewer IDs used in `content_review_events.actor_id`, and the onboarding status.
   The reviewers are needed for R-12, R-13 and all content approval.
-- [ ] T010 **SPIKE R-04**: create a Hermes test harness in `engine/tests/hermes/` that runs the
+- [X] T010 **SPIKE R-04**: create a Hermes test harness in `engine/tests/hermes/` that runs the
   engine test suite inside Hermes (an Expo dev build test runner or the `hermes` CLI). Verify
   `String.prototype.normalize` NFC/NFD for Yoruba combining sequences, for example ọ́ = ọ +
   U+0301. Record the result in `specs/001-core-learning-loop/research.md` R-04.
@@ -111,7 +111,7 @@ on (plan.md Phasing step 0).
   and which need an Expo development build (`expo-dev-client`), and run the app on the
   developer's iPhone 15 in Expo Go. There is no installed-size limit (FR-058).
 
-- [ ] T153 [P] Run `pnpm test:hermes` in CI only when `engine/` changes, in
+- [X] T153 [P] Run `pnpm test:hermes` in CI only when `engine/` changes, in
   `.github/workflows/hermes.yml`. Cache the Hermes binary built by
   `engine/tests/hermes/build-hermes.sh`, keyed on the Hermes tag and the build script. On Linux
   this exercises Hermes's ICU backend, so it complements, and does not replace, the device checks

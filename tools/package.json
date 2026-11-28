@@ -1,0 +1,17 @@
+{
+  "name": "@soro/tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@soro/ai": "workspace:^",
+    "@soro/content-schema": "workspace:^",
+    "@soro/engine": "workspace:^"
+  }
+}
