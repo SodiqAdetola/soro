@@ -1,0 +1,77 @@
+# Quickstart: Validating the Core Learning Loop
+
+This guide lists runnable checks that prove the feature works. It points to the
+[contracts](./contracts/) and the [data model](./data-model.md) rather than repeating them.
+
+## Prerequisites
+
+- Node 24 LTS, pnpm 9+, and Docker (for the local Supabase stack).
+- The Supabase CLI, and an Expo dev build or EAS for device runs.
+- Maestro CLI, an Android emulator (API 28), and an iOS simulator (16.4+).
+- One real budget Android phone at the floor spec (Android 9, 2 GB RAM), used for the release
+  checks.
+- AI provider keys are **not** needed for any step except the optional evals.
+
+## Setup
+
+```bash
+pnpm install
+supabase start                 # local Postgres, Auth, Storage, Edge Functions
+pnpm --filter backend db:reset # migrations + RLS + seed (synthetic + Yoruba sample course)
+pnpm soro pack build --course yo-from-en --env local && pnpm soro content verify
+pnpm --filter frontend start   # Expo dev build
+```
+
+## Automated gates (the same checks run in CI on every pull request)
+
+```bash
+pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verify
+```
+
+| Check | What passing proves |
+|---|---|
+| `engine` Vitest + fast-check | NFC idempotence; classification identical for NFC and NFD; merge laws; completions never decrease (SC-003, SC-006, SC-011) |
+| `engine` synthetic-language suite | No Yoruba-specific logic (FR-050, FR-051) |
+| `backend` pgTAP | RLS: learners see only their own rows; reviewers can only decide on assigned items; deletion cascades (SC-015) |
+| `ai` fixture tests | Provider adapters + schema validation, with zero live calls |
+| `content verify` | Every item in every pack is approved, signed and NFC, and every pack is ≤ 3 MB (SC-004) |
+| a11y lint + token contrast | Labels, roles, contrast, no colour-only states (SC-009, partial) |
+
+## End-to-end scenarios (Maestro, run nightly or on demand)
+
+| # | Flow | Expected outcome | Spec |
+|---|---|---|---|
+| 1 | First launch → age screen with a UK DOB of 20 years ago → first lesson | Admitted. The first exercise appears within 60 s, with no sign-up. | US5-1, SC-012 |
+| 2 | First launch with region NG and DOB 16 years ago | Blocked by a neutral message that shows no cutoff. Relaunch: still blocked. | FR-044, SC-017 |
+| 3 | Lesson with "omo" typed for "Ọmọ" (lenient underdot); "ọkọ" for "ọkọ̀" (strict tone) | Accepted with an underdot note; then incorrect, with a tone error only and the correct forms shown | US1-2, US1-3 |
+| 4 | Answer wrong, then finish the lesson | The exercise reappears; the next lesson unlocks | US1-5, US1-6 |
+| 5 | Download a unit → airplane mode → complete 2 lessons → force-quit mid-lesson → resume → reconnect | Resumes at the same exercise. Completions sync, with nothing lost or duplicated. | US4, SC-005, SC-006 |
+| 6 | Kill the app at about 50% of a unit download → relaunch | The download resumes, and no bytes are fetched twice | FR-060, SC-020 |
+| 7 | `pnpm soro content withdraw --item <id>` and `correct --item <id2>` → device reconnects | The withdrawn item's exercise is skipped; the corrected text is shown | US4-6, US4-7, SC-016 |
+| 8 | Delete a downloaded unit | Storage is freed; completions are unchanged | US4-8, FR-039 |
+| 9 | Anonymous progress → create an account with an email code (Mailpit in the local stack) | Same progress, same identity | US5-7, SC-013 |
+| 10 | Sign in on a second emulator | Same completions within 1 min | US5-9, SC-014 |
+| 11 | Speaking with the microphone permission denied, and with airplane mode on | Falls back to typed or self-assessed; the lesson completes | US3-5, SC-007 |
+| 12 | Delete the account in the app; separately, request deletion through the web page | All of the learner's rows are gone, including usage events | US5-12, SC-015, SC-018 |
+| 13 | Age band 13–17 → check the settings and the event outbox | Learning events are off by default; no events reach ingest | FR-055 |
+
+## Manual and release checks
+
+- **Screen reader**: complete one full lesson with VoiceOver and with TalkBack. Tone-marked words
+  are read with the Yoruba language tag, and feedback is described in words (SC-009, FR-030).
+- **Real budget device**:
+  - transitions run with no visible stutter;
+  - feedback appears in ≤ 0.5 s;
+  - the installed app is < 60 MB;
+  - lesson downloads are ≤ 3 MB.
+
+  Record the results in the release checklist (SC-019).
+- **iPad smoke test**: the app runs in iPhone compatibility mode without layout breakage (FR-001).
+
+## Evals (on demand only)
+
+```bash
+AI_LIVE=1 pnpm soro eval run yoruba-text-drafting --provider <name>
+AI_LIVE=1 pnpm soro eval run yoruba-tts-review
+AI_LIVE=1 pnpm soro eval run yoruba-speech-check     # R-05; gates SC-008
+```

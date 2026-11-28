@@ -1,0 +1,390 @@
+# Research: Core Learning Loop (Yoruba for English Speakers)
+
+**Feature**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Date**: 2026-11-28
+
+This document has two parts:
+
+- **Part A**: decisions that are settled enough to design against.
+- **Part B**: research tasks for anything still uncertain. They are not assumed. Each task has
+  exit criteria and names the tasks it blocks. Where design work cannot wait, Part A records a
+  **provisional** decision and the research task that must confirm it.
+
+Status values used in Part B: `OPEN` (not started), `SPIKE` (needs hands-on prototype or eval),
+`LEGAL` (needs professional legal advice; not an engineering decision).
+
+---
+
+## Part A — Decisions
+
+### A1. Repository and runtime
+
+- **Decision**: The project is a pnpm-workspaces monorepo containing a modular monolith, with these
+  packages:
+  - `frontend/`
+  - `backend/`
+  - `engine/`
+  - `ai/`
+  - `content-schema/`
+  - `tools/`
+  - `evals/`
+
+  Versioned data lives in `content/`. All code is TypeScript 5.x in strict mode, as ES modules.
+  Node.js uses the current LTS release, which is 24.x.
+- **Rationale**: The user directed this layout, and it maps directly onto the constitution:
+  - `engine/` is pure, which serves Principles I, II and VII.
+  - `ai/` is swappable, which serves Principle IV and keeps vendor choices away from the engine
+    and frontend.
+  - `content/` keeps data separate from code (Product & Platform Constraints).
+- **Alternatives considered**:
+  - Separate repositories: rejected. They add release coordination overhead for a solo maintainer.
+  - Microservices: excluded by the user's direction and by Principle VIII.
+
+### A2. `engine/` stays portable across three runtimes
+
+- **Decision**: `engine/` has no runtime dependencies beyond the ECMAScript standard library. That
+  rules out Node built-ins, React Native, and Deno or browser APIs. The engine runs unchanged in
+  three places:
+  - Hermes, the JavaScript engine in the app;
+  - Node, in `tools/` and the tests;
+  - Deno, in the Supabase Edge Functions.
+- **Rationale**:
+  - `String.prototype.normalize('NFC')` is part of ECMAScript and is available in Hermes, Node
+    and Deno.
+  - The same validation and merge code runs on the device (FR-014, FR-037), on the server (sync
+    merge) and in the pack builder.
+- **Research**: Confirm that Hermes in the current Expo SDK implements full Unicode normalisation
+  (task **R-04**).
+
+### A3. Backend: Supabase (provisional — see R-02, R-03)
+
+- **Decision**: Use Supabase:
+  - Postgres with row-level security (RLS);
+  - Supabase Auth: anonymous sign-in, email one-time code, Google, Apple, and manual identity
+    linking;
+  - Storage for lesson packs;
+  - Edge Functions for the AI gateway, account operations, the web deletion page backend and
+    content updates.
+
+  The project is hosted in a UK region (London), or in an EU region if a needed service is
+  unavailable in London.
+- **Rationale**: One managed platform covers every account, sync and storage requirement in the
+  spec. Postgres and RLS give role-based access for learners, reviewers and admins, which a
+  future admin app (spec 002) can reuse.
+- **Alternatives considered**: Firebase. A brief comparison is in A3a. The final confirmation
+  waits on R-02.
+
+#### A3a. Supabase vs Firebase, compared against the spec
+
+| Requirement | Supabase | Firebase |
+|---|---|---|
+| Anonymous identity → account (FR-040, FR-045) | Anonymous sign-in, plus `updateUser({email})` / `linkIdentity()` with manual linking enabled. There is an open report that email codes fail for anonymous users (**R-02**). | Anonymous auth plus `linkWithCredential` is mature. Email one-time codes are not a built-in Firebase Auth method: email links are, codes need custom code or Identity Platform. |
+| Email code only, no passwords (FR-043) | Built in: email OTP with configurable code length and expiry. | Needs a custom implementation or Identity Platform. |
+| Google and Apple sign-in | Built in. | Built in. |
+| Role-based access for a future admin app | Postgres RLS plus custom claims, in SQL that can be tested. | Security Rules plus custom claims. Less suited to relational review and provenance queries. |
+| Deterministic sync merge on the server | Postgres functions run in transactions, can call the merge logic in an Edge Function, and are idempotent through operation IDs. | Firestore transactions. The merge has to be reimplemented in rules or in Cloud Functions. |
+| Data residency in the UK or EU | Choice of project region, including London. | Region chosen per product. Some Auth data is processed globally. |
+| Deleting all data on request (FR-048) | One Postgres cascade plus deleting Storage objects, inside one function. | Several products, each with its own deletion step. |
+| Vendor lock-in | Postgres is portable. | Proprietary. |
+
+The preliminary verdict is Supabase, mainly because of built-in email codes, relational review and
+provenance data, and portability. The verdict is confirmed only when R-02 passes.
+
+### A4. Learner app stack
+
+- **Decision**: Use the current Expo SDK with React Native, the New Architecture, Hermes and
+  TypeScript strict mode:
+  - `expo-router` for navigation;
+  - `expo-sqlite` for progress, the sync queue and the outbox;
+  - `expo-file-system` for lesson pack files;
+  - `expo-secure-store` for the identity secret, which is stored in the iOS Keychain or Android
+    Keystore;
+  - `expo-audio` for playback and recording;
+  - `expo-image` for WebP images;
+  - `expo-localization` for the device region and locale.
+
+  Builds are created with EAS Build.
+- **Device floor: needs a spec amendment.** Current Expo SDKs (56 and later) require **iOS 16.4+**.
+  The spec says iOS 16+.
+  - Any device that runs iOS 16 can update to 16.4, so the hardware floor does not change.
+  - FR-057 and SC-019 should still be amended to say "iOS 16.4+".
+  - Android 9 (API 28) is above Expo's Android floor (Android 7+).
+
+  See R-01.
+- **Alternatives considered**:
+  - Bare React Native: more native maintenance for one person.
+  - Flutter: user direction is React Native/Expo, and engine sharing with TS backend favours TS.
+
+### A5. Internationalisation
+
+- **Decision**: Use ICU MessageFormat locale files in `frontend/locales/<locale>/*.json`. The
+  candidate library is `i18next` with ICU plural and interpolation support; R-11 confirms it.
+  - Locale files are linted in CI: no missing keys and valid ICU syntax.
+  - A lint rule blocks string literals in JSX (Principle V).
+  - Layout uses logical start/end properties only, never left/right.
+  - An RTL pseudo-locale is used in tests (FR-052, Principle V).
+- **Rationale**: ICU handles plurals for many languages, and pseudo-localisation catches hardcoded
+  strings and RTL breakage early.
+
+### A6. Lesson pack format and delivery
+
+- **Decision**: A lesson pack is a directory, one per lesson, containing:
+  - `manifest.json`: a list of files with their SHA-256 hashes and sizes, the content item IDs
+    and versions, and the review status of every item;
+  - `manifest.sig`: an Ed25519 signature over the manifest, made by the release key;
+  - `lesson.json`: the exercises;
+  - `media/`: audio and images.
+
+  The device verifies the signature and file hashes offline. That is how it checks approval
+  status offline (FR-012) and refuses items that are not approved (FR-010). The private release
+  key lives only in CI secrets. The public key ships in the app.
+- **Atomic, resumable downloads (FR-038, FR-060)**:
+  1. Files download into `packs/.staging/<pack>@<version>/`. Each file can be resumed using HTTP
+     Range requests.
+  2. When every hash matches and the signature verifies, the staging directory is renamed into
+     `packs/<pack>/`.
+  3. A partial staging directory is never readable as a lesson.
+
+  Updates fetch only the files whose hash changed.
+- **Rationale**: A signed manifest makes "approved" something the device can check, rather than
+  something it trusts. Hashes make re-fetching only changed files cheap (FR-060).
+- **Research**: R-06 checks resumable download support in the current `expo-file-system` API.
+
+### A7. Corrections and withdrawals (FR-013, Principle IV)
+
+- **Decision**: The backend keeps an append-only **content revision feed**. Each entry is
+  `{revision, itemId, action: corrected|withdrawn, newVersion?, affectedPacks[]}`.
+  - On every reconnect, the device calls `content_updates(since=lastRevision)`.
+  - For a correction, it downloads the changed files and swaps them in atomically.
+  - For a withdrawal, it writes the item ID to a local `withdrawn_items` table. The lesson runner
+    excludes exercises that depend on that item, and they count as skipped.
+  - If Wi-Fi-only is on and the device is on mobile data, withdrawals are still applied: they
+    are a few bytes of metadata, not a download. Corrected media waits for Wi-Fi (FR-059).
+- **Rationale**: Applying a withdrawal is cheap and protects learners at once. Corrections may
+  need bytes, so they respect the learner's data setting.
+
+### A8. Sync merge (FR-037, FR-045, FR-046)
+
+- **Decision**: The merge is a pure function in `engine/sync/`, used by both the client and the
+  server.
+  - **Completions and unlocks** are a grow-only set (a set union), so a completion can never
+    revert.
+  - **In-progress attempt for each lesson**: last-writer-wins on a hybrid logical clock (HLC),
+    with ties broken by `deviceId` in lexicographic order. An HLC is a timestamp that combines
+    wall-clock time with a counter, so it stays ordered even when device clocks drift.
+  - **Settings**: last-writer-wins per key, using the same HLC, except `micConsent`, which is
+    never synced.
+  - **Transport**: an idempotent operation log. Each change carries an `opId`, which is a UUIDv7.
+    The server ignores `opId`s it has already applied, so retries never duplicate data.
+- **Rationale**:
+  - The rule is deterministic, so the result does not depend on the order operations arrive in.
+  - It can be proved with property-based tests: commutativity, associativity, idempotence, and
+    that completions never decrease.
+- **Alternatives considered**:
+  - Plain wall-clock last-writer-wins: device clock skew can reorder writes.
+  - A full CRDT library: more machinery than three data shapes need (Principle VIII).
+
+### A9. Anonymous identity and reinstall (FR-040, FR-041)
+
+- **Decision (provisional, R-07)**: On first launch the app calls Supabase anonymous sign-in. The
+  session's refresh credential is stored in `expo-secure-store`.
+  - **iOS**: Keychain items usually survive an uninstall and reinstall. On launch, the app checks
+    the Keychain for a stored credential before creating a new identity.
+  - **Android**: the candidates are Google Block Store or Android Auto Backup of the encrypted
+    credential.
+  - Where survival is unavailable, `identity.reinstallSafe = false`. That flag drives the
+    at-risk notice (FR-041), which uses neutral wording for 13–17s (FR-044).
+- **Research**: R-07 confirms the behaviour on each platform and OS version.
+
+### A10. Age screen (FR-044)
+
+- **Decision**:
+  - The country comes from the device region (`expo-localization`) at first launch.
+  - `content/policy/regional-age-policy.json` maps each country to its minimum age, as versioned
+    data.
+  - The date of birth is held only in component memory, and the age band is computed on the
+    device. The stored result is `{admitted, band: '13-17'|'adult', policyVersion, country}`.
+  - A blocked result is saved locally as `{admitted:false}` and is never sent to Soro.
+  - Admitted results are attached to the identity at sign-in.
+  - The cutoff is never shown in the UI copy.
+
+### A11. Speech checking (FR-022–FR-026) — provisional, R-05 SPIKE
+
+- **Decision (architecture only)**: The speech-checking pipeline is:
+  1. Record on the device.
+  2. Speech-to-text through the `ai/` `SpeechToText` interface: on the device if a viable
+     recogniser exists, otherwise through the backend AI gateway.
+  3. Approximate-word matching in `engine/speech/`. The matcher normalises with NFC, strips the
+     profile's tone marks, applies the profile's input equivalences, then aligns tokens. It
+     accepts the answer when the token-level edit distance to any accepted answer is at or below
+     a threshold the profile sets.
+  4. Discard the audio.
+
+  The matcher is language-agnostic. Tolerating tone variation comes from the profile declaring
+  which marks to strip. Every failure path returns `unavailable`, and the frontend then falls
+  back to a typed answer or self-assessment (FR-025).
+- **Provider and model**: undecided until R-05.
+- **Privacy rule fixed now**: whatever provider is chosen MUST support zero retention and no use
+  of audio for training. Otherwise it is disqualified (FR-026).
+
+### A12. Audio and images (FR-058)
+
+- **Decision (provisional, R-08)**:
+  - **Audio**: AAC-LC, mono, 48 kbps, 24 kHz, in `.m4a`. Hardware decoding on both platforms is
+    reliable.
+  - **Slow playback**: playback rate 0.7 with pitch correction (R-08 confirms that `expo-audio`
+    supports it). The fallback is a separate pre-rendered slow file, which costs about 1.4× the
+    audio size.
+  - **Images**: WebP at quality 75, at most 512 px on the longest side, displayed with
+    `expo-image`.
+
+  Rough budget for one lesson:
+  - about 25 audio clips × 2.5 s × 6 KB/s ≈ 375 KB;
+  - about 6 images × 40 KB ≈ 240 KB;
+  - JSON under 50 KB.
+
+  That is about 0.7 MB, well under 3 MB.
+- **Alternatives considered**:
+  - Opus: smaller files, but support on iOS through `expo-audio` is uncertain.
+  - MP3: larger files at the same quality.
+
+### A13. Crash reporting and usage events (FR-054–FR-056)
+
+- **Decision (provisional, R-09)**:
+  - **Crash reports**: Sentry, using its EU data region, with PII scrubbing on, no session
+    replay, no performance tracing of user content, and IP addresses not stored. Breadcrumbs are
+    limited to navigation and route names, never answer text.
+  - **Learning events**: first-party. They are batched from a local SQLite outbox to a
+    `usage_events_ingest` Edge Function and stored in Postgres in the same UK or EU region.
+  - **Gating**: the client gates events on `settings.learningEvents`. Its default comes from the
+    age band. The server rejects events for identities whose age band is 13–17 unless the
+    learner has opted in. When the setting is turned off, the outbox is purged (FR-055).
+  - **Retention**: scheduled `pg_cron` jobs delete events after 13 months and crash data after 90
+    days, configured in Sentry (Assumptions).
+- **Alternatives considered**:
+  - PostHog EU: capable, but a second analytics vendor where a single table is enough.
+  - Firebase Analytics: its advertising ties conflict with FR-054.
+  - Self-hosted GlitchTip: an alternative to Sentry if R-09 finds blockers.
+
+### A14. AI layer (`ai/`)
+
+- **Decision**:
+  - **Interfaces**:
+    - `TextGenerator.generate<T>(task, input, schema)`: structured output validated with zod
+      against `content-schema`;
+    - `SpeechToText.transcribe(audio, languageCode)`;
+    - `TextToSpeech.synthesize(text, languageCode, voice)`.
+  - **Providers** are adapters registered by name. The per-task provider choice lives in
+    configuration (`ai/config/routing.json`), never in code that the engine or frontend import.
+  - **Prompts** live in `ai/prompts/<task>/<version>.md`, with frontmatter recording the task,
+    version, output schema and owner. They are immutable once used: a change means a new
+    version.
+  - **Provenance**: every output is wrapped as
+    `{value, provenance:{provider, model, promptId, promptVersion, timestamp, requestId, costUsd}}`.
+  - **Cost and limits**: each call is logged with its cost. A budget guard enforces limits per
+    day, per task and per environment, and fails closed with a typed `BudgetExceeded` error.
+  - **Runtime calls** (speech checking now; learner-facing tasks later) go only through
+    `backend/functions/ai-gateway`. `tools/` may call providers directly using developer-machine
+    or CI secrets.
+  - **Gateway policy**: every task is registered with
+    `learnerFacing: boolean, producesTargetLanguage: boolean`. A task with both flags true is
+    refused at the gateway unless its output path is "composed from approved components". That
+    enforces Principle IV for future learner-facing AI features without redesign.
+- **Rationale**: Adding answer explanations, conversation practice or personalisation later
+  means registering a new task and prompt. The interfaces do not change.
+
+### A15. Content pipeline (`tools/`) and review statuses
+
+- **Decision**:
+  - The status lifecycle is
+    `drafted → auto_checked → in_review → approved | changes_requested → (corrected | withdrawn)`.
+  - Each transition is a row in `content_review_events`, with the actor, role, timestamp and
+    note.
+  - Automated checks in `tools/checks/`:
+    - an AI tone and diacritic check;
+    - a lexicon cross-check against approved items;
+    - NFC enforcement;
+    - schema validation;
+    - flagging items whose profile dimensions are missing marks.
+
+    Checks only *flag* problems. They never approve anything.
+  - Review status changes go through backend functions with RLS roles (`reviewer`, `admin`).
+    `tools/` CLI commands call those same functions, so the future admin app (spec 002) uses
+    the same surface.
+  - The pack builder refuses any item that is not `approved`, and CI blocks the release if
+    verification fails.
+
+### A16. Testing and CI
+
+- **Decision**:
+  - **engine/**: Vitest with fast-check. Property tests cover NFC idempotence, merge laws, and
+    classification invariance under switching between combining and precomposed characters.
+    Every engine suite also runs against `content/profiles/zz-synthetic.json`.
+  - **ai/**: Vitest with recorded fixtures. A test guard fails if any network call is attempted.
+  - **content-schema/ and tools/**: Vitest.
+  - **backend/**:
+    - pgTAP tests for RLS policies and SQL functions;
+    - Deno tests for Edge Functions against a local Supabase stack (`supabase start`).
+  - **frontend/**: Jest (`jest-expo`) and React Native Testing Library for component tests,
+    which is Expo's supported path; Vitest does not support React Native well.
+  - **End-to-end**: Maestro flows for:
+    - completing a lesson offline;
+    - syncing;
+    - creating an account;
+    - deleting an account;
+    - the age screen.
+
+    Maestro is chosen over Detox because it has the lighter setup and can toggle airplane mode
+    on Android (R-10).
+  - **Accessibility**:
+    - `eslint-plugin-react-native-a11y`;
+    - RNTL checks that every interactive element has a role and label;
+    - a design-token contrast check script (WCAG 2.2 AA);
+    - Maestro screen-reader-label assertions.
+
+    Gaps in automated RN accessibility checks are covered by a manual checklist (R-10).
+  - **CI**: GitHub Actions runs `typecheck`, `lint`, `test`, a11y checks and `content:verify` on
+    every pull request.
+    - Maestro runs nightly and on demand on an Android emulator. It also runs on a real budget
+      device before release (FR-057).
+    - Evals run through `workflow_dispatch` only.
+
+---
+
+## Part B — Research tasks
+
+| ID | Status | Question | Exit criteria | Blocks |
+|---|---|---|---|---|
+| R-01 | OPEN | Which Expo SDK is current, and what are its minimum OS versions? Search results suggest SDK 58 is current, with iOS 16.4+ and Android 7+. Can the installed app stay under 60 MB? | Expo's official SDK table records the iOS and Android minimums. A blank Expo app plus the planned modules is built with EAS for Android (per-ABI split) and iOS, and the installed size is measured on a real device. The installed size is ≤ 40 MB, leaving room for packs. **Spec amendment proposed: iOS 16.4+.** | Frontend scaffold |
+| R-02 | SPIKE | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
+| R-03 | OPEN | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
+| R-04 | OPEN | Does Hermes in the current Expo SDK implement `String.prototype.normalize` fully (NFC/NFD), including for Yoruba combining sequences (e.g. ọ́ = ọ + U+0301)? | The engine test suite passes inside a Hermes test harness, not only in Node. | Engine on device |
+| R-05 | SPIKE | Speech checking for Yoruba. Candidates: (a) platform recognisers (iOS Speech framework, Android SpeechRecognizer) and whether they support `yo` / `yo-NG` on or off the device; (b) cloud speech-to-text services that list Yoruba support; (c) open models that support Yoruba (Whisper variants, Meta MMS, community fine-tunes), self-hosted or on the device. | Test set: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, plus a native-speaker "clearly different phrase" set. Per candidate, record: acceptance rate, rejection rate, p50 and p95 latency on a budget Android phone over 3G/4G, cost per 1,000 checks, where audio is processed, and **whether audio is retained or used for training** (zero retention is required). Recommend one, or recommend shipping speaking with self-assessment only. **SC-008 is committed only after this.** | Speaking (User Story 3) |
+| R-06 | OPEN | Does the current `expo-file-system` API support resumable, Range-based downloads that survive the app being killed? Do Supabase Storage and its CDN honour Range requests? | A prototype: kill the app at 50% of a 3 MB pack; it resumes on relaunch with no re-fetched bytes (SC-020). | Offline downloads |
+| R-07 | SPIKE | Does the anonymous identity survive reinstall? On iOS, the Keychain behaviour across uninstall on iOS 16.4–current. On Android, Google Block Store vs Auto Backup for one small credential, and behaviour on devices without Google Play services. | A behaviour matrix for each platform and OS version. Decide `reinstallSafe` detection. | FR-041 |
+| R-08 | OPEN | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on budget Android speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
+| R-09 | OPEN | Crash reporting: Sentry EU region, PII scrubbing, size impact of the RN SDK on the app, and confirmation that it contains no ad or tracking components. GlitchTip as a fallback. | A configuration document and an app-size delta. A DPIA input describing what a crash report contains. | Crash reporting |
+| R-10 | OPEN | E2E and accessibility tooling: Maestro with Expo dev builds in GitHub Actions, airplane-mode toggling on Android emulators, iOS simulator network conditioning; what automated RN accessibility checks can and cannot catch. | A working CI job running one flow, plus a written list of the accessibility checks that stay manual. | CI |
+| R-11 | OPEN | i18n library: i18next + ICU plugin vs FormatJS on Hermes. Does Hermes support `Intl.PluralRules`, or is a polyfill needed? What is the bundle cost? | A plural and interpolation demo running in Hermes, and a bundle-size delta. | Frontend copy |
+| R-12 | SPIKE | AI text provider comparison for Yoruba. Candidate providers are evaluated on drafting sentences, distractors and accepted alternatives. The eval set is ~300 items verified by native speakers (Standard Yoruba). | Per provider: tone-mark accuracy, underdot accuracy, grammaticality (rated by native speakers), structured-output validity rate, and cost per 100 items. A recommendation per task (drafting, pre-review checks), with the eval scripts committed in `evals/`. | Content pipeline provider config |
+| R-13 | SPIKE | Yoruba text-to-speech. Is AI-generated Yoruba audio good enough to pass native-speaker review? Candidate TTS providers and voices are compared with native-speaker recordings. | A blind review by ≥2 native speakers of ~100 clips per candidate, scoring tone correctness, naturalness and intelligibility at slow speed. Decision: AI audio, native recordings, or a mix (e.g. native recordings for the first units). Includes the recording workflow cost if native audio is needed at launch. | Launch content, pack building |
+| R-14 | LEGAL | Nigeria Data Protection Act (NDPA) 2023 and the GAID 2025. Learner data for Nigerian learners will be stored in a UK or EU region, which is a cross-border transfer. Questions: which lawful basis applies (adequacy, an NDPC-approved transfer instrument, consent, or contract necessity); whether a DPIA must be filed with the NDPC; whether Soro must register as a data controller; and the obligations of the age screen under NDPA child-data rules. Sources suggest the NDPC has not published a formal adequacy list. | Written advice from a Nigerian data-protection practitioner, a DPIA draft, a privacy notice, and any transfer instrument. **Release in Nigeria is blocked until this is done.** UK, US and Canada can launch independently. | Nigeria launch |
+| R-15 | LEGAL | UK Age Appropriate Design Code, plus US COPPA and Canadian PIPEDA, as they apply to a 13+ service with a neutral age screen. Check: the age-screen design; teen defaults; the wording of account invitations for teens. | A sign-off from the legal check, or a list of changes needed. | Launch |
+| R-16 | OPEN | Content signing key management: where the Ed25519 release key lives (a GitHub Actions secret or a KMS), how it is rotated, and how the app handles more than one trusted public key. | A key-rotation runbook. The app accepts a list of public keys. | Pack building |
+| R-17 | OPEN | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
+
+### Sources consulted for this research (2026-11-28)
+
+- Expo SDK reference and support table:
+  [docs.expo.dev/versions/latest](https://docs.expo.dev/versions/latest/) and
+  [v57.0.0](https://docs.expo.dev/versions/v57.0.0); Superwall's Expo guide
+  ([superwall.com](https://superwall.com/docs/installation-via-expo)).
+- Supabase anonymous sign-in and linking:
+  [auth-anonymous](https://supabase.com/docs/guides/auth/auth-anonymous),
+  [identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking), and the reported
+  email-code issue [supabase/supabase#25787](https://github.com/supabase/supabase/issues/25787).
+- NDPA and GAID on cross-border transfer:
+  [IAPP](https://iapp.org/news/a/from-principles-to-practice-operationalizing-nigerias-data-protection-act-through-the-gaid),
+  [Legal500](https://www.legal500.com/developments/thought-leadership/cross-border-data-transfers-an-overview-of-legal-requirements-and-compliance-mechanisms-in-nigeria/),
+  [DLA Piper](https://privacymatters.dlapiper.com/2025/06/nigeria-ndpc-issues-gaid-key-compliance-insights/),
+  and the [NDPC GAID PDF](https://ndpc.gov.ng/wp-content/uploads/2025/07/NDP-ACT-GAID-2025-MARCH-20TH.pdf).
+  These are secondary summaries. R-14 requires reading the primary text and getting legal advice.

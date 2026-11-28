@@ -1,0 +1,57 @@
+# Contract: `ai/` provider-agnostic interface
+
+The interface is consumed by `backend/functions/ai-gateway` (at runtime) and by `tools/` (when
+drafting and checking content). `engine/` and `frontend/` MUST NOT import `ai/` provider
+adapters. The frontend calls the gateway only through the backend contract.
+
+```ts
+interface TextGenerator {
+  generate<T>(req: {
+    task: TaskId;                 // e.g. 'draft.sentence', 'draft.distractors', 'check.toneDiacritics'
+    promptRef: { id: string; version: string };   // file in ai/prompts/<id>/<version>.md
+    input: Record<string, unknown>;
+    schema: ZodType<T>;           // from content-schema; output validated, retried ≤2, else error
+    languageCode: string;
+  }): Promise<AiResult<T>>;
+}
+
+interface SpeechToText {
+  transcribe(req: { audio: AudioInput; languageCode: string; zeroRetention: true }): Promise<AiResult<{ transcript: string }>>;
+}
+
+interface TextToSpeech {
+  synthesize(req: { text: string; languageCode: string; voiceId: string; format: 'aac-m4a' }): Promise<AiResult<{ audio: Uint8Array }>>;
+}
+
+type AiResult<T> =
+  | { ok: true; value: T; provenance: Provenance }
+  | { ok: false; error: 'BUDGET_EXCEEDED' | 'PROVIDER_ERROR' | 'SCHEMA_INVALID' | 'UNSUPPORTED_LANGUAGE'; provenance?: Provenance };
+
+type Provenance = {
+  provider: string; model: string;
+  promptId?: string; promptVersion?: string;
+  requestId: string; timestamp: string;   // ISO 8601
+  costUsd: number; latencyMs: number;
+};
+```
+
+## Rules
+
+- **Routing**: `ai/config/routing.json` maps `{task, languageCode} → {provider, model}`. Swapping a
+  provider is a configuration change plus an eval run. Engine and frontend code never changes.
+- **Task registry**: `ai/tasks.ts` declares each task's flags,
+  `{learnerFacing, producesTargetLanguage, allowedCallers: ['tools'|'gateway']}`.
+  - The gateway refuses any task where `learnerFacing && producesTargetLanguage`, unless the task
+    is marked `composedFromApprovedComponents` (Principle IV).
+  - Every launch task is either tools-only, or is speech-check, which produces no target-language
+    output for learners.
+- **Prompts**: once a prompt version has been used, it is immutable. Its frontmatter declares
+  `task`, `version`, `outputSchema`, `languageCodes` and `changelog`.
+- **Cost**: every call appends to the cost log (`ai_calls` in the backend, a JSONL file in
+  `tools/`). Budget limits come from `ai_budgets` or `tools/` configuration, and the guard fails
+  closed when they are exceeded.
+- **Secrets**: provider keys are read from environment variables only: Supabase secrets for the
+  gateway, and developer-machine or CI secrets for `tools/`. CI fails if a key-like string is
+  committed (secret scanning).
+- **Tests**: adapters are tested against recorded fixtures. In CI, `AI_LIVE=0` is enforced and a
+  network guard fails any live call.
