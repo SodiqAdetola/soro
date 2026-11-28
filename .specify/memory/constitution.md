@@ -1,43 +1,71 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.0.0 → 1.1.0
-Bump rationale: MINOR. Guidance is materially expanded (the review gate now covers
-human-authored content, there is a new post-release correction rule, and there is a
-new CI gate). No principle is removed or redefined incompatibly.
+Version change: 1.1.0 → 2.0.0
+Bump rationale: MAJOR. Principle IV is redefined. Approval no longer always means a
+native-speaker reviewer; it means approval under a versioned, configurable approval policy.
+Rules that depended on "reviewed" now read "approved under the policy in force".
 
 Modified principles:
   IV. AI Safety Gate (title unchanged)
-    - The pre-release approval rule now covers all course content, whether AI-drafted
-      or human-authored. It was previously worded as AI-drafted content only.
-    - Added: approved content found to be wrong MUST be withdrawable or correctable
-      after release, including in lessons already downloaded.
-    - Rationale extended to cover both additions.
+    - Replaced "approved once, before release, by a native-speaker reviewer" with approval
+      under the policy in force for the item's language and content type.
+    - Added: each approval records who or what approved it (human reviewer ID, or automated
+      policy ID and version) and the evidence (validation scores).
+    - Added: three approval policies as versioned configuration data: human, shadow,
+      auto_with_audit. No fully automatic policy is allowed: automated approval always
+      comes with ongoing sampled human audit, so automatic reversion can always fire.
+    - Added: shadow is the default and launch policy for every language and content type.
+    - Added: moving to auto_with_audit needs recorded Shadow Mode evidence that meets
+      the bar in the policy file, logged with date and rationale in the policy change log.
+      Policy reverts to shadow automatically if audited agreement falls below the bar.
+    - Redefined: "unreviewed" means unapproved under the policy in force.
+    - Added: items already approved stay approved when a policy changes.
+    - Unchanged: dynamic composition from approved components, provenance, the
+      standard-variety baseline, withdrawal and correction.
+    - Rationale rewritten.
+  VII. Test-First Core Engine: the TDD scope "the AI safety and review gate" now reads
+    "the AI safety gate, including approval-policy evaluation and automatic reversion".
 
 Modified sections:
-  Development Workflow & Quality Gates
-    - Added: every change merges via a pull request that MUST pass automated CI
-      (tests, lint, type checks, accessibility checks).
+  Product & Platform Constraints: release tooling blocks any item not approved under the
+    approval policy in force (was: "whose review status is not approved").
+  Development Workflow & Quality Gates: checklist item 3 now reads "No target-language
+    content unapproved under the approval policy in force can reach learners".
 
 Added sections: none
 Removed sections: none
 
 Templates reviewed (not modified; they read the constitution at runtime):
-  ✅ .specify/templates/plan-template.md: the Constitution Check picks up the amended
+  ✅ .specify/templates/plan-template.md: the Constitution Check picks up the new
      Principle IV as written
   ✅ .specify/templates/spec-template.md: no conflict
-  ✅ .specify/templates/tasks-template.md: no conflict. Plans should include CI
-     setup tasks.
+  ✅ .specify/templates/tasks-template.md: no conflict
+  ✅ .specify/templates/checklist-template.md: no conflict
 
 Downstream artifacts affected (not modified by this command):
-  ⚠ specs/001-core-learning-loop/spec.md: has no requirement for withdrawing or
-    correcting approved content after release, including in downloaded lessons. Its
-    "Content" assumption describes content as AI-drafted only. Update the spec before
-    /speckit-plan.
-  ⚠ The git repository and its GitHub remote exist. CI is not set up yet: the PR + CI
-    rule needs the CI pipeline and branch protection (tasks Phase 1).
+  ⚠ specs/001-core-learning-loop/spec.md: FR-010 and FR-012 say "review status".
+    Nothing is defined for approval policies, the policy file, the policy change log,
+    Shadow Mode agreement recording or automatic reversion.
+  ⚠ specs/001-core-learning-loop/data-model.md, plan.md, research.md, contracts/
+    (lesson-pack.md, backend-api.md, tools-cli.md), tasks.md: these model approval as a
+    human-reviewer step only.
+  ⚠ content-schema/src/item.ts: the review schema says only a reviewer moves an item to
+    `approved` and requires `reviewerId` for approval. That is still compliant under the
+    launch policy (shadow). It does not yet record the approver kind, the policy
+    ID/version or the validation scores that Principle IV now requires for every approval,
+    including shadow approvals.
 
-Deferred TODOs: none.
+Resolved during drafting:
+  AUTO_POLICY_MONITORING: An `auto` policy (automated approval only) was drafted but has
+    been removed. With no human audit there would be no audited agreement figure, so
+    automatic reversion could never fire for it. Fully automatic approval would need a
+    future amendment that defines how it is monitored.
+
+Deferred TODOs:
+  TODO(POLICY_FILE_LOCATION): Where the policy file and change log live, and their format.
+    To be resolved in the next amendment: policies live in each language's bundle under
+    content/languages/<code>/.
 -->
 
 # Soro Constitution
@@ -90,21 +118,46 @@ mistakes, but they must never learn a wrong form.
 
 ### IV. AI Safety Gate
 
-- Content reaching learners MUST be verified.
-- All course content (text and audio), whether AI-drafted or human-authored, MUST be
-  approved once, before release, by a native-speaker reviewer for that language.
-- Dynamic content MAY be served without fresh review only if it is composed entirely of
+- Every content item (text and audio) reaching learners, whether AI-drafted or
+  human-authored, MUST be approved under the approval policy in force for its language and
+  content type.
+- Each approval MUST record who or what approved it (a human reviewer ID, or an automated
+  policy ID and version) and the evidence (validation scores).
+- Approval policies MUST be versioned configuration data. The allowed policies are:
+  - `human`: a native-speaker reviewer approves every item;
+  - `shadow`: a native-speaker reviewer approves every item, and the automated
+    validation scores and the agreement between human and automation are recorded;
+  - `auto_with_audit`: items scoring above a threshold are approved automatically, and a
+    human audits a random sample of auto-approved items on an ongoing basis.
+- Automated approval MUST always be subject to ongoing sampled human audit. A policy of
+  automated approval alone is not permitted.
+- The default and launch policy for every language and content type MUST be `shadow`.
+- Moving a language or content type to `auto_with_audit` MUST be justified by
+  recorded Shadow Mode evidence that meets the bar defined in the policy file (for
+  example, agreement rate and minimum sample size per content type). Each move MUST be
+  logged in the policy change log with its date and rationale.
+- If audited agreement later falls below the bar, the policy MUST automatically revert
+  to `shadow`.
+- Items already approved MUST stay approved when a policy changes.
+- Dynamic content MAY be served without fresh approval only if it is composed entirely of
   previously approved components (templates, lexicon, audio).
 - Free-form AI-generated text or audio in the target language MUST NOT reach a learner
-  unreviewed.
-- Every content item MUST record its provenance and review status.
-- Review MUST be performed against the standard variety the language profile declares.
+  without passing the approval policy in force. "Unreviewed" content means content not
+  approved under that policy.
+- Every content item MUST record its provenance and approval status.
+- Human review and automated validation MUST be performed against the standard variety
+  the language profile declares.
 - Approved content found to be wrong MUST be withdrawable or correctable after release,
   including in lessons already downloaded.
 
-**Rationale**: AI drafting makes content cheap to produce. Native review keeps it
-trustworthy, whoever wrote it. Provenance makes the gate auditable. Being able to withdraw or
-correct content means a mistake that gets past review can still be fixed for every learner.
+**Rationale**: AI drafting makes content cheap to produce. Requiring a human to approve
+every item stops scaling as languages and content grow. Shadow Mode measures, against
+native-speaker judgement, how far automated validation can be trusted before any human
+step is removed. Automation is earned per language and content type on recorded evidence,
+and it is withdrawn automatically when that evidence weakens. Ongoing human audit is what
+makes that withdrawal possible, so automation never runs unaudited. Recording the approver and
+evidence keeps the gate auditable. Withdrawal and correction mean a mistake that gets past
+approval can still be fixed for every learner.
 
 ### V. Structural Internationalisation
 
@@ -134,7 +187,7 @@ progress destroys trust and motivation.
   - language profile loading;
   - answer validation and error classification;
   - Unicode normalisation;
-  - the AI safety and review gate;
+  - the AI safety gate, including approval-policy evaluation and automatic reversion;
   - offline sync and conflict resolution.
 - Core-engine tests MUST include cases run against the synthetic test language
   (Principle II).
@@ -196,8 +249,8 @@ cognitive load while the learner is concentrating on a new language.
   downloaded and used offline (Principle VI).
 - Language profiles and content MUST be versioned data artifacts, separate from engine
   code (Principles I and II).
-- Content release tooling MUST block release of any item whose review status is not
-  approved (Principle IV).
+- Content release tooling MUST block release of any item not approved under the
+  approval policy in force (Principle IV).
 
 ## Development Workflow & Quality Gates
 
@@ -212,7 +265,8 @@ cognitive load while the learner is concentrating on a new language.
   checklist:
   1. All tests pass, including synthetic-language tests for core-engine changes.
   2. No hardcoded user-facing strings and no language-specific engine logic.
-  3. No unreviewed target-language content can reach learners.
+  3. No target-language content unapproved under the approval policy in force can
+     reach learners.
   4. Offline behaviour and sync are unaffected, or covered by new tests.
   5. No secrets in code or in the app binary. Permissions are the minimum needed.
   6. Accessibility checks completed for any changed UI.
@@ -235,4 +289,4 @@ cognitive load while the learner is concentrating on a new language.
   self-review MUST verify compliance. The full constitution SHOULD be reviewed for
   relevance whenever a new language is onboarded, or at least once per quarter.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+**Version**: 2.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
