@@ -17,7 +17,3 @@
 
 ## Devices
 - My only physical test device is an iPhone 15. Launch is iOS first. Android is tested only via CI emulators until the pre-release check (T158).
-
-Then open a draft PR from 001-core-learning-loop to main so CI runs, keeping it a draft for the whole feature. Report the CI results and fix any workflow failures.
-
-On T036: the dev fixtures stay in this repo, provided they use made-up or test sentences rather than real launch content. State that in the fixture README.

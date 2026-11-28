@@ -541,6 +541,10 @@ options above.
      dependency rule (A2).
   4. **CI**: `pnpm test:hermes` runs when `engine/` changes, with the Hermes build cached
      (T153). On Linux it exercises Hermes's ICU backend, not the device backends.
+- **Extra data point, Linux CI (2026-11-28)**: on the first run of `.github/workflows/hermes.yml`
+  (PR #1, `ubuntu-latest`), Hermes was built from `hermes-v260318099.0.5` with ICU. All 33 checks
+  in `platform-normalize.test.ts` passed. This covers **only the Linux (ICU) backend**. The iOS
+  (CoreFoundation) result stands as recorded above, and Android (Java) is still deferred to T158.
 
 ### Sources consulted for this research (2026-11-28)
 
