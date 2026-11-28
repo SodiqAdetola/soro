@@ -431,8 +431,12 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 ### A18. Approval policies and Shadow Mode (FR-061 to FR-064; constitution v2.0.0)
 
 - **Decision**:
-  - **Modes**: `human`, `shadow` or `auto_with_audit` per language and content type (item
-    `kind`). They are declared in the bundle and versioned, with an append-only change log.
+  - **Modes**: `human`, `shadow` or `auto_with_audit` per language and content type. They are
+    declared in the bundle and versioned, with an append-only change log.
+  - **Content types are data** (amended 2026-11-28): a bare kind, or a finer dotted type such as
+    `text.word`. They are matched exactly, with no inheritance, so an undeclared or mistyped type
+    fails closed. The content type is part of the item version. Validators match content types
+    by prefix, which only adds checks. Reports group by exact type.
   - **Launch**: `shadow` everywhere, for `yo` and for `en` (the base-language copy).
   - **Pure policy logic** (`content-schema/src/approval-policy.ts`), under TDD as part of the
     safety gate (Principle VII):
@@ -443,8 +447,17 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
     - `shouldRevert(audits, bar)`.
   - **Declared vs effective**: the bundle holds the declared policy. The backend's
     `approval_policy_state` holds the effective mode, so an automatic reversion takes effect in
-    the same transaction as the audit that triggers it, with no commit needed. `soro policy sync`
-    writes reversions back into the bundle change log, and CI fails while any are missing.
+    the same transaction as the audit that triggers it, with no commit needed. The maintainer's
+    `soro policy sync` writes reversions back into the bundle change log through a pull request.
+  - **No production credentials in CI** (amended 2026-11-28):
+    - CI runs `soro policy lint`, which checks only the repository.
+    - Drift between the backend and `main` is found by the scheduled `policy-drift` backend job.
+      It reads the public repository over HTTPS, and opens or closes GitHub issues with an
+      Issues-only token kept in Supabase secrets.
+    - Publishing is a maintainer action with their own admin session, and the backend re-checks
+      the evidence it cites.
+    - An earlier draft ran `soro policy sync --check` and `policy publish` in CI. That was
+      rejected, because it needed production access from CI.
   - **Agreement**: every human decision on an item that has a validation result records the
     automated verdict, the human decision and whether they agreed. Reports give agreement,
     false-approve rate (automation said approve, the human rejected), the confusion matrix and the
@@ -459,7 +472,10 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   trusting it as soon as audits disagree (constitution v2.0.0).
 - **Alternatives rejected**:
   - storing the effective policy only in git: reversion would wait for a commit;
-  - storing it only in the database: the policy would not be reviewable or versioned with content.
+  - storing it only in the database: the policy would not be reviewable or versioned with content;
+  - content types inheriting from a parent (`text.word` falling back to `text`): a typo would
+    silently inherit a possibly looser policy;
+  - a fixed enum of finer content types in the schema: every new type would need a code change.
 
 ### A19. Validators, external resources and Yoruba candidates
 

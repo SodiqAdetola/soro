@@ -7,6 +7,9 @@ check roles explicitly) or Edge Functions (`/functions/v1/<name>`).
 - **Roles**: `learner`, `reviewer` and `admin`, taken from `app_metadata.role`.
 - **Clients**: the app, `tools/`, and the future admin app (spec 002) all use these same
   functions. CLI-only operations are not allowed.
+- **CI holds no backend credentials.** No database URL, no service-role key and no admin session.
+  CI runs only the local Supabase stack for tests. Every operation on the production backend is
+  run by a signed-in maintainer or reviewer, or by a scheduled backend job.
 
 ## Identity and accounts
 
@@ -45,15 +48,16 @@ These functions serve `tools/` now and spec 002 later.
 
 | Function | Role | Effect |
 |---|---|---|
-| `content_submit_drafts` | admin (tools CI identity) | Inserts items as `drafted` with provenance. |
+| `content_submit_drafts` | admin (maintainer session) | Inserts items as `drafted` with provenance. |
 | `content_record_checks` | admin | `drafted → auto_checked`. It stores the ValidationResult (score, verdict and per-check results) in the item's approval record and in a `validation` event. It never approves. |
-| `content_auto_approve` | admin | `auto_checked → approved`, with `approver: {kind: automated, policyId, policyVersion}`, **only if** `approval_policy_state.effective_mode` for the item's language and kind is `auto_with_audit`, the verdict is `approve` under that version's threshold, and no check failed or errored. Otherwise it returns `FORBIDDEN` and the item stays for human review. It samples the item into `content_audit_queue` at `audit_rate`, using a seeded, recorded draw. |
+| `content_auto_approve` | admin | `auto_checked → approved`, with `approver: {kind: automated, policyId, policyVersion}`, **only if** `approval_policy_state.effective_mode` for the item's language and content type is `auto_with_audit`, the verdict is `approve` under that version's threshold, and no check failed or errored. Otherwise it returns `FORBIDDEN` and the item stays for human review. It samples the item into `content_audit_queue` at `audit_rate`, using a seeded, recorded draw. |
 | `content_assign_review` | admin | `auto_checked → in_review`, with a reviewer assigned. |
 | `content_review_decision` | reviewer (assigned to the item's language) | `in_review → approved \| changes_requested`, with a note. It records the human approver and the policy in force, and, when a validation result exists, `automated_verdict`, `human_decision` and `agreed` (FR-062). |
 | `content_audit_decision` | reviewer (item's language) | Confirms or rejects a sampled automated approval and records agreement. Afterwards it recomputes agreement over the policy's `auditWindow`. If it is below the bar, it sets `effective_mode = shadow` in the same transaction and appends an `autoRevert` row to `approval_policy_changes` (FR-063). Already approved items are unchanged. |
 | `content_agreement_report` | reviewer, admin | Agreement rate, false-approve rate, confusion matrix and sample size per language, content type and check, over a window. Returns a `reportId` that can be cited as evidence. |
 | `content_policy_state` | reviewer, admin | Declared and effective policy per language and content type. |
-| `policy_publish` | admin | Publishes a declared policy version from a bundle. Moving to `auto_with_audit` is refused unless the cited `reportId` meets the bar and was produced under the same threshold, after any reversion. It writes `approval_policy_changes`. |
+| `policy-drift` (Edge, scheduled) | none: `pg_cron` daily, plus a `pg_net` call from the reversion transaction | Compares `main`'s bundles (public HTTPS, no credentials) with `approval_policy_state` and `approval_policy_changes`. It opens, updates and closes `policy-drift` GitHub issues with a repository-scoped, Issues-only token kept in Supabase secrets, and sets `synced_to_bundle` (contracts/language-bundle.md). |
+| `policy_publish` | admin (maintainer session; never CI, never the service-role key) | Publishes a declared policy version from a bundle. Moving to `auto_with_audit` is refused unless the cited `reportId` meets the bar and was produced under the same threshold, after any reversion. It writes `approval_policy_changes`. |
 | `content_correct` | admin | Creates version v+1 in `drafted`, which is validated and approved again under the policy in force. Once it is approved, a `corrected` revision is appended. |
 | `content_withdraw` | admin | Sets `withdrawn`, appends a `withdrawn` revision, and records the reason. |
 | `content_audit` | reviewer, admin | Shows an item's history and provenance. |

@@ -49,9 +49,18 @@ content/languages/<languageCode>/
 }
 ```
 
-- **Content type** is the content item's `kind` (`text`, `audio` or `image`). Every kind that the
-  language has items for MUST have an entry. There is no fallback entry, so a missing entry is a
-  load error (fail closed).
+- **Content types are data.** Each key in `contentTypes` is a content type: a bare item kind
+  (`text`, `audio` or `image`), or a finer type under a kind, written with dots (`text.word`,
+  `text.sentence`, `audio.word`). The pattern is `^(text|audio|image)(\.[a-z][a-zA-Z0-9]*)*$`.
+  The schema has no list of finer types, so adding one is a data change with no code change (see
+  "Adding a finer content type").
+- **Every item declares its content type** (data-model.md `ContentItem.contentType`). If it
+  declares none, its content type is its `kind`. The first segment MUST equal the item's `kind`.
+- **Exact match, with no inheritance**: an item is governed by the entry whose key equals its
+  content type. There is no fallback to a parent such as `text`. An item whose content type has
+  no entry is an error at `soro check`, review, pack build and `content verify`
+  (`UNDECLARED_CONTENT_TYPE`). Inheritance is ruled out on purpose: a typo such as `text.sentnce`
+  must fail closed, not inherit a looser `text` policy.
 - **`mode`** is `human`, `shadow` or `auto_with_audit`. There is no fully automatic mode
   (constitution v2.0.0).
 - **`threshold`** is the minimum overall validation score (0–1) for an automated `approve`
@@ -70,11 +79,32 @@ content/languages/<languageCode>/
 - **`version`** increases on every change, including automatic reversions once they have been
   synced into the file. Every past version stays reconstructible from the change log, so the
   policy in force at any moment can be determined.
-- **Rule**: `auto_with_audit` is a load error when `validators.json` lists no validators for that
-  content type (FR-066).
+- **Rule**: `auto_with_audit` is a load error when no non-informational validator in
+  `validators.json` applies to that content type (FR-066).
 - **The launch value** for `yo` and `en` is `shadow` for every content type. The values in `bar`
   above are placeholders. The real bar is set, with a rationale, before the first move to
   `auto_with_audit`.
+
+### Adding a finer content type
+
+Example: auto-approve single words, and keep sentences on human review. Every step is a data
+change.
+
+1. **Declare the types.** Add new policy entries, for example `text.word: shadow` and
+   `text.sentence: human`. Entries that add oversight need only a rationale in the change log.
+   Keep the `text` entry for as long as any items still use the plain `text` type.
+2. **Tag the items.** Tag new drafts with the finer type. The drafting task's prompt frontmatter
+   declares the content type it produces (`outputContentType`). To retag an existing item,
+   create a new item version: the content type is part of the version, so changing it means
+   validation and approval run again under the new type's policy. An approved version is never
+   relabelled in place, so relabelling can't move it under a looser policy.
+3. **Gather evidence.** Agreement reports group decisions by exact content type, so evidence for
+   `text.word` builds up under `shadow`.
+4. **Enable automation.** Once the `text.word` evidence meets its bar, move only `text.word` to
+   `auto_with_audit`. `text.sentence` stays `human`.
+
+Items approved under the old `text` entry stay approved (FR-064). Their approval record names the
+content type and policy version they were approved under.
 
 ## `policy-changelog.json`
 
@@ -98,10 +128,12 @@ An append-only array. The first entry records the policy's creation.
 - A move to `auto_with_audit` MUST carry `evidence`:
   `{ "reportId", "window": {from, to}, "sampleSize", "agreement", "falseApproveRate", "perCheck": {...} }`,
   taken from the backend's agreement report.
-- `soro policy sync` appends `autoRevert` entries recorded by the backend
-  (`approval_policy_changes`), and bumps `version`. CI fails if the backend has a reversion that
-  the file does not record yet. Until the file catches up, the backend's effective state already
-  applies (see "Effective policy").
+- Every entry has a stable `changeId`. For entries that come from the backend, it is the
+  `approval_policy_changes` row ID.
+- `soro policy sync` runs on the maintainer's machine, signed in with their own admin account. It
+  appends the `autoRevert` entries recorded by the backend and bumps `version`; the change merges
+  through a pull request. Until it merges, the backend's effective state already applies (see
+  "Effective policy"). The drift job below raises an alert until it does.
 
 ### Effective policy
 
@@ -115,6 +147,54 @@ The bundle file holds the **declared** policy. The backend table `approval_polic
 Re-enabling `auto_with_audit` after a reversion needs a new declared version with fresh evidence,
 gathered after the reversion.
 
+### Publishing and drift detection (CI holds no backend credentials)
+
+**CI never connects to the production backend.** It holds no database credentials, no
+service-role key and no admin session. So CI checks only what the repository alone can show, and
+every comparison with the live backend runs inside the backend.
+
+**In CI: `soro policy lint`** (repository only, every pull request). It checks that:
+
+- every bundle part is valid against its schema;
+- the change log is append-only: compared with the merge base, no entry is edited or removed;
+- `version` matches the latest change-log entry, and every past version can be rebuilt from the
+  log;
+- every `auto_with_audit` entry has a change-log entry whose recorded evidence meets that
+  version's bar numerically, uses the same `threshold`, and post-dates the most recent
+  `autoRevert` for that content type;
+- the validator and resource rules hold, with no `testOnly` adapter and no uncleared resource for
+  `auto_with_audit`;
+- every item in the repository's fixtures and drafts uses a declared content type.
+
+CI cannot check that recorded evidence is real, or that the backend matches the repository.
+Those are the backend's job:
+
+- **Publishing**: the maintainer runs `soro policy publish` after the pull request merges, signed
+  in with their own admin account (a normal Supabase Auth session, not the service-role key).
+  `policy_publish` re-checks the cited `reportId` against `content_review_events`. Evidence
+  numbers that are forged or stale can therefore merge, but can never take effect. A change
+  towards more human oversight can be published immediately by `soro policy set`, before the
+  pull request merges, so a tightening is never delayed.
+- **The drift job**: `policy-drift` is an Edge Function. `pg_cron` runs it daily, and the
+  reversion transaction also triggers it at once (through `pg_net`). It reads the bundles from
+  this public repository's `main` branch over HTTPS, with no credentials, and compares them with
+  `approval_policy_state` and `approval_policy_changes`. It finds:
+  1. an `autoRevert` that `main`'s change log does not record yet (looked up by `changeId`);
+  2. a declared version on `main` that has not been published, or a published version that is
+     not on `main`;
+  3. an effective mode that differs from `main`'s declared mode with no unsynced reversion to
+     explain it. This is the highest severity.
+
+  For each finding, it opens or updates one GitHub issue (label `policy-drift`, one issue per
+  finding). It closes the issue once the finding is resolved, and sets
+  `approval_policy_changes.synced_to_bundle` when it sees the entry on `main`.
+- **The drift job's credentials**:
+  - it uses a fine-grained GitHub token limited to this repository with Issues read and write
+    only, stored as a Supabase secret, never in CI;
+  - failed fetches are retried on the next run, and three failures in a row open an issue;
+  - if the repository ever becomes private, the job also needs a read-only Contents permission on
+    the same token.
+
 ## `validators.json`
 
 ```json
@@ -127,6 +207,9 @@ gathered after the reversion.
 }
 ```
 
+- `contentTypes[]` lists the content types a validator applies to. It matches by prefix, so a
+  validator for `text` also runs on `text.word`. Prefix matching only ever adds checks, so it
+  can't loosen anything.
 - `adapter` is a name in the validator registry (`tools/src/validators/registry.ts`). An unknown
   name is a load error.
 - `resources[]` are IDs in `resources.json`. A validator may reference only resources whose licence

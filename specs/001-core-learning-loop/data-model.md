@@ -79,6 +79,7 @@ refuses a profile that fails validation.
 | `version` | integer | Increases on each correction. |
 | `languageCode` | string | `en` for base-language copy inside exercises. |
 | `kind` | `text` \| `audio` \| `image` | |
+| `contentType` | string | Optional. Defaults to `kind`. It is a bare kind or a finer dotted type (`text.word`, `audio.word`), as data, and its first segment equals `kind`. It MUST exactly match an entry in the language's approval policy: there is no inheritance, so an undeclared type fails closed. It is part of the item version: changing it creates a new version, which is validated and approved again (contracts/language-bundle.md "Adding a finer content type"). |
 | `text` | string | Stored as NFC. Build fails if `text !== text.normalize('NFC')`. |
 | `mediaPath`, `sha256`, `bytes` | | For audio and image items. |
 | `provenance` | `{ origin: aiDrafted\|humanAuthored, provider?, model?, promptId?, promptVersion?, author?, createdAt, retrievedExampleIds? }` | Required (Principle IV). `retrievedExampleIds` lists corpus examples given to the drafting prompt as context (research A19). |
@@ -93,7 +94,7 @@ refuses a profile that fails validation.
 | `baseline` | string | The standard variety from the profile's `reviewBaseline`. Human review and validators both work against it. |
 | `validation` | ValidationResult | Required from `auto_checked` onward: `{runId, score, verdict: approve\|review, checks: CheckResult[]}`, with one result per check (core checks plus the bundle's validators), per [contracts/language-bundle.md](./contracts/language-bundle.md). |
 | `approver` | `{kind: "human", reviewerId}` \| `{kind: "automated", policyId, policyVersion}` | Required when `status` is `approved`. |
-| `policy` | `{policyId, policyVersion, mode}` | Required when `approved`: the policy version in force for this item's language and kind when it was decided. |
+| `policy` | `{policyId, policyVersion, contentType, mode}` | Required when `approved`: the policy version and content-type entry in force for this item when it was decided. |
 | `approvedAt` | ISO 8601 | Required when `approved`. |
 | `agreement` | `{automatedVerdict: approve\|review, humanDecision: approve\|requestChanges, agreed: boolean}` | Recorded on every human decision where a validation result exists (`shadow`, `human` with validators, and audits). |
 | `audit` | `{auditorId, at, decision: confirm\|reject, agreed: boolean}` | Only for sampled automated approvals. |
@@ -103,7 +104,7 @@ Validity rule, checked by `isApprovalValid(record, policyHistory)` in
 
 - a **human** approval is valid under any mode;
 - an **automated** approval is valid only if the policy version in force at `approvedAt` set
-  `auto_with_audit` for the item's kind, `validation.verdict` was `approve` under that version's
+  `auto_with_audit` for the item's exact content type, `validation.verdict` was `approve` under that version's
   `threshold`, and no check was `fail` or `error`.
 
 Pack build, `content verify` and the device check validity and `status`. Nothing else they do
@@ -127,8 +128,8 @@ Only `approved`, non-withdrawn items with a valid approval record can enter a pa
 
 ### ApprovalPolicy and PolicyChange — in each LanguageBundle
 
-- **ApprovalPolicy** `{languageCode, policyId, version, contentTypes: {text|audio|image: {mode, threshold, auditRate?, bar: {minAgreement, minSample, maxFalseApprove, auditWindow}}}}`.
-- **PolicyChange** `{at, policyVersion, contentType, from, to, reason: created|manual|autoRevert, rationale, evidence, actor}`.
+- **ApprovalPolicy** `{languageCode, policyId, version, contentTypes: {<contentType>: {mode, threshold, auditRate?, bar: {minAgreement, minSample, maxFalseApprove, auditWindow}}}}`. Keys are content types as data (`text`, `text.word`, …).
+- **PolicyChange** `{changeId, at, policyVersion, contentType, from, to, reason: created|manual|autoRevert, rationale, evidence, actor}`.
 
 The rules and the declared-vs-effective policy split are in
 [contracts/language-bundle.md](./contracts/language-bundle.md).
@@ -183,10 +184,10 @@ All tables have RLS enabled. Roles come from `auth.jwt()->app_metadata.role`, wh
 | `lesson_attempts` | (`identity_id`, `lesson_id`), `state jsonb`, `hlc`, `device_id` | Owner | Last-writer-wins by (`hlc`, `device_id`). |
 | `learner_settings` | (`identity_id`, `key`), `value jsonb`, `hlc`, `device_id` | Owner | Per-key last-writer-wins. `micConsent` is never stored here. |
 | `sync_ops_applied` | `op_id` (UUIDv7) PK, `identity_id`, `applied_at` | Function only | Makes sync idempotent (no duplication). Pruned after 30 days. |
-| `content_items` | `item_id`, `version`, `language_code`, `kind`, `text`, `media_path`, `provenance jsonb`, `approval_status`, `approval jsonb`, `withdrawn` | Read: reviewer, admin. Write: through functions only. | Mirrors the content files for review and audit. `approval` holds the ApprovalRecord. |
-| `content_review_events` | `id`, `item_id`, `version`, `from_status`, `to_status`, `actor_kind` (`human`\|`automated`), `actor_id` (reviewer ID, or policy ID and version), `actor_role`, `policy_id`, `policy_version`, `policy_mode`, `validation jsonb` (score, verdict and per-check results), `automated_verdict`, `human_decision`, `agreed`, `event_kind` (`transition`\|`validation`\|`audit`), `note`, `at` | Append-only. Insert through functions. Read: reviewer, admin. | Audit trail for Principle IV, and the source of agreement reports (FR-062). |
-| `approval_policy_state` | (`language_code`, `content_type`), `declared_version`, `declared_mode`, `effective_mode`, `reverted_at`, `threshold`, `audit_rate`, `bar jsonb` | Read: reviewer, admin. Write: `policy_publish` and the reversion trigger only. | The effective policy (contracts/language-bundle.md). |
-| `approval_policy_changes` | `id`, `language_code`, `content_type`, `policy_version`, `from_mode`, `to_mode`, `reason` (`created`\|`manual`\|`autoRevert`), `rationale`, `evidence jsonb`, `at`, `synced_to_bundle` | Append-only. Read: reviewer, admin. | Mirrors the bundle change log. `autoRevert` rows are written here first and synced to the bundle by `soro policy sync`. |
+| `content_items` | `item_id`, `version`, `language_code`, `kind`, `content_type` (text, not an enum), `text`, `media_path`, `provenance jsonb`, `approval_status`, `approval jsonb`, `withdrawn` | Read: reviewer, admin. Write: through functions only. | Mirrors the content files for review and audit. `approval` holds the ApprovalRecord. |
+| `content_review_events` | `id`, `item_id`, `version`, `from_status`, `to_status`, `actor_kind` (`human`\|`automated`), `actor_id` (reviewer ID, or policy ID and version), `actor_role`, `policy_id`, `policy_version`, `policy_mode`, `validation jsonb` (score, verdict and per-check results), `automated_verdict`, `human_decision`, `agreed`, `content_type`, `event_kind` (`transition`\|`validation`\|`audit`), `note`, `at` | Append-only. Insert through functions. Read: reviewer, admin. | Audit trail for Principle IV, and the source of agreement reports (FR-062). |
+| `approval_policy_state` | (`language_code`, `content_type` text, not an enum, so new content types need no migration), `declared_version`, `declared_mode`, `effective_mode`, `reverted_at`, `threshold`, `audit_rate`, `bar jsonb` | Read: reviewer, admin. Write: `policy_publish` and the reversion trigger only. | The effective policy (contracts/language-bundle.md). |
+| `approval_policy_changes` | `id` (the bundle's `changeId`), `language_code`, `content_type`, `policy_version`, `from_mode`, `to_mode`, `reason` (`created`\|`manual`\|`autoRevert`), `rationale`, `evidence jsonb`, `at`, `synced_to_bundle` | Append-only. Read: reviewer, admin. | Mirrors the bundle change log. `autoRevert` rows are written here first, synced to the bundle by `soro policy sync` (maintainer), and marked `synced_to_bundle` by the `policy-drift` job when it sees them on `main`. |
 | `content_audit_queue` | `item_id`, `version`, `language_code`, `content_type`, `sampled_at`, `assigned_to`, `decided_at`, `decision` | Read: reviewer (own language), admin. Write: functions only. | Sampled automated approvals awaiting human audit (FR-063). |
 | `content_revisions` | `revision` bigserial, `item_id`, `action` (`corrected`\|`withdrawn`), `new_version`, `affected_packs text[]`, `at` | Read: anyone authenticated (`content_updates` RPC). Insert: admin function. | The revision feed (FR-013). |
 | `packs` | `pack_id`, `pack_version`, `lesson_id`, `storage_path`, `bytes`, `manifest_sha256`, `released_at` | Read: authenticated | Download sizes are shown before download (FR-059). |

@@ -571,9 +571,12 @@ rate-limited. Then delete the account and confirm that its data is gone.
 
 **Content approval (Constitution Principle IV, v2.0.0)**
 
-- **FR-061**: Approval MUST be governed by an approval policy set per language and per content type
-  (the content item's kind: text, audio or image). The policy is versioned configuration in the
-  language's bundle (FR-065), with an append-only policy change log. The allowed modes are:
+- **FR-061**: Approval MUST be governed by an approval policy set per language and per content type.
+  Content types are data: a kind (text, audio or image), or a finer type declared in the bundle,
+  such as single words or sentences. Adding one MUST NOT need a code change. Each item has
+  exactly one declared content type. An item whose content type has no policy entry MUST NOT be
+  approved or packed. The policy is versioned configuration in the language's bundle (FR-065),
+  with an append-only policy change log. The allowed modes are:
   - `human`: a native-speaker reviewer approves every item;
   - `shadow`: a native-speaker reviewer approves every item, and the automated validation scores
     and the agreement between automation and the human decision are recorded;
@@ -594,7 +597,9 @@ rate-limited. Then delete the account and confirm that its data is gone.
   queued for human audit. If audited agreement falls below the policy's bar, the policy MUST revert
   to `shadow` automatically: no further automatic approvals are made, and the reversion is logged.
   An audit that disagrees with an automatic approval MUST lead to the item being corrected or
-  withdrawn under FR-013.
+  withdrawn under FR-013. Any difference between the published (effective) policy and the
+  policy recorded in the repository MUST raise an alert to the maintainer. Detecting it MUST NOT
+  require CI to hold production credentials.
 - **FR-064**: Every approval MUST record its approver (a human reviewer ID, or an automated policy ID
   and version), the policy version in force when the decision was made, when it was made, and the
   evidence (the validation score and per-check results). Items already approved MUST stay approved
@@ -687,7 +692,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **Language Bundle**: Everything language-specific for one `language_code`: profile, validators,
   external resources with licence-audit status, speech source and thresholds, AI routing
   overrides, and the approval policy with its change log (FR-065).
-- **Approval Policy**: Versioned configuration in a bundle that sets, per content type, the mode
+- **Approval Policy**: Versioned configuration in a bundle that sets, per content type (a kind, or a
+  finer type declared as data), the mode
   (`human`, `shadow` or `auto_with_audit`), the automatic-approval threshold, the audit share, and
   the evidence bar (FR-061, FR-063).
 - **Validation Result**: One automated validation run on one item version: an overall score, an
@@ -939,3 +945,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
   - The language-add command scaffolds the `shadow` policy rather than `human`, because the
     constitution makes `shadow` the default for every language. With no validators, `shadow`
     means a human approves every item.
+- Revision 2026-11-28 (content types and policy drift):
+  - Content types are data. Finer types such as `text.word` can be added with no code change, and
+    are matched exactly, with no inheritance (FR-061).
+  - Policy drift between the backend and the repository is detected by a scheduled backend job
+    that opens an issue. CI checks only what the repository alone can verify (FR-063).

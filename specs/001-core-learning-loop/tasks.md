@@ -853,7 +853,12 @@ network calls.
   `validators.json`, `resources.json`, `speech.json` and `ai-routing.json`. They must reject:
   - a mode other than `human`, `shadow` or `auto_with_audit` (there is no `auto`);
   - `auto_with_audit` without `auditRate` in (0, 1];
-  - a content type of an item kind with no policy entry;
+  - a content-type key that does not match `^(text|audio|image)(\.[a-z][a-zA-Z0-9]*)*$`;
+  - a policy without an entry for a content type its items use;
+  - a change-log entry without a `changeId`;
+
+  It must also accept a policy with `text`, `text.word` and `text.sentence` entries, using only
+  data, as an example of finer content types;
   - a resource with `allowedUses` while its audit is not `cleared`;
   - a `cleared` resource with `unknown` licence terms;
   - `draftingContext` on a resource that is non-commercial or share-alike;
@@ -920,6 +925,9 @@ network calls.
   - `automatedVerdict(validation, policyVersion)`: `approve` only when no check is `fail` or
     `error` and the score is at or above the threshold; informational checks never change the
     verdict;
+  - `policyEntryFor(item, policy)`: an exact content-type match; no inheritance from `text` to
+    `text.word`; `UNDECLARED_CONTENT_TYPE` for a missing or mistyped type; and an item without
+    `contentType` uses its `kind`;
   - `isApprovalValid(record, history)`:
     - a human approval is valid under every mode;
     - an automated approval is valid only under an `auto_with_audit` version in force at
@@ -942,6 +950,8 @@ network calls.
   - a human approver requires `reviewerId`, and an automated approver requires `policyId` and
     `policyVersion`;
   - `validation.checks[]` holds per-check results;
+  - `contentType` is optional (defaulting to `kind`), its first segment must equal `kind`, and it
+    is part of the item version (the same `version` with a different `contentType` is refused);
   - `agreement` and `audit` have the documented shapes;
   - manifest `items[]` require `policy`;
   - the state machine allows `auto_checked → approved` only for an automated approver, and
@@ -973,19 +983,26 @@ network calls.
   completed T033 and T034; their existing build rules, signing, and release blocking are unchanged.
   Update the frontend pack reader to take the profile from `course-config.json`
   (contracts/lesson-pack.md). T172 must pass.
-- [ ] T174 **(TDD)** Write tests in `tools/tests/policy.test.ts` for `soro policy show|set|publish|sync`
-  (contracts/tools-cli.md), against recorded backend fixtures:
+- [ ] T174 **(TDD)** Write tests in `tools/tests/policy.test.ts` for
+  `soro policy show|set|publish|sync|lint` (contracts/tools-cli.md). Backend calls use recorded
+  fixtures:
   - `set --mode auto_with_audit` is refused without an agreement report that meets the bar, and
     is refused when the kind has no validators, a validator is `testOnly`, or a resource is not
     `cleared`;
   - an accepted move writes a new policy version and a change-log entry with date, rationale and
     the report as evidence;
   - moves to `human` or `shadow` need only a rationale;
-  - `sync` appends backend `autoRevert` rows and bumps the version, and `sync --check` fails
-    while any are missing.
-- [ ] T175 Implement `tools/src/commands/policy.ts`, so that T174 passes. Add
-  `soro policy sync --check` to `.github/workflows/ci.yml`, skipped (not failed) when no backend
-  credential is available (fork PRs).
+  - `set` towards more oversight publishes immediately, and a move to `auto_with_audit` is
+    published only by `publish` after merge;
+  - `sync` appends backend `autoRevert` rows by `changeId` and bumps the version;
+  - `lint` runs with **no network and no credentials** (a guard fails the test on any network
+    call). It fails on: an edited or removed change-log entry (compared with a fixture merge
+    base); a version mismatch; an `auto_with_audit` entry whose recorded evidence misses the
+    bar, uses another threshold, or predates the last `autoRevert`; a `testOnly` validator or
+    uncleared resource under `auto_with_audit`; and an item using an undeclared content type.
+- [ ] T175 Implement `tools/src/commands/policy.ts`, so that T174 passes. Add `soro policy lint`
+  to `.github/workflows/ci.yml`. CI MUST NOT be given any backend credential for this or any
+  other step (contracts/backend-api.md). Backend drift detection is T188 and T189.
 
 **Checkpoint (8a)**: every language is a bundle; nothing can be packed without an approval record
 that is valid under the policy in force when it was approved; `auto_with_audit` cannot be enabled
@@ -1136,7 +1153,9 @@ without recorded evidence.
   uncleared or share-alike resource is never retrieved. The prompt and docs must not claim
   grammatical correctness. **For Yoruba data, blocked by T179.**
 - [ ] T181 **(TDD)** Write pgTAP tests in `backend/tests/pgtap/approval-policy.test.sql`:
-  - `content_auto_approve` is refused unless the effective mode for the item's language and kind
+  - policy state, events and reports are keyed by `content_type` text. A new type such as
+    `text.word` works with no migration, and the report groups by exact type;
+  - `content_auto_approve` is refused unless the effective mode for the item's language and content type
     is `auto_with_audit` and the verdict is `approve`; it records the automated approver and the
     policy version;
   - it samples into `content_audit_queue` at `audit_rate` with a seeded, recorded draw;
@@ -1146,7 +1165,7 @@ without recorded evidence.
   - after reversion, `content_auto_approve` is refused, and already approved items are unchanged;
   - `policy_publish` refuses `auto_with_audit` without a qualifying `reportId`;
   - `content_agreement_report` returns agreement, false-approve rate, confusion matrix and sample
-    size per language, kind and check, from `content_review_events`;
+    size per language, content type and check, from `content_review_events`;
   - RLS: reviewers see only their own language's queue.
 - [ ] T182 Create the migration `backend/supabase/migrations/0009_approval_policy.sql`, with
   `approval_policy_state`, `approval_policy_changes`, `content_audit_queue` and the functions
@@ -1154,7 +1173,7 @@ without recorded evidence.
   `content_policy_state` and `policy_publish` (contracts/backend-api.md). T181 must pass. It
   depends on T128.
 - [ ] T183 [P] Implement `soro report agreement` in `tools/src/commands/report.ts`, with a fixture
-  test in `tools/tests/report.test.ts` (per language, kind and check, with sample sizes; `--json`).
+  test in `tools/tests/report.test.ts` (per language, content type and check, with sample sizes; `--json`).
 - [ ] T184 [P] Implement `soro review audit list|decide` in `tools/src/commands/review.ts`. A
   rejection prompts `content correct` or `content withdraw` (T132). Add a test in
   `tools/tests/review-audit.test.ts`.
@@ -1169,6 +1188,12 @@ without recorded evidence.
   5. Run an engine session over the built pack until the lesson completes.
   6. In a temporary content root, run `soro language add zz-second --synthetic`, fill the profile
      from a fixture, copy the fixture course, and repeat steps 2–5.
+  7. **Finer content types as data**, in `zz-second`:
+     - add the policy entries `text.word: auto_with_audit` (with fixture evidence meeting the bar)
+       and `text.sentence: human`, and tag the fixture items;
+     - show that `soro check` requests automatic approval only for words, that sentences go to
+       human review, and that both pack;
+     - show that an item tagged with an undeclared `text.phrase` is refused.
 
   The test asserts that only files under the temporary content root changed, so no code change
   is needed for a new language. Add the bundle to `content/languages/zz-synthetic/` as part of
@@ -1182,6 +1207,24 @@ without recorded evidence.
 - [ ] T187 [P] Update `docs/launch/reviewers.md` and the release checklist (T150) for Shadow Mode:
   reviewers see validation results but decide independently, and audit duties begin only if a
   kind moves to `auto_with_audit`.
+
+- [ ] T188 **(TDD)** Write Deno tests in `backend/tests/functions/policy-drift.test.ts` for the
+  `policy-drift` Edge Function (contracts/language-bundle.md "Publishing and drift detection").
+  It uses a recorded GitHub fixture server and the local Supabase stack, with no live network.
+  - It detects an unsynced `autoRevert`, an unpublished declared version on `main`, a published
+    version missing from `main`, and an unexplained effective/declared mismatch (the highest
+    severity).
+  - It opens exactly one issue per finding, updates it on later runs instead of duplicating it,
+    and closes it once the finding is resolved.
+  - It sets `synced_to_bundle` when the entry appears on `main`.
+  - It opens an issue after three fetch failures in a row.
+  - Its only credential is the Issues-scoped token from Supabase secrets, and it never writes to
+    the repository's contents.
+- [ ] T189 Implement `backend/supabase/functions/policy-drift/index.ts`. Add to migration 0009
+  (T182) the `pg_cron` daily schedule and the `pg_net` call from the reversion transaction.
+  Document creating the fine-grained token (this repository only; Issues read and write) in
+  `docs/dev/policy-drift.md`. GitHub fine-grained tokens, `pg_cron` and `pg_net` are free. T188
+  must pass. It depends on T182.
 
 **Checkpoint**: content can be drafted, validated, reviewed, approved under the policy in force,
 audited, corrected, withdrawn, packed and published. Every step is auditable, policies change
@@ -1296,7 +1339,10 @@ without code changes, and no item without a valid approval can ship.
 - **Phase 8 (Content pipeline)**: depends on Phase 2. It can run in parallel with Phases 3–7.
   - 8a runs first: T160 → T161 → T162 → T163 → T164; then T165, T166 → T167, T168 → T169,
     T170 → T171, T172 → T173 (after T164 and T171), and T174 → T175 (after T169).
-  - T130 depends on T177. T182 depends on T128. T185 depends on T164, T167, T173 and T177.
+  - T130 depends on T177. T182 depends on T128. T189 depends on T182. T185 depends on T164,
+    T167, T173 and T177.
+  - CI never holds backend credentials. Backend drift is found by the `policy-drift` job
+    (T188, T189), not by CI.
   - **R-19 (T179)** blocks T178, T180 for Yoruba data, and T186. T186 also needs T009 and T159.
   - T137 (launch content) depends on T009, T134, T135, T159, T173 and T182.
   - The engine work in Phases 3–7 reads profiles through the test helpers that T164 updates. Do
