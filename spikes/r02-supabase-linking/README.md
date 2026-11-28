@@ -34,13 +34,19 @@ up custom SMTP.
 
 ## 2. Run the scenarios
 
+Use the exact email address the SMTP sender can deliver to. Each `*-start` step sends one email;
+pass its code to the matching `*-verify` step. Sessions between steps are kept in
+`.spike-state.json`, which is git-ignored because it holds refresh tokens.
+
 ```sh
 cd spikes/r02-supabase-linking
 pnpm install --ignore-workspace
-pnpm email-link you+r02a@example.com        # question 1
-pnpm existing-account you+r02a@example.com  # question 3 (uses the account made above)
-pnpm oauth-link google                      # question 2
-pnpm oauth-link apple                       # question 2
+pnpm spike link-start <email>       # question 1: email 1
+pnpm spike link-verify <code>
+pnpm spike existing-start           # question 3: email 2
+pnpm spike existing-verify <code>
+pnpm spike oauth-link google        # question 2 (needs the Google provider configured)
+pnpm spike oauth-link apple         # question 2 (needs an Apple Developer account)
 ```
 
 Each check prints `PASS` or `FAIL`, with the error text where there is one.

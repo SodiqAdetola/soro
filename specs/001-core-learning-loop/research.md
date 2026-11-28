@@ -401,8 +401,8 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | ID | Status | Question | Exit criteria | Blocks |
 |---|---|---|---|---|
 | R-01 | OPEN | Which Expo SDK is current, and what are its minimum OS versions? Which of the planned modules run in Expo Go, and which need a development build? | Expo's official SDK table records the iOS and Android minimums. Checked 2026-11-28 at docs.expo.dev/versions/latest: SDK 58 (React Native 0.88) supports Android 7+ and iOS 16.4+, and needs Xcode 26.4+ and Node 22.13+. A blank Expo app with the planned modules is pinned in `frontend/package.json` and runs on the developer's iPhone 15 in Expo Go. The modules that need a development build are listed. There is no installed-size limit (FR-058 amended). | Frontend scaffold |
-| R-02 | SPIKE (prototype ready in `spikes/r02-supabase-linking/`; needs the hosted project) | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
-| R-03 | OPEN | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
+| R-02 | DONE for email (2026-11-28); Google and Apple UNTESTED (see "R-02 results") | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
+| R-03 | OPEN (SMTP and code format recorded in "R-03 notes") | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
 | R-04 | PARTIAL (2026-11-28) | Does Hermes in the current Expo SDK implement `String.prototype.normalize` fully (NFC/NFD), including for Yoruba combining sequences (e.g. ọ́ = ọ + U+0301)? | The engine test suite passes inside a Hermes test harness, not only in Node. **Done for the Apple backend** (see "R-04 results" below). **Android deferred** to the pre-release Android check (T158), because Hermes uses a different Unicode backend there. Until then, the engine start-up self-check (T154–T156) fails closed if normalisation is broken. | Engine on device |
 | R-05 | SPIKE | Speech checking for Yoruba. Candidates are evaluated **in this order**: **(R-05a)** platform recognisers: the iOS Speech framework and Android SpeechRecognizer, whether they support `yo` / `yo-NG`, on the device or off it, on the developer's iPhone 15 (Android recognisers in the pre-release Android check, T158), and which Expo module exposes them; **(R-05b)** AI speech-to-text models through the gateway: cloud services and open models with Yoruba support (Whisper variants, Meta MMS, community fine-tunes); **(R-05c)** verification mode: audio-capable models given the recording plus the expected phrases, returning per-word results. | **Same test set for every candidate**: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, with per-word labels, plus a native-speaker set of clearly different phrases and deliberately mispronounced or substituted words. **Scores for each candidate**: per-word accuracy (recognised and not-recognised rates, SC-008); overall acceptance and rejection rates; p50 and p95 latency on the developer's iPhone 15 over mobile data; cost per 1,000 checks; where audio is processed; and **whether audio is retained or used for training** (zero retention is required). Also calibrate the default threshold and `maxWordEditRatio`. **Selection rule**: per language, choose the simplest source in a→b→c order that passes SC-008 and the privacy rule. If none passes, set `speech.yo.source = "none"`: speaking is not offered at launch, and is enabled by configuration later. **SC-008 is committed only after this.** | Speaking (User Story 3) |
 | R-06 | OPEN | Does the current `expo-file-system` API support resumable, Range-based downloads that survive the app being killed? Do Supabase Storage and its CDN honour Range requests? | A prototype: kill the app at 50% of a 3 MB pack; it resumes on relaunch with no re-fetched bytes (SC-020). | Offline downloads |
@@ -445,6 +445,63 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   Google sign-in, crash reporting and speaking need an `expo-dev-client` development build.
 - **Still open**: run the app on the developer's iPhone 15 in Expo Go. A development build comes
   later; it needs a paid Apple Developer Program membership, and Xcode 26.4+ or EAS Build.
+
+### R-02 results (2026-11-28, T011)
+
+Run against a hosted Supabase project in London (eu-west-2), with `@supabase/supabase-js` 2.119.2
+and custom SMTP (see R-03 notes). The prototype is `spikes/r02-supabase-linking/`. Every step was
+run once; all 17 checks passed.
+
+| Step | Checks | Result |
+|---|---|---|
+| Anonymous sign-in, then a progress row | the user is anonymous; RLS lets it insert and read its own row | PASS |
+| Link an email with `updateUser({ email })`, then `verifyOtp({ type: 'email_change' })` | the code is accepted; **the `user.id` is unchanged**; the user is no longer anonymous; the email is set; the anonymous progress is still readable | PASS |
+| A second anonymous user signs in to the now-existing account (`signInWithOtp`, `shouldCreateUser: false`, then `verifyOtp({ type: 'email' })`) | the session switches to the existing account's `user.id`; that account still sees its own progress; the second anonymous user's rows are **not** visible | PASS |
+| Google `linkIdentity()` | — | **UNTESTED** (deferred by the developer) |
+| Apple `linkIdentity()` | — | **UNTESTED**: needs an Apple Developer account (App ID, Services ID, signing key) |
+
+Findings:
+
+- **The reported email-code bug ([supabase#25787](https://github.com/supabase/supabase/issues/25787))
+  did not reproduce.** Converting an anonymous user to an email-code account keeps the same
+  `user.id` and its data.
+- **Signing in to an existing account does not carry anonymous progress over**, as expected. The
+  merge flow is: before switching sessions the client keeps its anonymous op-log; after sign-in
+  it pushes the op-log to the new session; the server merges it with the A8 rules
+  (`merge-anonymous`, T095); then a service-role function deletes the anonymous user, which
+  otherwise stays behind as an orphan.
+- **Table privileges must be granted explicitly.** On this project, RLS policies alone gave
+  "permission denied for table" until `grant select, insert … to authenticated` was run. Every
+  backend migration must grant the API roles only the privileges each table needs, alongside its
+  RLS policies. This is also the safer default.
+- Anonymous users use the `authenticated` role, so policies that must exclude them need to check
+  the `is_anonymous` JWT claim.
+
+**Decision**: A3 (Supabase) is **confirmed** for anonymous identity, email-code linking and the
+existing-account merge path. No workaround is needed. Google and Apple linking remain a risk for
+accounts (User Story 5). The spike's `oauth-link` step must be run for Google, and for Apple once
+the Apple Developer membership exists, before T094 starts. If either fails, revisit the workaround
+options above.
+
+### R-03 notes (2026-11-28, from the R-02 spike)
+
+- **Email delivery**: the spike uses custom SMTP through Resend's free tier
+  (`smtp.resend.com`, port 465, username `resend`, an API key as the password), with the test
+  sender `onboarding@resend.dev`. That sender only delivers to the Resend account owner's
+  address, so it is suitable for the spike only. **Production needs** a verified sending domain,
+  a check that the provider's processing region and terms meet the UK/EU data rule, and a review
+  of Resend against other providers.
+- The first send failed with "Error sending email change email". Re-entering the SMTP username
+  and API key fixed it; the root cause was not confirmed from provider logs.
+- **Code format**: this project issued **8-digit** numeric codes, not the 6 digits the Supabase
+  docs describe. The spec's assumption ("numeric and short enough to type easily") still holds,
+  but the app's code field must accept the configured length rather than assume 6.
+- **Expiry**: Supabase's default is 1 hour. The spec assumes 10 minutes, so set
+  *Authentication → Sign In / Providers → Email → Email OTP expiration* to 600 seconds. This
+  setting also governs the other email links.
+- **Still open**: the per-code attempt limit (5 wrong attempts) and the request limit (5 codes per
+  hour per learner) were not tested. Supabase enforces at most one code request per 60 seconds
+  and project-wide email rate limits; per-learner limits may need custom enforcement.
 
 ### R-04 results (2026-11-28, T010)
 

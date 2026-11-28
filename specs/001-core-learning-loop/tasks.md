@@ -97,7 +97,7 @@ on (plan.md Phasing step 0).
   engine test suite inside Hermes (an Expo dev build test runner or the `hermes` CLI). Verify
   `String.prototype.normalize` NFC/NFD for Yoruba combining sequences, for example ọ́ = ọ +
   U+0301. Record the result in `specs/001-core-learning-loop/research.md` R-04.
-- [ ] T011 **SPIKE R-02**: create a throwaway prototype in `spikes/r02-supabase-linking/` covering:
+- [X] T011 **SPIKE R-02**: create a throwaway prototype in `spikes/r02-supabase-linking/` covering:
   - anonymous sign-in, then writing a progress row, then linking email with a one-time code, while
     keeping the same `user.id`;
   - Google and Apple `linkIdentity()`;
@@ -622,7 +622,9 @@ spec User Story 5.
   map to `RATE_LIMITED` with a retry time (FR-043). Add a test in
   `frontend/tests/identity/email-code.test.ts`.
 - [ ] T094 [P] [US5] Implement Google and Apple sign-in and linking in
-  `frontend/src/identity/oauth.ts`, using `linkIdentity` and `signInWithIdToken`. Add a test in
+  `frontend/src/identity/oauth.ts`, using `linkIdentity` and `signInWithIdToken`. **First** run the
+  R-02 spike's `oauth-link` step for Google, and for Apple once the Apple Developer membership
+  exists, and record the results in research.md R-02 (both were untested in T011). Add a test in
   `frontend/tests/identity/oauth.test.ts`.
 - [ ] T095 [US5] Implement the `merge-anonymous` Edge Function in
   `backend/supabase/functions/merge-anonymous/index.ts`. It applies the anonymous op-log with the

@@ -38,3 +38,6 @@ Thumbs.db
 # Claude Code local settings
 .claude/settings.local.json
 engine/.hermes-harness/
+
+# R-02 spike session state (holds refresh tokens)
+spikes/**/.spike-state.json

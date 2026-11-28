@@ -4,9 +4,7 @@
   "type": "module",
   "description": "THROWAWAY spike for research R-02 (tasks T011). Never merged into production code.",
   "scripts": {
-    "email-link": "tsx src/spike.ts email-link",
-    "existing-account": "tsx src/spike.ts existing-account",
-    "oauth-link": "tsx src/spike.ts oauth-link"
+    "spike": "tsx src/spike.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2"
