@@ -1,0 +1,17 @@
+{
+  "courseId": "zz-synthetic-dev",
+  "targetLanguage": "zz-synthetic",
+  "baseLanguage": "en",
+  "version": "1.0.0",
+  "units": [
+    {
+      "unitId": "u1",
+      "order": 1,
+      "stage": "recognition",
+      "lessons": [
+        "l1",
+        "l2"
+      ]
+    }
+  ]
+}

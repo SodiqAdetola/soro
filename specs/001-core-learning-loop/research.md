@@ -410,7 +410,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-08 | OPEN | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on phone speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
 | R-09 | OPEN | Crash reporting: Sentry EU region, PII scrubbing, size impact of the RN SDK on the app, and confirmation that it contains no ad or tracking components. GlitchTip as a fallback. | A configuration document and an app-size delta. A DPIA input describing what a crash report contains. | Crash reporting |
 | R-10 | OPEN | E2E and accessibility tooling: Maestro with Expo dev builds in GitHub Actions, airplane-mode toggling on Android emulators, iOS simulator network conditioning; what automated RN accessibility checks can and cannot catch. | A working CI job running one flow, plus a written list of the accessibility checks that stay manual. | CI |
-| R-11 | OPEN | i18n library: i18next + ICU plugin vs FormatJS on Hermes. Does Hermes support `Intl.PluralRules`, or is a polyfill needed? What is the bundle cost? | A plural and interpolation demo running in Hermes, and a bundle-size delta. | Frontend copy |
+| R-11 | DONE (2026-11-28, see "R-11 results"; on-device confirmation pending) | i18n library: i18next + ICU plugin vs FormatJS on Hermes. Does Hermes support `Intl.PluralRules`, or is a polyfill needed? What is the bundle cost? | A plural and interpolation demo running in Hermes, and a bundle-size delta. | Frontend copy |
 | R-12 | SPIKE | AI text provider comparison for Yoruba. Candidate providers are evaluated on drafting sentences, distractors and accepted alternatives. The eval set is ~300 items verified by native speakers (Standard Yoruba). | Per provider: tone-mark accuracy, underdot accuracy, grammaticality (rated by native speakers), structured-output validity rate, and cost per 100 items. A recommendation per task (drafting, pre-review checks), with the eval scripts committed in `evals/`. | Content pipeline provider config |
 | R-13 | SPIKE | Yoruba text-to-speech. Is AI-generated Yoruba audio good enough to pass native-speaker review? Candidate TTS providers and voices are compared with native-speaker recordings. | A blind review by ≥2 native speakers of ~100 clips per candidate, scoring tone correctness, naturalness and intelligibility at slow speed. Decision: AI audio, native recordings, or a mix (e.g. native recordings for the first units). Includes the recording workflow cost if native audio is needed at launch. | Launch content, pack building |
 | R-14 | LEGAL | **Future Nigeria launch only.** Soro is not offered in Nigerian storefronts at launch. Nigeria Data Protection Act (NDPA) 2023 and the GAID 2025: if Soro launches in Nigeria, Nigerian learners' data stored in a UK or EU region is a cross-border transfer. Questions: which lawful basis applies (adequacy, an NDPC-approved transfer instrument, consent, or contract necessity); whether a DPIA must be filed with the NDPC; whether Soro must register as a data controller; and the obligations of the age screen under NDPA child-data rules. Sources suggest the NDPC has not published a formal adequacy list. | Written advice from a Nigerian data-protection practitioner, a DPIA draft, a privacy notice, and any transfer instrument. It also sets the Nigerian age policy (18+, or verified parental consent). **This blocks only a future Nigeria launch.** It does not block the UK, US or Canada launch. | Future Nigeria launch |
@@ -560,6 +560,39 @@ options above.
   (PR #1, `ubuntu-latest`), Hermes was built from `hermes-v260318099.0.5` with ICU. All 33 checks
   in `platform-normalize.test.ts` passed. This covers **only the Linux (ICU) backend**. The iOS
   (CoreFoundation) result stands as recorded above, and Android (Java) is still deferred to T158.
+
+### R-11 results (2026-11-28, T039)
+
+- **Hermes `Intl` in Expo SDK 58**: from the Hermes source at the pinned tag
+  (`hermes-v260318099.0.5`, `lib/VM/JSLib/Intl.cpp`), Hermes defines `Intl.Collator`,
+  `Intl.DateTimeFormat`, `Intl.NumberFormat` and `Intl.getCanonicalLocales`, and nothing else.
+  **`Intl.PluralRules` and `Intl.Locale` are missing**, so ICU plurals need a polyfill whichever
+  library is used.
+- **Polyfill**: `@formatjs/intl-pluralrules` (with per-locale plural data, about 0.5 KB gzip per
+  locale) is enough on its own. It does not need the `Intl.Locale` polyfill (240 KB minified),
+  and `Intl.getCanonicalLocales` is native. The app imports `polyfill.js`, which installs only
+  when `Intl.PluralRules` is missing.
+- **Bundle cost** (esbuild, minified / gzip, the same plural-and-interpolation message):
+
+  | Option | Library | Plus the PluralRules polyfill (en) |
+  |---|---|---|
+  | i18next + i18next-icu + react-i18next | 98.8 KB / 31.6 KB | +65 KB / +23.7 KB |
+  | FormatJS `react-intl` | 51.8 KB / 15.2 KB | +65 KB / +23.7 KB |
+
+- **Hermes demo**: `intl-messageformat` with the polyfill formats
+  `{count, plural, one {# lesson} other {# lessons}} for {name}` correctly ("1 lesson for A",
+  "5 lessons for B") in the Hermes CLI built by the R-04 harness. The CLI is built without
+  `Intl`, so the demo supplied a minimal `Intl.NumberFormat` stand-in; the app's Hermes has the
+  real one.
+- **Decision**: **FormatJS `react-intl`**. It is about half the size, ICU MessageFormat is its
+  native format (the locale files are ICU anyway), and the locale lint (T040) uses the same
+  FormatJS parser. i18next's extra features (namespaces, lazy loading, backends) are not needed
+  (Principle VIII). Set up in `frontend/src/i18n/index.ts`; locale files are flattened to
+  `<file>.<key>` message IDs, and keys are type-checked against the English files.
+- **Whole-app bundle** after T038–T047: `expo export --platform ios` gives a 3.6 MB Hermes bytecode
+  bundle (R-01's blank app was 1.5 MB on Android), and `expo-doctor` passes 18/18.
+- **Still to confirm on the developer's iPhone 15** (Expo Go): that a plural message renders on
+  the home screen in the real app. This is a manual check, not yet done.
 
 ### Sources consulted for this research (2026-11-28)
 

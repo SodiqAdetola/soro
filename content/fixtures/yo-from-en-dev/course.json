@@ -1,0 +1,17 @@
+{
+  "courseId": "yo-from-en-dev",
+  "targetLanguage": "yo",
+  "baseLanguage": "en",
+  "version": "1.0.0",
+  "units": [
+    {
+      "unitId": "u1",
+      "order": 1,
+      "stage": "recognition",
+      "lessons": [
+        "l1",
+        "l2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,502 @@
+[
+  {
+    "itemId": "yo.wA",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "z\u1ecd\u0301k\u1eb9\u0300",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.wA",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test word A",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.wB",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "v\u00e0\u1e63\u00ed",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.wB",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test word B",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.wC",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "q\u1eb9\u0301l\u1ecd\u0300",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.wC",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test word C",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.wD",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "x\u1ecd\u0301\u1ecd\u0300",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.wD",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test word D",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.wE",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "\u0144z\u00e0",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.wE",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test word E",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.wF",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "c\u1eb9\u0300\u1e63\u1ecd\u0301",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.wF",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test word F",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.wG",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "z\u00ecv\u1ecd\u0300",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.wG",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test word G",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.wH",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "\u1e63\u00e1z\u1eb9\u0301",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.wH",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test word H",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.p1",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "z\u1ecd\u0301k\u1eb9\u0300 v\u00e0\u1e63\u00ed",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.p1",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test phrase AB",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.p2",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "q\u1eb9\u0301l\u1ecd\u0300 \u0144z\u00e0",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.p2",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test phrase CE",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.p3",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "x\u1ecd\u0301\u1ecd\u0300 c\u1eb9\u0300\u1e63\u1ecd\u0301",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.p3",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test phrase DF",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.blank1",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "z\u1ecd\u0301k\u1eb9\u0300 ___",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.blank2",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "text",
+    "text": "___ \u0144z\u00e0",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.picA",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "image",
+    "text": "test picture A",
+    "mediaPath": "media/picA.webp",
+    "sha256": "86be52bdb7547413cafb3ed175a806a798c65de98b40849e0b974c47d187de65",
+    "bytes": 34,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.picB",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "image",
+    "text": "test picture B",
+    "mediaPath": "media/picB.webp",
+    "sha256": "c90cff659645a312a28804965f3dbc34061338f7234ff5d6ddb2c57e9eadec15",
+    "bytes": 42,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  }
+]

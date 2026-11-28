@@ -5,7 +5,13 @@
       "path": "./content-schema"
     },
     {
+      "path": "./content-schema/tests"
+    },
+    {
       "path": "./engine"
+    },
+    {
+      "path": "./engine/tests"
     },
     {
       "path": "./engine/tests/hermes"

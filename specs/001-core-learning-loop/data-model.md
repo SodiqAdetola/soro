@@ -24,6 +24,7 @@ the test language).
 | `script` | ISO 15924 code | e.g. `Latn`. |
 | `direction` | `ltr` \| `rtl` | |
 | `segmentation` | `space` \| `none` \| `custom` | `none` means character-level tokens. `custom` names a generic segmenter strategy, never a language. |
+| `segmenter` | `{ strategy: "separators", separators: string[] }` | Required when, and only when, `segmentation` is `custom`. Names a generic strategy; `separators` splits on the declared characters. |
 | `dimensions[]` | Dimension | Ordered. Each has `id`, a `labelKey` (locale key) and a `marks[]` definition (below). |
 | `dimensions[].kind` | `tone` \| `letter` \| `length` \| `custom` | `letter` covers underdots and spelling. Classification is driven by `marks`, not by `kind`. |
 | `dimensions[].marks` | `{ combining: string[], baseLetters?: string[], unmarkedValue?: string }` | For tone: the combining codepoints (e.g. U+0301 high, U+0300 low), with `unmarkedValue: "mid"`. For underdots: combining U+0323, or base-letter pairs. |
@@ -93,7 +94,7 @@ Only `approved`, non-withdrawn items can enter a pack. AI checks can move an ite
 The manifest has this shape:
 
 ```text
-{packId, lessonId, packVersion, profileVersion, builtAt, files[], items[], releaseKeyId}
+{packFormat, packId, packVersion, courseId, lessonId, profile: {languageCode, version}, builtAt, releaseKeyId, totalBytes, files[], items[]}
 ```
 
 - `files[]` entries are `{path, sha256, bytes}`.

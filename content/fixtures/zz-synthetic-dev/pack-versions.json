@@ -1,0 +1,12 @@
+{
+  "packs": {
+    "zz-synthetic-dev.u1.l1": {
+      "version": 1,
+      "contentHash": "2c3f8f2af988d0f21e6d230695f815da281fdc8f4d775f8c1232f8154bc836bd"
+    },
+    "zz-synthetic-dev.u1.l2": {
+      "version": 1,
+      "contentHash": "ff1d0fd9fcd465cb9eeebf6a786e67c581f030ffbb850c6e2e03b14a7183e678"
+    }
+  }
+}

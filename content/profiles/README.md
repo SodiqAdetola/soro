@@ -1,0 +1,10 @@
+# Language profiles
+
+Each file is a `LanguageProfile` (data-model.md; schema in `content-schema/src/profile.ts`).
+Combining marks are written as `\u` escapes so that an editor's own normalisation cannot change
+them. Every profile must validate against the schema and be stored in NFC.
+
+| File                | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yo.json`           | Yoruba (spec FR-050). **Native-speaker review is outstanding (T159)**: it must be signed off before any content item is approved or any non-dev pack is built. `speech.maxWordEditRatio` is a placeholder until R-05 (T119) calibrates it.                                                                                                                                                                                             |
+| `zz-synthetic.json` | The synthetic test language (constitution Principle II). It differs from Yoruba on every axis: Hebrew-block script, right-to-left, no word segmentation (character tokens), and two invented dimensions (`quantity`, kind `length`; `glow`, kind `custom`) with their own combining marks, whose canonical combining classes differ (18 and 21), so canonical reordering is exercised. It is a test fixture only and is never shipped. |

@@ -1,0 +1,15 @@
+{
+  "name": "@soro/backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:start": "supabase db start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset --local",
+    "test": "pnpm run test:db && pnpm run test:functions",
+    "test:db": "supabase db reset --local && supabase test db tests/pgtap",
+    "test:functions": "deno test --config supabase/functions/deno.json --allow-env tests/functions",
+    "check:functions": "deno check --config supabase/functions/deno.json supabase/functions/_shared/*.ts tests/functions/*.ts"
+  }
+}

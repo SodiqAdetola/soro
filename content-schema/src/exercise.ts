@@ -1,0 +1,167 @@
+// Exercise schema (data-model.md "Exercise"; FR-006 to FR-008, FR-017, FR-019, FR-032).
+import { z } from 'zod';
+import { idSchema, nfcStringSchema, strictnessMapSchema } from './common.ts';
+
+export const READ_WRITE_TYPES = [
+  'wordBankBuild',
+  'typeTranslation',
+  'typeMissingWord',
+  'selectMissingWord',
+  'chooseTranslation',
+  'matchPicture',
+  'matchPairs',
+] as const;
+export const LISTENING_TYPES = [
+  'typeWhatYouHear',
+  'chooseWhatYouHear',
+  'buildWhatYouHear',
+] as const;
+export const SPEAKING_TYPES = [
+  'listenRepeat',
+  'readAloud',
+  'speakTranslation',
+  'dialogueRespond',
+] as const;
+
+/** Speaking types that need the learner to hear audio first (FR-032). */
+export const AUDIO_DEPENDENT_SPEAKING_TYPES = ['listenRepeat', 'dialogueRespond'] as const;
+
+/** Typed exercise types: tone and underdot default to lenient at every stage (FR-017). */
+export const TYPED_TYPES = ['typeTranslation', 'typeMissingWord', 'typeWhatYouHear'] as const;
+
+export const exerciseTypeSchema = z.enum([
+  ...READ_WRITE_TYPES,
+  ...LISTENING_TYPES,
+  ...SPEAKING_TYPES,
+]);
+export type ExerciseType = z.infer<typeof exerciseTypeSchema>;
+
+export const modalitySchema = z.enum(['readWrite', 'listening', 'speaking']);
+export type Modality = z.infer<typeof modalitySchema>;
+
+export function modalityOf(type: ExerciseType): Modality {
+  if ((LISTENING_TYPES as readonly string[]).includes(type)) return 'listening';
+  if ((SPEAKING_TYPES as readonly string[]).includes(type)) return 'speaking';
+  return 'readWrite';
+}
+
+export const isAudioDependent = (type: ExerciseType): boolean =>
+  modalityOf(type) === 'listening' ||
+  (AUDIO_DEPENDENT_SPEAKING_TYPES as readonly string[]).includes(type);
+
+export const acceptedAnswerSchema = z.strictObject({
+  text: nfcStringSchema.min(1),
+  itemId: idSchema,
+});
+
+export const accessibleAlternativeSchema = z.strictObject({
+  kind: z.enum(['text', 'skip']),
+  itemId: idSchema.optional(),
+});
+
+export const exerciseSchema = z
+  .strictObject({
+    exerciseId: idSchema,
+    type: exerciseTypeSchema,
+    direction: z.enum(['targetToBase', 'baseToTarget']).optional(),
+    modality: modalitySchema,
+    promptItemIds: z.array(idSchema),
+    optionItemIds: z.array(idSchema).default([]),
+    /** At least one; all approved content (FR-019). */
+    accepted: z.array(acceptedAnswerSchema).min(1),
+    strictness: strictnessMapSchema.optional(),
+    accessibleAlternative: accessibleAlternativeSchema.optional(),
+    speech: z.strictObject({ acceptThreshold: z.number().min(0).max(1).optional() }).optional(),
+    replacementExerciseId: idSchema.optional(),
+    /** The union of every item this exercise references; used for withdrawals (FR-013). */
+    dependsOnItemIds: z.array(idSchema),
+  })
+  .superRefine((e, ctx) => {
+    const modality = modalityOf(e.type);
+    if (e.modality !== modality) {
+      ctx.addIssue({ code: 'custom', message: 'modalityMismatch', path: ['modality'] });
+    }
+    if (modality === 'listening' && !e.accessibleAlternative) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'accessibleAlternativeRequired',
+        path: ['accessibleAlternative'],
+      });
+    }
+    if (e.accessibleAlternative?.kind === 'text' && !e.accessibleAlternative.itemId) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'alternativeItemRequired',
+        path: ['accessibleAlternative', 'itemId'],
+      });
+    }
+    if (modality !== 'speaking' && e.speech) {
+      ctx.addIssue({ code: 'custom', message: 'speechOnlyForSpeaking', path: ['speech'] });
+    }
+    if (modality !== 'speaking' && e.replacementExerciseId) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'replacementOnlyForSpeaking',
+        path: ['replacementExerciseId'],
+      });
+    }
+    if (
+      (AUDIO_DEPENDENT_SPEAKING_TYPES as readonly string[]).includes(e.type) &&
+      !e.replacementExerciseId
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'replacementRequired',
+        path: ['replacementExerciseId'],
+      });
+    }
+    if (e.replacementExerciseId === e.exerciseId) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'replacementIsSelf',
+        path: ['replacementExerciseId'],
+      });
+    }
+    const declared = new Set(e.dependsOnItemIds);
+    for (const ref of exerciseItemRefs(e)) {
+      if (!declared.has(ref)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'dependsOnItemIdsIncomplete',
+          path: ['dependsOnItemIds'],
+          params: { missing: ref },
+        });
+      }
+    }
+  });
+
+export type Exercise = z.infer<typeof exerciseSchema>;
+
+/** Every item an exercise references directly. `dependsOnItemIds` must include all of them. */
+export function exerciseItemRefs(e: {
+  promptItemIds: readonly string[];
+  optionItemIds?: readonly string[] | undefined;
+  accepted: readonly { itemId: string }[];
+  accessibleAlternative?: { itemId?: string | undefined } | undefined;
+}): string[] {
+  const refs = new Set<string>([
+    ...e.promptItemIds,
+    ...(e.optionItemIds ?? []),
+    ...e.accepted.map((a) => a.itemId),
+  ]);
+  if (e.accessibleAlternative?.itemId) refs.add(e.accessibleAlternative.itemId);
+  return [...refs];
+}
+
+/** Recognition exercises (choose, select, match). Everything else is recall or production
+ * (type, build, speak). Used for the stage-mix check (FR-004). */
+export const RECOGNITION_TYPES = [
+  'chooseTranslation',
+  'selectMissingWord',
+  'matchPicture',
+  'matchPairs',
+  'chooseWhatYouHear',
+] as const;
+
+export const isRecognition = (type: ExerciseType): boolean =>
+  (RECOGNITION_TYPES as readonly string[]).includes(type);

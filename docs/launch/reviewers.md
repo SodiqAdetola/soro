@@ -58,8 +58,15 @@ reviewer. The label below is the human-readable pseudonym used in this file and 
    changes versus approve.
 5. Completed a trial batch of 20 items, double-checked by a second reviewer.
 
+## Pending reviews
+
+| Task | What                                                                                                                                                                                                                                                         | Status                 | Blocks                                                             |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------ |
+| T159 | Review `content/profiles/yo.json`: the tone inventory (high acute, low grave, mid unmarked), tone-bearing vowels and syllabic nasals, the underdot letters ọ ẹ ṣ, the keyboard input equivalences (o→ọ, e→ẹ, s→ṣ) and the review baseline (Standard Yoruba). | Waiting for a reviewer | Approving any real content item; any non-dev pack build or publish |
+
 ## Status log
 
-| Date       | Update                                    |
-| ---------- | ----------------------------------------- |
-| 2026-11-28 | Tracker created. Recruitment not started. |
+| Date       | Update                                                       |
+| ---------- | ------------------------------------------------------------ |
+| 2026-11-28 | Tracker created. Recruitment not started.                    |
+| 2026-11-28 | `yo.json` drafted (T021); its native-speaker review is T159. |

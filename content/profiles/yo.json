@@ -1,0 +1,55 @@
+{
+  "languageCode": "yo",
+  "version": "1.0.0",
+  "script": "Latn",
+  "direction": "ltr",
+  "segmentation": "space",
+  "dimensions": [
+    {
+      "id": "tone",
+      "labelKey": "dimension.tone",
+      "kind": "tone",
+      "marks": {
+        "combining": ["\u0301", "\u0300"],
+        "unmarkedValue": "mid"
+      },
+      "toneBearing": {
+        "vowels": ["a", "e", "\u1eb9", "i", "o", "\u1ecd", "u"],
+        "syllabicNasals": ["n", "m"]
+      }
+    },
+    {
+      "id": "underdot",
+      "labelKey": "dimension.underdot",
+      "kind": "letter",
+      "marks": {
+        "combining": ["\u0323"],
+        "baseLetters": ["e", "o", "s"]
+      }
+    }
+  ],
+  "inputEquivalences": [
+    {
+      "typed": "o",
+      "canonical": "\u1ecd",
+      "dimension": "underdot"
+    },
+    {
+      "typed": "e",
+      "canonical": "\u1eb9",
+      "dimension": "underdot"
+    },
+    {
+      "typed": "s",
+      "canonical": "\u1e63",
+      "dimension": "underdot"
+    }
+  ],
+  "speech": {
+    "stripDimensions": ["tone"],
+    "maxWordEditRatio": 0.34,
+    "defaultAcceptThreshold": 0.6
+  },
+  "reviewBaseline": "Standard Yoruba",
+  "screenReaderLang": "yo"
+}

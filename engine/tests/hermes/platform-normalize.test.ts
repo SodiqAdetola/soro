@@ -7,45 +7,45 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 // Combining marks used by Yoruba orthography.
-const ACUTE = '́'; // high tone
-const GRAVE = '̀'; // low tone
-const MACRON = '̄'; // mid tone (rarely written)
-const DOT_BELOW = '̣'; // underdot: ẹ ọ ṣ
+const ACUTE = '\u0301'; // high tone
+const GRAVE = '\u0300'; // low tone
+const MACRON = '\u0304'; // mid tone (rarely written)
+const DOT_BELOW = '\u0323'; // underdot: ẹ ọ ṣ
 
 describe('NFC composition of Yoruba sequences', () => {
   it.each([
     // [label, input, expected NFC]
-    ['é = e + acute', 'e' + ACUTE, 'é'],
-    ['ẹ = e + dot below', 'e' + DOT_BELOW, 'ẹ'],
-    ['ọ = o + dot below', 'o' + DOT_BELOW, 'ọ'],
-    ['ṣ = s + dot below', 's' + DOT_BELOW, 'ṣ'],
+    ['\u00E9 = e + acute', 'e' + ACUTE, '\u00E9'],
+    ['\u1EB9 = e + dot below', 'e' + DOT_BELOW, '\u1EB9'],
+    ['\u1ECD = o + dot below', 'o' + DOT_BELOW, '\u1ECD'],
+    ['\u1E63 = s + dot below', 's' + DOT_BELOW, '\u1E63'],
     // There is no precomposed ọ́; NFC is ọ (U+1ECD) followed by a combining acute.
-    ['ọ́ = o + dot below + acute', 'o' + DOT_BELOW + ACUTE, 'ọ' + ACUTE],
-    ['ẹ̀ = e + dot below + grave', 'e' + DOT_BELOW + GRAVE, 'ẹ' + GRAVE],
-    ['ọ̄ = o + dot below + macron', 'o' + DOT_BELOW + MACRON, 'ọ' + MACRON],
+    ['\u1ECD\u0301 = o + dot below + acute', 'o' + DOT_BELOW + ACUTE, '\u1ECD' + ACUTE],
+    ['\u1EB9\u0300 = e + dot below + grave', 'e' + DOT_BELOW + GRAVE, '\u1EB9' + GRAVE],
+    ['\u1ECD\u0304 = o + dot below + macron', 'o' + DOT_BELOW + MACRON, '\u1ECD' + MACRON],
     // Canonical reordering: dot below (ccc 220) sorts before acute/grave (ccc 230).
-    ['ọ́ typed as o + acute + dot below', 'o' + ACUTE + DOT_BELOW, 'ọ' + ACUTE],
-    ['ẹ̀ typed as e + grave + dot below', 'e' + GRAVE + DOT_BELOW, 'ẹ' + GRAVE],
-    ['ọ́ typed as ó + dot below', 'ó' + DOT_BELOW, 'ọ' + ACUTE],
+    ['\u1ECD\u0301 typed as o + acute + dot below', 'o' + ACUTE + DOT_BELOW, '\u1ECD' + ACUTE],
+    ['\u1EB9\u0300 typed as e + grave + dot below', 'e' + GRAVE + DOT_BELOW, '\u1EB9' + GRAVE],
+    ['\u1ECD\u0301 typed as \u00F3 + dot below', '\u00F3' + DOT_BELOW, '\u1ECD' + ACUTE],
     // Syllabic nasals carry tone (profile `toneBearing`).
-    ['ń = n + acute', 'n' + ACUTE, 'ń'],
-    ['ǹ = n + grave', 'n' + GRAVE, 'ǹ'],
-    ['ḿ = m + acute', 'm' + ACUTE, 'ḿ'],
-    ['m̀ stays decomposed (no precomposed form)', 'm' + GRAVE, 'm' + GRAVE],
+    ['\u0144 = n + acute', 'n' + ACUTE, '\u0144'],
+    ['\u01F9 = n + grave', 'n' + GRAVE, '\u01F9'],
+    ['\u1E3F = m + acute', 'm' + ACUTE, '\u1E3F'],
+    ['m\u0300 stays decomposed (no precomposed form)', 'm' + GRAVE, 'm' + GRAVE],
     // Upper case.
-    ['Ọ́ = O + dot below + acute', 'O' + DOT_BELOW + ACUTE, 'Ọ' + ACUTE],
-    ['Ṣ = S + dot below', 'S' + DOT_BELOW, 'Ṣ'],
+    ['\u1ECC\u0301 = O + dot below + acute', 'O' + DOT_BELOW + ACUTE, '\u1ECC' + ACUTE],
+    ['\u1E62 = S + dot below', 'S' + DOT_BELOW, '\u1E62'],
   ])('%s', (_label, input, expected) => {
     expect(input.normalize('NFC')).toBe(expected);
   });
 
   it('defaults to NFC when no form is given', () => {
-    expect(('o' + DOT_BELOW + ACUTE).normalize()).toBe('ọ' + ACUTE);
+    expect(('o' + DOT_BELOW + ACUTE).normalize()).toBe('\u1ECD' + ACUTE);
   });
 
   it('makes a whole phrase typed decomposed equal to the precomposed phrase', () => {
     // "Ọjọ́ dára" (good day), typed two ways.
-    const precomposed = 'Ọjọ́ dára';
+    const precomposed = '\u1ECCj\u1ECD\u0301 d\u00E1ra';
     const decomposed = 'O' + DOT_BELOW + 'jo' + ACUTE + DOT_BELOW + ' da' + ACUTE + 'ra';
     expect(decomposed === precomposed).toBe(false);
     expect(decomposed.normalize('NFC')).toBe(precomposed.normalize('NFC'));
@@ -54,17 +54,17 @@ describe('NFC composition of Yoruba sequences', () => {
 
 describe('NFD decomposition of Yoruba sequences', () => {
   it.each([
-    ['ọ́', 'ọ' + ACUTE, 'o' + DOT_BELOW + ACUTE],
-    ['ẹ̀', 'ẹ' + GRAVE, 'e' + DOT_BELOW + GRAVE],
-    ['ṣ', 'ṣ', 's' + DOT_BELOW],
-    ['ń', 'ń', 'n' + ACUTE],
-    ['Ọ́', 'Ọ' + ACUTE, 'O' + DOT_BELOW + ACUTE],
+    ['\u1ECD\u0301', '\u1ECD' + ACUTE, 'o' + DOT_BELOW + ACUTE],
+    ['\u1EB9\u0300', '\u1EB9' + GRAVE, 'e' + DOT_BELOW + GRAVE],
+    ['\u1E63', '\u1E63', 's' + DOT_BELOW],
+    ['\u0144', '\u0144', 'n' + ACUTE],
+    ['\u1ECC\u0301', '\u1ECC' + ACUTE, 'O' + DOT_BELOW + ACUTE],
   ])('%s decomposes to base + marks in canonical order', (_label, input, expected) => {
     expect(input.normalize('NFD')).toBe(expected);
   });
 
   it('round-trips NFD then NFC back to the NFC form', () => {
-    const nfc = 'Ọjọ́';
+    const nfc = '\u1ECCj\u1ECD\u0301';
     expect(nfc.normalize('NFD').normalize('NFC')).toBe(nfc);
   });
 });
@@ -77,10 +77,10 @@ describe('normalize() error handling', () => {
 
 describe('case mapping of Yoruba letters', () => {
   it.each([
-    ['Ọ → ọ', 'Ọ', 'ọ'],
-    ['Ẹ → ẹ', 'Ẹ', 'ẹ'],
-    ['Ṣ → ṣ', 'Ṣ', 'ṣ'],
-    ['Ọ́ → ọ́ (mark kept)', 'Ọ' + ACUTE, 'ọ' + ACUTE],
+    ['\u1ECC \u2192 \u1ECD', '\u1ECC', '\u1ECD'],
+    ['\u1EB8 \u2192 \u1EB9', '\u1EB8', '\u1EB9'],
+    ['\u1E62 \u2192 \u1E63', '\u1E62', '\u1E63'],
+    ['\u1ECC\u0301 \u2192 \u1ECD\u0301 (mark kept)', '\u1ECC' + ACUTE, '\u1ECD' + ACUTE],
   ])('toLowerCase: %s', (_label, upper, lower) => {
     expect(upper.toLowerCase()).toBe(lower);
     expect(lower.toUpperCase()).toBe(upper);
@@ -120,12 +120,12 @@ describe('normalisation properties', () => {
     GRAVE,
     MACRON,
     DOT_BELOW,
-    'ẹ',
-    'ọ',
-    'ṣ',
-    'é',
-    'ó',
-    'ń',
+    '\u1EB9',
+    '\u1ECD',
+    '\u1E63',
+    '\u00E9',
+    '\u00F3',
+    '\u0144',
   ];
   const yorubaLike = fc
     .array(fc.constantFrom(...alphabet), { maxLength: 24 })

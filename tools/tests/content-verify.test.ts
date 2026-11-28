@@ -1,0 +1,128 @@
+// T034: `soro content verify` re-checks every built pack and fails on any problem.
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { generateSecretKey, publicKeyFor } from '@soro/content-schema';
+import { describe, expect, it } from 'vitest';
+import { main } from '../src/cli.ts';
+import { verifyPacks } from '../src/commands/content-verify.ts';
+import { buildPacks } from '../src/commands/pack-build.ts';
+import { addImage, defaultCourse, writeCourse } from './helpers/course.ts';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const secretKey = generateSecretKey();
+const trustedKeys = [{ keyId: 'k1', publicKey: publicKeyFor(secretKey) }];
+
+async function built() {
+  const c = defaultCourse();
+  addImage(c, 'yo.pic1');
+  c.exercises[0]!.optionItemIds = ['en.w1', 'en.w2', 'yo.pic1'];
+  c.exercises[0]!.dependsOnItemIds = ['yo.w1', 'en.w1', 'en.w2', 'yo.pic1'];
+  const outDir = mkdtempSync(path.join(tmpdir(), 'soro-verify-'));
+  const r = await buildPacks({
+    courseDir: writeCourse(c),
+    outDir,
+    env: 'dev',
+    signingKey: { keyId: 'k1', secretKey },
+    profilesDir: path.join(repoRoot, 'content/profiles'),
+    routing: {},
+    fixturesRoot: path.join(repoRoot, 'content/fixtures'),
+  });
+  expect(r.errors).toEqual([]);
+  return { outDir, pack: r.packs[0]! };
+}
+
+const codes = (o: { errors: { code: string }[] }) => o.errors.map((e) => e.code);
+
+describe('verifyPacks', () => {
+  it('passes for freshly built packs', async () => {
+    const { outDir } = await built();
+    const o = verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] });
+    expect(o.errors).toEqual([]);
+    expect(o.ok).toBe(true);
+    expect((o.data as { verified: unknown[] }).verified).toHaveLength(1);
+  });
+
+  it('fails on a tampered file', async () => {
+    const { outDir, pack } = await built();
+    const lesson = path.join(pack.dir, 'lesson.json');
+    writeFileSync(lesson, readFileSync(lesson, 'utf8').replace('test word one', 'test word 1!!'));
+    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }))).toEqual(['HASH_MISMATCH']);
+  });
+
+  it('fails on an untrusted or revoked key', async () => {
+    const { outDir } = await built();
+    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys: [], revokedKeyIds: [] }))).toEqual(['UNKNOWN_KEY']);
+    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: ['k1'] }))).toEqual(['KEY_REVOKED']);
+  });
+
+  it('fails when the directory name does not match the manifest', async () => {
+    const { outDir, pack } = await built();
+    cpSync(pack.dir, path.join(outDir, 'renamed@9'), { recursive: true });
+    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }))).toEqual(['PACK_DIR_MISMATCH']);
+  });
+
+  it('fails when a pack has no manifest, and when there are no packs at all', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'soro-verify-'));
+    expect(codes(verifyPacks({ packsDir: dir, trustedKeys, revokedKeyIds: [] }))).toEqual(['NO_PACKS']);
+    mkdirSync(path.join(dir, 'x@1'));
+    expect(codes(verifyPacks({ packsDir: dir, trustedKeys, revokedKeyIds: [] }))).toEqual(['MANIFEST_INVALID']);
+  });
+});
+
+describe('pnpm soro pack build → content verify (dev)', () => {
+  it('builds a course with the local dev key and verifies it, exiting 0', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'soro-home-'));
+    const content = mkdtempSync(path.join(tmpdir(), 'soro-content-'));
+    cpSync(path.join(repoRoot, 'content/profiles'), path.join(content, 'profiles'), { recursive: true });
+    cpSync(path.join(repoRoot, 'content/keys'), path.join(content, 'keys'), { recursive: true });
+    writeCourse(defaultCourse(), path.join(content, 'courses'));
+    const out = path.join(home, 'packs');
+    const ctx = { repoRoot, env: {}, homeDir: home };
+    const io = { out: () => {}, err: () => {} };
+
+    expect(await main(['pack', 'build', '--course', 'yo-from-en-test', '--content', content, '--out', out], ctx, io)).toBe(0);
+    expect(await main(['content', 'verify', '--env', 'dev', '--content', content, '--packs', out], ctx, io)).toBe(0);
+    // The dev key is never trusted by a prod verify.
+    expect(await main(['content', 'verify', '--env', 'prod', '--content', content, '--packs', out], ctx, io)).toBe(1);
+  });
+
+  it('refuses a prod build without the release key environment variables', async () => {
+    const lines: string[] = [];
+    const io = { out: (s: string) => lines.push(s), err: () => {} };
+    const ctx = { repoRoot, env: {}, homeDir: mkdtempSync(path.join(tmpdir(), 'soro-home-')) };
+    expect(await main(['pack', 'build', '--course', 'yo-from-en-dev', '--env', 'prod', '--json'], ctx, io)).toBe(1);
+    expect(JSON.parse(lines[0]!).errors[0].code).toMatch(/SIGNING_KEY_MISSING|COURSE_NOT_FOUND/);
+  });
+});
+
+describe('dev fixtures (T036, T037)', () => {
+  it.each(['yo-from-en-dev', 'zz-synthetic-dev'])('%s builds with no errors or warnings and verifies', async (courseId) => {
+    const content = mkdtempSync(path.join(tmpdir(), 'soro-fixtures-'));
+    for (const d of ['profiles', 'keys', `fixtures/${courseId}`]) {
+      cpSync(path.join(repoRoot, 'content', d), path.join(content, d), { recursive: true });
+    }
+    const out = mkdtempSync(path.join(tmpdir(), 'soro-fixture-packs-'));
+    const r = await buildPacks({
+      courseDir: path.join(content, 'fixtures', courseId),
+      outDir: out,
+      env: 'dev',
+      signingKey: { keyId: 'k1', secretKey },
+      profilesDir: path.join(content, 'profiles'),
+      routing: { speech: { yo: { source: 'none' }, 'zz-synthetic': { source: 'none' } } },
+      fixturesRoot: path.join(content, 'fixtures'),
+    });
+    expect([r.errors, r.warnings]).toEqual([[], []]);
+    expect(r.packs.map((p) => p.lessonId)).toEqual(['l1', 'l2']);
+    expect(verifyPacks({ packsDir: out, trustedKeys, revokedKeyIds: [] }).errors).toEqual([]);
+  });
+
+  it.each(['yo-from-en-dev', 'zz-synthetic-dev'])('%s covers every reading/writing type and is approved by the fixture reviewer', (courseId) => {
+    const dir = path.join(repoRoot, 'content/fixtures', courseId);
+    const exercises = JSON.parse(readFileSync(path.join(dir, 'exercises.json'), 'utf8')) as { type: string }[];
+    const items = JSON.parse(readFileSync(path.join(dir, 'items.json'), 'utf8')) as { review: { reviewerId: string } }[];
+    expect(new Set(exercises.map((e) => e.type))).toEqual(new Set(['wordBankBuild', 'typeTranslation', 'typeMissingWord', 'selectMissingWord', 'chooseTranslation', 'matchPicture', 'matchPairs']));
+    expect(new Set(items.map((i) => i.review.reviewerId))).toEqual(new Set(['fixture-reviewer']));
+  });
+});

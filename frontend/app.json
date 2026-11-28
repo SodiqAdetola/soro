@@ -29,6 +29,7 @@
       "expo-image",
       "expo-localization",
       "expo-asset"
-    ]
+    ],
+    "scheme": "soro"
   }
 }

@@ -17,6 +17,8 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
+import { fixupPluginRules } from '@eslint/compat';
+import reactNativeA11y from 'eslint-plugin-react-native-a11y';
 
 const PACKAGES = ['engine', 'content-schema', 'ai', 'backend', 'frontend', 'tools', 'evals'];
 
@@ -55,6 +57,12 @@ export default tseslint.config(
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
+    },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' },
+      ],
     },
   },
   {
@@ -119,6 +127,47 @@ export default tseslint.config(
             },
             crossPackageRelative,
           ],
+        },
+      ],
+    },
+  },
+
+  // frontend/: accessibility lint (T044; Principle X). The plugin predates flat config and
+  // ESLint 9+, so its rules are wrapped with @eslint/compat.
+  {
+    files: ['frontend/**/*.tsx'],
+    plugins: { 'react-native-a11y': fixupPluginRules(reactNativeA11y) },
+    rules: {
+      ...reactNativeA11y.configs.all.rules,
+      // Hints are optional in Apple's and Android's guidance; requiring one on every labelled
+      // control produces filler hints that make screen readers more verbose, not more usable.
+      'react-native-a11y/has-accessibility-hint': 'off',
+    },
+  },
+
+  // frontend/ screens and components: no user-facing string literals in JSX (T040; Principle V).
+  // Copy comes from locale files through useT().
+  {
+    files: ['frontend/app/**/*.tsx', 'frontend/src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXText[value=/\\S/]',
+          message: 'User-facing text must come from a locale file (useT), not a JSX literal.',
+        },
+        {
+          selector: 'JSXExpressionContainer > Literal[value=/\\S/]',
+          message: 'User-facing text must come from a locale file (useT), not a string literal.',
+        },
+        {
+          selector: 'JSXExpressionContainer > TemplateLiteral',
+          message: 'User-facing text must come from a locale file (useT), not a template literal.',
+        },
+        {
+          selector:
+            'JSXAttribute[name.name=/^(accessibilityLabel|accessibilityHint|aria-label|title|placeholder|label)$/] > Literal',
+          message: 'Labels and hints must come from a locale file (useT).',
         },
       ],
     },

@@ -131,41 +131,41 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 
 ### content-schema (shared types and validation)
 
-- [ ] T013 [P] Create zod schemas and exported types for LanguageProfile in
+- [X] T013 [P] Create zod schemas and exported types for LanguageProfile in
   `content-schema/src/profile.ts`. Cover data-model.md `LanguageProfile.languageCode`,
   `.version`, `.script`, `.direction`, `.segmentation`, `.dimensions[]`, `.dimensions[].kind`,
   `.dimensions[].marks`, `.dimensions[].toneBearing`, `.inputEquivalences[]`, `.speech`,
   `.reviewBaseline` and `.screenReaderLang`. Add tests in
   `content-schema/tests/profile.test.ts`.
-- [ ] T014 [P] Create zod schemas for Course, Unit and Lesson in `content-schema/src/course.ts`.
+- [X] T014 [P] Create zod schemas for Course, Unit and Lesson in `content-schema/src/course.ts`.
   Cover data-model.md `Course.courseId`, `Unit.stage` and `Lesson.exerciseIds` (10–15 exercises).
   Add tests in `content-schema/tests/course.test.ts`.
-- [ ] T015 [P] Create a zod schema for Exercise in `content-schema/src/exercise.ts`. Cover
+- [X] T015 [P] Create a zod schema for Exercise in `content-schema/src/exercise.ts`. Cover
   data-model.md `Exercise.type` (14 types), `.direction`, `.modality`, `.accepted` (at least
   one), `.strictness`, `.accessibleAlternative` (required for listening), `.speech`,
   `.replacementExerciseId` (required for `listenRepeat` and `dialogueRespond`) and
   `.dependsOnItemIds`. Add tests in `content-schema/tests/exercise.test.ts`.
-- [ ] T016 [P] Create a zod schema for ContentItem in `content-schema/src/item.ts`. Cover
+- [X] T016 [P] Create a zod schema for ContentItem in `content-schema/src/item.ts`. Cover
   data-model.md `ContentItem.kind`, `.text` (an NFC refinement), `.version`, `.provenance`,
   `.review` (the status enum follows the review state machine) and `.withdrawn`. Add tests in
   `content-schema/tests/item.test.ts`.
-- [ ] T017 [P] Create zod schemas for the pack manifest and course configuration in
+- [X] T017 [P] Create zod schemas for the pack manifest and course configuration in
   `content-schema/src/pack.ts`. Cover data-model.md `LessonPack` (the manifest fields `files[]` and
   `items[]`, where `items[].status` must be `approved`) and the speech-routing `source` enum, per
   contracts/lesson-pack.md. Add tests in `content-schema/tests/pack.test.ts`.
-- [ ] T018 [P] Create a zod schema for RegionalAgePolicy in `content-schema/src/policy.ts`. Cover
+- [X] T018 [P] Create a zod schema for RegionalAgePolicy in `content-schema/src/policy.ts`. Cover
   data-model.md `RegionalAgePolicy.countries` and `.default`, with a test in
   `content-schema/tests/policy.test.ts`.
-- [ ] T019 [P] Add a JSON Schema export script in `content-schema/scripts/export-json-schema.ts`.
+- [X] T019 [P] Add a JSON Schema export script in `content-schema/scripts/export-json-schema.ts`.
   It writes `content-schema/dist/schemas/*.json`.
 
 ### Language profiles (data)
 
-- [ ] T020 [P] Create the synthetic test profile `content/profiles/zz-synthetic.json`. It must
+- [X] T020 [P] Create the synthetic test profile `content/profiles/zz-synthetic.json`. It must
   differ from Yoruba on every axis: non-Latin script, `direction: rtl`, `segmentation: none`, and
   two invented dimensions, of kinds `length` and `custom`, with their own combining marks. It must
   validate against T013.
-- [ ] T021 [P] Create the Yoruba profile `content/profiles/yo.json`, following spec FR-050:
+- [X] T021 [P] Create the Yoruba profile `content/profiles/yo.json`, following spec FR-050:
   - Latin script, LTR, space-delimited;
   - tone dimension: acute U+0301 for high, grave U+0300 for low, `unmarkedValue: "mid"`;
   - `toneBearing`: the vowels `a e ẹ i o ọ u` and the syllabic nasals `n m`;
@@ -175,23 +175,29 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   - `reviewBaseline: "Standard Yoruba"`;
   - `screenReaderLang: "yo"`.
 
-  Have it reviewed by a native-speaker reviewer (T009).
+  Have it reviewed by a native-speaker reviewer (T009). The engineering work is done here; the
+  review itself is tracked separately as T159 (decided 2026-11-28).
+- [ ] T159 **Native-speaker review of `content/profiles/yo.json`**: the tone inventory, the marks,
+  the input equivalences and the review baseline. Track it in `docs/launch/reviewers.md`. It
+  depends on recruiting a reviewer (T009). **Blocking**: it MUST be completed before any content
+  item is approved (T131 `soro review decide` on real items, T137) and before any non-dev pack is
+  built or published (`soro pack build --env prod` in T033, T133, T137).
 
 ### engine core (TDD, Principle VII)
 
-- [ ] T022 [P] **(TDD)** Write property tests in `engine/tests/property/normalize.test.ts` (with
+- [X] T022 [P] **(TDD)** Write property tests in `engine/tests/property/normalize.test.ts` (with
   fast-check): NFC is idempotent; NFD input gives the same NFC output; output is unchanged for
   strings that are already NFC. Include Yoruba combining sequences and `zz-synthetic` marks.
-- [ ] T023 [P] **(TDD)** Write tests in `engine/tests/unit/profile.test.ts` and
+- [X] T023 [P] **(TDD)** Write tests in `engine/tests/unit/profile.test.ts` and
   `engine/tests/synthetic/profile.test.ts`: `loadProfile` accepts `yo.json` and
   `zz-synthetic.json`, rejects invalid profiles with typed `ProfileError[]`, and makes no
   language-code literal checks.
-- [ ] T024 [P] **(TDD)** Write tests in `engine/tests/unit/tokenize.test.ts` and
+- [X] T024 [P] **(TDD)** Write tests in `engine/tests/unit/tokenize.test.ts` and
   `engine/tests/synthetic/tokenize.test.ts`. Cover space segmentation for `yo` and `none`
   segmentation (character tokens) for `zz-synthetic`, following data-model.md
   `LanguageProfile.segmentation`. The engine must never assume spaces.
-- [ ] T025 Implement `normalize` in `engine/src/normalize/index.ts`, so that T022 passes.
-- [ ] T154 [P] **(TDD)** Write tests in `engine/tests/unit/self-check.test.ts` for the engine
+- [X] T025 Implement `normalize` in `engine/src/normalize/index.ts`, so that T022 passes.
+- [X] T154 [P] **(TDD)** Write tests in `engine/tests/unit/self-check.test.ts` for the engine
   start-up self-check (research R-04):
   - `checkPlatform()` passes when known decomposed Yoruba strings normalise to their composed
     forms (for example `'o\u0323\u0301'` → `'\u1ECD\u0301'`, `'s\u0323'` → `'\u1E63'`), and
@@ -202,26 +208,26 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   - after a failed check, every validation entry point returns a typed `ENGINE_UNAVAILABLE` error
     and never returns a grade or classification;
   - the tests also run in the Hermes harness (`pnpm test:hermes`).
-- [ ] T155 Implement the self-check in `engine/src/normalize/self-check.ts` and gate the
+- [X] T155 Implement the self-check in `engine/src/normalize/self-check.ts` and gate the
   validation entry points on it, so that T154 passes. It depends on T025. Add the
   `ENGINE_UNAVAILABLE` result to contracts/engine-api.md. The check uses only the ECMAScript
   standard library (research A2). If the pre-release Android check (T158) finds Android
   normalisation faulty, the fallback is a pure-JS NFC implementation vendored into
   `engine/src/normalize/` as plain ECMAScript, which keeps the engine's dependency rule.
-- [ ] T026 Implement `loadProfile` in `engine/src/profile/index.ts`, using content-schema
+- [X] T026 Implement `loadProfile` in `engine/src/profile/index.ts`, using content-schema
   validation, so that T023 passes (contracts/engine-api.md Profiles).
-- [ ] T027 Implement `tokenize` in `engine/src/tokenize/index.ts`, with `space`, `none` and
+- [X] T027 Implement `tokenize` in `engine/src/tokenize/index.ts`, with `space`, `none` and
   `custom` strategies selected by the profile, so that T024 passes.
-- [ ] T028 [P] Add a lint test in `engine/tests/unit/no-language-literals.test.ts` that fails if any
+- [X] T028 [P] Add a lint test in `engine/tests/unit/no-language-literals.test.ts` that fails if any
   file under `engine/src/` contains a language code literal (`"yo"`, `'yo'` or a BCP 47 pattern).
   This enforces Principle I.
 
 ### Content safety gate: pack signing and verification (TDD, Principle IV)
 
-- [ ] T029 **R-16**: decide on the Ed25519 release-key management and document it in
+- [X] T029 **R-16**: decide on the Ed25519 release-key management and document it in
   `docs/dev/content-signing.md`. Cover where the key lives (a GitHub Actions secret or a KMS), its
   `releaseKeyId`, the rotation procedure, and how the app trusts more than one public key.
-- [ ] T030 [P] **(TDD)** Write tests in `content-schema/tests/pack-verify.test.ts` for
+- [X] T030 [P] **(TDD)** Write tests in `content-schema/tests/pack-verify.test.ts` for
   `verifyPack(manifest, sig, files, trustedKeys, withdrawnItemIds)`. It must reject:
   - a bad signature;
   - an unknown key;
@@ -230,9 +236,9 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 
   It must also mark exercises that depend on withdrawn items
   (contracts/lesson-pack.md "Rules the device enforces", items 1–3).
-- [ ] T031 Implement `verifyPack` with pure-JS Ed25519 and SHA-256 in
+- [X] T031 Implement `verifyPack` with pure-JS Ed25519 and SHA-256 in
   `content-schema/src/pack-verify.ts`, so that T030 passes.
-- [ ] T032 [P] **(TDD)** Write tests in `tools/tests/pack-build.test.ts` for each build-time
+- [X] T032 [P] **(TDD)** Write tests in `tools/tests/pack-build.test.ts` for each build-time
   failure listed in contracts/lesson-pack.md "Build-time rules":
   - an item that is not approved, or is withdrawn (data-model.md `ContentItem.review`,
     `ContentItem.withdrawn`);
@@ -245,60 +251,60 @@ verification), the app shell, i18n, the design system and the backend skeleton.
     on audio (data-model.md `Exercise.replacementExerciseId`);
   - a unit whose exercise mix doesn't follow its stage produces a warning, not a failure
     (data-model.md `Unit.stage`; FR-004).
-- [ ] T033 Implement `soro pack build --course <id>` in `tools/src/commands/pack-build.ts`. It
+- [X] T033 Implement `soro pack build --course <id>` in `tools/src/commands/pack-build.ts`. It
   writes `<packId>@<version>/` with `manifest.json`, `manifest.sig` (canonical JSON, RFC 8785),
   `lesson.json` and content-addressed `media/`, plus `course-config.json` carrying the speech
   routing copied from `ai/config/routing.json` (research A11). It applies every build rule in
   contracts/lesson-pack.md, including the stage-mix warning (FR-004) and the replacement rule for
   audio-dependent speaking exercises. T032 must pass.
-- [ ] T034 Implement `soro content verify` in `tools/src/commands/content-verify.ts`. It re-checks
+- [X] T034 Implement `soro content verify` in `tools/src/commands/content-verify.ts`. It re-checks
   every built pack with `verifyPack` and the size limits, and exits non-zero on failure. Add the
   blocking `pnpm soro content verify` step to `.github/workflows/ci.yml` (deferred from T006).
-- [ ] T035 [P] Create the CLI entry point and command router, with `--json` output and non-zero
+- [X] T035 [P] Create the CLI entry point and command router, with `--json` output and non-zero
   exits on failure, in `tools/src/cli.ts` (contracts/tools-cli.md).
 
 ### Dev fixtures (never shipped)
 
-- [ ] T036 [P] Create the dev and test fixture course in `content/fixtures/yo-from-en-dev/`. It has
+- [X] T036 [P] Create the dev and test fixture course in `content/fixtures/yo-from-en-dev/`. It has
   one unit with two lessons and 12 exercises each, covering every reading/writing type, marked
   `approved` by a fixture reviewer `fixture-reviewer`. Fixtures use made-up or test sentences,
   never real launch content (which lives in the private content repository, T157). State this in
   `content/fixtures/README.md`. The pack builder must refuse to publish
   fixtures to production (a guard in T033: `--env prod` rejects anything under
   `content/fixtures/`).
-- [ ] T037 [P] Create the matching synthetic fixture course in
+- [X] T037 [P] Create the matching synthetic fixture course in
   `content/fixtures/zz-synthetic-dev/`, built from `zz-synthetic.json` and used by the engine and
   e2e synthetic tests.
 
 ### Frontend shell
 
-- [ ] T038 Scaffold the Expo app in `frontend/` using the SDK pinned in T012: TypeScript strict,
+- [X] T038 Scaffold the Expo app in `frontend/` using the SDK pinned in T012: TypeScript strict,
   `expo-router`, the New Architecture and Hermes. Use `jest-expo` with React Native Testing
   Library (`frontend/jest.config.ts`). Keep the Expo SDK's default iOS deployment target and
   Android minSdk (iOS 16.4+, Android 7+ for SDK 58), and do not raise them (spec FR-001, FR-057).
   Add `expo-dev-client` for the native features that Expo Go cannot run (research A4).
-- [ ] T156 Run the engine self-check (T155) once at app start-up in
+- [X] T156 Run the engine self-check (T155) once at app start-up in
   `frontend/src/lesson/engineGuard.ts`. If it fails, the app fails closed: it refuses to validate
   answers, shows a full-screen error from locale strings (`frontend/locales/en/errors.json`) with
   a screen-reader label, and sends a crash report once crash reporting exists (T142). It must
   never grade an answer while the check is failing. Add RNTL tests in
   `frontend/tests/components/engineGuard.test.tsx` covering the passing and failing check. This
   depends on T038, T039 and T155.
-- [ ] T039 [P] **R-11**: evaluate i18next with ICU against FormatJS on Hermes, including
+- [X] T039 [P] **R-11**: evaluate i18next with ICU against FormatJS on Hermes, including
   `Intl.PluralRules` support or a polyfill and the bundle cost. Record the result in research.md
   R-11, then set up the chosen library in `frontend/src/i18n/index.ts`, with
   `frontend/locales/en/common.json`.
-- [ ] T040 [P] Add a locale lint in `tools/src/commands/locales-lint.ts`. It checks for missing
+- [X] T040 [P] Add a locale lint in `tools/src/commands/locales-lint.ts`. It checks for missing
   keys and valid ICU syntax, and is wired into `pnpm lint`. Add an ESLint rule that bans string
   literals in JSX under `frontend/` (Principle V). Add tests in
   `tools/tests/locales-lint.test.ts` (a missing key, invalid ICU, and valid files pass).
-- [ ] T041 [P] Add an RTL pseudo-locale (`frontend/locales/qps-rtl/`) and a test helper in
+- [X] T041 [P] Add an RTL pseudo-locale (`frontend/locales/qps-rtl/`) and a test helper in
   `frontend/tests/helpers/render-rtl.tsx`. Every screen test also renders in RTL.
-- [ ] T042 [P] Create design tokens (colour, type scale, spacing, radius, motion) in
+- [X] T042 [P] Create design tokens (colour, type scale, spacing, radius, motion) in
   `frontend/src/ui/tokens.ts`. Add a WCAG 2.2 AA contrast check script,
   `tools/src/commands/a11y-contrast.ts`, wired into `pnpm a11y` (Principle X). Add tests in
   `tools/tests/a11y-contrast.test.ts` (failing and passing token pairs at AA thresholds).
-- [ ] T043 [P] Create shared UI components in `frontend/src/ui/`:
+- [X] T043 [P] Create shared UI components in `frontend/src/ui/`:
   - `Button` (at least 44×44 pt);
   - `Text` (supports dynamic type);
   - `TargetText`, which sets the accessibility language from data-model.md
@@ -308,21 +314,21 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 
   Add component tests in `frontend/tests/components/ui.test.tsx`, including role and label
   checks.
-- [ ] T044 [P] Add `eslint-plugin-react-native-a11y` to the ESLint config for `frontend/`, and an
+- [X] T044 [P] Add `eslint-plugin-react-native-a11y` to the ESLint config for `frontend/`, and an
   RNTL helper `expectAccessible(screen)` in `frontend/tests/helpers/a11y.ts`. The helper asserts
   that every pressable element has a role and a label.
-- [ ] T045 **Depends on T046** (the SQLite `settings` table). Create the settings screen shell in
+- [X] T045 **Depends on T046** (the SQLite `settings` table). Create the settings screen shell in
   `frontend/app/settings/index.tsx`. It has a
   section registry that later tasks extend (downloads, account, listening, speaking, learning
   events, privacy), and reads and writes the data-model.md device table `settings`. Copy lives in
   `frontend/locales/en/settings.json`. Add a test in
   `frontend/tests/components/settings.test.tsx` (sections render, values persist, RTL, a11y).
-- [ ] T046 Create the local SQLite database and migrations runner in `frontend/src/db/index.ts`
+- [X] T046 Create the local SQLite database and migrations runner in `frontend/src/db/index.ts`
   and `frontend/src/db/migrations/001_init.sql`. Cover the data-model.md device tables
   `identity`, `age_screen`, `completions`, `unlocks`, `attempts`, `settings`, `sync_outbox`,
   `event_outbox`, `packs`, `withdrawn_items` and `content_cursor`. Add tests in
   `frontend/tests/db/migrations.test.ts`.
-- [ ] T047 [P] Create a pack reader in `frontend/src/packs/reader.ts`. It loads an installed pack
+- [X] T047 [P] Create a pack reader in `frontend/src/packs/reader.ts`. It loads an installed pack
   through `verifyPack` (T031), refuses any pack that fails verification, and exposes the lesson,
   exercises and items. The app ships with trusted public keys in
   `frontend/src/packs/trusted-keys.ts`. Add tests in `frontend/tests/packs/reader.test.ts`.
@@ -873,13 +879,15 @@ exposed through role-checked backend functions that spec 002 can reuse.
 
   It records flags with `content_record_checks`, and only ever flags items. Add a test in
   `tools/tests/check.test.ts`.
-- [ ] T131 [P] Implement `soro review assign` and `soro review decide` in
+- [ ] T131 [P] **Blocked by T159 for real items** (no real content item may be approved before
+  the yo.json review). Implement `soro review assign` and `soro review decide` in
   `tools/src/commands/review.ts`, calling the backend functions (contracts/tools-cli.md). Add a
   test in `tools/tests/review.test.ts`.
 - [ ] T132 [P] Implement `soro content correct` and `soro content withdraw` in
   `tools/src/commands/content-lifecycle.ts`, calling `content_correct` and `content_withdraw` with
   a reason. Add a test in `tools/tests/content-lifecycle.test.ts`.
-- [ ] T133 Implement `soro pack publish` in `tools/src/commands/pack-publish.ts`. It requires
+- [ ] T133 **Blocked by T159** for any non-dev publish. Implement `soro pack publish` in
+  `tools/src/commands/pack-publish.ts`. It requires
   `content verify` to pass, uploads to Storage, and updates `packs`. Add tests in
   `tools/tests/pack-publish.test.ts` (it refuses when verify fails, it refuses fixtures with
   `--env prod`, and it uploads and updates `packs` against the local Supabase stack).
@@ -911,7 +919,7 @@ exposed through role-checked backend functions that spec 002 can reuse.
   - document the layout and access in `docs/dev/content-repository.md`.
 
   This depends on T033 and T034, and blocks T137.
-- [ ] T137 Produce the launch content for at least one unit (5–8 lessons) of `yo-from-en` in
+- [ ] T137 **Blocked by T159.** Produce the launch content for at least one unit (5–8 lessons) of `yo-from-en` in
   the private content repository (T157), under `content/courses/yo-from-en/`: draft, then check,
   then native-speaker review, then approve. Then build packs with `soro pack build --env prod`
   and `soro content verify`. This depends on T009, T134, T135 and T157.
@@ -1026,7 +1034,9 @@ and published. Every step is auditable, and no unapproved item can ship.
 - **Phase 7 (US3)**: depends on Phase 2 and the US1 lesson runner. T117 depends on T125 (Phase 8).
   T121 depends on T051 and T125. The source adapters (T120–T122) depend on R-05 (T119).
 - **Phase 8 (Content pipeline)**: depends on Phase 2. It can run in parallel with Phases 3–7.
-  T137 (launch content) depends on T009, T134 and T135.
+  T137 (launch content) depends on T009, T134, T135 and T159.
+- **T159** (native-speaker review of `yo.json`) blocks every approval of a real content item and
+  every non-dev pack build or publish (T131 on real items, T133, T137, `pack build --env prod`).
 - **Phase 9 (Usage data)**: depends on US5 for the age band (T090).
 - **Phase 10 (Polish and launch gates)**: depends on every story that is in launch scope.
 

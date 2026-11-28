@@ -1,0 +1,106 @@
+// Minimal valid objects for schema tests. Each test clones one and breaks a single field.
+// Target-language strings are made-up test values, never real course content.
+
+export const clone = <T>(v: T): T => structuredClone(v);
+
+export const validProfile = () => ({
+  languageCode: 'xx-test',
+  version: '1.0.0',
+  script: 'Latn',
+  direction: 'ltr',
+  segmentation: 'space',
+  dimensions: [
+    {
+      id: 'tone',
+      labelKey: 'dimension.tone',
+      kind: 'tone',
+      marks: { combining: ['\u0301', '\u0300'], unmarkedValue: 'mid' },
+      toneBearing: { vowels: ['a', 'e', 'i', 'o', 'u'], syllabicNasals: ['n', 'm'] },
+    },
+    {
+      id: 'underdot',
+      labelKey: 'dimension.underdot',
+      kind: 'letter',
+      marks: { combining: ['\u0323'], baseLetters: ['e', 'o', 's'] },
+    },
+  ],
+  inputEquivalences: [{ typed: 'o', canonical: '\u1ECD', dimension: 'underdot' }],
+  speech: { stripDimensions: ['tone'], maxWordEditRatio: 0.34, defaultAcceptThreshold: 0.6 },
+  reviewBaseline: 'Standard Test',
+  screenReaderLang: 'xx',
+});
+
+export const validItem = (over: Record<string, unknown> = {}) => ({
+  itemId: 'xx.word.one',
+  version: 1,
+  languageCode: 'xx-test',
+  kind: 'text',
+  text: 'b\u1ECD\u0301',
+  provenance: {
+    origin: 'humanAuthored',
+    author: 'fixture-author',
+    createdAt: '2026-11-28T12:00:00Z',
+  },
+  review: {
+    status: 'approved',
+    reviewerId: 'fixture-reviewer',
+    reviewedAt: '2026-11-28T12:00:00Z',
+    baseline: 'Standard Test',
+  },
+  withdrawn: false,
+  ...over,
+});
+
+export const validExercise = (over: Record<string, unknown> = {}) => ({
+  exerciseId: 'ex-1',
+  type: 'typeTranslation',
+  direction: 'baseToTarget',
+  modality: 'readWrite',
+  promptItemIds: ['en.one'],
+  optionItemIds: [],
+  accepted: [{ text: 'b\u1ECD\u0301', itemId: 'xx.word.one' }],
+  dependsOnItemIds: ['en.one', 'xx.word.one'],
+  ...over,
+});
+
+export const exerciseIds = (n: number) => Array.from({ length: n }, (_, i) => `ex-${i + 1}`);
+
+export const validLesson = (over: Record<string, unknown> = {}) => ({
+  lessonId: 'l1',
+  unitId: 'u1',
+  order: 1,
+  exerciseIds: exerciseIds(12),
+  ...over,
+});
+
+export const validCourse = () => ({
+  courseId: 'xx-from-en',
+  targetLanguage: 'xx-test',
+  baseLanguage: 'en',
+  version: '1.0.0',
+  units: [{ unitId: 'u1', order: 1, stage: 'recognition', lessons: ['l1', 'l2'] }],
+});
+
+export const sha = (c: string) => c.repeat(64);
+
+export const validManifest = () => ({
+  packFormat: 1,
+  packId: 'xx-from-en.u1.l1',
+  packVersion: 1,
+  courseId: 'xx-from-en',
+  lessonId: 'l1',
+  profile: { languageCode: 'xx-test', version: '1.0.0' },
+  builtAt: '2026-11-28T12:00:00Z',
+  releaseKeyId: 'rel-test',
+  totalBytes: 150,
+  files: [
+    { path: 'lesson.json', sha256: sha('a'), bytes: 100 },
+    { path: 'media/x.webp', sha256: sha('b'), bytes: 50 },
+  ],
+  items: [{ itemId: 'xx.word.one', version: 1, status: 'approved', origin: 'humanAuthored' }],
+});
+
+/** Collects the issue messages from a failed safeParse, for readable assertions. */
+export function messages(result: { success: boolean; error?: { issues: { message: string }[] } }) {
+  return result.success ? [] : (result.error?.issues.map((i) => i.message) ?? []);
+}

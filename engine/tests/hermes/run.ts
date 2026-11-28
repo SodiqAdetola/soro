@@ -9,7 +9,7 @@
 //   pnpm test:hermes tests/unit/foo.test.ts
 // Hermes binary: $HERMES_BIN, or the one built by build-hermes.sh for the pinned tag.
 import { spawnSync } from 'node:child_process';
-import { existsSync, globSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,6 +106,13 @@ async function main(): Promise<void> {
   let failed = 0;
   let skipped = 0;
   for (const rel of files) {
+    // A file whose first line is `// @hermes-skip: <reason>` is Node-only (e.g. it reads source
+    // files with node:fs) and is not bundled for Hermes.
+    const firstLine = readFileSync(path.join(engineRoot, rel), 'utf8').split('\n', 1)[0] ?? '';
+    if (firstLine.startsWith('// @hermes-skip')) {
+      console.log(`- ${rel} (skipped: ${firstLine.replace(/^\/\/ @hermes-skip:?\s*/, '')})`);
+      continue;
+    }
     const results = runInHermes(hermes, await bundle(path.join(engineRoot, rel)), rel);
     for (const r of results) {
       if (r.done) continue;

@@ -1,5 +1,4 @@
 # Runs on every pull request (constitution v1.1.0, Development Workflow & Quality Gates).
-# The blocking `pnpm soro content verify` step is added by T034, once the command exists.
 name: CI
 
 on:
@@ -34,6 +33,16 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm a11y
+      # Blocking content gate (T034, constitution Principle IV). Builds the dev fixture packs with a
+      # throwaway dev key and re-verifies every pack. Production packs are verified from the private
+      # content repository once it exists (T157).
+      - name: content verify
+        env:
+          SORO_DEV_KEY_FILE: ${{ runner.temp }}/soro-dev-signing-key.json
+        run: |
+          pnpm soro pack build --course yo-from-en-dev --env dev
+          pnpm soro pack build --course zz-synthetic-dev --env dev
+          pnpm soro content verify --env dev
 
   secrets:
     name: secret scan (gitleaks)

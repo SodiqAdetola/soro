@@ -10,6 +10,9 @@ every consumer in the same pull request.
 
 ```ts
 loadProfile(json: unknown): Result<LanguageProfile, ProfileError[]>   // validates with content-schema
+type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
+type ProfileError = { path: (string | number)[]; code: string };  // e.g. code 'unknownDimension'
+// The returned profile is deeply frozen.
 ```
 
 ## Normalisation
@@ -17,7 +20,29 @@ loadProfile(json: unknown): Result<LanguageProfile, ProfileError[]>   // validat
 ```ts
 normalize(text: string): string        // NFC; idempotent
 tokenize(text: string, profile: LanguageProfile): Token[]   // uses profile.segmentation, never assumes spaces
+type Token = { index: number; text: string; start: number; end: number }  // offsets into the NFC text
+// segmentation 'custom' uses profile.segmenter, e.g. { strategy: 'separators', separators: ['·'] }
 ```
+
+## Start-up self-check (research R-04; T154–T156)
+
+```ts
+checkPlatform(): SelfCheckResult      // pure check of String.prototype.normalize
+initEngine(): SelfCheckResult         // runs the check once (app start-up) and records it
+engineStatus(): SelfCheckResult       // the recorded result; runs the check if not yet run
+type SelfCheckResult = { ok: true } | { ok: false; reason: SelfCheckFailure };
+type SelfCheckFailure = 'normalizeMissing' | 'normalizeThrew' | 'compositionFailed'
+                      | 'reorderingFailed' | 'decompositionFailed';
+type EngineUnavailable = { ok: false; error: 'ENGINE_UNAVAILABLE'; reason: SelfCheckFailure };
+```
+
+The check confirms that known decomposed sequences compose (`o\u0323\u0301` → `\u1ECD\u0301`,
+`s\u0323` → `\u1E63`), that marks typed out of canonical order are reordered, and that NFD
+decomposes. **Every validation entry point** (`validateAnswer`, `scoreSpeechCandidates`,
+`scoreVerifiedWords`, and any other export named `validate*`, `score*` or `classify*`) is wrapped
+with `gateValidation` and returns `EngineUnavailable` instead of a result while the check is
+failing. It never returns a grade or classification on an unchecked or faulty platform. A test
+(`engine/tests/unit/self-check.test.ts`) calls every such export with the check failing.
 
 ## Answer validation and classification (FR-014 to FR-021)
 
@@ -28,7 +53,7 @@ validateAnswer(args: {
   profile: LanguageProfile;
   strictness: Record<DimensionId, 'strict' | 'lenient' | 'ignore'>;
   ignoreCaseAndPunctuation?: boolean;       // default true (FR-020)
-}): {
+}): EngineUnavailable | {
   outcome: 'correct' | 'acceptedWithDifferences' | 'incorrect';
   matched: string;                          // the accepted answer used for feedback (correct form)
   differences: Difference[];                // one entry per dimension per position
@@ -71,7 +96,7 @@ scoreSpeechCandidates(args: {
   expected: string[];              // approved accepted phrases
   profile: LanguageProfile;
   acceptThreshold?: number;        // default profile.speech.defaultAcceptThreshold
-}): SpeechScore
+}): SpeechScore | EngineUnavailable
 
 // Source (c) gatewayVerify: per-word judgements returned by the model
 scoreVerifiedWords(args: {
@@ -79,7 +104,7 @@ scoreVerifiedWords(args: {
   verified: { phraseIndex: number; words: { index: number; recognised: boolean }[] };
   profile: LanguageProfile;
   acceptThreshold?: number;
-}): SpeechScore
+}): SpeechScore | EngineUnavailable
 ```
 
 **Guarantees**:

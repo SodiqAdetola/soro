@@ -8,8 +8,10 @@
 ```text
 <packId>@<packVersion>/
 ├── manifest.json
-├── manifest.sig          # Ed25519 over canonical JSON (RFC 8785) of manifest.json
-├── lesson.json           # Lesson + Exercises + text ContentItems (NFC)
+├── manifest.sig          # hex Ed25519 signature over canonical JSON (RFC 8785) of manifest.json
+├── lesson.json           # { lesson, exercises, items }: the lesson, its exercises (plus their
+│                         #   replacement exercises) and every item they use (NFC)
+├── course-config.json    # { courseId, speech: { <languageCode>: route } }, from ai/config/routing.json
 └── media/
     ├── <sha256>.m4a      # AAC-LC mono 48 kbps (research A12)
     └── <sha256>.webp
@@ -32,14 +34,30 @@
 }
 ```
 
+- `packId` is `<courseId>.<unitId>.<lessonId>`. Every file except `manifest.json` and
+  `manifest.sig` is listed in `files[]`, so the one signature also covers `course-config.json`
+  (the signed course configuration, research A11). Media is content-addressed: an item's
+  `mediaPath` in `lesson.json` is rewritten to `media/<sha256>.<ext>`.
+- `packVersion` increases only when the pack's content changes. `soro pack build` records each
+  pack's version and content hash in `pack-versions.json` in the course directory.
+- Signing keys and rotation: [docs/dev/content-signing.md](../../../docs/dev/content-signing.md)
+  (R-16).
+
 ## Rules the device enforces
 
 1. The signature must verify against one of the trusted public keys that ship in the app (R-16).
-   Otherwise the pack is rejected.
+   Otherwise the pack is rejected. Revoked keys are never trusted.
 2. Every file's SHA-256 must match the manifest. Otherwise the pack stays in staging and is
    retried.
-3. Every item must have `status: "approved"`, and no item may be in the local `withdrawn_items`.
-   Exercises that depend on a withdrawn item are skipped (FR-013).
+3. Every item must have `status: "approved"` in the manifest, and every item in `lesson.json` must
+   be approved, not withdrawn, and listed in the manifest at the same version. Items in the
+   local `withdrawn_items` are never presented, and exercises that depend on them are skipped
+   (FR-013); the pack itself is still installed.
+
+`verifyPack` (`content-schema/src/pack-verify.ts`) implements rules 1–3 and returns one of these
+error codes: `MANIFEST_INVALID`, `UNKNOWN_KEY`, `SIGNATURE_INVALID`, `FILE_MISSING`,
+`UNLISTED_FILE`, `SIZE_MISMATCH`, `HASH_MISMATCH`, `LESSON_INVALID`, `COURSE_CONFIG_INVALID`,
+`ITEM_NOT_APPROVED`, `ITEM_NOT_IN_MANIFEST`.
 4. A pack is moved from `.staging/` into place with a single directory rename. It is never
    partly installed (FR-038).
 5. Downloads use HTTP Range requests to resume. Files whose hash already matches are not fetched
@@ -65,7 +83,10 @@ The build fails if any of these hold:
 - an audio-dependent speaking exercise (`listenRepeat`, `dialogueRespond`) has no
   `replacementExerciseId`, or its replacement depends on hearing audio;
 - the pack's `totalBytes` is over 3 MB (a warning above 2.5 MB);
-- an item has no provenance.
+- an item has no provenance;
+- with `--env prod`: the course is under `content/fixtures/`, an item was approved by
+  `fixture-reviewer`, or the signing key is not an `active` key in
+  `content/keys/release-keys.json`.
 
 The build **warns**, without failing, when a unit's exercise mix doesn't follow its stage
 (FR-004): a `recognition` unit where most exercises are recall or production, or a `production`

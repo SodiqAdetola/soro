@@ -1,0 +1,12 @@
+{
+  "packs": {
+    "yo-from-en-dev.u1.l1": {
+      "version": 1,
+      "contentHash": "a55180a144f24c97696716cfee75e6271cff74cb766af0e21d037bcd5995be05"
+    },
+    "yo-from-en-dev.u1.l2": {
+      "version": 1,
+      "contentHash": "ab951ab102b84fd81edee0d094286703c5c8a97d07b87585c8162ccc67a9d31b"
+    }
+  }
+}

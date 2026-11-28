@@ -1,0 +1,57 @@
+// T020, T021: every committed profile validates against the LanguageProfile schema (T013).
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { languageProfileSchema } from '../src/profile.ts';
+
+const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../content/profiles');
+const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+const load = (f: string) => JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
+
+describe('content/profiles', () => {
+  it('includes yo and zz-synthetic', () => {
+    expect(files.sort()).toEqual(expect.arrayContaining(['yo.json', 'zz-synthetic.json']));
+  });
+
+  it.each(files)('%s validates and is named after its languageCode', (f) => {
+    const result = languageProfileSchema.safeParse(load(f));
+    expect(result.error?.issues ?? []).toEqual([]);
+    expect(`${result.data?.languageCode}.json`).toBe(f);
+  });
+
+  it('zz-synthetic differs from yo on every axis (Principle II)', () => {
+    const yo = languageProfileSchema.parse(load('yo.json'));
+    const zz = languageProfileSchema.parse(load('zz-synthetic.json'));
+    expect(zz.script).not.toBe(yo.script);
+    expect(zz.direction).toBe('rtl');
+    expect(zz.segmentation).toBe('none');
+    expect(zz.dimensions.map((d) => d.kind).sort()).toEqual(['custom', 'length']);
+    const yoMarks = new Set(yo.dimensions.flatMap((d) => d.marks.combining));
+    for (const m of zz.dimensions.flatMap((d) => d.marks.combining))
+      expect(yoMarks.has(m)).toBe(false);
+    expect(zz.dimensions.map((d) => d.id)).not.toEqual(expect.arrayContaining(['tone']));
+  });
+
+  it('yo matches FR-050', () => {
+    const yo = languageProfileSchema.parse(load('yo.json'));
+    expect([yo.script, yo.direction, yo.segmentation]).toEqual(['Latn', 'ltr', 'space']);
+    const tone = yo.dimensions.find((d) => d.kind === 'tone')!;
+    expect(tone.marks.combining).toEqual(['\u0301', '\u0300']);
+    expect(tone.marks.unmarkedValue).toBe('mid');
+    expect(tone.toneBearing).toEqual({
+      vowels: ['a', 'e', '\u1EB9', 'i', 'o', '\u1ECD', 'u'],
+      syllabicNasals: ['n', 'm'],
+    });
+    const dot = yo.dimensions.find((d) => d.id === 'underdot')!;
+    expect(dot.marks).toEqual({ combining: ['\u0323'], baseLetters: ['e', 'o', 's'] });
+    expect(yo.inputEquivalences.map((e) => [e.typed, e.canonical])).toEqual([
+      ['o', '\u1ECD'],
+      ['e', '\u1EB9'],
+      ['s', '\u1E63'],
+    ]);
+    expect(yo.speech.stripDimensions).toEqual(['tone']);
+    expect(yo.reviewBaseline).toBe('Standard Yoruba');
+    expect(yo.screenReaderLang).toBe('yo');
+  });
+});

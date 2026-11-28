@@ -1,0 +1,100 @@
+// Writes a small valid course to a temporary directory for pack-build tests. Each test changes
+// one thing. Target-language strings are made-up test words, never real course content.
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export const sha256 = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');
+
+/** A 1x1 lossless WebP. */
+export const TINY_WEBP = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
+
+export const approved = {
+  status: 'approved',
+  reviewerId: 'test-reviewer',
+  reviewedAt: '2026-11-28T12:00:00Z',
+  baseline: 'Standard Yoruba',
+};
+const provenance = { origin: 'humanAuthored', author: 'test-author', createdAt: '2026-11-28T12:00:00Z' };
+
+export const textItem = (itemId: string, text: string, languageCode = 'yo'): Json => ({
+  itemId,
+  version: 1,
+  languageCode,
+  kind: 'text',
+  text,
+  provenance,
+  review: approved,
+  withdrawn: false,
+});
+
+export const exercise = (exerciseId: string, over: Json = {}): Json => ({
+  exerciseId,
+  type: 'chooseTranslation',
+  direction: 'targetToBase',
+  modality: 'readWrite',
+  promptItemIds: ['yo.w1'],
+  optionItemIds: ['en.w1', 'en.w2'],
+  accepted: [{ text: 'test word one', itemId: 'en.w1' }],
+  dependsOnItemIds: ['yo.w1', 'en.w1', 'en.w2'],
+  ...over,
+});
+
+export type CourseFiles = { course: Json; lessons: Json[]; exercises: Json[]; items: Json[]; media: Record<string, Uint8Array> };
+
+export function defaultCourse(n = 10): CourseFiles {
+  const ids = Array.from({ length: n }, (_, i) => `ex${i + 1}`);
+  return {
+    course: {
+      courseId: 'yo-from-en-test',
+      targetLanguage: 'yo',
+      baseLanguage: 'en',
+      version: '1.0.0',
+      units: [{ unitId: 'u1', order: 1, stage: 'recognition', lessons: ['l1'] }],
+    },
+    lessons: [{ lessonId: 'l1', unitId: 'u1', order: 1, exerciseIds: ids }],
+    exercises: ids.map((id) => exercise(id)),
+    items: [
+      textItem('yo.w1', 'b\u00E0\u1E63\u1ECD\u0301'),
+      textItem('en.w1', 'test word one', 'en'),
+      textItem('en.w2', 'test word two', 'en'),
+      textItem('en.unused', 'not in any exercise', 'en'),
+    ],
+    media: {},
+  };
+}
+
+/** Adds an image item backed by `bytes` (default: a tiny WebP). */
+export function addImage(c: CourseFiles, itemId: string, bytes: Uint8Array = TINY_WEBP): void {
+  const mediaPath = `media/${itemId}.webp`;
+  c.media[mediaPath] = bytes;
+  c.items.push({
+    itemId,
+    version: 1,
+    languageCode: 'yo',
+    kind: 'image',
+    mediaPath,
+    sha256: sha256(bytes),
+    bytes: bytes.length,
+    provenance,
+    review: approved,
+    withdrawn: false,
+  });
+}
+
+export function writeCourse(c: CourseFiles, root = mkdtempSync(path.join(tmpdir(), 'soro-course-'))): string {
+  const dir = path.join(root, c.course.courseId);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'course.json'), JSON.stringify(c.course, null, 2));
+  writeFileSync(path.join(dir, 'lessons.json'), JSON.stringify(c.lessons, null, 2));
+  writeFileSync(path.join(dir, 'exercises.json'), JSON.stringify(c.exercises, null, 2));
+  writeFileSync(path.join(dir, 'items.json'), JSON.stringify(c.items, null, 2));
+  for (const [rel, bytes] of Object.entries(c.media)) {
+    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    writeFileSync(path.join(dir, rel), bytes);
+  }
+  return dir;
+}

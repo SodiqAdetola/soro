@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc -b && pnpm --filter @soro/frontend exec tsc --noEmit",
-    "lint": "eslint . && prettier --check .",
+    "lint": "eslint . && prettier --check . && pnpm -s soro locales lint",
     "format": "prettier --write .",
     "test": "vitest run",
     "test:hermes": "pnpm --filter @soro/engine run test:hermes",
@@ -18,10 +18,12 @@
     "soro": "pnpm --filter @soro/tools exec tsx src/cli.ts"
   },
   "devDependencies": {
+    "@eslint/compat": "^2.1.1",
     "@eslint/js": "10",
     "@types/node": "24",
     "eslint": "10",
     "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-native-a11y": "3.5.1",
     "globals": "^17.14.0",
     "prettier": "^3.10.1",
     "typescript": "6.0.3",
