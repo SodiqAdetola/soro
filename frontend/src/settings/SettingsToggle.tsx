@@ -6,7 +6,15 @@ import { Text } from '../ui/Text.tsx';
 import { color, minTouchTarget, space } from '../ui/tokens.ts';
 import { getSetting, setSetting } from './store.ts';
 
-export function SettingsToggle({ settingKey, label, defaultValue }: { settingKey: string; label: string; defaultValue: boolean }) {
+export function SettingsToggle({
+  settingKey,
+  label,
+  defaultValue,
+}: {
+  settingKey: string;
+  label: string;
+  defaultValue: boolean;
+}) {
   const db = useDb();
   const [value, setValue] = useState<boolean | null>(null);
 
@@ -42,6 +50,12 @@ export function SettingsToggle({ settingKey, label, defaultValue }: { settingKey
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTouchTarget, gap: space.md },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: minTouchTarget,
+    gap: space.md,
+  },
   label: { flexShrink: 1 },
 });

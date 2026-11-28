@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { lintLocales, messageArguments, pseudoRtl, writePseudoLocale } from '../src/commands/locales-lint.ts';
+import {
+  lintLocales,
+  messageArguments,
+  pseudoRtl,
+  writePseudoLocale,
+} from '../src/commands/locales-lint.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -18,29 +23,63 @@ function locales(files: Record<string, Record<string, unknown>>): string {
 }
 const codes = (dir: string) => lintLocales(dir).errors.map((e) => e.code);
 
-const en = { title: 'Settings', lessons: '{count, plural, one {# lesson} other {# lessons}}', nested: { hi: 'Hello {name}' } };
+const en = {
+  title: 'Settings',
+  lessons: '{count, plural, one {# lesson} other {# lessons}}',
+  nested: { hi: 'Hello {name}' },
+};
 
 describe('locales lint', () => {
   it('passes for valid, complete locales', () => {
-    expect(codes(locales({ 'en/a.json': en, 'fr/a.json': { title: 'R\u00E9glages', lessons: '{count, plural, one {# le\u00E7on} other {# le\u00E7ons}}', nested: { hi: 'Bonjour {name}' } } }))).toEqual([]);
+    expect(
+      codes(
+        locales({
+          'en/a.json': en,
+          'fr/a.json': {
+            title: 'R\u00E9glages',
+            lessons: '{count, plural, one {# le\u00E7on} other {# le\u00E7ons}}',
+            nested: { hi: 'Bonjour {name}' },
+          },
+        }),
+      ),
+    ).toEqual([]);
   });
 
   it('reports a missing key and a missing file', () => {
-    expect(codes(locales({ 'en/a.json': en, 'fr/a.json': { title: 'x', lessons: '{count, plural, other {#}}' } }))).toEqual(['LOCALE_KEY_MISSING']);
-    expect(codes(locales({ 'en/a.json': en, 'en/b.json': { x: 'y' }, 'fr/a.json': en }))).toEqual(['LOCALE_FILE_MISSING']);
+    expect(
+      codes(
+        locales({
+          'en/a.json': en,
+          'fr/a.json': { title: 'x', lessons: '{count, plural, other {#}}' },
+        }),
+      ),
+    ).toEqual(['LOCALE_KEY_MISSING']);
+    expect(codes(locales({ 'en/a.json': en, 'en/b.json': { x: 'y' }, 'fr/a.json': en }))).toEqual([
+      'LOCALE_FILE_MISSING',
+    ]);
   });
 
   it('reports a key the reference locale does not have', () => {
-    expect(codes(locales({ 'en/a.json': en, 'fr/a.json': { ...en, extra: 'x' } }))).toEqual(['LOCALE_KEY_EXTRA']);
+    expect(codes(locales({ 'en/a.json': en, 'fr/a.json': { ...en, extra: 'x' } }))).toEqual([
+      'LOCALE_KEY_EXTRA',
+    ]);
   });
 
   it('reports invalid ICU syntax in any locale, including en', () => {
-    expect(codes(locales({ 'en/a.json': { ...en, title: 'Unclosed {name' } }))).toEqual(['ICU_INVALID']);
-    expect(codes(locales({ 'en/a.json': en, 'fr/a.json': { ...en, lessons: '{count, plural, one {#}' } }))).toContain('ICU_INVALID');
+    expect(codes(locales({ 'en/a.json': { ...en, title: 'Unclosed {name' } }))).toEqual([
+      'ICU_INVALID',
+    ]);
+    expect(
+      codes(
+        locales({ 'en/a.json': en, 'fr/a.json': { ...en, lessons: '{count, plural, one {#}' } }),
+      ),
+    ).toContain('ICU_INVALID');
   });
 
   it('reports a translation that uses different arguments', () => {
-    expect(codes(locales({ 'en/a.json': en, 'fr/a.json': { ...en, nested: { hi: 'Bonjour {nom}' } } }))).toEqual(['ICU_ARGS_MISMATCH']);
+    expect(
+      codes(locales({ 'en/a.json': en, 'fr/a.json': { ...en, nested: { hi: 'Bonjour {nom}' } } })),
+    ).toEqual(['ICU_ARGS_MISMATCH']);
   });
 
   it('requires the reference locale', () => {
@@ -61,7 +100,9 @@ describe('locales lint', () => {
 
 describe('messageArguments', () => {
   it('collects arguments from nested plural, select and tags', () => {
-    expect(messageArguments('{n, plural, one {<b>{who}</b>} other {{g, select, a {x} other {y}}}}')).toEqual(['b', 'g', 'n', 'who']);
+    expect(
+      messageArguments('{n, plural, one {<b>{who}</b>} other {{g, select, a {x} other {y}}}}'),
+    ).toEqual(['b', 'g', 'n', 'who']);
   });
 });
 
@@ -71,11 +112,30 @@ describe('pseudoRtl (T041)', () => {
 
   it('wraps literal text and keeps ICU arguments intact', () => {
     expect(pseudoRtl('Hello {name}')).toBe(`${RLO}Hello ${PDF}{name}`);
-    expect(pseudoRtl('{count, plural, one {# lesson} other {# lessons}}')).toBe(`{count,plural,one{#${RLO} lesson${PDF}} other{#${RLO} lessons${PDF}}}`);
+    expect(pseudoRtl('{count, plural, one {# lesson} other {# lessons}}')).toBe(
+      `{count,plural,one{#${RLO} lesson${PDF}} other{#${RLO} lessons${PDF}}}`,
+    );
   });
 
   it('produces messages with the same arguments', () => {
     const m = '{a} and {b, select, x {X} other {Y}}';
     expect(messageArguments(pseudoRtl(m))).toEqual(messageArguments(m));
+  });
+});
+
+describe('backend error messageKeys (contracts/backend-api.md "Error model")', () => {
+  it('every backend error code has an English message in errors.backend.*', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(
+      path.join(repoRoot, 'backend/supabase/functions/_shared/errors.ts'),
+      'utf8',
+    );
+    const block = /ERROR_CODES = \[([\s\S]*?)\]/.exec(src)![1]!;
+    const codes = [...block.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]);
+    const en = JSON.parse(
+      readFileSync(path.join(repoRoot, 'frontend/locales/en/errors.json'), 'utf8'),
+    );
+    expect(codes.length).toBeGreaterThan(5);
+    expect(Object.keys(en.backend).sort()).toEqual([...codes].sort());
   });
 });

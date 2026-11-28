@@ -18,7 +18,11 @@ export const approved = {
   reviewedAt: '2026-11-28T12:00:00Z',
   baseline: 'Standard Yoruba',
 };
-const provenance = { origin: 'humanAuthored', author: 'test-author', createdAt: '2026-11-28T12:00:00Z' };
+const provenance = {
+  origin: 'humanAuthored',
+  author: 'test-author',
+  createdAt: '2026-11-28T12:00:00Z',
+};
 
 export const textItem = (itemId: string, text: string, languageCode = 'yo'): Json => ({
   itemId,
@@ -43,7 +47,13 @@ export const exercise = (exerciseId: string, over: Json = {}): Json => ({
   ...over,
 });
 
-export type CourseFiles = { course: Json; lessons: Json[]; exercises: Json[]; items: Json[]; media: Record<string, Uint8Array> };
+export type CourseFiles = {
+  course: Json;
+  lessons: Json[];
+  exercises: Json[];
+  items: Json[];
+  media: Record<string, Uint8Array>;
+};
 
 export function defaultCourse(n = 10): CourseFiles {
   const ids = Array.from({ length: n }, (_, i) => `ex${i + 1}`);
@@ -85,7 +95,10 @@ export function addImage(c: CourseFiles, itemId: string, bytes: Uint8Array = TIN
   });
 }
 
-export function writeCourse(c: CourseFiles, root = mkdtempSync(path.join(tmpdir(), 'soro-course-'))): string {
+export function writeCourse(
+  c: CourseFiles,
+  root = mkdtempSync(path.join(tmpdir(), 'soro-course-')),
+): string {
   const dir = path.join(root, c.course.courseId);
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'course.json'), JSON.stringify(c.course, null, 2));

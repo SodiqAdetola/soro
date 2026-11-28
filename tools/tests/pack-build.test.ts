@@ -7,7 +7,13 @@ import { generateSecretKey, publicKeyFor, verifyPack } from '@soro/content-schem
 import { describe, expect, it } from 'vitest';
 import { buildPacks, type BuildOptions } from '../src/commands/pack-build.ts';
 import { readPackDir } from '../src/lib/pack-files.ts';
-import { addImage, defaultCourse, exercise, writeCourse, type CourseFiles } from './helpers/course.ts';
+import {
+  addImage,
+  defaultCourse,
+  exercise,
+  writeCourse,
+  type CourseFiles,
+} from './helpers/course.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const secretKey = generateSecretKey();
@@ -27,7 +33,10 @@ function opts(courseDir: string, over: Partial<BuildOptions> = {}): BuildOptions
   };
 }
 
-async function build(change: (c: CourseFiles) => void = () => {}, over: Partial<BuildOptions> = {}) {
+async function build(
+  change: (c: CourseFiles) => void = () => {},
+  over: Partial<BuildOptions> = {},
+) {
   const c = defaultCourse();
   change(c);
   const o = opts(writeCourse(c), over);
@@ -56,19 +65,38 @@ describe('soro pack build', () => {
 
     const files = readPackDir(pack.dir);
     expect([...files.keys()].sort()).toEqual(
-      expect.arrayContaining(['course-config.json', 'lesson.json', 'manifest.json', 'manifest.sig']),
+      expect.arrayContaining([
+        'course-config.json',
+        'lesson.json',
+        'manifest.json',
+        'manifest.sig',
+      ]),
     );
     expect([...files.keys()].some((p) => /^media\/[0-9a-f]{64}\.webp$/.test(p))).toBe(true);
 
     const manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
     const sig = new TextDecoder().decode(files.get('manifest.sig')!);
-    const verified = verifyPack(manifest, sig, files, [{ keyId: 'dev-test', publicKey: publicKeyFor(secretKey) }], new Set());
+    const verified = verifyPack(
+      manifest,
+      sig,
+      files,
+      [{ keyId: 'dev-test', publicKey: publicKeyFor(secretKey) }],
+      new Set(),
+    );
     expect(verified.ok ? 'ok' : verified.error).toBe('ok');
     if (verified.ok) {
       expect(verified.value.manifest.profile).toEqual({ languageCode: 'yo', version: '1.0.0' });
-      expect(verified.value.courseConfig).toEqual({ courseId: 'yo-from-en-test', speech: { yo: { source: 'none' } } });
+      expect(verified.value.courseConfig).toEqual({
+        courseId: 'yo-from-en-test',
+        speech: { yo: { source: 'none' } },
+      });
       // Only items the lesson uses are packed.
-      expect(verified.value.lesson.items.map((i) => i.itemId).sort()).toEqual(['en.w1', 'en.w2', 'yo.pic1', 'yo.w1']);
+      expect(verified.value.lesson.items.map((i) => i.itemId).sort()).toEqual([
+        'en.w1',
+        'en.w2',
+        'yo.pic1',
+        'yo.w1',
+      ]);
     }
     expect(readdirSync(outDir)).toEqual(['yo-from-en-test.u1.l1@1']);
   });
@@ -155,7 +183,14 @@ describe('soro pack build', () => {
 
   describe('audio-dependent speaking exercises (FR-032)', () => {
     const speaking = (type: string, over = {}) =>
-      exercise('ex4', { type, modality: 'speaking', optionItemIds: [], accepted: [{ text: 'b\u00E0\u1E63\u1ECD\u0301', itemId: 'yo.w1' }], dependsOnItemIds: ['yo.w1'], ...over });
+      exercise('ex4', {
+        type,
+        modality: 'speaking',
+        optionItemIds: [],
+        accepted: [{ text: 'b\u00E0\u1E63\u1ECD\u0301', itemId: 'yo.w1' }],
+        dependsOnItemIds: ['yo.w1'],
+        ...over,
+      });
 
     it.each(['listenRepeat', 'dialogueRespond'])('%s without a replacement fails', async (type) => {
       const { result } = await build((c) => {
@@ -171,7 +206,12 @@ describe('soro pack build', () => {
       const { result } = await build((c) => {
         c.exercises[3] = speaking('listenRepeat', { replacementExerciseId: 'alt1' });
         c.exercises.push(
-          exercise('alt1', { type, modality, accessibleAlternative: { kind: 'skip' }, replacementExerciseId: type === 'dialogueRespond' ? 'ex1' : undefined }),
+          exercise('alt1', {
+            type,
+            modality,
+            accessibleAlternative: { kind: 'skip' },
+            replacementExerciseId: type === 'dialogueRespond' ? 'ex1' : undefined,
+          }),
         );
       });
       expect(codes(result.errors)).toContain('REPLACEMENT_NEEDS_AUDIO');
@@ -190,14 +230,23 @@ describe('soro pack build', () => {
         c.exercises.push(speaking('readAloud', { exerciseId: 'alt1' }));
       });
       expect(result.errors).toEqual([]);
-      const lesson = JSON.parse(readFileSync(path.join(result.packs[0]!.dir, 'lesson.json'), 'utf8'));
+      const lesson = JSON.parse(
+        readFileSync(path.join(result.packs[0]!.dir, 'lesson.json'), 'utf8'),
+      );
       expect(lesson.exercises.map((e: { exerciseId: string }) => e.exerciseId)).toContain('alt1');
     });
   });
 
   describe('stage mix (FR-004)', () => {
     const typed = (id: string) =>
-      exercise(id, { type: 'typeTranslation', direction: 'baseToTarget', promptItemIds: ['en.w1'], optionItemIds: [], accepted: [{ text: 'b\u00E0\u1E63\u1ECD\u0301', itemId: 'yo.w1' }], dependsOnItemIds: ['en.w1', 'yo.w1'] });
+      exercise(id, {
+        type: 'typeTranslation',
+        direction: 'baseToTarget',
+        promptItemIds: ['en.w1'],
+        optionItemIds: [],
+        accepted: [{ text: 'b\u00E0\u1E63\u1ECD\u0301', itemId: 'yo.w1' }],
+        dependsOnItemIds: ['en.w1', 'yo.w1'],
+      });
 
     it('warns, without failing, when a recognition unit is mostly production', async () => {
       const { result } = await build((c) => {
@@ -263,12 +312,17 @@ describe('soro pack build', () => {
 
   describe('--env prod', () => {
     const releaseKeys = (status: 'active' | 'retired' | 'revoked') => ({
-      keys: [{ keyId: 'dev-test', publicKey: publicKeyFor(secretKey), status, addedAt: '2026-11-28' }],
+      keys: [
+        { keyId: 'dev-test', publicKey: publicKeyFor(secretKey), status, addedAt: '2026-11-28' },
+      ],
     });
 
     it('refuses anything under content/fixtures/', async () => {
       const result = await buildPacks(
-        opts(path.join(repoRoot, 'content/fixtures/yo-from-en-dev'), { env: 'prod', releaseKeys: releaseKeys('active') }),
+        opts(path.join(repoRoot, 'content/fixtures/yo-from-en-dev'), {
+          env: 'prod',
+          releaseKeys: releaseKeys('active'),
+        }),
       );
       expect(codes(result.errors)).toEqual(['FIXTURE_IN_PROD']);
     });
@@ -291,7 +345,16 @@ describe('soro pack build', () => {
     it('refuses a key whose public key does not match the trusted list', async () => {
       const { result } = await build(() => {}, {
         env: 'prod',
-        releaseKeys: { keys: [{ keyId: 'dev-test', publicKey: publicKeyFor(generateSecretKey()), status: 'active' as const, addedAt: '2026-11-28' }] },
+        releaseKeys: {
+          keys: [
+            {
+              keyId: 'dev-test',
+              publicKey: publicKeyFor(generateSecretKey()),
+              status: 'active' as const,
+              addedAt: '2026-11-28',
+            },
+          ],
+        },
       });
       expect(codes(result.errors)).toContain('SIGNING_KEY_NOT_ACTIVE');
     });
@@ -320,4 +383,3 @@ describe('soro pack build', () => {
     });
   });
 });
-

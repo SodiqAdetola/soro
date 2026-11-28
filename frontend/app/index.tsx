@@ -15,11 +15,21 @@ export default function Home() {
         {t('common.home.title')}
       </Text>
       <Text color="textMuted">{t('common.home.subtitle')}</Text>
-      <Button label={t('common.home.settings')} variant="secondary" onPress={() => router.push('/settings')} />
+      <Button
+        label={t('common.home.settings')}
+        variant="secondary"
+        onPress={() => router.push('/settings')}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'center', padding: space.xl, gap: space.lg, backgroundColor: color.background },
+  screen: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: space.xl,
+    gap: space.lg,
+    backgroundColor: color.background,
+  },
 });

@@ -4,8 +4,15 @@ import type { Db } from '../db/index.ts';
 
 export type SettingValue = string | number | boolean | null;
 
-export async function getSetting<T extends SettingValue>(db: Db, key: string, fallback: T): Promise<T> {
-  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
+export async function getSetting<T extends SettingValue>(
+  db: Db,
+  key: string,
+  fallback: T,
+): Promise<T> {
+  const row = await db.getFirstAsync<{ value: string }>(
+    'SELECT value FROM settings WHERE key = ?',
+    key,
+  );
   return row ? (JSON.parse(row.value) as T) : fallback;
 }
 

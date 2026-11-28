@@ -132,6 +132,13 @@ export default tseslint.config(
     },
   },
 
+  // CommonJS config and tooling scripts in frontend/ (Metro, Jest transforms).
+  {
+    files: ['frontend/*.config.js', 'frontend/scripts/**/*.js', 'frontend/tests/helpers/*.js'],
+    languageOptions: { sourceType: 'commonjs', globals: globals.node },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+
   // frontend/: accessibility lint (T044; Principle X). The plugin predates flat config and
   // ESLint 9+, so its rules are wrapped with @eslint/compat.
   {
@@ -157,11 +164,12 @@ export default tseslint.config(
           message: 'User-facing text must come from a locale file (useT), not a JSX literal.',
         },
         {
-          selector: 'JSXExpressionContainer > Literal[value=/\\S/]',
+          selector:
+            ':matches(JSXElement, JSXFragment) > JSXExpressionContainer > Literal[value=/\\S/]',
           message: 'User-facing text must come from a locale file (useT), not a string literal.',
         },
         {
-          selector: 'JSXExpressionContainer > TemplateLiteral',
+          selector: ':matches(JSXElement, JSXFragment) > JSXExpressionContainer > TemplateLiteral',
           message: 'User-facing text must come from a locale file (useT), not a template literal.',
         },
         {

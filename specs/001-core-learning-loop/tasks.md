@@ -342,7 +342,7 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 - [ ] T049 [P] Set up the pgTAP test harness in `backend/tests/pgtap/`, run by
   `pnpm --filter backend test` against `supabase start`. Also set up the Deno test harness for
   Edge Functions in `backend/tests/functions/`.
-- [ ] T050 [P] Create a shared Edge Function module in `backend/supabase/functions/_shared/`
+- [X] T050 [P] Create a shared Edge Function module in `backend/supabase/functions/_shared/`
   containing:
   - the error model `{error:{code, messageKey}}`, with codes per contracts/backend-api.md "Error
     model";

@@ -13,8 +13,18 @@ import { memoryDb } from '../helpers/node-sqlite.ts';
 import { pseudo, renderRtl } from '../helpers/render-rtl.tsx';
 
 const sections: SettingsSection[] = [
-  { id: 'second', order: 20, titleKey: 'common.home.title', Component: () => <SettingsToggle settingKey="test.b" label="Option B" defaultValue={true} /> },
-  { id: 'first', order: 10, titleKey: 'common.appName', Component: () => <SettingsToggle settingKey="test.a" label="Option A" defaultValue={false} /> },
+  {
+    id: 'second',
+    order: 20,
+    titleKey: 'common.home.title',
+    Component: () => <SettingsToggle settingKey="test.b" label="Option B" defaultValue={true} />,
+  },
+  {
+    id: 'first',
+    order: 10,
+    titleKey: 'common.appName',
+    Component: () => <SettingsToggle settingKey="test.a" label="Option A" defaultValue={false} />,
+  },
 ];
 
 async function setup(db: Db, ui = <SettingsScreen sections={sections} />) {
@@ -43,7 +53,11 @@ describe('SettingsScreen', () => {
     await setup(await freshDb());
     const ids = screen.getAllByTestId(/^settings-section-/).map((n) => n.props.testID);
     expect(ids).toEqual(['settings-section-first', 'settings-section-second']);
-    expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual(['Settings', 'Soro', 'Soro']);
+    expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual([
+      'Settings',
+      'Soro',
+      'Soro',
+    ]);
   });
 
   it('reads defaults, and persists a change to the settings table', async () => {
@@ -59,7 +73,9 @@ describe('SettingsScreen', () => {
     const db = await freshDb();
     await db.runAsync("INSERT INTO settings (key, value) VALUES ('test.b', 'false')");
     await setup(db);
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Option B' }).props.value).toBe(false));
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Option B' }).props.value).toBe(false),
+    );
   });
 
   it('passes the accessibility check', async () => {

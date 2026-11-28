@@ -10,7 +10,19 @@ export type HostNode = {
 
 type Screen = { container: HostNode };
 
-const INTERACTIVE_ROLES = new Set(['button', 'link', 'switch', 'checkbox', 'radio', 'tab', 'menuitem', 'togglebutton', 'adjustable', 'combobox', 'search']);
+const INTERACTIVE_ROLES = new Set([
+  'button',
+  'link',
+  'switch',
+  'checkbox',
+  'radio',
+  'tab',
+  'menuitem',
+  'togglebutton',
+  'adjustable',
+  'combobox',
+  'search',
+]);
 
 function textContent(node: HostNode | string): string {
   if (typeof node === 'string') return node;
@@ -22,11 +34,11 @@ export function pressables(screen: Screen): HostNode[] {
     (n) =>
       // Host elements: Pressable/Touchable render a View with responder and click handlers;
       // Switch renders a host with onChange.
-      (typeof n.props.onClick === 'function' ||
-        typeof n.props.onResponderRelease === 'function' ||
-        typeof n.props.onPress === 'function' ||
-        (typeof n.props.onChange === 'function' && n.props.accessibilityRole === 'switch') ||
-        INTERACTIVE_ROLES.has(n.props.accessibilityRole ?? n.props.role)),
+      typeof n.props.onClick === 'function' ||
+      typeof n.props.onResponderRelease === 'function' ||
+      typeof n.props.onPress === 'function' ||
+      (typeof n.props.onChange === 'function' && n.props.accessibilityRole === 'switch') ||
+      INTERACTIVE_ROLES.has(n.props.accessibilityRole ?? n.props.role),
   );
 }
 
@@ -34,7 +46,8 @@ export function expectAccessible(screen: Screen): void {
   const problems: string[] = [];
   for (const node of pressables(screen)) {
     const role = node.props.accessibilityRole ?? node.props.role;
-    const label = node.props.accessibilityLabel ?? node.props['aria-label'] ?? textContent(node).trim();
+    const label =
+      node.props.accessibilityLabel ?? node.props['aria-label'] ?? textContent(node).trim();
     const id = node.props.testID ? `#${node.props.testID}` : `<${String(node.type)}>`;
     if (!role) problems.push(`${id} has no accessibility role`);
     if (!label) problems.push(`${id} has no accessibility label`);

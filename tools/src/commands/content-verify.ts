@@ -30,7 +30,10 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
   const verified: { packId: string; packVersion: number; totalBytes: number }[] = [];
 
   const dirs = existsSync(opts.packsDir)
-    ? readdirSync(opts.packsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()
+    ? readdirSync(opts.packsDir, { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => e.name)
+        .sort()
     : [];
   for (const name of dirs) {
     if (name.startsWith('.staging-')) {
@@ -38,17 +41,28 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
       continue;
     }
     const dir = path.join(opts.packsDir, name);
-    const err = (code: string, extra: Partial<Issue> = {}) => errors.push({ code, path: name, ...extra });
-    let manifest: { packId?: unknown; packVersion?: unknown; releaseKeyId?: unknown; totalBytes?: unknown };
+    const err = (code: string, extra: Partial<Issue> = {}) =>
+      errors.push({ code, path: name, ...extra });
+    let manifest: {
+      packId?: unknown;
+      packVersion?: unknown;
+      releaseKeyId?: unknown;
+      totalBytes?: unknown;
+    };
     let sig: string;
     try {
       manifest = JSON.parse(readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
       sig = readFileSync(path.join(dir, 'manifest.sig'), 'utf8');
     } catch {
-      err('MANIFEST_INVALID', { message: 'manifest.json or manifest.sig is missing or unreadable' });
+      err('MANIFEST_INVALID', {
+        message: 'manifest.json or manifest.sig is missing or unreadable',
+      });
       continue;
     }
-    if (typeof manifest.releaseKeyId === 'string' && opts.revokedKeyIds.includes(manifest.releaseKeyId)) {
+    if (
+      typeof manifest.releaseKeyId === 'string' &&
+      opts.revokedKeyIds.includes(manifest.releaseKeyId)
+    ) {
       err('KEY_REVOKED', { message: manifest.releaseKeyId });
       continue;
     }
@@ -63,7 +77,8 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
     const m = result.value.manifest;
     if (name !== `${m.packId}@${m.packVersion}`) err('PACK_DIR_MISMATCH', { packId: m.packId });
     if (m.totalBytes > PACK_MAX_BYTES) err('PACK_TOO_LARGE', { packId: m.packId });
-    else if (m.totalBytes > PACK_WARN_BYTES) warnings.push({ code: 'PACK_LARGE', path: name, packId: m.packId });
+    else if (m.totalBytes > PACK_WARN_BYTES)
+      warnings.push({ code: 'PACK_LARGE', path: name, packId: m.packId });
     verified.push({ packId: m.packId, packVersion: m.packVersion, totalBytes: m.totalBytes });
   }
   if (!dirs.length) errors.push({ code: 'NO_PACKS', path: opts.packsDir });

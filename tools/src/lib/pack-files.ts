@@ -8,7 +8,8 @@ export function readPackDir(dir: string): Map<string, Uint8Array> {
     for (const entry of readdirSync(path.join(dir, rel), { withFileTypes: true })) {
       const child = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) walk(child);
-      else if (entry.isFile()) files.set(child, new Uint8Array(readFileSync(path.join(dir, child))));
+      else if (entry.isFile())
+        files.set(child, new Uint8Array(readFileSync(path.join(dir, child))));
     }
   };
   walk('');

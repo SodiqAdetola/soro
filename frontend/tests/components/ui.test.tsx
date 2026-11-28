@@ -23,7 +23,9 @@ describe('Button', () => {
   });
 
   it('uses a separate accessibility label when given, and reports disabled', async () => {
-    await renderWithProviders(<Button label="Go" accessibilityLabel="Go to lesson 2" disabled onPress={() => {}} />);
+    await renderWithProviders(
+      <Button label="Go" accessibilityLabel="Go to lesson 2" disabled onPress={() => {}} />,
+    );
     const button = screen.getByRole('button', { name: 'Go to lesson 2' });
     expect(button.props.accessibilityState).toEqual({ disabled: true });
   });
@@ -54,7 +56,9 @@ describe('TargetText (FR-011, FR-030)', () => {
   });
 
   it('uses the profile writing direction', async () => {
-    await render(<TargetText text={'\u05D1\u05BC'} profile={{ screenReaderLang: 'und', direction: 'rtl' }} />);
+    await render(
+      <TargetText text={'\u05D1\u05BC'} profile={{ screenReaderLang: 'und', direction: 'rtl' }} />,
+    );
     expect(flat(screen.getByText('\u05D1\u05BC').props.style).writingDirection).toBe('rtl');
   });
 });
@@ -81,15 +85,17 @@ describe('StatusBadge (FR-031)', () => {
 });
 
 describe('ProgressBar', () => {
-  it('exposes a progressbar role with min, max, now and a text value', async () => {
-    await renderWithProviders(<ProgressBar done={3} total={12} accessibilityLabel="Lesson progress" />);
+  it('exposes a progressbar role with a text value', async () => {
+    await renderWithProviders(
+      <ProgressBar done={3} total={12} accessibilityLabel="Lesson progress" />,
+    );
     const bar = screen.getByRole('progressbar', { name: 'Lesson progress' });
-    expect(bar.props.accessibilityValue).toEqual({ min: 0, max: 12, now: 3, text: '3 of 12' });
+    expect(bar.props.accessibilityValue).toEqual({ text: '3 of 12' });
   });
 
   it('clamps out-of-range values', async () => {
     await renderWithProviders(<ProgressBar done={20} total={12} accessibilityLabel="p" />);
-    expect(screen.getByRole('progressbar').props.accessibilityValue.now).toBe(12);
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '12 of 12' });
   });
 });
 
@@ -103,7 +109,10 @@ describe('RTL pseudo-locale (T041)', () => {
 
 describe('expectAccessible (T044)', () => {
   it('fails for a pressable with no role or label', async () => {
+    // eslint-disable-next-line react-native-a11y/has-valid-accessibility-descriptors -- deliberately inaccessible
     await render(<Pressable testID="bare" onPress={() => {}} />);
-    expect(() => expectAccessible(screen)).toThrow(/#bare has no accessibility role[\s\S]*#bare has no accessibility label/);
+    expect(() => expectAccessible(screen)).toThrow(
+      /#bare has no accessibility role[\s\S]*#bare has no accessibility label/,
+    );
   });
 });

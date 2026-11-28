@@ -22,9 +22,13 @@ jest.mock('expo-file-system', () => {
     }
     list() {
       if (this.uri === 'file:///packs/p@1') {
-        return [new File('file:///packs/p@1/manifest.json'), new Directory('file:///packs/p@1/media')];
+        return [
+          new File('file:///packs/p@1/manifest.json'),
+          new Directory('file:///packs/p@1/media'),
+        ];
       }
-      if (this.uri === 'file:///packs/p@1/media') return [new File('file:///packs/p@1/media/a.webp')];
+      if (this.uri === 'file:///packs/p@1/media')
+        return [new File('file:///packs/p@1/media/a.webp')];
       return [];
     }
   }
@@ -35,7 +39,10 @@ import { expoPackFileSource } from '../../src/packs/expo-file-source.ts';
 
 describe('expoPackFileSource', () => {
   it('lists files recursively with relative paths', async () => {
-    expect(await expoPackFileSource.listFiles('file:///packs/p@1')).toEqual(['manifest.json', 'media/a.webp']);
+    expect(await expoPackFileSource.listFiles('file:///packs/p@1')).toEqual([
+      'manifest.json',
+      'media/a.webp',
+    ]);
   });
 
   it('reads a file as bytes', async () => {

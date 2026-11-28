@@ -5,11 +5,17 @@ import { useT, type MessageKey } from '../i18n/index.ts';
 import { Text } from './Text.tsx';
 import { color, radius, space, type ColorToken } from './tokens.ts';
 
-export type Status = 'correct' | 'acceptedWithDifferences' | 'incorrect' | 'locked' | 'unlocked' | 'completed';
+export type Status =
+  'correct' | 'acceptedWithDifferences' | 'incorrect' | 'locked' | 'unlocked' | 'completed';
 
 const LOOK: Record<Status, { icon: string; fg: ColorToken; bg: ColorToken; label: MessageKey }> = {
   correct: { icon: '\u2713', fg: 'success', bg: 'successSurface', label: 'ui.status.correct' },
-  acceptedWithDifferences: { icon: '!', fg: 'warning', bg: 'warningSurface', label: 'ui.status.acceptedWithDifferences' },
+  acceptedWithDifferences: {
+    icon: '!',
+    fg: 'warning',
+    bg: 'warningSurface',
+    label: 'ui.status.acceptedWithDifferences',
+  },
   incorrect: { icon: '\u2715', fg: 'danger', bg: 'dangerSurface', label: 'ui.status.incorrect' },
   locked: { icon: '\u25CB', fg: 'textMuted', bg: 'surface', label: 'ui.status.locked' },
   unlocked: { icon: '\u25CF', fg: 'primary', bg: 'surface', label: 'ui.status.unlocked' },
@@ -27,7 +33,12 @@ export function StatusBadge({ status }: { status: Status }) {
       accessibilityLabel={label}
       style={[styles.badge, { backgroundColor: color[look.bg] }]}
     >
-      <Text color={look.fg} variant="bodyStrong" importantForAccessibility="no" accessibilityElementsHidden>
+      <Text
+        color={look.fg}
+        variant="bodyStrong"
+        importantForAccessibility="no"
+        accessibilityElementsHidden
+      >
         {look.icon}
       </Text>
       <Text color={look.fg} variant="bodyStrong">

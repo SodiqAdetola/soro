@@ -8,7 +8,13 @@ import '@formatjs/intl-pluralrules/polyfill.js';
 import '@formatjs/intl-pluralrules/locale-data/en.js';
 import { createElement, useCallback, type ReactNode } from 'react';
 import { IntlProvider, useIntl } from 'react-intl';
-import { MESSAGES, RTL_LOCALES, SUPPORTED_LOCALES, type Locale, type MessageKey } from './messages.ts';
+import {
+  MESSAGES,
+  RTL_LOCALES,
+  SUPPORTED_LOCALES,
+  type Locale,
+  type MessageKey,
+} from './messages.ts';
 
 export { MESSAGES, SUPPORTED_LOCALES, type Locale, type MessageKey } from './messages.ts';
 

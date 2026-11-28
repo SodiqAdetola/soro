@@ -5,4 +5,6 @@
 import { releaseKeysSchema, trustedKeysFrom, type TrustedKey } from '@soro/content-schema';
 import releaseKeys from '../../../content/keys/release-keys.json';
 
-export const TRUSTED_KEYS: readonly TrustedKey[] = trustedKeysFrom(releaseKeysSchema.parse(releaseKeys));
+export const TRUSTED_KEYS: readonly TrustedKey[] = trustedKeysFrom(
+  releaseKeysSchema.parse(releaseKeys),
+);

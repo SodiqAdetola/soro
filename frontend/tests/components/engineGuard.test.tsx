@@ -3,7 +3,11 @@ import { screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { engineStatus, initEngine } from '@soro/engine';
 import { EngineGate } from '../../src/lesson/EngineGate.tsx';
-import { checkEngineOnce, resetEngineCheck, setEngineFailureReporter } from '../../src/lesson/engineGuard.ts';
+import {
+  checkEngineOnce,
+  resetEngineCheck,
+  setEngineFailureReporter,
+} from '../../src/lesson/engineGuard.ts';
 import { renderWithProviders } from '../helpers/render.tsx';
 import { pseudo, renderRtl } from '../helpers/render-rtl.tsx';
 

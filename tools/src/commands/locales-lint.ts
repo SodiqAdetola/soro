@@ -32,7 +32,9 @@ export function flattenTree(tree: Tree, prefix = ''): Map<string, string> {
 
 function readLocale(dir: string): LocaleFiles {
   const files: LocaleFiles = new Map();
-  for (const f of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+  for (const f of readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
     files.set(f, flattenTree(JSON.parse(readFileSync(path.join(dir, f), 'utf8')) as Tree));
   }
   return files;
@@ -59,7 +61,8 @@ export function messageArguments(message: string): string[] {
 export function pseudoRtl(message: string): string {
   const wrap = (els: MessageFormatElement[]): MessageFormatElement[] =>
     els.map((el) => {
-      if (el.type === TYPE.literal && el.value.trim()) return { ...el, value: `${RLO}${el.value}${PDF}` };
+      if (el.type === TYPE.literal && el.value.trim())
+        return { ...el, value: `${RLO}${el.value}${PDF}` };
       if (el.type === TYPE.plural || el.type === TYPE.select) {
         const options = Object.fromEntries(
           Object.entries(el.options).map(([k, opt]) => [k, { ...opt, value: wrap(opt.value) }]),
@@ -105,12 +108,17 @@ export function lintLocales(localesDir: string): { errors: Issue[]; locales: str
         try {
           args = messageArguments(message);
         } catch (e) {
-          errors.push({ code: 'ICU_INVALID', ...where, message: `${key}: ${(e as Error).message}` });
+          errors.push({
+            code: 'ICU_INVALID',
+            ...where,
+            message: `${key}: ${(e as Error).message}`,
+          });
           continue;
         }
         const refKey = `${file}:${key}`;
         if (locale === REFERENCE_LOCALE) referenceArgs.set(refKey, args);
-        else if (!reference.get(file)?.has(key)) errors.push({ code: 'LOCALE_KEY_EXTRA', ...where });
+        else if (!reference.get(file)?.has(key))
+          errors.push({ code: 'LOCALE_KEY_EXTRA', ...where });
       }
     }
     if (locale === REFERENCE_LOCALE) continue;
@@ -143,7 +151,11 @@ export function lintLocales(localesDir: string): { errors: Issue[]; locales: str
       const expected = pseudoFile(localesDir, file);
       const actual = readFileSync(path.join(localesDir, PSEUDO_RTL_LOCALE, file), 'utf8');
       if (actual !== expected) {
-        errors.push({ code: 'PSEUDO_OUT_OF_DATE', path: `${PSEUDO_RTL_LOCALE}/${file}`, message: 'run `pnpm soro locales pseudo`' });
+        errors.push({
+          code: 'PSEUDO_OUT_OF_DATE',
+          path: `${PSEUDO_RTL_LOCALE}/${file}`,
+          message: 'run `pnpm soro locales pseudo`',
+        });
       }
     }
   }
@@ -151,29 +163,37 @@ export function lintLocales(localesDir: string): { errors: Issue[]; locales: str
 }
 
 function pseudoFile(localesDir: string, file: string): string {
-  const tree = JSON.parse(readFileSync(path.join(localesDir, REFERENCE_LOCALE, file), 'utf8')) as Tree;
+  const tree = JSON.parse(
+    readFileSync(path.join(localesDir, REFERENCE_LOCALE, file), 'utf8'),
+  ) as Tree;
   return JSON.stringify(pseudoTree(tree), null, 2) + '\n';
 }
 
 export function writePseudoLocale(localesDir: string): string[] {
   const out = path.join(localesDir, PSEUDO_RTL_LOCALE);
   mkdirSync(out, { recursive: true });
-  const files = readdirSync(path.join(localesDir, REFERENCE_LOCALE)).filter((f) => f.endsWith('.json')).sort();
+  const files = readdirSync(path.join(localesDir, REFERENCE_LOCALE))
+    .filter((f) => f.endsWith('.json'))
+    .sort();
   for (const f of files) writeFileSync(path.join(out, f), pseudoFile(localesDir, f));
   return files;
 }
 
 const localesDir = (values: Record<string, unknown>, repoRoot: string) =>
-  typeof values.dir === 'string' ? path.resolve(values.dir) : path.join(repoRoot, 'frontend/locales');
+  typeof values.dir === 'string'
+    ? path.resolve(values.dir)
+    : path.join(repoRoot, 'frontend/locales');
 
 export const localesLintCommand: Command = {
   name: 'locales lint',
-  summary: 'Check locale files: same keys as en, valid ICU, matching arguments, pseudo-locale up to date.',
+  summary:
+    'Check locale files: same keys as en, valid ICU, matching arguments, pseudo-locale up to date.',
   usage: 'soro locales lint [--dir <locales dir>]',
   options: { dir: { type: 'string' } },
   async run(values, ctx) {
     const dir = localesDir(values, ctx.repoRoot);
-    if (!existsSync(dir)) return { ok: false, errors: [{ code: 'LOCALE_MISSING', path: dir }], warnings: [] };
+    if (!existsSync(dir))
+      return { ok: false, errors: [{ code: 'LOCALE_MISSING', path: dir }], warnings: [] };
     const { errors, locales } = lintLocales(dir);
     return { ok: errors.length === 0, data: { locales }, errors, warnings: [] };
   },
@@ -186,6 +206,11 @@ export const localesPseudoCommand: Command = {
   options: { dir: { type: 'string' } },
   async run(values, ctx) {
     const files = writePseudoLocale(localesDir(values, ctx.repoRoot));
-    return { ok: true, data: { written: files.map((f) => `${PSEUDO_RTL_LOCALE}/${f}`) }, errors: [], warnings: [] };
+    return {
+      ok: true,
+      data: { written: files.map((f) => `${PSEUDO_RTL_LOCALE}/${f}`) },
+      errors: [],
+      warnings: [],
+    };
   },
 };

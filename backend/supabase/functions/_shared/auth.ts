@@ -16,7 +16,10 @@ function decodePayload(token: string): Record<string, unknown> {
   const part = token.split('.')[1];
   if (!part) throw new HttpError('FORBIDDEN', { status: 401 });
   try {
-    const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
+    const b64 = part
+      .replace(/-/g, '+')
+      .replace(/_/g, '/')
+      .padEnd(Math.ceil(part.length / 4) * 4, '=');
     const json = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
     const claims = JSON.parse(json);
     if (!claims || typeof claims !== 'object') throw new Error('not an object');
@@ -35,7 +38,8 @@ export function callerFromRequest(req: Request, nowSeconds = Date.now() / 1000):
 
   const sub = claims.sub;
   if (typeof sub !== 'string' || !UUID.test(sub)) throw new HttpError('FORBIDDEN', { status: 401 });
-  if (typeof claims.exp === 'number' && claims.exp <= nowSeconds) throw new HttpError('FORBIDDEN', { status: 401 });
+  if (typeof claims.exp === 'number' && claims.exp <= nowSeconds)
+    throw new HttpError('FORBIDDEN', { status: 401 });
 
   const appMetadata = (claims.app_metadata ?? {}) as Record<string, unknown>;
   const raw = appMetadata.role;

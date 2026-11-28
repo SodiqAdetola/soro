@@ -6,7 +6,11 @@ import { SETTINGS_SECTIONS, type SettingsSection } from '../../src/settings/regi
 import { Text } from '../../src/ui/Text.tsx';
 import { color, radius, space } from '../../src/ui/tokens.ts';
 
-export function SettingsScreen({ sections = SETTINGS_SECTIONS }: { sections?: readonly SettingsSection[] }) {
+export function SettingsScreen({
+  sections = SETTINGS_SECTIONS,
+}: {
+  sections?: readonly SettingsSection[];
+}) {
   const t = useT();
   const ordered = [...sections].sort((a, b) => a.order - b.order);
   return (
@@ -36,5 +40,10 @@ export default function SettingsRoute() {
 
 const styles = StyleSheet.create({
   page: { padding: space.lg, gap: space.lg, backgroundColor: color.background, flexGrow: 1 },
-  section: { gap: space.sm, padding: space.lg, borderRadius: radius.md, backgroundColor: color.surface },
+  section: {
+    gap: space.sm,
+    padding: space.lg,
+    borderRadius: radius.md,
+    backgroundColor: color.surface,
+  },
 });

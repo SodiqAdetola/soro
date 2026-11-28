@@ -10,6 +10,9 @@ export function providers(locale: Locale) {
   };
 }
 
-export async function renderWithProviders(ui: ReactElement, { locale = 'en', ...options }: RenderOptions & { locale?: Locale } = {}) {
+export async function renderWithProviders(
+  ui: ReactElement,
+  { locale = 'en', ...options }: RenderOptions & { locale?: Locale } = {},
+) {
   return render(ui, { wrapper: providers(locale), ...options });
 }

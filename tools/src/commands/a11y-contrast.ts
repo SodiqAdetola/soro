@@ -43,7 +43,10 @@ export function checkContrast(tokens: Tokens) {
     // Compare the exact ratio; round only for display, so 2.995:1 never passes as 3:1.
     const ratio = Math.floor(exact * 100) / 100;
     if (exact < AA_MINIMUM[use]) {
-      errors.push({ code: 'CONTRAST_TOO_LOW', message: `${fg} on ${bg} (${use}): ${ratio}:1 < ${AA_MINIMUM[use]}:1` });
+      errors.push({
+        code: 'CONTRAST_TOO_LOW',
+        message: `${fg} on ${bg} (${use}): ${ratio}:1 < ${AA_MINIMUM[use]}:1`,
+      });
     }
     return { fg, bg, use, ratio };
   });

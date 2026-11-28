@@ -57,7 +57,10 @@ describe('soro CLI', () => {
   });
 
   it('exits 2 for unknown flags and stray arguments', async () => {
-    for (const args of [['pack', 'build', '--nope'], ['pack', 'build', 'extra']]) {
+    for (const args of [
+      ['pack', 'build', '--nope'],
+      ['pack', 'build', 'extra'],
+    ]) {
       const io = capture();
       expect(await main([...args, '--json'], ctx, io, commands)).toBe(2);
       expect(JSON.parse(io.stdout[0]!).errors[0].code).toBe('USAGE');
@@ -65,7 +68,12 @@ describe('soro CLI', () => {
   });
 
   it('exits 2 and reports CRASH when a command throws', async () => {
-    const boom: Command = { ...fake('boom', true), run: async () => { throw new Error('kaput'); } };
+    const boom: Command = {
+      ...fake('boom', true),
+      run: async () => {
+        throw new Error('kaput');
+      },
+    };
     const io = capture();
     expect(await main(['boom', '--json'], ctx, io, [boom])).toBe(2);
     expect(JSON.parse(io.stdout[0]!).errors).toEqual([{ code: 'CRASH', message: 'kaput' }]);
@@ -80,6 +88,8 @@ describe('soro CLI', () => {
 
   it('registers pack build and content verify', async () => {
     const { COMMANDS } = await import('../src/cli.ts');
-    expect(COMMANDS.map((c) => c.name)).toEqual(expect.arrayContaining(['pack build', 'content verify']));
+    expect(COMMANDS.map((c) => c.name)).toEqual(
+      expect.arrayContaining(['pack build', 'content verify']),
+    );
   });
 });

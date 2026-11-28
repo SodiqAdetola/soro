@@ -12,7 +12,7 @@
     "typecheck": "tsc -b && pnpm --filter @soro/frontend exec tsc --noEmit",
     "lint": "eslint . && prettier --check . && pnpm -s soro locales lint",
     "format": "prettier --write .",
-    "test": "vitest run",
+    "test": "vitest run && pnpm --filter @soro/frontend test",
     "test:hermes": "pnpm --filter @soro/engine run test:hermes",
     "a11y": "pnpm -r --if-present run a11y",
     "soro": "pnpm --filter @soro/tools exec tsx src/cli.ts"

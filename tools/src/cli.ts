@@ -28,7 +28,10 @@ export function defaultContext(env = process.env): Context {
   return { repoRoot, env, homeDir: homedir() };
 }
 
-function findCommand(args: string[], commands: Command[]): { command: Command; rest: string[] } | undefined {
+function findCommand(
+  args: string[],
+  commands: Command[],
+): { command: Command; rest: string[] } | undefined {
   for (const command of [...commands].sort((a, b) => b.name.length - a.name.length)) {
     const words = command.name.split(' ');
     if (words.every((w, i) => args[i] === w)) return { command, rest: args.slice(words.length) };
@@ -37,16 +40,26 @@ function findCommand(args: string[], commands: Command[]): { command: Command; r
 }
 
 function help(commands: Command[]): string {
-  return ['Usage: soro <command> [options] [--json]', '', 'Commands:', ...commands.map((c) => `  ${c.usage}\n      ${c.summary}`)].join('\n');
+  return [
+    'Usage: soro <command> [options] [--json]',
+    '',
+    'Commands:',
+    ...commands.map((c) => `  ${c.usage}\n      ${c.summary}`),
+  ].join('\n');
 }
 
 const formatIssue = (i: Issue) =>
-  [i.code, i.packId ?? i.lessonId, i.exerciseId, i.itemId, i.path, i.message].filter(Boolean).join('  ');
+  [i.code, i.packId ?? i.lessonId, i.exerciseId, i.itemId, i.path, i.message]
+    .filter(Boolean)
+    .join('  ');
 
 export async function main(
   argv: string[],
   ctx: Context = defaultContext(),
-  io: Io = { out: (s) => process.stdout.write(s + '\n'), err: (s) => process.stderr.write(s + '\n') },
+  io: Io = {
+    out: (s) => process.stdout.write(s + '\n'),
+    err: (s) => process.stderr.write(s + '\n'),
+  },
   commands: Command[] = COMMANDS,
 ): Promise<number> {
   const json = argv.includes('--json');
@@ -68,20 +81,34 @@ export async function main(
   }
   const found = findCommand(args, commands);
   if (!found) {
-    report(args.join(' '), { ok: false, errors: [{ code: 'UNKNOWN_COMMAND', message: args.slice(0, 2).join(' ') }], warnings: [] });
+    report(args.join(' '), {
+      ok: false,
+      errors: [{ code: 'UNKNOWN_COMMAND', message: args.slice(0, 2).join(' ') }],
+      warnings: [],
+    });
     if (!json) io.err(help(commands));
     return 2;
   }
   const { command, rest } = found;
   try {
-    const { values, positionals } = parseArgs({ args: rest, options: command.options, allowPositionals: true, strict: true });
+    const { values, positionals } = parseArgs({
+      args: rest,
+      options: command.options,
+      allowPositionals: true,
+      strict: true,
+    });
     if (positionals.length) throw new UsageError(`unexpected argument: ${positionals[0]}`);
     const outcome = await command.run(values as Record<string, string | boolean | undefined>, ctx);
     report(command.name, outcome);
     return outcome.ok ? 0 : 1;
   } catch (e) {
-    const usage = e instanceof UsageError || (e as { code?: string }).code?.startsWith('ERR_PARSE_ARGS');
-    report(command.name, { ok: false, errors: [{ code: usage ? 'USAGE' : 'CRASH', message: (e as Error).message }], warnings: [] });
+    const usage =
+      e instanceof UsageError || (e as { code?: string }).code?.startsWith('ERR_PARSE_ARGS');
+    report(command.name, {
+      ok: false,
+      errors: [{ code: usage ? 'USAGE' : 'CRASH', message: (e as Error).message }],
+      warnings: [],
+    });
     if (usage && !json) io.err(`usage: ${command.usage}`);
     return 2;
   }

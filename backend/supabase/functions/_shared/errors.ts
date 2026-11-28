@@ -36,14 +36,18 @@ export class HttpError extends Error {
   }
 }
 
-export type ErrorBody = { error: { code: ErrorCode; messageKey: string; retryAfterSeconds?: number; details?: unknown } };
+export type ErrorBody = {
+  error: { code: ErrorCode; messageKey: string; retryAfterSeconds?: number; details?: unknown };
+};
 
 export function errorResponse(code: ErrorCode, options: HttpError['options'] = {}): Response {
   const body: ErrorBody = { error: { code, messageKey: messageKeyFor(code) } };
-  if (options.retryAfterSeconds !== undefined) body.error.retryAfterSeconds = options.retryAfterSeconds;
+  if (options.retryAfterSeconds !== undefined)
+    body.error.retryAfterSeconds = options.retryAfterSeconds;
   if (options.details !== undefined) body.error.details = options.details;
   const headers = new Headers({ 'content-type': 'application/json' });
-  if (options.retryAfterSeconds !== undefined) headers.set('retry-after', String(options.retryAfterSeconds));
+  if (options.retryAfterSeconds !== undefined)
+    headers.set('retry-after', String(options.retryAfterSeconds));
   return new Response(JSON.stringify(body), { status: options.status ?? STATUS[code], headers });
 }
 
@@ -52,7 +56,9 @@ export const json = (data: unknown, status = 200) =>
 
 /** Wraps a handler so that a thrown HttpError becomes an error response. Anything else
  * propagates, so the platform logs it and returns a 500 without leaking details. */
-export function withErrors(handler: (req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
+export function withErrors(
+  handler: (req: Request) => Promise<Response>,
+): (req: Request) => Promise<Response> {
   return async (req) => {
     try {
       return await handler(req);

@@ -37,7 +37,13 @@ import {
 } from '@soro/content-schema';
 import { UsageError, failed, type Command } from '../lib/command.ts';
 import type { Issue, Where } from '../lib/issues.ts';
-import { contentRoot, findCourseDir, packsOutDir, readReleaseKeys, readRouting } from '../lib/paths.ts';
+import {
+  contentRoot,
+  findCourseDir,
+  packsOutDir,
+  readReleaseKeys,
+  readRouting,
+} from '../lib/paths.ts';
 import { devSigningKey, releaseSigningKey } from '../lib/signing-key.ts';
 
 export type BuildEnv = 'dev' | 'prod';
@@ -90,12 +96,23 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
 
   if (opts.env === 'prod') {
     if (isInside(opts.courseDir, opts.fixturesRoot)) {
-      errors.push({ code: 'FIXTURE_IN_PROD', path: opts.courseDir, message: 'fixtures are never built for production' });
+      errors.push({
+        code: 'FIXTURE_IN_PROD',
+        path: opts.courseDir,
+        message: 'fixtures are never built for production',
+      });
       return done();
     }
     const key = opts.releaseKeys?.keys.find((k) => k.keyId === opts.signingKey.keyId);
-    if (!key || key.status !== 'active' || key.publicKey !== publicKeyFor(opts.signingKey.secretKey)) {
-      errors.push({ code: 'SIGNING_KEY_NOT_ACTIVE', message: `key ${opts.signingKey.keyId} is not an active release key` });
+    if (
+      !key ||
+      key.status !== 'active' ||
+      key.publicKey !== publicKeyFor(opts.signingKey.secretKey)
+    ) {
+      errors.push({
+        code: 'SIGNING_KEY_NOT_ACTIVE',
+        message: `key ${opts.signingKey.keyId} is not an active release key`,
+      });
     }
   }
 
@@ -136,8 +153,11 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
   const exercises = byId(exercisesRaw, 'exerciseId');
   const items = byId(itemsRaw, 'itemId');
 
-  const speechRoute = speechRouteSchema.safeParse(opts.routing.speech?.[targetLanguage] ?? { source: 'none' });
-  if (!speechRoute.success) errors.push({ code: 'ROUTING_INVALID', message: `speech.${targetLanguage}` });
+  const speechRoute = speechRouteSchema.safeParse(
+    opts.routing.speech?.[targetLanguage] ?? { source: 'none' },
+  );
+  if (!speechRoute.success)
+    errors.push({ code: 'ROUTING_INVALID', message: `speech.${targetLanguage}` });
   const courseConfig = courseConfigSchema.parse({
     courseId,
     speech: { [targetLanguage]: speechRoute.success ? speechRoute.data : { source: 'none' } },
@@ -172,7 +192,9 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         if (ex.replacementExerciseId) queue.push(ex.replacementExerciseId);
       }
 
-      const itemIds = new Set(exerciseList.flatMap((e) => [...e.dependsOnItemIds, ...exerciseItemRefs(e)]));
+      const itemIds = new Set(
+        exerciseList.flatMap((e) => [...e.dependsOnItemIds, ...exerciseItemRefs(e)]),
+      );
       const files = new Map<string, Uint8Array>();
       const packItems: ContentItem[] = [];
       for (const itemId of [...itemIds].sort()) {
@@ -189,7 +211,11 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         packItems.push({ ...item, mediaPath: packPath });
       }
 
-      const packLesson = packLessonSchema.safeParse({ lesson, exercises: exerciseList, items: packItems });
+      const packLesson = packLessonSchema.safeParse({
+        lesson,
+        exercises: exerciseList,
+        items: packItems,
+      });
       if (!packLesson.success) {
         if (!errors.some((e) => e.lessonId === lessonId)) {
           for (const i of packLesson.error.issues) errors.push(schemaIssue(i, ctx));
@@ -205,9 +231,19 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
       const totalBytes = fileEntries.reduce((n, f) => n + f.bytes, 0);
       const packId = `${courseId}.${unit.unitId}.${lessonId}`;
       if (totalBytes > PACK_MAX_BYTES) {
-        errors.push({ code: 'PACK_TOO_LARGE', ...ctx, packId, message: `${totalBytes} bytes > ${PACK_MAX_BYTES}` });
+        errors.push({
+          code: 'PACK_TOO_LARGE',
+          ...ctx,
+          packId,
+          message: `${totalBytes} bytes > ${PACK_MAX_BYTES}`,
+        });
       } else if (totalBytes > PACK_WARN_BYTES) {
-        warnings.push({ code: 'PACK_LARGE', ...ctx, packId, message: `${totalBytes} bytes > ${PACK_WARN_BYTES}` });
+        warnings.push({
+          code: 'PACK_LARGE',
+          ...ctx,
+          packId,
+          message: `${totalBytes} bytes > ${PACK_WARN_BYTES}`,
+        });
       }
 
       const manifestBase = {
@@ -225,7 +261,13 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
           origin: i.provenance.origin,
         })),
       } satisfies PlannedPack['manifestBase'];
-      planned.push({ packId, lessonId, files, manifestBase, contentHash: sha256(canonicalJson(manifestBase)) });
+      planned.push({
+        packId,
+        lessonId,
+        files,
+        manifestBase,
+        contentHash: sha256(canonicalJson(manifestBase)),
+      });
     }
     stageMixWarning(unit.unitId, unit.stage, unitTypes, warnings);
   }
@@ -237,7 +279,11 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
 function checkLesson(raw: Raw, unitId: string, ctx: Where, errors: Issue[]): Lesson | undefined {
   const ids = raw.exerciseIds;
   if (Array.isArray(ids) && (ids.length < 10 || ids.length > 15)) {
-    errors.push({ code: 'EXERCISE_COUNT', ...ctx, message: `${ids.length} exercises; a lesson needs 10–15` });
+    errors.push({
+      code: 'EXERCISE_COUNT',
+      ...ctx,
+      message: `${ids.length} exercises; a lesson needs 10–15`,
+    });
     return undefined;
   }
   const parsed = lessonSchema.safeParse(raw);
@@ -276,7 +322,11 @@ function checkExercise(
       const rep = exercises.get(repId);
       if (!rep) errors.push({ code: 'REPLACEMENT_NOT_FOUND', ...ctx, message: repId });
       else if (isAudioDependent(rep.type as ExerciseType)) {
-        errors.push({ code: 'REPLACEMENT_NEEDS_AUDIO', ...ctx, message: `${repId} (${String(rep.type)})` });
+        errors.push({
+          code: 'REPLACEMENT_NEEDS_AUDIO',
+          ...ctx,
+          message: `${repId} (${String(rep.type)})`,
+        });
       }
     }
   }
@@ -288,7 +338,8 @@ function checkExercise(
   const parsed = exerciseSchema.safeParse(raw);
   if (!parsed.success) {
     const covered = new Set(['notNfc', 'accessibleAlternativeRequired', 'replacementRequired']);
-    for (const i of parsed.error.issues) if (!covered.has(i.message)) errors.push(schemaIssue(i, ctx));
+    for (const i of parsed.error.issues)
+      if (!covered.has(i.message)) errors.push(schemaIssue(i, ctx));
     return undefined;
   }
   return errors.length === before ? parsed.data : undefined;
@@ -309,11 +360,13 @@ function checkItem(
   const before = errors.length;
   const review = (raw.review ?? {}) as Raw;
   if (!raw.provenance) errors.push({ code: 'NO_PROVENANCE', ...ctx });
-  if (raw.withdrawn === true || review.status === 'withdrawn') errors.push({ code: 'ITEM_WITHDRAWN', ...ctx });
+  if (raw.withdrawn === true || review.status === 'withdrawn')
+    errors.push({ code: 'ITEM_WITHDRAWN', ...ctx });
   else if (review.status !== 'approved') {
     errors.push({ code: 'ITEM_NOT_APPROVED', ...ctx, message: String(review.status) });
   }
-  if (typeof raw.text === 'string' && !isNfc(raw.text)) errors.push({ code: 'TEXT_NOT_NFC', ...ctx });
+  if (typeof raw.text === 'string' && !isNfc(raw.text))
+    errors.push({ code: 'TEXT_NOT_NFC', ...ctx });
   if (env === 'prod' && review.reviewerId === FIXTURE_REVIEWER) {
     errors.push({ code: 'FIXTURE_IN_PROD', ...ctx, message: 'approved by the fixture reviewer' });
   }
@@ -328,7 +381,12 @@ function checkItem(
   return errors.length === before ? parsed.data : undefined;
 }
 
-function readMedia(courseDir: string, item: ContentItem, ctx: Where, errors: Issue[]): Uint8Array | undefined {
+function readMedia(
+  courseDir: string,
+  item: ContentItem,
+  ctx: Where,
+  errors: Issue[],
+): Uint8Array | undefined {
   const file = path.resolve(courseDir, item.mediaPath!);
   if (!isInside(file, courseDir)) {
     errors.push({ code: 'MEDIA_PATH_UNSAFE', ...ctx, path: item.mediaPath });
@@ -349,14 +407,27 @@ function readMedia(courseDir: string, item: ContentItem, ctx: Where, errors: Iss
 }
 
 /** FR-004: warn when a unit's exercise mix doesn't follow its stage. */
-function stageMixWarning(unitId: string, stage: string, types: ExerciseType[], warnings: Issue[]): void {
+function stageMixWarning(
+  unitId: string,
+  stage: string,
+  types: ExerciseType[],
+  warnings: Issue[],
+): void {
   if (!types.length || stage === 'mixed') return;
   const recognitionShare = types.filter(isRecognition).length / types.length;
   if (stage === 'recognition' && recognitionShare < 0.5) {
-    warnings.push({ code: 'STAGE_MIX', unitId, message: `recognition unit, but ${pct(1 - recognitionShare)} of exercises are recall or production` });
+    warnings.push({
+      code: 'STAGE_MIX',
+      unitId,
+      message: `recognition unit, but ${pct(1 - recognitionShare)} of exercises are recall or production`,
+    });
   }
   if (stage === 'production' && recognitionShare > 0.5) {
-    warnings.push({ code: 'STAGE_MIX', unitId, message: `production unit, but ${pct(recognitionShare)} of exercises are recognition` });
+    warnings.push({
+      code: 'STAGE_MIX',
+      unitId,
+      message: `production unit, but ${pct(recognitionShare)} of exercises are recognition`,
+    });
   }
 }
 
@@ -364,15 +435,20 @@ function stageMixWarning(unitId: string, stage: string, types: ExerciseType[], w
  * pack is written to a staging directory and renamed into place. */
 function writePacks(opts: BuildOptions, planned: PlannedPack[]): BuiltPack[] {
   const versionsPath = path.join(opts.courseDir, VERSIONS_FILE);
-  const versions: { packs: Record<string, { version: number; contentHash: string }> } = existsSync(versionsPath)
+  const versions: { packs: Record<string, { version: number; contentHash: string }> } = existsSync(
+    versionsPath,
+  )
     ? JSON.parse(readFileSync(versionsPath, 'utf8'))
     : { packs: {} };
-  const builtAt = (opts.now ?? (() => new Date()))().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const builtAt = (opts.now ?? (() => new Date()))()
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z');
 
   mkdirSync(opts.outDir, { recursive: true });
   const built = planned.map((p) => {
     const prev = versions.packs[p.packId];
-    const packVersion = prev?.contentHash === p.contentHash ? prev.version : (prev?.version ?? 0) + 1;
+    const packVersion =
+      prev?.contentHash === p.contentHash ? prev.version : (prev?.version ?? 0) + 1;
     versions.packs[p.packId] = { version: packVersion, contentHash: p.contentHash };
 
     const manifest = packManifestSchema.parse({
@@ -388,18 +464,31 @@ function writePacks(opts: BuildOptions, planned: PlannedPack[]): BuiltPack[] {
       writeFileSync(path.join(staging, rel), bytes);
     }
     writeFileSync(path.join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-    writeFileSync(path.join(staging, 'manifest.sig'), signManifest(manifest, opts.signingKey.secretKey));
+    writeFileSync(
+      path.join(staging, 'manifest.sig'),
+      signManifest(manifest, opts.signingKey.secretKey),
+    );
     const dir = path.join(opts.outDir, name);
     rmSync(dir, { recursive: true, force: true });
     renameSync(staging, dir);
-    return { packId: p.packId, packVersion, lessonId: p.lessonId, dir, totalBytes: manifest.totalBytes };
+    return {
+      packId: p.packId,
+      packVersion,
+      lessonId: p.lessonId,
+      dir,
+      totalBytes: manifest.totalBytes,
+    };
   });
   writeFileSync(versionsPath, JSON.stringify(versions, null, 2) + '\n');
   return built;
 }
 
 function schemaIssue(i: { message: string; path: PropertyKey[] }, ctx: Where): Issue {
-  return { code: 'SCHEMA_INVALID', ...ctx, message: `${i.path.map(String).join('.')}: ${i.message}` };
+  return {
+    code: 'SCHEMA_INVALID',
+    ...ctx,
+    message: `${i.path.map(String).join('.')}: ${i.message}`,
+  };
 }
 
 const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));

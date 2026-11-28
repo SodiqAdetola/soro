@@ -1,6 +1,13 @@
 // T047: the pack reader refuses any pack that fails verification.
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { generateSecretKey, publicKeyFor, signManifest } from '@soro/content-schema';
@@ -26,9 +33,22 @@ const keys = [{ keyId: 'k1', publicKey: publicKeyFor(secretKey) }];
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 
 const item = (itemId: string, text: string, languageCode = 'zz-synthetic') => ({
-  itemId, version: 1, languageCode, kind: 'text', text,
-  provenance: { origin: 'humanAuthored', author: 'fixture-author', createdAt: '2026-11-28T12:00:00Z' },
-  review: { status: 'approved', reviewerId: 'fixture-reviewer', reviewedAt: '2026-11-28T12:00:00Z', baseline: 'x' },
+  itemId,
+  version: 1,
+  languageCode,
+  kind: 'text',
+  text,
+  provenance: {
+    origin: 'humanAuthored',
+    author: 'fixture-author',
+    createdAt: '2026-11-28T12:00:00Z',
+  },
+  review: {
+    status: 'approved',
+    reviewerId: 'fixture-reviewer',
+    reviewedAt: '2026-11-28T12:00:00Z',
+    baseline: 'x',
+  },
   withdrawn: false,
 });
 
@@ -37,8 +57,12 @@ function writePack(): string {
   const lesson = {
     lesson: { lessonId: 'l1', unitId: 'u1', order: 1, exerciseIds: ids },
     exercises: ids.map((exerciseId, i) => ({
-      exerciseId, type: 'chooseTranslation', modality: 'readWrite',
-      promptItemIds: [i === 0 ? 'zz.gone' : 'zz.a'], optionItemIds: [], accepted: [{ text: 'test', itemId: 'en.a' }],
+      exerciseId,
+      type: 'chooseTranslation',
+      modality: 'readWrite',
+      promptItemIds: [i === 0 ? 'zz.gone' : 'zz.a'],
+      optionItemIds: [],
+      accepted: [{ text: 'test', itemId: 'en.a' }],
       dependsOnItemIds: [i === 0 ? 'zz.gone' : 'zz.a', 'en.a'],
     })),
     items: [item('en.a', 'test', 'en'), item('zz.a', '\u05D1'), item('zz.gone', '\u05DB')],
@@ -53,10 +77,22 @@ function writePack(): string {
     { path: 'media/x.webp', sha256: sha('img'), bytes: 3 },
   ];
   const manifest = {
-    packFormat: 1, packId: 'zz.u1.l1', packVersion: 1, courseId: 'zz', lessonId: 'l1',
-    profile: { languageCode: 'zz-synthetic', version: '1.0.0' }, builtAt: '2026-11-28T12:00:00Z', releaseKeyId: 'k1',
-    totalBytes: files.reduce((n, f) => n + f.bytes, 0), files,
-    items: lesson.items.map((i) => ({ itemId: i.itemId, version: 1, status: 'approved', origin: 'humanAuthored' })),
+    packFormat: 1,
+    packId: 'zz.u1.l1',
+    packVersion: 1,
+    courseId: 'zz',
+    lessonId: 'l1',
+    profile: { languageCode: 'zz-synthetic', version: '1.0.0' },
+    builtAt: '2026-11-28T12:00:00Z',
+    releaseKeyId: 'k1',
+    totalBytes: files.reduce((n, f) => n + f.bytes, 0),
+    files,
+    items: lesson.items.map((i) => ({
+      itemId: i.itemId,
+      version: 1,
+      status: 'approved',
+      origin: 'humanAuthored',
+    })),
   };
   writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
   writeFileSync(path.join(dir, 'manifest.sig'), signManifest(manifest, secretKey));
@@ -85,7 +121,15 @@ describe('readInstalledPack', () => {
   });
 
   it('refuses a pack signed by a key the app does not trust', async () => {
-    expect(code(await read(writePack(), [], [{ keyId: 'k1', publicKey: publicKeyFor(generateSecretKey()) }]))).toBe('SIGNATURE_INVALID');
+    expect(
+      code(
+        await read(
+          writePack(),
+          [],
+          [{ keyId: 'k1', publicKey: publicKeyFor(generateSecretKey()) }],
+        ),
+      ),
+    ).toBe('SIGNATURE_INVALID');
     expect(code(await read(writePack(), [], []))).toBe('UNKNOWN_KEY');
   });
 
@@ -103,7 +147,10 @@ describe('readInstalledPack', () => {
 
   it('trusts the release keys in content/keys/release-keys.json by default (none yet)', async () => {
     expect(TRUSTED_KEYS).toEqual([]);
-    const r = await readInstalledPack(writePack(), { source: nodeSource, withdrawnItemIds: new Set() });
+    const r = await readInstalledPack(writePack(), {
+      source: nodeSource,
+      withdrawnItemIds: new Set(),
+    });
     expect(code(r)).toBe('UNKNOWN_KEY');
   });
 });

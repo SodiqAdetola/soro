@@ -10,7 +10,14 @@ export type ButtonProps = Omit<PressableProps, 'children' | 'accessibilityRole'>
   variant?: 'primary' | 'secondary';
 };
 
-export function Button({ label, accessibilityLabel, variant = 'primary', disabled, style, ...rest }: ButtonProps) {
+export function Button({
+  label,
+  accessibilityLabel,
+  variant = 'primary',
+  disabled,
+  style,
+  ...rest
+}: ButtonProps) {
   const primary = variant === 'primary';
   return (
     <Pressable
@@ -28,7 +35,10 @@ export function Button({ label, accessibilityLabel, variant = 'primary', disable
         typeof style === 'function' ? style(state) : style,
       ]}
     >
-      <Text variant="bodyStrong" color={disabled ? 'disabledText' : primary ? 'onPrimary' : 'primary'}>
+      <Text
+        variant="bodyStrong"
+        color={disabled ? 'disabledText' : primary ? 'onPrimary' : 'primary'}
+      >
         {label}
       </Text>
     </Pressable>

@@ -8,10 +8,7 @@
       "unitId": "u1",
       "order": 1,
       "stage": "recognition",
-      "lessons": [
-        "l1",
-        "l2"
-      ]
+      "lessons": ["l1", "l2"]
     }
   ]
 }

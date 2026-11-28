@@ -44,6 +44,26 @@ jobs:
           pnpm soro pack build --course zz-synthetic-dev --env dev
           pnpm soro content verify --env dev
 
+  backend:
+    name: backend tests (pgTAP, Deno)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+      # Only Postgres is needed for pgTAP; the Deno tests need no services.
+      - run: supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - run: supabase db reset --local
+      - run: supabase test db tests/pgtap
+      - run: deno test --config supabase/functions/deno.json --allow-env tests/functions
+
   secrets:
     name: secret scan (gitleaks)
     runs-on: ubuntu-latest

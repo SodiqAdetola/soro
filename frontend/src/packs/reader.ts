@@ -2,7 +2,12 @@
 // Every read goes through verifyPack: a pack that fails signature, hash or approval checks is
 // refused, and nothing from it is shown. Exercises that depend on withdrawn items are reported
 // so the session can skip them (FR-013).
-import { verifyPack, type PackError, type TrustedKey, type VerifiedPack } from '@soro/content-schema';
+import {
+  verifyPack,
+  type PackError,
+  type TrustedKey,
+  type VerifiedPack,
+} from '@soro/content-schema';
 import { TRUSTED_KEYS } from './trusted-keys.ts';
 
 /** Lists and reads the files of a pack directory. Paths are relative and use `/`. */
@@ -11,7 +16,8 @@ export interface PackFileSource {
   readFile(dir: string, relativePath: string): Promise<Uint8Array>;
 }
 
-export type ReadPackResult = { ok: true; pack: VerifiedPack } | { ok: false; error: PackError | { code: 'PACK_UNREADABLE' } };
+export type ReadPackResult =
+  { ok: true; pack: VerifiedPack } | { ok: false; error: PackError | { code: 'PACK_UNREADABLE' } };
 
 export type ReadPackOptions = {
   source: PackFileSource;
@@ -21,11 +27,16 @@ export type ReadPackOptions = {
 
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
-export async function readInstalledPack(dir: string, opts: ReadPackOptions): Promise<ReadPackResult> {
+export async function readInstalledPack(
+  dir: string,
+  opts: ReadPackOptions,
+): Promise<ReadPackResult> {
   let files: Map<string, Uint8Array>;
   try {
     const paths = await opts.source.listFiles(dir);
-    files = new Map(await Promise.all(paths.map(async (p) => [p, await opts.source.readFile(dir, p)] as const)));
+    files = new Map(
+      await Promise.all(paths.map(async (p) => [p, await opts.source.readFile(dir, p)] as const)),
+    );
   } catch {
     return { ok: false, error: { code: 'PACK_UNREADABLE' } };
   }
@@ -38,6 +49,12 @@ export async function readInstalledPack(dir: string, opts: ReadPackOptions): Pro
   } catch {
     return { ok: false, error: { code: 'MANIFEST_INVALID' } };
   }
-  const result = verifyPack(manifest, decode(sigBytes), files, opts.trustedKeys ?? TRUSTED_KEYS, opts.withdrawnItemIds);
+  const result = verifyPack(
+    manifest,
+    decode(sigBytes),
+    files,
+    opts.trustedKeys ?? TRUSTED_KEYS,
+    opts.withdrawnItemIds,
+  );
   return result.ok ? { ok: true, pack: result.value } : { ok: false, error: result.error };
 }

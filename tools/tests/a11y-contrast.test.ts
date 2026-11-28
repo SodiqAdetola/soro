@@ -28,7 +28,9 @@ describe('checkContrast', () => {
   });
 
   it('fails text below 4.5:1 and passes it at or above', () => {
-    expect(checkContrast(tokens('#777777', 'text')).errors.map((e) => e.code)).toEqual(['CONTRAST_TOO_LOW']);
+    expect(checkContrast(tokens('#777777', 'text')).errors.map((e) => e.code)).toEqual([
+      'CONTRAST_TOO_LOW',
+    ]);
     expect(checkContrast(tokens('#767676', 'text')).ok).toBe(true);
   });
 

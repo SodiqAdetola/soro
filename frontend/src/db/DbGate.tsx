@@ -7,7 +7,13 @@ import { color, space } from '../ui/tokens.ts';
 import { DbProvider } from './context.tsx';
 import { openAppDatabase, type Db } from './index.ts';
 
-export function DbGate({ children, open = openAppDatabase }: { children: ReactNode; open?: () => Promise<Db> }) {
+export function DbGate({
+  children,
+  open = openAppDatabase,
+}: {
+  children: ReactNode;
+  open?: () => Promise<Db>;
+}) {
   const t = useT();
   const [state, setState] = useState<{ db?: Db; failed?: boolean }>({});
   useEffect(() => {
@@ -37,6 +43,12 @@ export function DbGate({ children, open = openAppDatabase }: { children: ReactNo
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space.xl, backgroundColor: color.background },
+  screen: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: space.xl,
+    backgroundColor: color.background,
+  },
   message: { gap: space.md },
 });

@@ -26,7 +26,11 @@ export function devSigningKey(ctx: Context, create: boolean): SigningKey | undef
   if (!existsSync(file)) {
     if (!create) return undefined;
     mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ keyId: DEV_KEY_ID, secretKey: generateSecretKey() }) + '\n', { mode: 0o600 });
+    writeFileSync(
+      file,
+      JSON.stringify({ keyId: DEV_KEY_ID, secretKey: generateSecretKey() }) + '\n',
+      { mode: 0o600 },
+    );
     chmodSync(file, 0o600);
   }
   const key = JSON.parse(readFileSync(file, 'utf8')) as SigningKey;

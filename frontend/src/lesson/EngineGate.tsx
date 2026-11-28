@@ -8,7 +8,13 @@ import { Text } from '../ui/Text.tsx';
 import { color, space } from '../ui/tokens.ts';
 import { checkEngineOnce } from './engineGuard.ts';
 
-export function EngineGate({ children, check = checkEngineOnce }: { children: ReactNode; check?: () => SelfCheckResult }) {
+export function EngineGate({
+  children,
+  check = checkEngineOnce,
+}: {
+  children: ReactNode;
+  check?: () => SelfCheckResult;
+}) {
   const [status] = useState(check);
   return status.ok ? <>{children}</> : <EngineUnavailable />;
 }
@@ -34,6 +40,12 @@ export function EngineUnavailable() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'center', padding: space.xl, gap: space.md, backgroundColor: color.background },
+  screen: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: space.xl,
+    gap: space.md,
+    backgroundColor: color.background,
+  },
   center: { textAlign: 'center' },
 });

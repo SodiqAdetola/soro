@@ -8,7 +8,10 @@ export type BindValue = string | number | null | Uint8Array;
 /** The subset of expo-sqlite's SQLiteDatabase the app uses (so tests can use another driver). */
 export interface Db {
   execAsync(sql: string): Promise<void>;
-  runAsync(sql: string, ...params: BindValue[]): Promise<{ changes: number; lastInsertRowId: number }>;
+  runAsync(
+    sql: string,
+    ...params: BindValue[]
+  ): Promise<{ changes: number; lastInsertRowId: number }>;
   getFirstAsync<T>(sql: string, ...params: BindValue[]): Promise<T | null>;
   getAllAsync<T>(sql: string, ...params: BindValue[]): Promise<T[]>;
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
@@ -25,9 +28,11 @@ export class MigrationError extends Error {}
 /** Applies every migration newer than the database's user_version. Returns the versions. */
 export async function migrate(db: Db, migrations: readonly Migration[] = MIGRATIONS) {
   migrations.forEach((m, i) => {
-    if (m.version !== i + 1) throw new MigrationError(`migration ${m.name} must be version ${i + 1}`);
+    if (m.version !== i + 1)
+      throw new MigrationError(`migration ${m.name} must be version ${i + 1}`);
   });
-  const from = (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
+  const from =
+    (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
   const latest = migrations.length;
   if (from > latest) {
     throw new MigrationError(`database version ${from} is newer than this app (${latest})`);
