@@ -1,0 +1,730 @@
+# Feature Specification: Core Learning Loop (Yoruba for English Speakers)
+
+**Feature Branch**: `001-core-learning-loop`
+
+**Created**: 2026-11-28
+
+**Status**: Draft
+
+**Input**: User description: "Core learning loop for Soro, launching with Yoruba for English
+speakers. Learners take short lessons grouped into units, moving from recognition to recall and
+production, using reading/writing, listening and speaking exercises. They get immediate
+feedback that reports errors per linguistic dimension, can work offline, and have their
+progress preserved. All Yoruba behaviour comes from a language profile."
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Complete a reading/writing lesson with dimension-aware feedback (Priority: P1)
+
+A learner whose interface language is English opens the app, picks the Yoruba course and starts
+the first unlocked lesson. The lesson has 10–15 reading/writing exercises: choosing translations,
+matching pairs and pictures, selecting or typing missing words, building sentences from word
+banks, and typing translations in both directions. After each answer, the learner immediately sees
+whether it was right. If it was wrong, or accepted with imperfections, they see which kind of
+mistake they made (for example "tone mark" vs "underdot") and the fully correct form. Exercises
+they got wrong come back later in the same lesson. When the lesson is finished, the next lesson
+unlocks and the learner's progress is saved.
+
+**Why this priority**: This is the smallest version of Soro that delivers value. It exercises the
+language profile, answer validation, error classification and progression, which everything else
+builds on.
+
+**Independent Test**: Load a course with one unit of reviewed text content and complete a lesson
+from start to finish using only reading/writing exercises. Check the feedback for correct,
+lenient-accepted and incorrect answers, check that missed exercises reappear, and check that the
+next lesson unlocks.
+
+**Acceptance Scenarios**:
+
+1. **Given** a new learner on the course list, **When** they choose "Yoruba (for English
+   speakers)", **Then** they see the course's units in order, with only the first lesson of the
+   first unit unlocked.
+2. **Given** a type-a-translation exercise whose expected answer is "Ọmọ" and whose strictness
+   accepts unmarked keyboard input for underdots, **When** the learner types "omo", **Then** the
+   answer is accepted, the feedback notes an underdot difference, and "Ọmọ" is shown as the
+   correct form.
+3. **Given** a type-a-translation exercise whose expected answer is "ọkọ̀" (boat), strict on tone,
+   **When** the learner types "ọkọ", **Then** the answer is marked incorrect with a tone error and
+   no spelling error, and "ọkọ̀" is shown.
+4. **Given** an answer with both a missing tone mark and a missing underdot, **When** feedback is
+   shown, **Then** each mistake is reported under its own heading (tone and underdot/spelling), and
+   the affected characters are identified in a way that does not rely on colour alone.
+5. **Given** the learner answers an exercise incorrectly, **When** they continue the lesson,
+   **Then** that exercise reappears later in the same lesson, and the lesson does not complete
+   until the learner has answered it correctly or it has been accepted with differences.
+6. **Given** the learner answers the final remaining exercise correctly, **When** the lesson ends,
+   **Then** a completion screen appears, the next lesson becomes unlocked, and the completion is
+   saved on the device.
+7. **Given** a word-bank sentence-building exercise, **When** the learner arranges tiles,
+   **Then** every tile shows text that is correct in every dimension, and tiles are never shown
+   with tone marks or underdots removed.
+
+---
+
+### User Story 2 - Learn by listening (Priority: P2)
+
+Within lessons, the learner meets listening exercises: typing what they hear, choosing what they
+hear, and building what they hear from word tiles. They can replay the native audio as many times
+as they like, at normal or slow speed. If they cannot listen right now, they can choose "can't
+listen now" to skip listening exercises for the rest of the lesson without penalty. They can also
+turn listening off in settings.
+
+**Why this priority**: Tone is central to Yoruba and is learned largely by ear. Listening adds a lot
+of value, but needs reviewed audio content in addition to the P1 foundation.
+
+**Independent Test**: Run a lesson that mixes reading/writing and listening exercises. Check
+unlimited normal and slow replay, check that typed answers are validated per dimension, check
+that "can't listen now" removes the remaining listening exercises, and check that the lesson
+still completes and unlocks the next one.
+
+**Acceptance Scenarios**:
+
+1. **Given** a type-what-you-hear exercise, **When** the learner taps play repeatedly or taps slow
+   play, **Then** the audio plays each time with no limit, and slow play is noticeably slower and
+   keeps the same pitch.
+2. **Given** a listening exercise is showing, **When** the learner chooses "can't listen now",
+   **Then** the current and remaining listening exercises in this lesson are replaced or removed,
+   nothing is recorded as an error, and the lesson can still be completed.
+3. **Given** listening is turned off in settings, **When** the learner starts any lesson, **Then**
+   no listening exercises are presented, and completing the lesson unlocks the next one as usual.
+4. **Given** a learner who uses a screen reader, **When** a listening-only exercise is presented,
+   **Then** an accessible alternative is offered (a text-based equivalent or a skip without
+   penalty).
+
+---
+
+### User Story 3 - Practise speaking (Priority: P3)
+
+The learner meets speaking exercises: listening and repeating a phrase, reading a displayed phrase
+aloud, speaking a translation, and choosing a dialogue response and saying it. In any typing
+exercise, they may speak the answer instead of typing it. The first time they use speech, they
+give explicit consent to use the microphone.
+Speech is judged on whether they said approximately the right words, tolerating accent and tone
+variation. Afterwards they may play their own recording next to the native audio to compare. If
+speech checking is not available, for example offline, the exercise falls back to a typed answer
+or a self-assessment and never blocks the lesson. They can choose "can't speak now" or turn
+speaking off in settings without penalty.
+
+**Why this priority**: Speaking builds confidence, but it depends on consent
+handling, recording and speech checking, which are the parts of the feature most likely to be
+unavailable in some situations.
+
+**Independent Test**: Run a lesson containing speaking exercises, both with and without speech
+checking available. Check consent gating, approximate-word judging, the compare playback,
+the offline fallback, and "can't speak now".
+
+**Acceptance Scenarios**:
+
+1. **Given** a learner who has not given consent, **When** a speaking exercise first appears,
+   **Then** the app asks for explicit consent and explains how recordings are used. If the learner
+   declines, the exercise falls back to a typed or self-assessed answer with no penalty.
+2. **Given** consent and available speech checking, **When** the learner says the expected words
+   with a non-native accent or imperfect tones, **Then** the answer is accepted, and the correct
+   tone-marked form is still shown.
+3. **Given** the learner says clearly different words, **When** the attempt is judged, **Then** it
+   is marked incorrect and the exercise reappears later in the lesson.
+4. **Given** a completed speaking attempt, **When** the learner chooses to compare, **Then** they
+   can play their own recording and the native audio one after the other.
+5. **Given** the device is offline and speech checking is not available, **When** a speaking
+   exercise appears, **Then** it offers a typed answer or a self-assessment ("I said it correctly" /
+   "I need more practice"), and the lesson can be completed.
+6. **Given** a typing exercise and speaking enabled, **When** the learner chooses to speak the
+   answer, **Then** the spoken answer is judged and feedback is given in the same way as for
+   speaking exercises.
+7. **Given** a speaking attempt has been judged, **When** the learner leaves the exercise, **Then**
+   the recording is discarded and is never stored or shared.
+
+---
+
+### User Story 4 - Learn fully offline without losing progress (Priority: P2)
+
+The learner downloads one or more lessons while connected. Later, with no connectivity, they
+complete those lessons in full: text, audio and the speaking fallbacks. Their progress is saved on
+the device, and it syncs once connectivity returns. Progress is never lost, even if the app is
+closed mid-lesson or the device restarts. They can delete downloaded lessons to free storage
+without losing progress. If approved content in a downloaded lesson is later corrected or
+withdrawn, the lesson picks up the change the next time the device is online.
+
+**Why this priority**: Offline-first is a constitutional requirement, and is essential for learners
+with intermittent or expensive data.
+
+**Independent Test**: Download a unit, switch to airplane mode, complete lessons, force-quit the app
+mid-lesson, relaunch and finish. Then reconnect and confirm that progress syncs, with nothing lost
+or duplicated. Correct one item and withdraw another in the downloaded unit, and confirm that both
+changes reach the device after it reconnects. Delete the download and confirm that progress is
+unchanged.
+
+**Acceptance Scenarios**:
+
+1. **Given** a lesson is available online, **When** the learner downloads it, **Then** a clear
+   indicator shows that it is available offline, including its audio and images.
+2. **Given** the device is offline and a lesson is downloaded, **When** the learner takes the lesson,
+   **Then** every exercise works, except that speech checking falls back as described in User Story
+   3.
+3. **Given** a lesson in progress offline, **When** the app is force-closed and reopened, **Then** the
+   learner can resume the lesson from where they left off, or restart it, and earlier completions are
+   intact.
+4. **Given** lessons were completed offline, **When** connectivity returns, **Then** progress syncs
+   automatically without learner action, and a completed lesson never reverts to incomplete.
+5. **Given** a lesson that is not downloaded, **When** the learner tries to open it offline, **Then**
+   they are told it needs downloading, and nothing is lost.
+6. **Given** a downloaded lesson contains an item that has since been corrected, **When** the device
+   next comes online, **Then** the downloaded lesson receives the corrected item before it is
+   presented again.
+7. **Given** a downloaded lesson contains an item that has since been withdrawn, **When** the device
+   next comes online, **Then** the item stops being presented, and any exercise that depends on it
+   is treated as skipped without penalty.
+8. **Given** downloaded lessons, **When** the learner deletes one or more of them, **Then** storage is
+   freed, completions and unlocks are unchanged, and the lessons can be downloaded again.
+
+---
+
+### User Story 5 - Start without signing up, then protect progress with an account (Priority: P2)
+
+A new learner passes a short, neutral age screen and then starts their first lesson straight
+away, with no sign-up. Behind the scenes, the
+device is given an anonymous learner identity, and progress syncs to Soro under it. Where the
+platform allows, that identity survives reinstalling the app on the same device. After the first
+completed lesson, and at later natural moments, the learner is invited (never forced) to create an
+account to protect their progress and use it on other devices. They can sign up with email (using a
+one-time code, with no password), Google or Apple. If they lose access to their email or sign-in
+method, they can contact support to recover their account. Creating an account keeps everything they have done so far. Once signed in,
+their progress follows them across devices. They can sign out, and can delete their account and
+all of its data from inside the app.
+
+**Why this priority**: Without a server identity, "progress is never lost" cannot be guaranteed if
+the phone is lost or replaced. Starting without sign-up keeps the first experience quick.
+
+**Independent Test**: As a new learner, complete a lesson without signing up. Confirm that progress
+reaches the server under an anonymous identity, and survives a reinstall where the platform allows
+it. Check that the age screen admits and blocks correctly for each launch country. Create an account
+with an emailed one-time code, and confirm nothing is lost.
+Sign in on a second device and see the same progress. Check that codes expire, work only once and are
+rate-limited. Then delete the account and confirm that its data is gone.
+
+**Acceptance Scenarios**:
+
+1. **Given** a first launch, **When** the learner passes the age screen and opens the Yoruba
+   course, **Then** they can start the first lesson with no sign-up step, and an anonymous learner
+   identity is created for the device.
+2. **Given** an anonymous learner on a platform that allows identity to survive reinstall, **When**
+   they reinstall the app on the same device, **Then** their anonymous progress is restored.
+3. **Given** an anonymous learner completes their first lesson, **When** the completion screen
+   closes, **Then** they are invited to create an account, and can dismiss the invitation and carry
+   on learning. On platforms where anonymous progress cannot survive reinstall, the invitation
+   states that their progress is at risk until they create an account. For learners aged 13–17,
+   this is stated as neutral information, with no urgency or loss-framing.
+4. **Given** a learner dismissed the invitation, **When** they keep learning, **Then** it appears
+   again only at defined natural moments (for example after a unit is completed), never in the
+   middle of a lesson, and never so often that it gets in the way of learning.
+5. **Given** a first launch, **When** the learner enters a date of birth on the age screen,
+   **Then** the screen does not reveal the cutoff. A learner below their country's minimum (13 in
+   the UK, US and Canada; 18 in Nigeria) is not admitted, sees a neutral message, and nothing
+   beyond the screen's result is stored. A learner at or above the minimum is admitted.
+6. **Given** a learner who signs up or signs in with email, **When** they enter their address,
+   **Then** a one-time code is sent to it. Entering the code signs them in and verifies the
+   address. No password is ever requested, and no anonymous progress is lost while they wait for
+   the code.
+7. **Given** an anonymous learner with progress, **When** they create an account with email, Google
+   or Apple, **Then** all their progress, including any progress that has not synced yet, belongs to
+   the new account, with nothing lost or duplicated.
+8. **Given** a learner who has lost access to their email address (or to their Google or Apple
+   sign-in), **When** they contact support, **Then** support can recover the same account and its
+   progress for them after verifying their ownership of it.
+9. **Given** a signed-in learner on a second device, **When** they sign in, **Then** they see the
+   same completions and unlocks. Progress made on either device, online or offline, is merged
+   deterministically.
+10. **Given** a device holding anonymous progress, **When** the learner signs in to an existing
+    account instead of creating one, **Then** the anonymous progress is merged into that account.
+11. **Given** a signed-in learner with progress that has not synced, **When** they choose to sign
+    out, **Then** they are warned and offered the chance to sync first. After signing out, that
+    account's data is removed from the device.
+12. **Given** a signed-in learner, **When** they choose to delete their account and confirm, **Then**
+    the account and all of its data (progress, settings and identity) are permanently deleted from
+    Soro and from the device, and the app returns to a fresh first-launch state.
+
+---
+
+### Edge Cases
+
+- A learner types tone marks or underdots using combining characters rather than precomposed ones.
+  The answer must be treated identically to the precomposed form.
+- A learner types a correct tone mark on the wrong vowel. This is reported as a tone error, not as a
+  spelling error.
+- An answer has a tone-bearing syllabic nasal (for example "ń", "ǹ", "m̀") with a missing or wrong
+  tone. It is classified as a tone error, like vowels are.
+- In lenient tone mode, a learner omits a mark that should be high or low. Because Yoruba's mid tone
+  is unmarked, this cannot be told apart from typing mid tone. It is accepted, and the correct form
+  is shown (see FR-018).
+- A learner adds or omits final punctuation, uses different capitalisation, or adds extra spaces.
+  These are not counted as errors unless the exercise targets them.
+- A learner keeps getting the same exercise wrong. It keeps reappearing, and the lesson remains
+  completable once it is answered correctly.
+- A learner chooses "can't listen now" and "can't speak now" in the same lesson. The lesson must
+  still have enough exercises to complete, or end early as complete.
+- An exercise's audio or image fails to load. The exercise is skipped without penalty, and the
+  lesson continues.
+- The device runs out of storage while a lesson is downloading. The download fails cleanly with a
+  message, and the lesson is never left half-available.
+- Connectivity drops part-way through a unit download. When connectivity returns (on Wi-Fi only, if
+  that setting is on), the download resumes from where it stopped, without re-fetching what has
+  already arrived.
+- Wi-Fi-only is on and the device is on mobile data when a correction or withdrawal is published.
+  The update waits for Wi-Fi. In the meantime, lessons use the copy already on the device.
+- The learner revokes microphone permission mid-lesson. Speaking exercises fall back without
+  error.
+- A content item that is not approved somehow appears in a lesson package. It must not be shown to
+  the learner.
+- An item is withdrawn while the learner is in the middle of a lesson that contains it, offline.
+  The lesson continues with the downloaded version until the device is next online. After that,
+  the withdrawal applies.
+- Withdrawals leave a lesson with fewer exercises than the minimum. The lesson still completes with
+  the exercises that remain (see FR-029).
+- The learner deletes a downloaded lesson that is in progress. Completions and unlocks are kept.
+  The in-progress attempt is kept on the device and resumes if the lesson is downloaded again.
+- The same lesson is completed offline while a stale remote copy of progress exists. The merge keeps
+  the completion.
+- A learner who was blocked by the age screen relaunches the app. The block persists on that
+  device, so changing the date of birth does not get them in.
+- A learner's device country is not one of the launch countries. They are not admitted (see
+  Assumptions).
+- The learner goes offline before entering an emailed code. Learning continues anonymously, and
+  sign-in can be completed later with a fresh code.
+- A code is entered after it expires, entered a second time, or guessed repeatedly. It is rejected.
+  Repeated wrong attempts and repeated code requests are rate-limited, with a clear message saying
+  when the learner can try again.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Platforms**
+
+- **FR-001**: The app MUST be available on iOS and Android phones only. There are no tablet layouts
+  and no web app in this feature. The app MUST still run without breaking on iPad in iPhone
+  compatibility mode. This is smoke-tested, not designed for.
+
+**Course structure and progression**
+
+- **FR-002**: The system MUST present courses as a target language taught from a base language. For
+  this feature, the only available course MUST be Yoruba taught from English, with an English
+  interface.
+- **FR-003**: A course MUST be organised into ordered units, and each unit into ordered lessons. Each
+  lesson MUST contain 10–15 exercises.
+- **FR-004**: Within a unit, earlier lessons MUST weight toward recognition exercises (choose,
+  select, match) and later lessons toward recall and production exercises (type, build, speak), as
+  set out in the course content.
+- **FR-005**: Only the first lesson MUST be unlocked for a new learner. Completing a lesson MUST
+  unlock the next lesson in sequence. A learner MUST be able to replay completed lessons.
+
+**Exercise types**
+
+- **FR-006**: The system MUST support these reading/writing exercise types: build a sentence from a
+  word bank (target→base and base→target); type a translation (both directions); complete a
+  translation by typing a missing word; select the missing word; choose the correct translation;
+  match a word to a picture; match pairs across the base and target languages.
+- **FR-007**: The system MUST support these listening exercise types: type what you hear; choose what
+  you hear; build what you hear from word tiles. All target-language audio MUST be replayable an
+  unlimited number of times, at normal and slow speed.
+- **FR-008**: The system MUST support these speaking exercise types: listen and repeat; read a
+  displayed phrase aloud; speak a translation; choose a dialogue response and say it aloud.
+- **FR-009**: In any typing exercise, when speaking is enabled and consent has been given, the learner
+  MUST be able to speak the answer instead of typing it.
+
+**Content correctness**
+
+- **FR-010**: All target-language text shown and all audio played MUST come from content items whose
+  review status is approved. That includes prompts, word tiles, options, correct-form feedback and
+  dialogue lines. Items that are not approved MUST NOT be presented.
+- **FR-011**: Target-language text MUST always be shown with complete and correct tone marks and
+  underdots. The system MUST NOT strip or simplify diacritics for display.
+- **FR-012**: Every content item MUST carry its provenance and review status, and the learner-facing
+  app MUST be able to check approval status offline.
+- **FR-013**: When a previously approved content item is corrected or withdrawn, any downloaded
+  lesson containing it MUST receive the correction, or stop presenting the item, the next time
+  the device is online. An exercise that depends on a withdrawn item MUST be treated as skipped
+  without penalty.
+
+**Answer validation and feedback**
+
+- **FR-014**: All learner input and expected answers MUST be Unicode-normalised (NFC) before
+  comparison.
+- **FR-015**: After every answer, the system MUST give immediate feedback stating whether the
+  answer was correct, accepted with differences, or incorrect.
+- **FR-016**: The system MUST classify differences between the learner's answer and the expected
+  answer according to the feature dimensions declared in the active language profile. Each
+  dimension MUST be reported separately. For Yoruba, those dimensions are tone (wrong or missing
+  tone mark, including on syllabic nasals) and underdot/spelling (ọ, ẹ, ṣ and other letter
+  differences).
+- **FR-017**: Each exercise MUST define a strictness level for each declared dimension:
+  - **Strict**: any difference is an error.
+  - **Lenient**: a missing mark, or a declared keyboard equivalence (such as "o" for "ọ"), is
+    accepted, but a wrong mark is an error.
+  - **Ignore**: any difference in that dimension is accepted.
+
+  *Note*: Some tone systems leave one tone unmarked, like Yoruba's mid tone. In those systems,
+  lenient mode cannot tell an omitted mark apart from the unmarked tone, so an unmarked syllable
+  is always accepted in lenient mode. This is intended. In strict mode it is an error, and
+  FR-018 still shows the correct form.
+- **FR-018**: Whenever an accepted answer differs from the expected answer in any declared dimension,
+  the feedback MUST show the fully correct form and identify the difference.
+- **FR-019**: Exercises with multiple valid answers MUST accept any of the approved alternatives.
+- **FR-020**: Capitalisation, surrounding whitespace and final punctuation MUST NOT count as errors
+  unless the exercise specifically targets them.
+- **FR-021**: An exercise answered incorrectly MUST reappear later in the same lesson until it is
+  answered correctly. For lesson completion and reappearance, "accepted with differences" counts
+  as answered correctly. A lesson is complete when every exercise that has not been skipped has
+  been answered correctly once.
+
+**Speaking**
+
+- **FR-022**: Speech MUST be judged on whether the learner said approximately the expected words,
+  tolerating accent and tone variation. Tone accuracy of speech MUST NOT be scored.
+- **FR-023**: After a speaking attempt, the learner MUST be able to play their own recording and the
+  native audio to compare them.
+- **FR-024**: Before the first recording, the system MUST obtain explicit consent. That consent
+  MUST explain the use of recordings and MUST be revocable in settings. Without consent, speaking
+  exercises MUST fall back as described in FR-025.
+- **FR-025**: When speech checking is unavailable (offline, permission denied, consent not given,
+  service failure), speaking exercises MUST fall back to a typed answer or a
+  self-assessment, and MUST never block lesson completion.
+- **FR-026**: Recordings MUST be used only to judge the current answer and to allow the comparison
+  playback. They MUST be discarded when the learner leaves the exercise, and MUST NOT be stored or
+  shared. If speech checking happens off the device, the recording MUST NOT be kept there after
+  the answer is judged. This feature MUST NOT offer an opt-in to keep recordings.
+
+**Skipping and accessibility**
+
+- **FR-027**: The learner MUST be able to choose "can't listen now" or "can't speak now" during a
+  lesson. This skips all remaining exercises of that kind for the current lesson, and skipped
+  exercises are not recorded as errors.
+- **FR-028**: The learner MUST be able to turn listening exercises and speaking exercises off
+  independently in settings. When one is off, no exercises of that kind are presented, and lesson
+  completion and unlocking are unaffected.
+- **FR-029**: If skipping or withdrawals leave fewer exercises than the lesson minimum, the lesson
+  MUST complete with the exercises that remain. Skipping MUST never make a lesson impossible to
+  finish.
+- **FR-030**: Tone-marked target-language text MUST be exposed to screen readers with its language
+  identified as Yoruba and with every diacritic preserved. Feedback MUST describe errors in words
+  (for example "missing high tone on the second vowel"), so that it is understandable without
+  seeing them.
+- **FR-031**: Feedback and states MUST NOT rely on colour alone. Every state MUST also be shown with
+  text, an icon or a shape.
+- **FR-032**: Every audio-only exercise MUST offer an accessible alternative: a text equivalent,
+  or a skip without penalty.
+- **FR-033**: All interface text MUST support dynamic text sizing. All interactive elements MUST meet
+  the minimum touch-target size and contrast requirements in the constitution.
+
+**Offline and progress**
+
+- **FR-034**: Learners MUST be able to download lessons for offline use. A downloaded lesson MUST
+  include everything needed to complete it (text, audio, images, validation data and approval
+  status), and MUST be clearly marked as available offline.
+- **FR-035**: A downloaded lesson MUST be completable with no connectivity.
+- **FR-036**: Progress MUST be saved on the device as each exercise is answered. It MUST survive the
+  app closing and the device restarting, and the learner MUST be able to resume a lesson in
+  progress.
+- **FR-037**: When connectivity returns, progress made offline MUST sync automatically using a
+  deterministic merge rule: lesson completions and unlocks are only ever added, never removed, and
+  for an in-progress lesson the most recently updated attempt wins. Progress MUST never be lost or
+  duplicated. Progress MUST sync to Soro under the learner's identity: anonymous, or the account it
+  is linked to (FR-040 to FR-049). The same merge rule MUST apply across multiple devices.
+- **FR-038**: A downloaded lesson MUST either be fully available or not available at all. Failed or
+  interrupted downloads MUST NOT leave a lesson partly usable. The lesson stays unavailable while a
+  download resumes (FR-060).
+- **FR-039**: Learners MUST be able to delete downloaded lessons to free storage. Deleting a download
+  MUST NOT affect completions, unlocks or the in-progress state of the lesson.
+
+**Identity and accounts**
+
+- **FR-040**: A learner MUST be able to start and complete lessons without signing up. On first
+  launch, the device MUST be given an anonymous learner identity, and progress MUST sync to Soro
+  under that identity.
+- **FR-041**: Anonymous progress MUST survive reinstalling the app on the same device wherever the
+  platform allows it. Where it cannot, the account invitation (FR-042) MUST tell the learner that
+  their progress is at risk until they create an account. For learners aged 13–17, this MUST be
+  worded as neutral information, with no pressure or fear-of-loss language (FR-044).
+- **FR-042**: After the learner's first completed lesson, and at defined natural moments after
+  that, the system MUST invite the learner to create an account. Invitations MUST be dismissible,
+  MUST NOT appear mid-lesson, and MUST NOT block learning. After a dismissal, the next invitation
+  MUST wait until at least the next unit completion.
+- **FR-043**: Learners MUST be able to create an account, and sign in, with email, Google or Apple.
+  For email accounts:
+  - Sign-up and sign-in MUST use a one-time code sent to the email address. There MUST be no
+    passwords.
+  - Entering a valid code MUST sign the learner in and verify the email address.
+  - Codes MUST expire after a short time and MUST be usable only once.
+  - Repeated wrong attempts and repeated code requests MUST be rate-limited.
+  - Learners MUST stay signed in on a device until they sign out or delete their account.
+  - A learner who has lost access to their email (or their Google or Apple sign-in) MUST be able to
+    contact support to recover their account.
+- **FR-044**: Before the first lesson, every new learner MUST pass a neutral age screen:
+  - The screen asks for a date of birth without revealing the cutoff.
+  - The minimum age is set per country as configurable data, not code. At launch it is 13 in the
+    UK, US and Canada, and 18 in Nigeria (where the Nigeria Data Protection Act treats under-18s as
+    children who need verified parental consent).
+  - Learners below their country's minimum MUST NOT be admitted.
+  - Only the screen's result MUST be stored: whether the learner was admitted, and whether they are
+    13–17 or an adult. The date of birth MUST NOT be stored.
+  - Learners aged 13–17 MUST get every feature, with high-privacy defaults under the UK Age
+    Appropriate Design Code: no marketing communications or promotional content; no prompts
+    nudging them to share more data than a feature needs; and account invitations worded
+    neutrally, with no pressure or fear-of-loss language.
+- **FR-045**: Creating an account from an anonymous identity MUST transfer all of its progress to
+  the account, including progress that has not synced yet, with nothing lost or duplicated.
+  Signing in to an existing account from a device with anonymous progress MUST merge that progress
+  into the account using the FR-037 rule.
+- **FR-046**: A signed-in learner's progress and learner settings MUST sync across all of their
+  devices. Settings conflicts are resolved per setting, with the most recent change winning.
+  Microphone consent MUST remain specific to each device.
+- **FR-047**: Learners MUST be able to sign out. Before signing out, the system MUST warn about
+  progress that has not synced and offer to sync it. After sign-out, that account's data MUST be
+  removed from the device.
+- **FR-048**: Learners MUST be able to delete their account from within the app, after an explicit
+  confirmation. Deletion MUST permanently remove the account, its progress and its settings from
+  Soro and from the device. An anonymous learner MUST likewise be able to delete their anonymous
+  identity and its data.
+- **FR-049**: Deletion requires connectivity. If it is requested offline, the learner MUST be told
+  so, and no data may be partly deleted.
+  A minimal web page MUST also let learners request deletion of their account and its data without
+  the app, as Google Play requires. Requests made there MUST verify ownership of the account (for
+  example with an emailed one-time code), and MUST delete the same data as in-app deletion.
+
+**Language agnosticism**
+
+- **FR-050**: All Yoruba-specific behaviour MUST come from the Yoruba language profile. The profile
+  declares:
+  - Latin script, left-to-right writing and space-delimited words;
+  - three tones: high (acute), low (grave) and mid (unmarked);
+  - the underdot characters ọ, ẹ and ṣ;
+  - tone-bearing syllabic nasals;
+  - accepted keyboard input equivalences (such as "o" for "ọ" in lenient mode);
+  - Standard Yoruba as the review baseline.
+
+  The learning loop MUST NOT contain any rule that names or assumes Yoruba.
+- **FR-051**: The same learning loop MUST run against the synthetic test language, including error
+  classification for that language's declared dimensions, with no code differences.
+- **FR-052**: All user-facing interface copy MUST come from locale files. Interface language, base
+  language and target language MUST be treated as separate settings.
+
+**Experience**
+
+- **FR-053**: The experience MUST feel modern and premium rather than textbook-like. That means
+  smooth transitions between exercises, celebratory but brief lesson completion, consistent design
+  components, and no dense instructional text blocks during exercises.
+
+**Usage data**
+
+- **FR-054**: Soro MUST collect only first-party usage data:
+  - crash reports;
+  - a small, defined set of learning events (such as lesson started or completed, exercise outcome
+    and error dimension, and skip used), tied to the anonymous learner identity.
+
+  Events and crash reports MUST NOT contain answer text, recordings, names, email addresses or
+  precise location. Usage data MUST be used only by Soro to improve the app and its content. It
+  MUST NOT be used for advertising, MUST NOT be sold, and MUST NOT be collected through
+  advertising or third-party tracking SDKs. Service providers that process data on Soro's behalf
+  under contract are permitted.
+- **FR-055**: Crash reports MUST be on by default for all ages. Learning events MUST be off by default
+  for learners aged 13–17, and on by default for adults. Every learner MUST be able to change the
+  learning-events setting at any time in settings. If learning events are turned off, events
+  queued on the device but not yet sent MUST be discarded.
+- **FR-056**: Usage data MUST have a stated retention period, after which it is deleted. It MUST also be
+  deleted along with the account or anonymous identity it belongs to (FR-048, FR-049).
+
+**Devices and data use**
+
+- **FR-057**: The app MUST work smoothly on Android 9+ phones with 2 GB of RAM and on iOS 16+.
+  Performance MUST be verified on at least one real budget Android device at that floor, not only
+  on emulators.
+- **FR-058**: A typical lesson download MUST be at most 3 MB, with audio and images compressed. The
+  installed app MUST stay under 60 MB.
+- **FR-059**: Learners MUST see the download size before downloading a lesson or unit. A "download on
+  Wi-Fi only" setting MUST be available, and when it is on, no lesson downloads or content updates
+  happen over mobile data.
+- **FR-060**: Interrupted downloads MUST resume rather than restart. Content already on the device
+  MUST NOT be downloaded again unless it has changed (corrections and withdrawals under FR-013
+  fetch only the changed items).
+
+### Key Entities
+
+- **Language Profile**: Declarative description of a language. It includes script, writing direction,
+  word segmentation, orthographic marks, feature dimensions (such as tone and underdot/spelling),
+  which tone (if any) is unmarked, keyboard input equivalences and the review-baseline variety. It
+  is identified by a `language_code`.
+- **Course**: Pairs a target language with a base language. It contains ordered units.
+- **Unit**: An ordered group of lessons within a course. It progresses from recognition to
+  production.
+- **Lesson**: An ordered set of 10–15 exercises. It has a lock state, offline availability (which can
+  be downloaded and deleted) and a completion state for each learner.
+- **Exercise**: A single task of one exercise type. It references content items and expected
+  answers (including alternatives), and sets a strictness level for each dimension.
+- **Content Item**: A piece of text, audio or an image used in exercises. It is keyed by
+  `language_code`, and carries its provenance (AI-drafted or human-authored), its review status and
+  reviewer, the variety it was reviewed against, a version, and its status (active, corrected or
+  withdrawn).
+- **Answer Attempt**: A learner's response to an exercise, typed, tiled, selected, spoken or
+  self-assessed. It records the outcome (correct, accepted with differences, incorrect, skipped)
+  and the differences classified by dimension.
+- **Learner Progress**: For each lesson: completion and unlock state, the in-progress attempt, and a
+  sync state. It is merged deterministically on sync, and does not depend on whether the lesson is
+  downloaded.
+- **Learner Settings**: Interface language, listening on/off, speaking on/off, learning-events
+  on/off and Wi-Fi-only downloads, which sync across devices; microphone consent, which is kept per device.
+- **Usage Event**: A first-party learning event or crash report, tied to the anonymous learner
+  identity. It never contains answer text, recordings, names, email addresses or precise
+  location. It is kept for a stated period and is deleted with its identity.
+- **Learner Identity**: Who progress belongs to. It starts as an anonymous identity created for a
+  device (and kept across reinstalls where the platform allows), and can later be linked to an
+  account. It owns all Learner Progress and Settings, and the age-screen result (admitted, plus
+  13–17 or adult), never a date of birth.
+- **Regional Age Policy**: Configurable data that maps a country to its minimum learner age and any
+  age-specific defaults. Launch values: UK, US and Canada 13; Nigeria 18.
+- **Account**: A learner's sign-in, using an email verified by a one-time code, Google or Apple. It
+  links to one Learner Identity, can be recovered through support, and allows progress on multiple
+  devices. It can be signed out of, and
+  deleted together with all associated data.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: A first-time learner can go from opening the app to finishing their first lesson in
+  under 7 minutes.
+- **SC-002**: Feedback appears within half a second of submitting any typed, tiled or selected
+  answer, online or offline.
+- **SC-003**: In a test set of learner answers with known errors, 100% of tone-only errors are
+  reported as tone, and 100% of underdot-only errors are reported as underdot/spelling, with no
+  cross-misclassification.
+- **SC-004**: 0 instances of unapproved target-language text or audio reach learners, as measured
+  by content audits of released lesson packages.
+- **SC-005**: 100% of downloaded lessons can be completed in airplane mode, including lessons with
+  speaking exercises.
+- **SC-006**: 0 lesson completions are lost or reverted across force-quit, restart,
+  offline-to-online sync and download-deletion test scenarios.
+- **SC-007**: 100% of speaking exercises remain completable when the microphone or speech checking is
+  unavailable.
+- **SC-008**: A panel of target learners (heritage and non-heritage speakers with varied accents)
+  saying the expected phrase is accepted in at least 90% of attempts. Recordings of clearly
+  different phrases, made by native speakers, are rejected in at least 90% of attempts.
+  *Note*: This target is provisional. Whether speech checking for Yoruba is feasible MUST be
+  validated during planning before this target is committed.
+- **SC-009**: Every lesson can be completed using only a screen reader, and passes an accessibility
+  audit (labels, contrast, text scaling, non-colour feedback) with no critical issues.
+- **SC-010**: In usability testing, at least 80% of participants describe the experience as modern
+  or polished rather than textbook-like.
+- **SC-011**: The full learning-loop test suite passes against both the Yoruba profile and the
+  synthetic test language.
+- **SC-012**: A new learner can begin their first exercise within 60 seconds of first launch, with
+  no sign-up step.
+- **SC-013**: 100% of progress made under an anonymous identity is kept after account creation or
+  sign-in, across test scenarios that include progress that has not synced.
+- **SC-014**: Progress completed on one signed-in device appears on another within 1 minute of both
+  being online.
+- **SC-015**: After an account is deleted, none of its data can be retrieved from Soro or from the
+  device.
+- **SC-016**: 100% of corrected or withdrawn content items reach every affected downloaded lesson the
+  next time that device is online. 0 withdrawn items are presented after that.
+- **SC-017**: In age-screen tests for every launch country, 100% of under-minimum dates of birth
+  are blocked and 100% of eligible ones are admitted. No date of birth can be retrieved from the
+  device or from Soro afterwards.
+- **SC-018**: A learner can request account and data deletion through the web page without the app,
+  and 100% of verified requests remove the same data as in-app deletion.
+- **SC-019**: On a real Android 9 phone with 2 GB of RAM, lessons run with no visible stutter during
+  exercise transitions, and feedback appears within the SC-002 target. 95% of lesson downloads
+  are 3 MB or smaller, and the installed app is under 60 MB.
+- **SC-020**: In interrupted-download tests, 0 bytes that have already arrived are downloaded again,
+  and unchanged content is never re-fetched.
+
+## Assumptions
+
+- **Interface language**: English is the only interface language at launch. The interface is still
+  built to support others.
+- **Content**: Launch content for at least one unit is produced outside this feature. It may be
+  AI-drafted or human-authored, is approved by a Standard Yoruba native-speaker reviewer, and is
+  delivered with its review status. The review tool, including the tooling for issuing corrections
+  and withdrawals, is out of scope. This feature only consumes those corrections and withdrawals.
+- **Strictness**: Content authors set strictness per exercise and per dimension. Where it is not
+  set, the default is lenient for tone and underdot in recognition-stage units, and strict in
+  production-stage units.
+- **Errors**: A tone mark on the wrong vowel counts as a tone error. A missing or substituted
+  underdot, or any other letter difference, counts as an underdot/spelling error.
+- **Answer bank**: Each exercise's expected answers, including accepted alternatives, are part of
+  the approved content.
+- **Self-assessment**: A self-assessment in the speaking fallback counts the exercise as completed
+  and is not recorded as an error.
+- **Media failures**: Pictures and audio that fail to load cause that exercise to be skipped
+  without penalty, rather than blocking the lesson.
+- **Accounts**: Accounts were originally listed as out of scope. They were brought into scope during
+  clarification (2026-11-28) so that sync has a server identity to belong to.
+- **Recordings**: Keeping voice recordings is out of scope. No opt-in to retain them is offered.
+- **Anonymous identities**: Anonymous progress MUST survive reinstalling the app on the same device
+  where the platform allows it. Where the platform does not, progress made before an account is
+  created cannot be recovered after a reinstall, and the account invitation MUST say that progress
+  is at risk (FR-041).
+- **Email codes**: Defaults are that codes expire after 10 minutes, a code is rejected after 5
+  wrong attempts, and a learner can request at most 5 codes per hour. These are reasonable
+  defaults, to be confirmed in planning. Codes are numeric and short enough to type easily.
+- **Support recovery**: A support contact channel and a manual process for verifying ownership are
+  provided outside this feature. The app only needs to show learners how to contact support.
+  Passkeys may be added in a future feature.
+- **Usage data retention**: Default retention is 13 months for learning events and 90 days for
+  crash reports, to be confirmed in planning and stated in the privacy notice.
+- **Age screen country**: The country used for the age screen comes from the device's region
+  setting at first launch. The app is distributed only in the four launch countries (UK, US,
+  Canada and Nigeria). Any other region is not admitted until a policy is added for it.
+- **Age screen block**: A blocked result is kept on the device to discourage retrying with a
+  different date of birth. The block is not linked to any identity or sent to Soro.
+- **Future age work**: Admitting younger learners, and under-18s in Nigeria with verified parental
+  consent, is a future feature.
+- **Excluded**: Tablet layouts and a web learning app (future features), gamification (streaks, XP,
+  gems), leaderboards, Stories, Radio, video calls,
+  roleplay, scoring the tone accuracy of speech, the content-review tool, keeping voice recordings,
+  and any language other than Yoruba (apart from the synthetic test language).
+
+## Clarifications
+
+### Session 2026-11-28
+
+- Q: Where does offline progress sync to, given accounts were out of scope? → A: Accounts are
+  brought into scope. Learners start anonymously, with a device identity that syncs to Soro. They
+  are invited, but never forced, to sign up with email, Google or Apple after their first lesson,
+  and their progress is kept when they do. Signed-in progress syncs across devices. Learners can
+  sign out and can delete their account.
+- Q: What happens to voice recordings if a learner opts in to keeping them? → A: No opt-in in this
+  feature. Recordings are always discarded after the exercise.
+- Q: What is the minimum learner age, and do under-18s get restricted features? → A: The minimum
+  is set per country as configurable data: 13+ in the UK, US and Canada, and 18+ in Nigeria
+  (Nigeria Data Protection Act). A neutral age screen asks for date of birth without revealing the
+  cutoff, blocks learners below the minimum, and stores only its result. Learners aged 13–17 get
+  every feature, with UK Age Appropriate Design Code high-privacy defaults: no marketing, no
+  data-sharing nudges, and neutrally worded invitations. Younger learners and parental consent
+  are future work.
+- Q: How do learners sign in with email? → A: Email code only, with no passwords. A one-time code
+  is sent to the address, and entering it signs the learner in and verifies the email. Codes expire
+  quickly and work once, and attempts and code requests are rate-limited. Learners stay signed in
+  until they sign out or delete their account. Learners who lose email access recover their account
+  through support. Passkeys are future work.
+- Q: Besides iOS and Android phones, should this feature also support tablets or the web? → A:
+  Phones only, with no tablet layouts and no web app. The app must run without breaking on iPad in
+  iPhone compatibility mode (smoke-tested only). A minimal web page lets learners request account
+  and data deletion without the app, as Google Play requires. Tablets and web are future work.
+- Q: What usage data, if any, should Soro collect? → A: Minimal and first-party: crash reports plus
+  a small set of learning events tied to the anonymous learner ID. No answer text, recordings,
+  names, emails or precise location. Used only by Soro to improve the app, never for advertising,
+  never sold, and no ad or tracking SDKs (contracted processors are allowed). Crash reports are on
+  for everyone. Learning events are off by default for ages 13–17, and on for adults, who can opt
+  out. Usage data has a stated retention period and is deleted with the account.
+- Q: What is the oldest and cheapest phone the app must work well on, and how large can a lesson
+  download be? → A: Android 9+ with 2 GB RAM, and iOS 16+. A typical lesson download is at most
+  3 MB, and the installed app is under 60 MB. Learners see the download size first, and can choose
+  Wi-Fi-only downloads. Interrupted downloads resume, and unchanged content is never re-fetched.
+  Performance is verified on a real budget Android device.
+- Revision 2026-11-28, following constitution v1.1.0:
+  - Added handling for corrected and withdrawn content (FR-013) and deleting downloads (FR-039).
+  - Added target platforms (FR-001), the age requirement (FR-044), email verification and recovery
+    (FR-043), and the requirement that anonymous identity survives reinstall (FR-041).
+  - Clarified that "accepted with differences" counts toward lesson completion (FR-021) and added
+    the note on unmarked tones (FR-017).
+  - Changed the speech-checking panel in SC-008.
+  - Renumbered all functional requirements.

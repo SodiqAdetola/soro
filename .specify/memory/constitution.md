@@ -1,36 +1,43 @@
 <!--
 Sync Impact Report
 ==================
-Version change: (unversioned template) → 1.0.0
-Bump rationale: First ratification. Every placeholder replaced with concrete governance.
+Version change: 1.0.0 → 1.1.0
+Bump rationale: MINOR. Guidance is materially expanded (the review gate now covers
+human-authored content, there is a new post-release correction rule, and there is a
+new CI gate). No principle is removed or redefined incompatibly.
 
-Modified principles: n/a (initial adoption). Template had 5 principle slots; 10 adopted:
-  I. Language-Agnostic Core
-  II. Data-Driven Language Profiles
-  III. Teach Strictly, Accept Leniently
-  IV. AI Safety Gate
-  V. Structural Internationalisation
-  VI. Offline-First
-  VII. Test-First Core Engine (NON-NEGOTIABLE)
-  VIII. Simplicity (YAGNI)
-  IX. Security & Privacy
-  X. Accessibility & UX Consistency
+Modified principles:
+  IV. AI Safety Gate (title unchanged)
+    - The pre-release approval rule now covers all course content, whether AI-drafted
+      or human-authored. It was previously worded as AI-drafted content only.
+    - Added: approved content found to be wrong MUST be withdrawable or correctable
+      after release, including in lessons already downloaded.
+    - Rationale extended to cover both additions.
 
-Added sections:
-  - Product & Platform Constraints (template SECTION_2)
-  - Development Workflow & Quality Gates (template SECTION_3)
-  - Governance
+Modified sections:
+  Development Workflow & Quality Gates
+    - Added: every change merges via a pull request that MUST pass automated CI
+      (tests, lint, type checks, accessibility checks).
 
+Added sections: none
 Removed sections: none
 
 Templates reviewed (not modified; they read the constitution at runtime):
-  ✅ .specify/templates/plan-template.md: "Constitution Check" gate applies as written
-  ✅ .specify/templates/spec-template.md: no conflicting mandatory sections
-  ✅ .specify/templates/tasks-template.md: tests marked optional there; this constitution
-     makes tests mandatory for production code (Principle VII). Generate tasks accordingly.
+  ✅ .specify/templates/plan-template.md: the Constitution Check picks up the amended
+     Principle IV as written
+  ✅ .specify/templates/spec-template.md: no conflict
+  ✅ .specify/templates/tasks-template.md: no conflict. Plans should include CI
+     setup tasks.
 
-Deferred TODOs: none. The technology stack is intentionally left unspecified; it is
-chosen per feature in /speckit-plan and must satisfy these principles.
+Downstream artifacts affected (not modified by this command):
+  ⚠ specs/001-core-learning-loop/spec.md: has no requirement for withdrawing or
+    correcting approved content after release, including in downloaded lessons. Its
+    "Content" assumption describes content as AI-drafted only. Update the spec before
+    /speckit-plan.
+  ⚠ No git repository or CI exists yet. The PR + CI rule needs a repository, a
+    hosted remote and a CI pipeline.
+
+Deferred TODOs: none.
 -->
 
 # Soro Constitution
@@ -84,17 +91,20 @@ mistakes, but they must never learn a wrong form.
 ### IV. AI Safety Gate
 
 - Content reaching learners MUST be verified.
-- Course content (text and audio) is drafted by AI and MUST be approved once, before
-  release, by a native-speaker reviewer for that language.
+- All course content (text and audio), whether AI-drafted or human-authored, MUST be
+  approved once, before release, by a native-speaker reviewer for that language.
 - Dynamic content MAY be served without fresh review only if it is composed entirely of
   previously approved components (templates, lexicon, audio).
 - Free-form AI-generated text or audio in the target language MUST NOT reach a learner
   unreviewed.
 - Every content item MUST record its provenance and review status.
 - Review MUST be performed against the standard variety the language profile declares.
+- Approved content found to be wrong MUST be withdrawable or correctable after release,
+  including in lessons already downloaded.
 
 **Rationale**: AI drafting makes content cheap to produce. Native review keeps it
-trustworthy. Provenance makes the gate auditable.
+trustworthy, whoever wrote it. Provenance makes the gate auditable. Being able to withdraw or
+correct content means a mistake that gets past review can still be fixed for every learner.
 
 ### V. Structural Internationalisation
 
@@ -196,6 +206,8 @@ cognitive load while the learner is concentrating on a new language.
 - The plan's **Constitution Check** MUST pass before design begins and MUST be
   re-checked after design. Any violation MUST be recorded in Complexity Tracking with a
   justification, or the design changed.
+- Every change merges via a pull request that MUST pass automated CI checks (tests, lint,
+  type checks, accessibility checks).
 - Before merging to the main branch, the maintainer MUST self-review against this
   checklist:
   1. All tests pass, including synthetic-language tests for core-engine changes.
@@ -223,4 +235,4 @@ cognitive load while the learner is concentrating on a new language.
   self-review MUST verify compliance. The full constitution SHOULD be reviewed for
   relevance whenever a new language is onboarded, or at least once per quarter.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+**Version**: 1.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
