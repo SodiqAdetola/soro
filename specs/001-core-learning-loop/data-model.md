@@ -15,7 +15,16 @@ the test language).
 
 ## 1. Content data (`content-schema/`, stored in `content/`)
 
-### LanguageProfile — `content/profiles/<languageCode>.json`
+### LanguageBundle — `content/languages/<languageCode>/`
+
+One directory per language holds everything language-specific (FR-065): `profile.json`,
+`approval-policy.json`, `policy-changelog.json`, and the optional `validators.json`,
+`resources.json`, `speech.json` and `ai-routing.json`. The layout, defaults for missing parts
+(FR-066) and the rules for each file are in
+[contracts/language-bundle.md](./contracts/language-bundle.md). The bundle replaces the old
+`content/profiles/<languageCode>.json` and the `speech` block of `ai/config/routing.json`.
+
+### LanguageProfile — `content/languages/<languageCode>/profile.json`
 
 | Field | Type | Rules |
 |---|---|---|
@@ -30,7 +39,7 @@ the test language).
 | `dimensions[].marks` | `{ combining: string[], baseLetters?: string[], unmarkedValue?: string }` | For tone: the combining codepoints (e.g. U+0301 high, U+0300 low), with `unmarkedValue: "mid"`. For underdots: combining U+0323, or base-letter pairs. |
 | `dimensions[].toneBearing` | `{ vowels: string[], syllabicNasals: string[] }` (optional) | Yoruba: vowels `a e ẹ i o ọ u`; syllabic nasals `n m`. |
 | `inputEquivalences[]` | `{ typed: string, canonical: string, dimension: id }` | e.g. `{typed:"o", canonical:"ọ", dimension:"underdot"}`. These apply only when that dimension is `lenient` or `ignore`. |
-| `speech` | `{ stripDimensions: id[], maxWordEditRatio: number, defaultAcceptThreshold: number }` | Per-word matching parameters (research A11). For Yoruba: strip `tone`, ratio calibrated in R-05, default threshold 0.6. |
+| `speech` | `{ stripDimensions: id[], maxWordEditRatio: number, defaultAcceptThreshold: number }` | Per-word matching parameters (research A11). For Yoruba: strip `tone`, ratio calibrated in R-05, default threshold 0.6. These are the bundle's speech thresholds; the speech *source* is in the bundle's `speech.json`. |
 | `reviewBaseline` | string | e.g. `"Standard Yoruba"` (Principle IV). |
 | `screenReaderLang` | BCP 47 | The language tag applied to target-language text for screen readers (FR-030). |
 
@@ -72,22 +81,57 @@ refuses a profile that fails validation.
 | `kind` | `text` \| `audio` \| `image` | |
 | `text` | string | Stored as NFC. Build fails if `text !== text.normalize('NFC')`. |
 | `mediaPath`, `sha256`, `bytes` | | For audio and image items. |
-| `provenance` | `{ origin: aiDrafted\|humanAuthored, provider?, model?, promptId?, promptVersion?, author?, createdAt }` | Required (Principle IV). |
-| `review` | `{ status, reviewerId?, reviewedAt?, baseline }` | `status` follows the state machine below. |
+| `provenance` | `{ origin: aiDrafted\|humanAuthored, provider?, model?, promptId?, promptVersion?, author?, createdAt, retrievedExampleIds? }` | Required (Principle IV). `retrievedExampleIds` lists corpus examples given to the drafting prompt as context (research A19). |
+| `approval` | ApprovalRecord (below) | Replaces the earlier `review` field. `status` follows the state machine below. |
 | `withdrawn` | boolean | True means the item is never presented. |
 
-**Review state machine**:
+**ApprovalRecord** (FR-064; constitution Principle IV v2.0.0):
+
+| Field | Type | Rules |
+|---|---|---|
+| `status` | `drafted` \| `auto_checked` \| `in_review` \| `changes_requested` \| `approved` \| `withdrawn` | |
+| `baseline` | string | The standard variety from the profile's `reviewBaseline`. Human review and validators both work against it. |
+| `validation` | ValidationResult | Required from `auto_checked` onward: `{runId, score, verdict: approve\|review, checks: CheckResult[]}`, with one result per check (core checks plus the bundle's validators), per [contracts/language-bundle.md](./contracts/language-bundle.md). |
+| `approver` | `{kind: "human", reviewerId}` \| `{kind: "automated", policyId, policyVersion}` | Required when `status` is `approved`. |
+| `policy` | `{policyId, policyVersion, mode}` | Required when `approved`: the policy version in force for this item's language and kind when it was decided. |
+| `approvedAt` | ISO 8601 | Required when `approved`. |
+| `agreement` | `{automatedVerdict: approve\|review, humanDecision: approve\|requestChanges, agreed: boolean}` | Recorded on every human decision where a validation result exists (`shadow`, `human` with validators, and audits). |
+| `audit` | `{auditorId, at, decision: confirm\|reject, agreed: boolean}` | Only for sampled automated approvals. |
+
+Validity rule, checked by `isApprovalValid(record, policyHistory)` in
+`content-schema/src/approval-policy.ts`:
+
+- a **human** approval is valid under any mode;
+- an **automated** approval is valid only if the policy version in force at `approvedAt` set
+  `auto_with_audit` for the item's kind, `validation.verdict` was `approve` under that version's
+  `threshold`, and no check was `fail` or `error`.
+
+Pack build, `content verify` and the device check validity and `status`. Nothing else they do
+depends on `approver.kind`.
+
+**Approval state machine**:
 
 ```text
-drafted ──auto-checks──▶ auto_checked ──assign──▶ in_review ──approve──▶ approved
-                                                     │                      │
-                                                     └─request changes─▶ changes_requested ─edit─▶ drafted
-approved ──correct (new version, re-review)──▶ in_review (v+1) ──approve──▶ approved (v+1) [revision feed: corrected]
+drafted ──validate──▶ auto_checked ──assign──▶ in_review ──approve──▶ approved (approver: human)
+                          │                       │
+                          │                       └─request changes─▶ changes_requested ─edit─▶ drafted
+                          └──auto-approve (only if the effective policy is auto_with_audit
+                             and verdict = approve)──▶ approved (approver: automated) ──sampled──▶ audit queue
+approved ──correct (new version, re-validate)──▶ auto_checked (v+1) ──▶ … ──▶ approved (v+1) [revision feed: corrected]
 approved ──withdraw──▶ withdrawn [revision feed: withdrawn]
+audit reject ──▶ correct or withdraw (FR-013, FR-063)
 ```
 
-Only `approved`, non-withdrawn items can enter a pack. AI checks can move an item to
-`auto_checked` with flags, but **never** to `approved`.
+Only `approved`, non-withdrawn items with a valid approval record can enter a pack. Under
+`human` and `shadow`, nothing automated can ever set `approved`.
+
+### ApprovalPolicy and PolicyChange — in each LanguageBundle
+
+- **ApprovalPolicy** `{languageCode, policyId, version, contentTypes: {text|audio|image: {mode, threshold, auditRate?, bar: {minAgreement, minSample, maxFalseApprove, auditWindow}}}}`.
+- **PolicyChange** `{at, policyVersion, contentType, from, to, reason: created|manual|autoRevert, rationale, evidence, actor}`.
+
+The rules and the declared-vs-effective policy split are in
+[contracts/language-bundle.md](./contracts/language-bundle.md).
 
 ### LessonPack (on disk; the contract is in [contracts/lesson-pack.md](./contracts/lesson-pack.md))
 
@@ -98,16 +142,19 @@ The manifest has this shape:
 ```
 
 - `files[]` entries are `{path, sha256, bytes}`.
-- `items[]` entries are `{itemId, version, status:"approved"}`.
+- `items[]` entries are `{itemId, version, status:"approved", origin, policy: {policyId, policyVersion}}`.
 
 `manifest.sig` is an Ed25519 signature over the canonical JSON.
 
-### Speech routing — `ai/config/routing.json` → signed `course-config.json`
+### Speech routing — bundle `speech.json` → signed `course-config.json`
 
-Speech routing is set per language, as
-`speech.<languageCode> = {source: platform|gatewayTranscribe|gatewayVerify|none, locale?, onDeviceOnly?}`.
-`tools/pack build` copies it into each course's signed configuration, so the app knows the source
-offline. Launch value for Yoruba: set by R-05. If no source passes, it is `none`.
+Speech routing is set per language in `content/languages/<languageCode>/speech.json`, as
+`{source: platform|gatewayTranscribe|gatewayVerify|none, locale?, onDeviceOnly?}`. The speech
+thresholds stay in the bundle's `profile.json` (`speech`), because the engine scorer reads them
+from the profile.
+A bundle without the file has `source: none` (FR-066). `tools/pack build` copies it, with the
+profile, into each course's signed configuration, so the app knows both offline. Launch value
+for Yoruba: set by R-05. If no source passes, it is `none`.
 
 ### RegionalAgePolicy — `content/policy/regional-age-policy.json`
 
@@ -136,8 +183,11 @@ All tables have RLS enabled. Roles come from `auth.jwt()->app_metadata.role`, wh
 | `lesson_attempts` | (`identity_id`, `lesson_id`), `state jsonb`, `hlc`, `device_id` | Owner | Last-writer-wins by (`hlc`, `device_id`). |
 | `learner_settings` | (`identity_id`, `key`), `value jsonb`, `hlc`, `device_id` | Owner | Per-key last-writer-wins. `micConsent` is never stored here. |
 | `sync_ops_applied` | `op_id` (UUIDv7) PK, `identity_id`, `applied_at` | Function only | Makes sync idempotent (no duplication). Pruned after 30 days. |
-| `content_items` | `item_id`, `version`, `language_code`, `kind`, `text`, `media_path`, `provenance jsonb`, `review_status`, `withdrawn` | Read: reviewer, admin. Write: through functions only. | Mirrors the content files for review and audit. |
-| `content_review_events` | `id`, `item_id`, `version`, `from_status`, `to_status`, `actor_id`, `actor_role`, `note`, `at` | Append-only. Insert through functions. Read: reviewer, admin. | Audit trail for Principle IV. |
+| `content_items` | `item_id`, `version`, `language_code`, `kind`, `text`, `media_path`, `provenance jsonb`, `approval_status`, `approval jsonb`, `withdrawn` | Read: reviewer, admin. Write: through functions only. | Mirrors the content files for review and audit. `approval` holds the ApprovalRecord. |
+| `content_review_events` | `id`, `item_id`, `version`, `from_status`, `to_status`, `actor_kind` (`human`\|`automated`), `actor_id` (reviewer ID, or policy ID and version), `actor_role`, `policy_id`, `policy_version`, `policy_mode`, `validation jsonb` (score, verdict and per-check results), `automated_verdict`, `human_decision`, `agreed`, `event_kind` (`transition`\|`validation`\|`audit`), `note`, `at` | Append-only. Insert through functions. Read: reviewer, admin. | Audit trail for Principle IV, and the source of agreement reports (FR-062). |
+| `approval_policy_state` | (`language_code`, `content_type`), `declared_version`, `declared_mode`, `effective_mode`, `reverted_at`, `threshold`, `audit_rate`, `bar jsonb` | Read: reviewer, admin. Write: `policy_publish` and the reversion trigger only. | The effective policy (contracts/language-bundle.md). |
+| `approval_policy_changes` | `id`, `language_code`, `content_type`, `policy_version`, `from_mode`, `to_mode`, `reason` (`created`\|`manual`\|`autoRevert`), `rationale`, `evidence jsonb`, `at`, `synced_to_bundle` | Append-only. Read: reviewer, admin. | Mirrors the bundle change log. `autoRevert` rows are written here first and synced to the bundle by `soro policy sync`. |
+| `content_audit_queue` | `item_id`, `version`, `language_code`, `content_type`, `sampled_at`, `assigned_to`, `decided_at`, `decision` | Read: reviewer (own language), admin. Write: functions only. | Sampled automated approvals awaiting human audit (FR-063). |
 | `content_revisions` | `revision` bigserial, `item_id`, `action` (`corrected`\|`withdrawn`), `new_version`, `affected_packs text[]`, `at` | Read: anyone authenticated (`content_updates` RPC). Insert: admin function. | The revision feed (FR-013). |
 | `packs` | `pack_id`, `pack_version`, `lesson_id`, `storage_path`, `bytes`, `manifest_sha256`, `released_at` | Read: authenticated | Download sizes are shown before download (FR-059). |
 | `ai_calls` | `request_id`, `task`, `provider`, `model`, `prompt_id`, `prompt_version`, `cost_usd`, `latency_ms`, `env`, `at`, `actor` | Admin | Cost logging (A14). Contains no learner audio or text. |

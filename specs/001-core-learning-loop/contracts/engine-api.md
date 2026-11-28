@@ -13,6 +13,8 @@ loadProfile(json: unknown): Result<LanguageProfile, ProfileError[]>   // validat
 type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 type ProfileError = { path: (string | number)[]; code: string };  // e.g. code 'unknownDimension'
 // The returned profile is deeply frozen.
+// The engine never reads files. Callers pass the profile from the language bundle: tools/ through
+// loadBundle (contracts/language-bundle.md); the app from the signed course-config.json.
 ```
 
 ## Normalisation

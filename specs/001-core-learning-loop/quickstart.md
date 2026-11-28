@@ -37,7 +37,10 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
 | `engine` synthetic-language suite | No Yoruba-specific logic (FR-050, FR-051) |
 | `backend` pgTAP | RLS: learners see only their own rows; reviewers can only decide on assigned items; deletion cascades (SC-015) |
 | `ai` fixture tests | Provider adapters + schema validation, with zero live calls |
-| `content verify` | Every item in every pack is approved, signed and NFC, and every pack is ≤ 3 MB (SC-004) |
+| `content verify` | Every item in every pack is approved with an approval record valid under the policy in force when it was approved, signed and NFC, and every pack is ≤ 3 MB (SC-004, SC-021) |
+| `content-schema` approval-policy suite and `backend` pgTAP approval tests | `auto_with_audit` cannot be enabled without evidence; audited disagreement reverts to `shadow`; approved items stay approved (SC-022) |
+| `tools` synthetic-bundle e2e | The `zz-synthetic` bundle and a freshly scaffolded bundle each run a lesson, a validation run and a pack build with no code changes (SC-023) |
+| `soro policy sync --check`, `soro language export --check` | Bundle change logs record every backend reversion, and the backend's language export is current |
 | a11y lint + token contrast | Labels, roles, contrast, no colour-only states (SC-009, partial) |
 
 ## End-to-end scenarios (Maestro, run nightly or on demand)

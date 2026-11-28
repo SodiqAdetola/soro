@@ -44,10 +44,13 @@ type Provenance = {
 
 ## Rules
 
-- **Routing**: `ai/config/routing.json` maps `{task, languageCode} → {provider, model}`. Swapping a
-  provider is a configuration change plus an eval run. Engine and frontend code never changes.
-  - It also holds `speech.<languageCode> = {source: platform|gatewayTranscribe|gatewayVerify|none, …}`,
-    which is copied into the signed course configuration for the app (research A11).
+- **Routing**: `ai/config/routing.json` holds the default `task → {provider, model}` map. A language
+  bundle's `ai-routing.json` overrides it per task for that language
+  ([language-bundle.md](./language-bundle.md)). Swapping a provider is a configuration change plus
+  an eval run. Engine and frontend code never changes.
+  - Speech routing lives in the bundle's `speech.json`, not here. It is copied into the signed
+    course configuration for the app (research A11), and reaches the gateway through
+    `languages.generated.json`.
   - Every provider used by `gatewayTranscribe` or `gatewayVerify` MUST be configured for zero
     retention and no training. The router refuses a provider entry without
     `zeroRetention: true`.

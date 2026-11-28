@@ -15,12 +15,21 @@ speakers, on iOS and Android phones.
 - **Engine**: a pure TypeScript `engine/` validates answers, classifies errors by the dimensions
   a language profile declares (tone and underdot/spelling for Yoruba), runs the lesson and merges
   progress deterministically.
-- **Lesson packs**: signed and resumable. Their content is AI-drafted or human-authored, and
-  always approved by a native speaker.
+- **Lesson packs**: signed and resumable. Their content is AI-drafted or human-authored, and is
+  always approved under the approval policy in force for its language and content type
+  (constitution v2.0.0). The launch policy is `shadow`: a native speaker approves every item while
+  automated validation scores and agreement are recorded.
+- **Language bundles**: everything language-specific (profile, validators, licence-audited
+  resources, speech source, AI routing overrides, approval policy and change log) lives in
+  `content/languages/<code>/`. Adding a language is a data, licence and review exercise, and
+  needs no code changes (research A17).
 - **Backend**: Supabase (provisional) provides anonymous-first identity, email-code, Google and
   Apple accounts, idempotent sync, deletion and a content revision feed.
-- **AI layer**: a provider-agnostic `ai/` package serves content drafting, automated pre-review
-  checks and speech checking. Runtime calls go only through a backend gateway that enforces the
+- **AI layer**: a provider-agnostic `ai/` package serves content drafting, the AI tone and
+  diacritic check and speech checking. Validators (yotext, a diacritic-restoration cross-check,
+  corpus attestation, and others once R-19 clears them) sit behind a language-agnostic
+  `Validator` interface in `tools/`, with Python tools run through a subprocess adapter
+  (research A19). Runtime calls go only through a backend gateway that enforces the
   AI Safety Gate, cost logging and spending limits.
 
 Uncertain items are recorded as research tasks in [research.md](./research.md) Part B, not
@@ -31,7 +40,9 @@ assumed. The largest are:
   chosen per language in configuration;
 - Yoruba text-to-speech quality (R-13);
 - the Supabase anonymous-to-email-code link (R-02);
-- VoiceOver and TalkBack behaviour for Yoruba text (R-18).
+- VoiceOver and TalkBack behaviour for Yoruba text (R-18);
+- the licence audit of every external Yoruba resource (R-19), which blocks every validator and
+  corpus integration for Yoruba.
 
 A Nigeria launch is out of scope for this feature. It is a future decision gated on R-14
 (cross-border data transfer).
@@ -119,31 +130,39 @@ monolith. There are no microservices.
 ## Constitution Check
 
 *GATE: must pass before Phase 0 research, and is re-checked after Phase 1 design. The result is
-recorded below for constitution v1.1.0.*
+recorded below for constitution **v2.0.0** (re-run 2026-11-28 after the Principle IV amendment;
+the previous result was for v1.1.0).*
 
 | # | Principle / rule | How the plan complies | Status |
 |---|---|---|---|
-| I | Language-Agnostic Core | `engine/` has no language literals. Everything is keyed by `languageCode`. Courses are a target taught from a base (`yo-from-en`). Adding a language means adding a profile, content and review. | ✅ PASS |
-| II | Data-Driven Language Profiles | The profile declares script, direction, segmentation, `dimensions[].marks`, `toneBearing` (including syllabic nasals), `unmarkedValue`, input equivalences and `reviewBaseline` ([data-model](./data-model.md)). All comparison uses NFC. `zz-synthetic` runs every engine suite. New capabilities are added as generic profile fields (e.g. `segmentation: custom` names a strategy, never a language). | ✅ PASS |
+| I | Language-Agnostic Core | `engine/` has no language literals, and the lint extends to every package (T165). Everything is keyed by `languageCode` and loaded from the language bundle (research A17). Courses are a target taught from a base (`yo-from-en`). Adding a language means `soro language add`, then data, licence audit and review, with no code changes (SC-023). Validators are adapters registered by name, not by language. | ✅ PASS |
+| II | Data-Driven Language Profiles | The profile lives in the bundle (`content/languages/<code>/profile.json`) and declares script, direction, segmentation, `dimensions[].marks`, `toneBearing` (including syllabic nasals), `unmarkedValue`, input equivalences and `reviewBaseline` ([data-model](./data-model.md)). All comparison uses NFC. `zz-synthetic` runs every engine suite. New capabilities are added as generic profile fields (e.g. `segmentation: custom` names a strategy, never a language). | ✅ PASS |
 | III | Teach Strictly, Accept Leniently | Strictness is set per exercise and per dimension. `acceptedWithDifferences` always carries `differences` and the correct form ([engine contract](./contracts/engine-api.md)). Pack build rejects text that is not NFC. | ✅ PASS |
-| IV | AI Safety Gate (v1.1.0) | All items, AI-drafted or human-authored, go through `in_review → approved` by a native-speaker reviewer for the language. AI checks only flag. Packs contain only approved items and are signed, and the device verifies them offline. Corrections and withdrawals use a revision feed that reaches downloaded lessons (FR-013). Provenance is stored on every item and every AI call. The gateway refuses learner-facing tasks that generate target-language output. Speech checking returns only per-word recognised or not-recognised results and an outcome. It never returns generated target-language content, and the text shown is always the approved expected phrase. | ✅ PASS |
+| IV | AI Safety Gate (v2.0.0) | **Policy in force**: every item, AI-drafted or human-authored, is approved under the versioned approval policy for its language and kind (`human`, `shadow` or `auto_with_audit`; there is no unaudited automatic mode). The policy lives in the bundle, with an append-only change log. **Launch**: `shadow` for every language and kind (`yo`, `en`), and `soro language add` scaffolds `shadow`. **Approval record**: each approval records the approver (reviewer ID, or policy ID and version), the policy version in force, and the evidence (validation score with per-check results) (data-model.md ApprovalRecord). **Moving to `auto_with_audit`**: `soro policy set` and `policy_publish` refuse it without recorded Shadow Mode evidence meeting the policy's bar (agreement, sample size, false-approve rate), and log it with date and rationale. **Reversion**: audited disagreement below the bar reverts the effective policy to `shadow` in the same transaction, and logs it (research A18). **Approved items** stay approved across policy changes. **Packs and device**: pack build and `content verify` accept only items whose approval is valid under the policy in force at the time of approval, and never branch on approver type. Packs are signed, and the device verifies them offline. **Free-form AI target-language content**: it never reaches a learner without passing the policy. The gateway refuses learner-facing target-language tasks (below). Corrections and withdrawals use a revision feed that reaches downloaded lessons (FR-013). Provenance is stored on every item and every AI call. The gateway refuses learner-facing tasks that generate target-language output. Speech checking returns only per-word recognised or not-recognised results and an outcome. It never returns generated target-language content, and the text shown is always the approved expected phrase. | ✅ PASS |
 | V | Structural i18n | ICU locale files and lint against hardcoded strings. Interface, base and target language are separate fields. Layout uses logical properties, with an RTL pseudo-locale test. Backend errors return `messageKey`s, never English. | ✅ PASS |
 | VI | Offline-First | Packs install atomically and resume. Progress is written after each answer. The sync outbox is idempotent. The merge is deterministic (grow-only sets plus HLC last-writer-wins), and it is documented and property-tested. | ✅ PASS |
-| VII | Test-First Core Engine | The TDD scope is profile loading, validation and classification, NFC, the safety gate (pack verification, gateway task policy, `content verify`) and the sync merge. Tests are written first, in Vitest and fast-check, and include `zz-synthetic`. Other code ships with tests. | ✅ PASS (enforced in tasks) |
-| VIII | Simplicity (YAGNI) | A modular monolith with no microservices, and a managed backend. The seven packages each serve a specific principle (see Complexity Tracking). There is no CRDT library and no second analytics vendor. Generality in profiles and i18n is exempt (Principles I, II and V). | ✅ PASS with justification |
-| IX | Security & Privacy | Keys are never in the app: runtime AI goes through the gateway, and `tools/` secrets live on developer machines or in CI. RLS is on every table. Secure storage holds credentials, and TLS is used everywhere. Minimal permissions: the microphone only when speaking. Recordings are streamed, never stored, and processed with zero retention (a provider requirement). No date of birth is stored. Network input and pack input are validated with zod and signature checks. Secret scanning runs in CI. | ✅ PASS |
+| VII | Test-First Core Engine | The TDD scope is profile loading (including bundle loading), validation and classification, NFC, the safety gate (pack verification, gateway task policy, `content verify`, approval-policy evaluation and automatic reversion: T168, T172, T174, T181) and the sync merge. Tests are written first, in Vitest and fast-check, and include `zz-synthetic`. Other code ships with tests. | ✅ PASS (enforced in tasks) |
+| VIII | Simplicity (YAGNI) | A modular monolith with no microservices, and a managed backend. The seven packages each serve a specific principle (see Complexity Tracking). Policy content types are the existing item `kind`, not a new taxonomy. Validator adapters are built only for resources R-19 clears. There is no CRDT library and no second analytics vendor. Generality in profiles and i18n is exempt (Principles I, II and V). | ✅ PASS with justification |
+| IX | Security & Privacy | Python validators run only in `tools/`, never in the app, and with no network access in tests. Keys are never in the app: runtime AI goes through the gateway, and `tools/` secrets live on developer machines or in CI. RLS is on every table. Secure storage holds credentials, and TLS is used everywhere. Minimal permissions: the microphone only when speaking. Recordings are streamed, never stored, and processed with zero retention (a provider requirement). No date of birth is stored. Network input and pack input are validated with zod and signature checks. Secret scanning runs in CI. | ✅ PASS |
 | X | Accessibility & UX Consistency | WCAG 2.2 AA tokens, with a contrast check in CI. Touch targets are at least 44 pt. Feedback uses text and icons, not only colour. Target text carries a Yoruba language tag for screen readers. Listening exercises have alternatives. Components come from a shared design system in `frontend/src/ui/`. | ✅ PASS |
-| Platform | Data packaged offline; profiles and content versioned separately from code; release tooling blocks items that are not approved | `content/` plus `tools/pack build` and `content verify`, which CI makes blocking. | ✅ PASS |
-| Workflow | PR plus CI (tests, lint, type checks, accessibility checks) on every change | GitHub Actions on every PR. Branch protection on `main` is a setup task. | ✅ PASS (setup task) |
+| Platform | Data packaged offline; profiles and content versioned separately from code; release tooling blocks items not approved under the policy in force | `content/languages/` bundles and course content are versioned data. `tools/pack build` and `content verify` reject missing or invalid approval records, and CI makes them blocking. | ✅ PASS |
+| Workflow | PR plus CI (tests, lint, type checks, accessibility checks) on every change; checklist item 3 (no content unapproved under the policy in force reaches learners) | GitHub Actions on every PR. Branch protection on `main` is a setup task. CI also runs `soro policy sync --check` and `soro language export --check`. | ✅ PASS (setup task) |
 | Devices | Expo SDK OS support (iOS 16.4+, Android 7+), ≤ 3 MB lessons | FR-057 now follows the Expo SDK's own OS support, with no hardware floor. Performance is checked on the developer's iPhone 15, and on a real Android device before any Android release (T158). Pack size limits are enforced at build. | ✅ PASS |
 | Data protection (launch markets) | UK GDPR and DPA 2018, US state privacy laws, Canada PIPEDA. Nigeria (NDPA 2023, GAID 2025) applies only to a future launch. | Data is minimised: no date of birth, no answer text in events, no stored audio. Data is held in one UK or EU region. Deletion works in the app and on the web. Soro is not offered in Nigerian storefronts, so no Nigeria cross-border transfer happens at launch. **R-14 (LEGAL)** blocks only a future Nigeria launch. | ✅ PASS for design |
 | Children's data | UK AADC, COPPA, PIPEDA | Neutral age screen with a minimum of 13 in all three launch markets. Teen defaults: no marketing, learning events off, neutral invitations. The country comes from the device region (R-15 revisits this before any market where region spoofing is common). Legal sign-off is R-15. | ⚠️ PASS for design; launch-gated on R-15 |
 
-**Gate result**: **PASS.** There are no unjustified violations. One item has a condition: the
+**Gate result (v2.0.0)**: **PASS.** There are no unjustified violations. One item has a condition: the
 legal sign-off for children's data (R-15). It does not block design. R-14 now blocks only a
 future Nigeria launch.
 
-**Post-design re-check (after Phase 1)**: **PASS.** The contracts keep `engine/` free of `ai/` and
+**Post-design re-check (after the v2.0.0 amendment, 2026-11-28)**: **PASS.** Approval is
+evaluated by pure, TDD-covered functions in `content-schema`. The backend owns the effective
+policy, so reversion is immediate. Packs and the device depend only on approved status, a valid
+approval record and provenance. The one judgement call: the user asked for `soro language add`
+to scaffold `human`. It scaffolds `shadow` instead, because v2.0.0 makes `shadow` the default
+for every language; with no validators, `shadow` means a human approves every item.
+
+**Earlier post-design re-check (after Phase 1, v1.1.0)**: **PASS.** The contracts keep `engine/` free of `ai/` and
 of the platform. Every state change goes through role-checked backend functions, which spec 002
 can reuse. The pack contract makes approval something the device can verify. No new violations
 were introduced.
@@ -164,6 +183,7 @@ specs/001-core-learning-loop/
 │   ├── lesson-pack.md
 │   ├── backend-api.md
 │   ├── ai-interface.md
+│   ├── language-bundle.md
 │   └── tools-cli.md
 ├── checklists/requirements.md
 └── tasks.md             # Phase 2 (/speckit-tasks; not created here)
@@ -180,7 +200,7 @@ engine/                   # pure TS, no platform deps
 └── tests/{unit,property,synthetic}/
 
 content-schema/           # zod schemas + JSON Schema export, shared types
-└── src/{profile,course,exercise,item,pack,policy,events}.ts
+└── src/{profile,course,exercise,item,pack,policy,events,bundle,approval-policy}.ts
 
 ai/                       # provider-agnostic AI layer
 ├── src/{interfaces,router,budget,provenance,tasks}.ts
@@ -201,11 +221,16 @@ frontend/                 # Expo app
 ├── locales/en/*.json
 └── tests/{components,e2e(maestro)}/
 
-tools/                    # `pnpm soro …` CLI: draft, check, review, pack, verify, publish, support, eval
+tools/                    # `pnpm soro …` CLI: language, draft, check, review, policy, report, pack, verify, publish, support, eval
+├── src/validators/       # Validator interface, registry, aggregation, subprocess + stub adapters, core checks
+└── python/               # pinned Python tools for validators (requirements.txt); never shipped
 evals/                    # eval sets (native-verified) + scripts per language/task
 
 content/
-├── profiles/{yo.json,zz-synthetic.json}
+├── languages/            # one bundle per language (contracts/language-bundle.md)
+│   ├── yo/{profile,approval-policy,policy-changelog,validators,resources,speech,ai-routing}.json
+│   ├── en/{approval-policy,policy-changelog}.json      # base-language copy
+│   └── zz-synthetic/     # complete synthetic bundle, with the stub validator
 ├── courses/yo-from-en/    # approved content: lives in a private repository, pulled in by CI (T157)
 ├── policy/regional-age-policy.json
 ├── fixtures/             # dev and test fixtures; never shipped
@@ -218,8 +243,10 @@ content/
 dependency direction is acyclic:
 `content-schema ← engine ← {frontend, backend, tools}` and `content-schema ← ai ← {backend, tools}`.
 `frontend/` may import **types only** from `ai/interfaces` (for `SpeechSource`), never provider
-adapters. The speech source for each language comes from configuration (`ai/config/routing.json`,
-copied into the signed `course-config.json`), not code (research A11).
+adapters. The profile and speech source for each language come from its bundle, copied into the
+signed `course-config.json`, not from code (research A11, A17). The pack builder, engine and app
+depend only on approved status plus provenance and a valid approval record, never on approver
+type, so approval policies can change with no code changes.
 
 ## Phasing (input to `/speckit-tasks`)
 
@@ -236,15 +263,20 @@ copied into the signed `course-config.json`), not code (research A11).
 5. **P3, User Story 3**: speaking. The per-word scorer in `engine/speech/`, the `SpeechSource`
    interface, skipping or replacing exercises, and the configuration switch all ship regardless.
    Each source adapter (platform, gateway transcribe, gateway verify) is built only once R-05
-   selects it. If R-05 finds no viable source, launch with `speech.yo.source = "none"`; the rest
+   selects it. If R-05 finds no viable source, launch with `source: "none"` in the Yoruba bundle; the rest
    of the loop does not depend on speaking.
-6. **Content pipeline**: `tools/` and `ai/`, which run in parallel from phase 2.
+6. **Content pipeline**: `tools/` and `ai/`, which run in parallel from phase 2. Language bundles
+   and the approval-policy gate (T160–T175) come first, because pack build, the engine test
+   helpers and the review functions all read from them. Validator adapters for Yoruba, retrieval
+   drafting and the Shadow Mode baseline wait for R-19 (T179).
 7. **Launch gates**: R-15, R-18, the performance checks on the developer's iPhone 15, and the
    screen-reader pass. Before any Android release, the pre-release Android check (T158). R-14 gates only a future Nigeria launch.
 
 **Launch-critical, non-engineering**: recruit 2–3 Standard Yoruba native-speaker reviewers. They
-are needed for the R-12 and R-13 eval sets and blind reviews, and for approving all launch content
-(Principle IV). Start this immediately, because it lies on the critical path for content.
+are needed for the R-12 and R-13 eval sets and blind reviews, for approving all launch content
+under `shadow` (Principle IV), and for the agreement baseline (T186). Start this immediately,
+because it lies on the critical path for content. The R-19 licence audit (free, but it may need
+advice on specific licences) is also on that path.
 
 ## Complexity Tracking
 
@@ -256,3 +288,6 @@ are needed for the R-12 and R-13 eval sets and blind reviews, and for approving 
 | Gateway task registry (`learnerFacing`/`producesTargetLanguage`) | Lets future learner-facing AI be added without redesign while enforcing Principle IV. | Ad-hoc checks per endpoint would drift. |
 | Separate private repository for approved course content (T157) | This repository is public. Approved course content is Soro's product and must not be published with the code. CI pulls it in for pack builds. | Keeping it here would publish it. A private code repository would need GitHub Pro for branch protection (T008). |
 | Engine start-up self-check (T154–T156) | Hermes's Unicode backend differs by platform, and one build mode silently skips normalisation (R-04). Without the check, a broken platform would mis-grade answers without anyone noticing (Principles II, III). | Trusting the platform would leave the Android backend unverified until the pre-release Android check. |
+| Language bundles with a loader and scaffold command | Adding a language should need no code changes (Principle I). Without one directory, a language's parts are spread over four locations and easy to miss. | Leaving files where they were: no single place to check, scaffold or test that a language is complete. |
+| Declared policy in the bundle plus effective policy in the backend | Reversion must take effect immediately (v2.0.0), but policies must also be versioned, reviewed data. | Git only: reversion would wait for a commit. Database only: policy would not be reviewable or versioned. |
+| Python subprocess adapter in `tools/` | The candidate Yoruba tools (yotext, yoruba-g2p, restoration models) are Python. They are free and open source. | Porting them to TypeScript costs more and drifts from upstream. Running them in the app breaks Principle IX and the app size budget. |

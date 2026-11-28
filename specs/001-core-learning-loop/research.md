@@ -133,7 +133,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 
 - **Decision**: A lesson pack is a directory, one per lesson, containing:
   - `manifest.json`: a list of files with their SHA-256 hashes and sizes, the content item IDs
-    and versions, and the review status of every item;
+    and versions, and the approval status and approval-policy reference of every item;
   - `manifest.sig`: an Ed25519 signature over the manifest, made by the release key;
   - `lesson.json`: the exercises;
   - `media/`: audio and images.
@@ -228,13 +228,16 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
        word counts as recognised when its normalised character edit-distance ratio is at or below
        `profile.speech.maxWordEditRatio`.
      - **Properties**: the scorer is language-agnostic and tested against `zz-synthetic`.
-  2. **The speech source** is chosen per language in `ai/config/routing.json`, under the
-     `speech.<languageCode>` key. The value is
+  2. **The speech source** is chosen per language in the language bundle's `speech.json`
+     (`content/languages/<languageCode>/speech.json`, research A17; amended 2026-11-28, was
+     `ai/config/routing.json`). The value is
      `{source: "platform" | "gatewayTranscribe" | "gatewayVerify" | "none", locale?, onDeviceOnly?}`.
+     A bundle without the file has `source: "none"`.
      - `tools/pack build` copies the resolved speech setting into the signed course configuration
        (`course-config.json`). The app knows the source offline, and cannot be tricked into
        using another source.
-     - The backend gateway reads the same file to choose the provider and model.
+     - The backend gateway reads the same setting, through the generated
+       `languages.generated.json`, to choose the provider and model.
      - Changing the source is a configuration change plus a release. It is never a frontend or
        engine code change.
   3. **Sources**, all behind one frontend interface `SpeechSource` (types from `ai/interfaces`):
@@ -315,7 +318,9 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
       `engine/speech/` scores per word;
     - `TextToSpeech.synthesize(text, languageCode, voice)`.
   - **Providers** are adapters registered by name. The per-task provider choice lives in
-    configuration (`ai/config/routing.json`), never in code that the engine or frontend import.
+    configuration, never in code that the engine or frontend import: the defaults are in
+    `ai/config/routing.json`, and a language bundle's `ai-routing.json` overrides them for that
+    language (research A17).
   - **Prompts** live in `ai/prompts/<task>/<version>.md`, with frontmatter recording the task,
     version, output schema and owner. They are immutable once used: a change means a new
     version.
@@ -333,37 +338,40 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 - **Rationale**: Adding answer explanations, conversation practice or personalisation later
   means registering a new task and prompt. The interfaces do not change.
 
-### A15. Content pipeline (`tools/`) and review statuses
+### A15. Content pipeline (`tools/`) and approval statuses
 
-- **Decision**:
+- **Decision** (amended 2026-11-28 for constitution v2.0.0):
   - The status lifecycle is
-    `drafted → auto_checked → in_review → approved | changes_requested → (corrected | withdrawn)`.
-  - Each transition is a row in `content_review_events`, with the actor, role, timestamp and
-    note.
-  - Automated checks in `tools/checks/`:
-    - an AI tone and diacritic check;
-    - a lexicon cross-check against approved items;
-    - NFC enforcement;
-    - schema validation;
-    - flagging items whose profile dimensions are missing marks.
-
-    Checks only *flag* problems. They never approve anything.
-  - Review status changes go through backend functions with RLS roles (`reviewer`, `admin`).
-    `tools/` CLI commands call those same functions, so the future admin app (spec 002) uses
-    the same surface.
-  - The pack builder refuses any item that is not `approved`, and CI blocks the release if
-    verification fails.
+    `drafted → auto_checked → (in_review → approved | changes_requested) | approved (automated)`,
+    then `corrected` or `withdrawn`. The full state machine and the ApprovalRecord are in
+    [data-model.md](./data-model.md).
+  - Each transition is a row in `content_review_events`, with the actor kind (`human` or
+    `automated`), the actor (reviewer ID, or policy ID and version), the policy in force, the
+    validation result, and, for human decisions, the agreement with the automated verdict.
+  - **Automated validation** runs on every draft: the core checks plus the bundle's validators
+    (research A19). It produces a score, a verdict and per-check results.
+    - Under `human` and `shadow`, it never approves anything.
+    - Under `auto_with_audit`, an `approve` verdict lets `content_auto_approve` approve the item,
+      and a sample of those approvals is audited (research A18).
+  - Status changes go through backend functions with RLS roles (`reviewer`, `admin`). `tools/` CLI
+    commands call those same functions, so the future admin app (spec 002) uses the same surface.
+  - **The pack builder, `content verify` and the device depend only on `approved` status, a valid
+    approval record and provenance, never on approver type.** That is what lets a policy change
+    with no code changes (FR-064).
   - **Where content lives** (2026-11-28): this repository is public, so approved course content
     (`content/courses/`) moves to a separate private repository before the first approved item is
     committed (T157). CI checks it out with a read-only credential for pack builds. Drafts,
-    profiles (including `zz-synthetic`), policy, dev fixtures and schemas stay here.
+    language bundles (including `zz-synthetic`), policy, dev fixtures and schemas stay here.
 
 ### A16. Testing and CI
 
 - **Decision**:
   - **engine/**: Vitest with fast-check. Property tests cover NFC idempotence, merge laws, and
     classification invariance under switching between combining and precomposed characters.
-    Every engine suite also runs against `content/profiles/zz-synthetic.json`.
+    Every engine suite also runs against `content/languages/zz-synthetic/profile.json`.
+  - **Bundles**: the synthetic language has a complete bundle with a `stub` validator. An
+    end-to-end test proves that a full lesson, a validation run and a pack build work for it, and
+    for a second bundle scaffolded by `soro language add`, with no code changes (SC-023).
   - **ai/**: Vitest with recorded fixtures. A test guard fails if any network call is attempted.
   - **content-schema/ and tools/**: Vitest.
   - **backend/**:
@@ -394,6 +402,98 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
       Android device (T158, FR-057).
     - Evals run through `workflow_dispatch` only.
 
+### A17. Language bundles (FR-065 to FR-067)
+
+- **Decision**: all language-specific configuration lives in one directory per language,
+  `content/languages/<languageCode>/` ([contracts/language-bundle.md](./contracts/language-bundle.md)):
+  - `profile.json`, moved from `content/profiles/<code>.json`;
+  - `approval-policy.json` and `policy-changelog.json`;
+  - `validators.json`, `resources.json`, `speech.json` (moved from the `speech` block of
+    `ai/config/routing.json`) and `ai-routing.json`.
+
+  Further points:
+  - One loader, `loadBundle`, validates every part with content-schema, and fails closed on
+    required parts. Missing optional parts get safe defaults (FR-066).
+  - The pack builder copies the learner-facing parts (profile and speech) into the signed
+    `course-config.json`. The app reads them only from there.
+  - The backend reads a generated export.
+  - `soro language add` scaffolds a bundle, and `docs/languages/adding-a-language.md` is the
+    checklist.
+  - The language-literal lint (T028) extends to every package.
+- **Rationale**: adding a language should be a data, licence and review exercise (Principle I).
+  With one bundle per language, everything is in one place to check, review in one pull request,
+  and test with the synthetic language.
+- **Alternatives rejected**:
+  - keeping files spread across `content/profiles/`, `ai/config/` and `tools/` config: it is easy to
+    miss a part when adding a language;
+  - one global configuration keyed by language: every language's change touches a shared file.
+
+### A18. Approval policies and Shadow Mode (FR-061 to FR-064; constitution v2.0.0)
+
+- **Decision**:
+  - **Modes**: `human`, `shadow` or `auto_with_audit` per language and content type (item
+    `kind`). They are declared in the bundle and versioned, with an append-only change log.
+  - **Launch**: `shadow` everywhere, for `yo` and for `en` (the base-language copy).
+  - **Pure policy logic** (`content-schema/src/approval-policy.ts`), under TDD as part of the
+    safety gate (Principle VII):
+    - `policyInForce(history, language, kind, at)`;
+    - `automatedVerdict(validation, policyVersion)`;
+    - `isApprovalValid(record, history)`;
+    - `canEnableAutoWithAudit(report, bar, bundle)`;
+    - `shouldRevert(audits, bar)`.
+  - **Declared vs effective**: the bundle holds the declared policy. The backend's
+    `approval_policy_state` holds the effective mode, so an automatic reversion takes effect in
+    the same transaction as the audit that triggers it, with no commit needed. `soro policy sync`
+    writes reversions back into the bundle change log, and CI fails while any are missing.
+  - **Agreement**: every human decision on an item that has a validation result records the
+    automated verdict, the human decision and whether they agreed. Reports give agreement,
+    false-approve rate (automation said approve, the human rejected), the confusion matrix and the
+    sample size, per language, content type and check.
+  - **The bar** (minimum agreement, minimum sample, maximum false-approve rate and audit window) is
+    data in the policy. The false-approve rate is part of the bar because it is the error that
+    reaches learners. Evidence must come from the same threshold that would be enabled, and from
+    after any reversion.
+  - **Audit sampling**: a seeded, recorded draw at `auditRate`, so the sample is reproducible.
+    Audit rejection leads to correction or withdrawal through the existing flow (FR-013).
+- **Rationale**: measure automation against native-speaker judgement before trusting it, and stop
+  trusting it as soon as audits disagree (constitution v2.0.0).
+- **Alternatives rejected**:
+  - storing the effective policy only in git: reversion would wait for a commit;
+  - storing it only in the database: the policy would not be reviewable or versioned with content.
+
+### A19. Validators, external resources and Yoruba candidates
+
+- **Decision**:
+  - **Interface**: validators implement one language-agnostic `Validator` interface in
+    `tools/src/validators/` ([contracts/language-bundle.md](./contracts/language-bundle.md)).
+    Adapters are registered by name and configured per bundle, so the same adapter can serve
+    another language with different resources and options.
+  - **Python tools** run only inside `tools/`, through a small subprocess adapter
+    (`python -I -m …`, JSON over stdin and stdout, with a timeout). They are pinned in
+    `tools/python/requirements.txt` and never shipped in the app. CI uses recorded fixtures, so it
+    needs no Python and makes no network calls.
+  - **Candidate Yoruba resources**, recorded in `content/languages/yo/resources.json` with audit
+    status `pending` until R-19 clears them:
+    - **yotext**: orthography validation (adapter `yotext-orthography`).
+    - **yoruba-g2p** (reported as MIT; R-19 confirms): pronunciation data. It is an informational
+      check only (weight 0), and **not** a judge of tone correctness.
+    - **a diacritic-restoration model**, as a cross-check (adapter
+      `diacritic-restoration-crosscheck`): strip the marks, restore them, and flag any word where
+      the restored form disagrees with the draft. The specific model is chosen in R-19, which
+      must also clear its training data.
+    - **the Yankari corpus**: retrieved example sentences as drafting context, and evidence that a
+      word is attested (`corpus-attestation`).
+    - **Wiktionary**: lookup only. Its share-alike terms exclude it from content generation.
+    - The existing AI tone and diacritic check (`ai-tone-diacritics`, through `ai/`).
+  - **Not used**: the Oxford Dictionaries API. It lists no Yoruba features, and it is a paid
+    service (CLAUDE.md budget rule).
+  - **Drafting with retrieval**: `soro draft` may include retrieved corpus examples as prompt
+    context, and records their IDs in provenance. This is expected to improve drafts. It does
+    **not** guarantee grammatical correctness; correctness comes from the approval policy.
+- **Rationale**: these tools are free and open source, and their cost does not grow with usage.
+  They give independent automated signals whose agreement with native reviewers Shadow Mode can
+  measure before any of them is trusted.
+
 ---
 
 ## Part B — Research tasks
@@ -404,19 +504,20 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-02 | DONE for email (2026-11-28); Google and Apple UNTESTED (see "R-02 results") | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
 | R-03 | OPEN (SMTP and code format recorded in "R-03 notes") | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
 | R-04 | PARTIAL (2026-11-28) | Does Hermes in the current Expo SDK implement `String.prototype.normalize` fully (NFC/NFD), including for Yoruba combining sequences (e.g. ọ́ = ọ + U+0301)? | The engine test suite passes inside a Hermes test harness, not only in Node. **Done for the Apple backend** (see "R-04 results" below). **Android deferred** to the pre-release Android check (T158), because Hermes uses a different Unicode backend there. Until then, the engine start-up self-check (T154–T156) fails closed if normalisation is broken. | Engine on device |
-| R-05 | SPIKE | Speech checking for Yoruba. Candidates are evaluated **in this order**: **(R-05a)** platform recognisers: the iOS Speech framework and Android SpeechRecognizer, whether they support `yo` / `yo-NG`, on the device or off it, on the developer's iPhone 15 (Android recognisers in the pre-release Android check, T158), and which Expo module exposes them; **(R-05b)** AI speech-to-text models through the gateway: cloud services and open models with Yoruba support (Whisper variants, Meta MMS, community fine-tunes); **(R-05c)** verification mode: audio-capable models given the recording plus the expected phrases, returning per-word results. | **Same test set for every candidate**: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, with per-word labels, plus a native-speaker set of clearly different phrases and deliberately mispronounced or substituted words. **Scores for each candidate**: per-word accuracy (recognised and not-recognised rates, SC-008); overall acceptance and rejection rates; p50 and p95 latency on the developer's iPhone 15 over mobile data; cost per 1,000 checks; where audio is processed; and **whether audio is retained or used for training** (zero retention is required). Also calibrate the default threshold and `maxWordEditRatio`. **Selection rule**: per language, choose the simplest source in a→b→c order that passes SC-008 and the privacy rule. If none passes, set `speech.yo.source = "none"`: speaking is not offered at launch, and is enabled by configuration later. **SC-008 is committed only after this.** | Speaking (User Story 3) |
+| R-05 | SPIKE | Speech checking for Yoruba. Candidates are evaluated **in this order**: **(R-05a)** platform recognisers: the iOS Speech framework and Android SpeechRecognizer, whether they support `yo` / `yo-NG`, on the device or off it, on the developer's iPhone 15 (Android recognisers in the pre-release Android check, T158), and which Expo module exposes them; **(R-05b)** AI speech-to-text models through the gateway: cloud services and open models with Yoruba support (Whisper variants, Meta MMS, community fine-tunes); **(R-05c)** verification mode: audio-capable models given the recording plus the expected phrases, returning per-word results. | **Same test set for every candidate**: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, with per-word labels, plus a native-speaker set of clearly different phrases and deliberately mispronounced or substituted words. **Scores for each candidate**: per-word accuracy (recognised and not-recognised rates, SC-008); overall acceptance and rejection rates; p50 and p95 latency on the developer's iPhone 15 over mobile data; cost per 1,000 checks; where audio is processed; and **whether audio is retained or used for training** (zero retention is required). Also calibrate the default threshold and `maxWordEditRatio`. **Selection rule**: per language, choose the simplest source in a→b→c order that passes SC-008 and the privacy rule. If none passes, set `source: "none"` in `content/languages/yo/speech.json`: speaking is not offered at launch, and is enabled by configuration later. **SC-008 is committed only after this.** R-05 is repeated **per language**: each new language's bundle starts with no speech source until its own R-05 passes (`docs/languages/adding-a-language.md`). Any speech corpus used for evaluation (e.g. ÌròyìnSpeech) is first cleared by R-19. | Speaking (User Story 3) |
 | R-06 | OPEN | Does the current `expo-file-system` API support resumable, Range-based downloads that survive the app being killed? Do Supabase Storage and its CDN honour Range requests? | A prototype: kill the app at 50% of a 3 MB pack; it resumes on relaunch with no re-fetched bytes (SC-020). | Offline downloads |
 | R-07 | SPIKE | Does the anonymous identity survive reinstall? On iOS, the Keychain behaviour across uninstall on iOS 16.4–current. On Android, Google Block Store vs Auto Backup for one small credential, and behaviour on devices without Google Play services. | A behaviour matrix for each platform and OS version. Decide `reinstallSafe` detection. | FR-041 |
 | R-08 | OPEN | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on phone speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
 | R-09 | OPEN | Crash reporting: Sentry EU region, PII scrubbing, size impact of the RN SDK on the app, and confirmation that it contains no ad or tracking components. GlitchTip as a fallback. | A configuration document and an app-size delta. A DPIA input describing what a crash report contains. | Crash reporting |
 | R-10 | OPEN | E2E and accessibility tooling: Maestro with Expo dev builds in GitHub Actions, airplane-mode toggling on Android emulators, iOS simulator network conditioning; what automated RN accessibility checks can and cannot catch. | A working CI job running one flow, plus a written list of the accessibility checks that stay manual. | CI |
 | R-11 | DONE (2026-11-28, see "R-11 results"; on-device confirmation pending) | i18n library: i18next + ICU plugin vs FormatJS on Hermes. Does Hermes support `Intl.PluralRules`, or is a polyfill needed? What is the bundle cost? | A plural and interpolation demo running in Hermes, and a bundle-size delta. | Frontend copy |
-| R-12 | SPIKE | AI text provider comparison for Yoruba. Candidate providers are evaluated on drafting sentences, distractors and accepted alternatives. The eval set is ~300 items verified by native speakers (Standard Yoruba). | Per provider: tone-mark accuracy, underdot accuracy, grammaticality (rated by native speakers), structured-output validity rate, and cost per 100 items. A recommendation per task (drafting, pre-review checks), with the eval scripts committed in `evals/`. | Content pipeline provider config |
+| R-12 | SPIKE | AI text provider comparison for Yoruba. Candidate providers are evaluated on drafting sentences, distractors and accepted alternatives. The eval set is ~300 items verified by native speakers (Standard Yoruba). | Per provider: tone-mark accuracy, underdot accuracy, grammaticality (rated by native speakers), structured-output validity rate, and cost per 100 items. A recommendation per task (drafting, pre-review checks), with the eval scripts committed in `evals/`. | Content pipeline provider config (the per-language choice goes in the bundle's `ai-routing.json`). Retrieval-augmented drafting (research A19) is evaluated as a variant once R-19 clears a corpus. |
 | R-13 | SPIKE | Yoruba text-to-speech. Is AI-generated Yoruba audio good enough to pass native-speaker review? Candidate TTS providers and voices are compared with native-speaker recordings. | A blind review by ≥2 native speakers of ~100 clips per candidate, scoring tone correctness, naturalness and intelligibility at slow speed. Decision: AI audio, native recordings, or a mix (e.g. native recordings for the first units). Includes the recording workflow cost if native audio is needed at launch. | Launch content, pack building |
 | R-14 | LEGAL | **Future Nigeria launch only.** Soro is not offered in Nigerian storefronts at launch. Nigeria Data Protection Act (NDPA) 2023 and the GAID 2025: if Soro launches in Nigeria, Nigerian learners' data stored in a UK or EU region is a cross-border transfer. Questions: which lawful basis applies (adequacy, an NDPC-approved transfer instrument, consent, or contract necessity); whether a DPIA must be filed with the NDPC; whether Soro must register as a data controller; and the obligations of the age screen under NDPA child-data rules. Sources suggest the NDPC has not published a formal adequacy list. | Written advice from a Nigerian data-protection practitioner, a DPIA draft, a privacy notice, and any transfer instrument. It also sets the Nigerian age policy (18+, or verified parental consent). **This blocks only a future Nigeria launch.** It does not block the UK, US or Canada launch. | Future Nigeria launch |
 | R-15 | LEGAL | UK Age Appropriate Design Code, plus US COPPA and Canadian PIPEDA, as they apply to a 13+ service with a neutral age screen. Check: the age-screen design; teen defaults; the wording of account invitations for teens; and that using the device region to determine the country is acceptable in the launch markets. **Country determination must be revisited before launching in any market where region spoofing is common.** | A sign-off from the legal check, or a list of changes needed. | Launch |
 | R-16 | OPEN | Content signing key management: where the Ed25519 release key lives (a GitHub Actions secret or a KMS), how it is rotated, and how the app handles more than one trusted public key. | A key-rotation runbook. The app accepts a list of public keys. | Pack building |
 | R-17 | OPEN | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
+| R-19 | LEGAL / OPEN | **Licence audit, per language.** Before integrating any corpus, dictionary, model or tool, confirm its licence and commercial-use terms (and share-alike and attribution duties). For Yoruba this includes: the Yankari corpus; each ÌròyìnSpeech release (the text corpus release is reported as CC BY-NC 4.0, and the audio as distributed by ELRA under its own licence); yotext; yoruba-g2p (reported as MIT); any diacritic-restoration model **and its training data**; and Wiktionary (CC BY-SA). | `resources.json` in the language's bundle records, for each resource: the licence ID and source, `commercialUse`, `shareAlike`, attribution duties, `audit.status` (`cleared` or `excluded`), the auditor and date, and `allowedUses`. The evidence is in `docs/languages/<code>/licence-audit.md`. **Anything non-commercial or share-alike is excluded from content generation** (no `draftingContext` use). Lookup-only use is allowed only where the terms permit it. | **All integration tasks for that language**: validator adapters, drafting retrieval and the agreement baseline (for Yoruba: T178, T180 on real data, T186) |
 | R-18 | SPIKE | How do VoiceOver (on the developer's iPhone 15) and TalkBack (in the pre-release Android check, T158) read text tagged as Yoruba? Is a Yoruba voice available, and what happens without one: is the text read with an English voice, spelled out, or skipped? Are tone marks and underdots read sensibly? | A behaviour matrix (platform × OS version × voice available or not) covering words, tone-marked words and feedback strings. A chosen fallback for when no Yoruba voice exists, for example a spoken description from locale strings ("ọkọ̀, with a low tone on the last vowel") alongside a button to play the native audio. **SC-009 depends on this.** | SC-009, the screen-reader release check |
 
 ### R-01 results (2026-11-28, T012)
@@ -610,3 +711,6 @@ options above.
   [DLA Piper](https://privacymatters.dlapiper.com/2025/06/nigeria-ndpc-issues-gaid-key-compliance-insights/),
   and the [NDPC GAID PDF](https://ndpc.gov.ng/wp-content/uploads/2025/07/NDP-ACT-GAID-2025-MARCH-20TH.pdf).
   These are secondary summaries. R-14 requires reading the primary text and getting legal advice.
+- Yoruba resources (research A19, R-19): the licence statements recorded for Yankari,
+  ÌròyìnSpeech, yoruba-g2p and Wiktionary are as reported to the project (2026-11-28). They have
+  **not** been verified here. R-19 must confirm each one from its primary source before use.

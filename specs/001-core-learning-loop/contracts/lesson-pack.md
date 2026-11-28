@@ -11,7 +11,8 @@
 ├── manifest.sig          # hex Ed25519 signature over canonical JSON (RFC 8785) of manifest.json
 ├── lesson.json           # { lesson, exercises, items }: the lesson, its exercises (plus their
 │                         #   replacement exercises) and every item they use (NFC)
-├── course-config.json    # { courseId, speech: { <languageCode>: route } }, from ai/config/routing.json
+├── course-config.json    # { courseId, language: { profile, speech } }, from the target language's
+│                         #   bundle (contracts/language-bundle.md)
 └── media/
     ├── <sha256>.m4a      # AAC-LC mono 48 kbps (research A12)
     └── <sha256>.webp
@@ -30,7 +31,8 @@
   "releaseKeyId": "rel-2026-01",
   "totalBytes": 712345,
   "files": [{ "path": "lesson.json", "sha256": "…", "bytes": 41000 }],
-  "items": [{ "itemId": "yo.word.omo", "version": 2, "status": "approved", "origin": "aiDrafted" }]
+  "items": [{ "itemId": "yo.word.omo", "version": 2, "status": "approved", "origin": "aiDrafted",
+               "policy": { "policyId": "yo.approval", "policyVersion": 1 } }]
 }
 ```
 
@@ -40,6 +42,9 @@
   `mediaPath` in `lesson.json` is rewritten to `media/<sha256>.<ext>`.
 - `packVersion` increases only when the pack's content changes. `soro pack build` records each
   pack's version and content hash in `pack-versions.json` in the course directory.
+- `items[].policy` names the policy version the item was approved under (FR-064). It is
+  recorded for audit. The device does not interpret it beyond checking that it is present.
+- Pack format 1 is amended in place, because no pack has been released yet.
 - Signing keys and rotation: [docs/dev/content-signing.md](../../../docs/dev/content-signing.md)
   (R-16).
 
@@ -49,15 +54,16 @@
    Otherwise the pack is rejected. Revoked keys are never trusted.
 2. Every file's SHA-256 must match the manifest. Otherwise the pack stays in staging and is
    retried.
-3. Every item must have `status: "approved"` in the manifest, and every item in `lesson.json` must
-   be approved, not withdrawn, and listed in the manifest at the same version. Items in the
+3. Every item must have `status: "approved"` and a `policy` reference in the manifest. Every item in
+   `lesson.json` must be approved, not withdrawn, carry an approval record, and be listed in the
+   manifest at the same version. The device never branches on the approver's kind (FR-064). Items in the
    local `withdrawn_items` are never presented, and exercises that depend on them are skipped
    (FR-013); the pack itself is still installed.
 
 `verifyPack` (`content-schema/src/pack-verify.ts`) implements rules 1–3 and returns one of these
 error codes: `MANIFEST_INVALID`, `UNKNOWN_KEY`, `SIGNATURE_INVALID`, `FILE_MISSING`,
 `UNLISTED_FILE`, `SIZE_MISMATCH`, `HASH_MISMATCH`, `LESSON_INVALID`, `COURSE_CONFIG_INVALID`,
-`ITEM_NOT_APPROVED`, `ITEM_NOT_IN_MANIFEST`.
+`ITEM_NOT_APPROVED`, `ITEM_NOT_IN_MANIFEST`, `APPROVAL_RECORD_MISSING`.
 4. A pack is moved from `.staging/` into place with a single directory rename. It is never
    partly installed (FR-038).
 5. Downloads use HTTP Range requests to resume. Files whose hash already matches are not fetched
@@ -77,6 +83,11 @@ Endpoints are served by `backend/` (see [backend-api.md](./backend-api.md)):
 The build fails if any of these hold:
 
 - an item is not approved, or is withdrawn;
+- an item's approval record is missing, or is not valid under the policy version in force when it
+  was approved (`isApprovalValid`, data-model.md "ApprovalRecord"). The check reads the policy
+  history from the item's language bundle. It applies the same rule whatever the approver kind,
+  and items approved under an earlier policy version stay packable (FR-064);
+- the target language's bundle fails to load, or has no profile or no approval policy (FR-066);
 - text is not NFC;
 - a lesson has fewer than 10 or more than 15 exercises;
 - a listening exercise has no `accessibleAlternative`;
@@ -85,8 +96,9 @@ The build fails if any of these hold:
 - the pack's `totalBytes` is over 3 MB (a warning above 2.5 MB);
 - an item has no provenance;
 - with `--env prod`: the course is under `content/fixtures/`, an item was approved by
-  `fixture-reviewer`, or the signing key is not an `active` key in
-  `content/keys/release-keys.json`.
+  `fixture-reviewer`, the language is a `zz-*` synthetic language, the bundle uses a `testOnly`
+  validator adapter, a validator references a resource whose licence audit is not `cleared`
+  (FR-068), or the signing key is not an `active` key in `content/keys/release-keys.json`.
 
 The build **warns**, without failing, when a unit's exercise mix doesn't follow its stage
 (FR-004): a `recognition` unit where most exercises are recall or production, or a `production`

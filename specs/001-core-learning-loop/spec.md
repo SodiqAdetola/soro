@@ -29,7 +29,7 @@ unlocks and the learner's progress is saved.
 language profile, answer validation, error classification and progression, which everything else
 builds on.
 
-**Independent Test**: Load a course with one unit of reviewed text content and complete a lesson
+**Independent Test**: Load a course with one unit of approved text content and complete a lesson
 from start to finish using only reading/writing exercises. Check the feedback for correct,
 lenient-accepted and incorrect answers, check that missed exercises reappear, and check that the
 next lesson unlocks.
@@ -71,7 +71,7 @@ listen now" to skip listening exercises for the rest of the lesson without penal
 turn listening off in settings.
 
 **Why this priority**: Tone is central to Yoruba and is learned largely by ear. Listening adds a lot
-of value, but needs reviewed audio content in addition to the P1 foundation.
+of value, but needs approved audio content in addition to the P1 foundation.
 
 **Independent Test**: Run a lesson that mixes reading/writing and listening exercises. Check
 unlimited normal and slow replay, check that typed answers are validated per dimension, check
@@ -293,6 +293,11 @@ rate-limited. Then delete the account and confirm that its data is gone.
   profile's segmentation, never spaces.
 - A content item that is not approved somehow appears in a lesson package. It must not be shown to
   the learner.
+- A language's policy reverts from `auto_with_audit` to `shadow` while items it auto-approved are
+  already in downloaded lessons. Those items stay approved and are still presented, unless an audit
+  leads to their correction or withdrawal (FR-013, FR-063).
+- A validator crashes or times out on an item. The item is treated as failing validation: it is
+  never auto-approved, and goes to a human reviewer.
 - An item is withdrawn while the learner is in the middle of a lesson that contains it, offline.
   The lesson continues with the downloaded version until the device is next online. After that,
   the withdrawal applies.
@@ -351,13 +356,14 @@ rate-limited. Then delete the account and confirm that its data is gone.
 
 **Content correctness**
 
-- **FR-010**: All target-language text shown and all audio played MUST come from content items whose
-  review status is approved. That includes prompts, word tiles, options, correct-form feedback and
-  dialogue lines. Items that are not approved MUST NOT be presented.
+- **FR-010**: All target-language text shown and all audio played MUST come from content items that
+  are approved under the approval policy in force for their language and content type (FR-061).
+  That includes prompts, word tiles, options, correct-form feedback and dialogue lines. Items that
+  are not approved MUST NOT be presented.
 - **FR-011**: Target-language text MUST always be shown with complete and correct tone marks and
   underdots. The system MUST NOT strip or simplify diacritics for display.
-- **FR-012**: Every content item MUST carry its provenance and review status, and the learner-facing
-  app MUST be able to check approval status offline.
+- **FR-012**: Every content item MUST carry its provenance and its approval record (FR-064), and the
+  learner-facing app MUST be able to check approval status offline.
 - **FR-013**: When a previously approved content item is corrected or withdrawn, any downloaded
   lesson containing it MUST receive the correction, or stop presenting the item, the next time
   the device is online. An exercise that depends on a withdrawn item MUST be treated as skipped
@@ -415,7 +421,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
   - Unrecognised words MUST still be marked when the attempt is accepted.
   - The per-word comparison MUST be the same for every speech source, and MUST use the language
     profile's normalisation, tone tolerance and input equivalences.
-  - The speech source for each language MUST be selected in configuration, never in code. The
+  - The speech source for each language MUST be selected in its language bundle (FR-065), never
+    in code. The
     options are a platform speech recogniser, an AI speech model through the Soro backend, or a
     verification mode, in which an audio-capable model judges the recording against the expected
     phrases. Changing a language's speech source MUST NOT require frontend or engine code changes.
@@ -547,8 +554,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
 
 **Language agnosticism**
 
-- **FR-050**: All Yoruba-specific behaviour MUST come from the Yoruba language profile. The profile
-  declares:
+- **FR-050**: All Yoruba-specific behaviour MUST come from the Yoruba language bundle (FR-065). Its
+  profile declares:
   - Latin script, left-to-right writing and space-delimited words;
   - three tones: high (acute), low (grave) and mid (unmarked);
   - the underdot characters ọ, ẹ and ṣ;
@@ -561,6 +568,63 @@ rate-limited. Then delete the account and confirm that its data is gone.
   classification for that language's declared dimensions, with no code differences.
 - **FR-052**: All user-facing interface copy MUST come from locale files. Interface language, base
   language and target language MUST be treated as separate settings.
+
+**Content approval (Constitution Principle IV, v2.0.0)**
+
+- **FR-061**: Approval MUST be governed by an approval policy set per language and per content type
+  (the content item's kind: text, audio or image). The policy is versioned configuration in the
+  language's bundle (FR-065), with an append-only policy change log. The allowed modes are:
+  - `human`: a native-speaker reviewer approves every item;
+  - `shadow`: a native-speaker reviewer approves every item, and the automated validation scores
+    and the agreement between automation and the human decision are recorded;
+  - `auto_with_audit`: an item whose automated validation passes the policy's threshold is approved
+    automatically, a configurable share of those items is audited by a human, and every other item
+    goes to a human reviewer.
+
+  No mode may approve automatically without ongoing human audit. The launch policy for all Yoruba
+  content, and for the base-language (English) copy used inside exercises, MUST be `shadow`.
+- **FR-062**: Automated validators MUST run on every draft. Each run MUST record a validation score
+  for the item, with the result of every individual check. In `shadow` mode, the system MUST record
+  whether the automated verdict agreed with the human decision, and MUST report agreement rates per
+  language, per content type and per check, with the sample size behind each rate.
+- **FR-063**: Moving a language and content type to `auto_with_audit` MUST be refused unless recorded
+  Shadow Mode evidence meets the bar in its policy (at least: a minimum agreement rate and a minimum
+  sample size), and MUST be logged in the policy change log with the date, the rationale and the
+  evidence. Under `auto_with_audit`, the policy's configured share of auto-approved items MUST be
+  queued for human audit. If audited agreement falls below the policy's bar, the policy MUST revert
+  to `shadow` automatically: no further automatic approvals are made, and the reversion is logged.
+  An audit that disagrees with an automatic approval MUST lead to the item being corrected or
+  withdrawn under FR-013.
+- **FR-064**: Every approval MUST record its approver (a human reviewer ID, or an automated policy ID
+  and version), the policy version in force when the decision was made, when it was made, and the
+  evidence (the validation score and per-check results). Items already approved MUST stay approved
+  when a policy changes or reverts. Pack building, pack signing and on-device verification MUST
+  accept an item only if it was approved under the policy in force when it was approved, and MUST
+  NOT otherwise depend on which kind of approver approved it.
+
+**Language bundles (Constitution Principles I and II)**
+
+- **FR-065**: All configuration specific to a language MUST live in one bundle per language, under
+  `content/languages/<languageCode>/`: the language profile, the validators, the external resources
+  (corpora, dictionaries, models and tools, each with its licence-audit status), the speech source
+  and speech thresholds, AI routing overrides, and the approval policy with its change log. The
+  engine, app, pack builder and content pipeline MUST load everything language-specific from the
+  bundle, and no code path may name a language. Validators and resources are adapters registered
+  by name and referenced from a bundle, so the same adapter can serve several languages.
+- **FR-066**: Missing bundle parts MUST degrade gracefully, never break the loop: a language with no
+  validators configured can use only the `human` or `shadow` policy; a language with no speech
+  source has no speaking exercises (FR-025); a language with no AI routing overrides uses the
+  default routing. A language whose required parts (profile, approval policy) are missing or
+  invalid MUST NOT be packed.
+- **FR-067**: A command MUST scaffold a new language bundle with safe defaults: the `shadow` policy
+  (which, with no validators, means a human approves every item), no validators, no external
+  resources and no speech source. A documented checklist MUST cover everything a new language
+  needs: the profile, the licence audit, the validators, the speech research, reviewer recruitment
+  and the review baseline.
+- **FR-068**: An external resource (corpus, dictionary, model or tool) MUST NOT be used by any
+  validator or by drafting until its licence and commercial-use terms have been audited and
+  recorded in the bundle. A resource whose terms are non-commercial or share-alike MUST NOT be used
+  to generate content. It may be used only for uses its audit explicitly permits, such as lookup.
 
 **Experience**
 
@@ -617,9 +681,19 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **Exercise**: A single task of one exercise type. It references content items and expected
   answers (including alternatives), and sets a strictness level for each dimension.
 - **Content Item**: A piece of text, audio or an image used in exercises. It is keyed by
-  `language_code`, and carries its provenance (AI-drafted or human-authored), its review status and
-  reviewer, the variety it was reviewed against, a version, and its status (active, corrected or
+  `language_code`, and carries its provenance (AI-drafted or human-authored), its approval record
+  (FR-064), the variety it was reviewed against, a version, and its status (active, corrected or
   withdrawn).
+- **Language Bundle**: Everything language-specific for one `language_code`: profile, validators,
+  external resources with licence-audit status, speech source and thresholds, AI routing
+  overrides, and the approval policy with its change log (FR-065).
+- **Approval Policy**: Versioned configuration in a bundle that sets, per content type, the mode
+  (`human`, `shadow` or `auto_with_audit`), the automatic-approval threshold, the audit share, and
+  the evidence bar (FR-061, FR-063).
+- **Validation Result**: One automated validation run on one item version: an overall score, an
+  automated verdict and the result of every check (FR-062).
+- **Policy Change**: An entry in a bundle's policy change log: the date, the old and new mode, the
+  reason (a manual change, or an automatic reversion), the rationale and the evidence (FR-063).
 - **Answer Attempt**: A learner's response to an exercise: typed, tiled, selected or spoken. It
   records the outcome (correct, accepted with differences, incorrect, skipped), the differences
   classified by dimension and by word, and, for spoken answers, each expected word's status
@@ -702,15 +776,29 @@ rate-limited. Then delete the account and confirm that its data is gone.
   within the SC-002 target. 95% of lesson downloads are 3 MB or smaller.
 - **SC-020**: In interrupted-download tests, 0 bytes that have already arrived are downloaded again,
   and unchanged content is never re-fetched.
+- **SC-021**: 0 items in released packs lack an approval record that is valid under the policy in
+  force when they were approved, as measured by `content verify` and content audits.
+- **SC-022**: In tests, 100% of attempts to enable `auto_with_audit` without evidence that meets the
+  bar are refused, and 100% of simulated audit runs whose agreement falls below the bar revert the
+  policy to `shadow` before any further automatic approval.
+- **SC-023**: A new language bundle (the synthetic test language, and a second one scaffolded by the
+  language-add command) supports a full lesson, a validation run and a pack build with 0 code
+  changes.
 
 ## Assumptions
 
 - **Interface language**: English is the only interface language at launch. The interface is still
   built to support others.
-- **Content**: Launch content for at least one unit is produced outside this feature. It may be
-  AI-drafted or human-authored, is approved by a Standard Yoruba native-speaker reviewer, and is
-  delivered with its review status. The review tool, including the tooling for issuing corrections
-  and withdrawals, is out of scope. This feature only consumes those corrections and withdrawals.
+- **Content**: Launch content for at least one unit may be AI-drafted or human-authored. It is
+  approved under the Yoruba launch policy (`shadow`: a Standard Yoruba native-speaker reviewer
+  approves every item) and is delivered with its approval record. This feature includes the
+  command-line content pipeline (drafting, validation, review, audit, approval policies,
+  corrections and withdrawals). A web-based review tool is out of scope (spec 002).
+- **Approval policies**: `auto_with_audit` is not expected at launch. It needs Shadow Mode evidence
+  first, starting with a baseline over the first 100 drafts once a reviewer is available.
+- **Drafting quality**: Drafting may use example sentences retrieved from licence-cleared corpora as
+  context, to improve quality. This does not guarantee grammatical correctness; correctness comes
+  from the approval policy.
 - **Strictness**: Content authors set strictness per exercise and per dimension. Where it is not
   set, the defaults in FR-017 apply: lenient for typed exercises at every stage, and strict where
   the marks are already shown (tiles, multiple choice, matching).
@@ -756,8 +844,9 @@ rate-limited. Then delete the account and confirm that its data is gone.
   Nigeria Data Protection Act.
 - **Excluded**: Tablet layouts and a web learning app (future features), the character and
   tone-mark helper bar (future feature), a Nigeria launch (future decision), gamification
-  (streaks, XP, gems), leaderboards, Stories, Radio, video calls, roleplay, scoring the tone accuracy of speech, the content-review tool, keeping voice recordings,
-  and any language other than Yoruba (apart from the synthetic test language).
+  (streaks, XP, gems), leaderboards, Stories, Radio, video calls, roleplay, scoring the tone accuracy of speech, a web-based content-review tool, keeping voice recordings,
+  fully automatic approval without audit (not permitted by the constitution), and any language
+  other than Yoruba (apart from the synthetic test language and a scaffolded second test bundle).
 
 ## Clarifications
 
@@ -841,3 +930,12 @@ rate-limited. Then delete the account and confirm that its data is gone.
   - iOS launches first. All manual testing uses the developer's iPhone 15 (FR-057, SC-019).
   - Android is checked on an emulator and on at least one real Android device before any Android
     store release (FR-057). SC-009's TalkBack check moves to that pre-release Android check.
+- Revision 2026-11-28, following constitution v2.0.0 (Principle IV: configurable approval policy):
+  - FR-010 and FR-012 now refer to approval under the policy in force rather than review status.
+  - Added approval policies and Shadow Mode (FR-061 to FR-064), language bundles (FR-065 to
+    FR-067) and licence-gated external resources (FR-068), with SC-021 to SC-023.
+  - FR-022 and FR-050 now point to the language bundle. The Content assumption now brings the
+    command-line pipeline into scope; a web review tool stays out of scope (spec 002).
+  - The language-add command scaffolds the `shadow` policy rather than `human`, because the
+    constitution makes `shadow` the default for every language. With no validators, `shadow`
+    means a human approves every item.

@@ -12,8 +12,9 @@ description: "Task list for the Core Learning Loop (Yoruba for English Speakers)
 **Tests**: Tests are **required**.
 
 - Constitution Principle VII makes strict test-first development (TDD) mandatory for the core
-  engine. That covers profile loading, answer validation and classification, NFC, the AI safety
-  and review gate, and offline sync and merge. These tests MUST also run against the synthetic
+  engine. That covers profile and bundle loading, answer validation and classification, NFC, the
+  AI safety gate (including approval-policy evaluation and automatic reversion), and offline sync
+  and merge. These tests MUST also run against the synthetic
   test language.
 - All other production code MUST ship with tests.
 - Test tasks marked **(TDD)** MUST be written first and seen to fail before their implementation
@@ -136,7 +137,8 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   `.version`, `.script`, `.direction`, `.segmentation`, `.dimensions[]`, `.dimensions[].kind`,
   `.dimensions[].marks`, `.dimensions[].toneBearing`, `.inputEquivalences[]`, `.speech`,
   `.reviewBaseline` and `.screenReaderLang`. Add tests in
-  `content-schema/tests/profile.test.ts`.
+  `content-schema/tests/profile.test.ts`. *(The `.review` field of T016 becomes `.approval` in
+  T171.)*
 - [X] T014 [P] Create zod schemas for Course, Unit and Lesson in `content-schema/src/course.ts`.
   Cover data-model.md `Course.courseId`, `Unit.stage` and `Lesson.exerciseIds` (10–15 exercises).
   Add tests in `content-schema/tests/course.test.ts`.
@@ -161,11 +163,13 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 
 ### Language profiles (data)
 
-- [X] T020 [P] Create the synthetic test profile `content/profiles/zz-synthetic.json`. It must
+- [X] T020 [P] Create the synthetic test profile `content/profiles/zz-synthetic.json` (moved to
+  `content/languages/zz-synthetic/profile.json` by T164). It must
   differ from Yoruba on every axis: non-Latin script, `direction: rtl`, `segmentation: none`, and
   two invented dimensions, of kinds `length` and `custom`, with their own combining marks. It must
   validate against T013.
-- [X] T021 [P] Create the Yoruba profile `content/profiles/yo.json`, following spec FR-050:
+- [X] T021 [P] Create the Yoruba profile `content/profiles/yo.json` (moved to
+  `content/languages/yo/profile.json` by T164), following spec FR-050:
   - Latin script, LTR, space-delimited;
   - tone dimension: acute U+0301 for high, grave U+0300 for low, `unmarkedValue: "mid"`;
   - `toneBearing`: the vowels `a e ẹ i o ọ u` and the syllabic nasals `n m`;
@@ -177,7 +181,8 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 
   Have it reviewed by a native-speaker reviewer (T009). The engineering work is done here; the
   review itself is tracked separately as T159 (decided 2026-11-28).
-- [ ] T159 **Native-speaker review of `content/profiles/yo.json`**: the tone inventory, the marks,
+- [ ] T159 **Native-speaker review of the Yoruba profile** (`content/languages/yo/profile.json`
+  after T164): the tone inventory, the marks,
   the input equivalences and the review baseline. Track it in `docs/launch/reviewers.md`. It
   depends on recruiting a reviewer (T009). **Blocking**: it MUST be completed before any content
   item is approved (T131 `soro review decide` on real items, T137) and before any non-dev pack is
@@ -737,7 +742,7 @@ off in configuration.
 
 **Gate**: the scorer, the `SpeechSource` interface, skipping and replacement, and the
 configuration switch ship **regardless**. Each source adapter (T120–T122) is built only once R-05
-(T119) selects it. If nothing passes, set `speech.yo.source = "none"`.
+(T119) selects it. If nothing passes, set `source: "none"` in `content/languages/yo/speech.json`.
 
 ### Tests for User Story 3 (scorer tests are TDD)
 
@@ -783,8 +788,8 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
   interface (`isAvailable()`, `capture()`, and `check()`, which returns candidates or verified
   words) to `ai/src/interfaces.ts`, following
   contracts/ai-interface.md `SpeechToText.transcribe` and `.verify`. Read the speech routing from
-  the signed `course-config.json` in `frontend/src/speech/routing.ts` (data-model.md "Speech
-  routing").
+  the signed `course-config.json` (`language.speech`, from the bundle, T173) in
+  `frontend/src/speech/routing.ts` (data-model.md "Speech routing").
 - [ ] T118 [US3] Create the speaking exercise components in `frontend/src/exercises/`:
   `ListenRepeat`, `ReadAloud`, `SpeakTranslation` and `DialogueRespond` (FR-008). Add the
   speak-instead-of-typing option to typed exercises; it is hidden when speech checking is
@@ -798,8 +803,10 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
   the pre-release Android check, T158), then R-05b
   (gateway speech-to-text models), then R-05c (verification mode). Score per-word accuracy,
   acceptance and rejection rates, latency, cost and privacy (zero retention). Calibrate
-  `defaultAcceptThreshold` and `maxWordEditRatio` in `content/profiles/yo.json`. Record the
-  selection in research.md R-05, and set `speech.yo` in `ai/config/routing.json`.
+  `defaultAcceptThreshold` and `maxWordEditRatio` in `content/languages/yo/profile.json`. Record
+  the selection in research.md R-05, and set the source in `content/languages/yo/speech.json`
+  (T164). Any speech corpus used for the evaluation (for example ÌròyìnSpeech) must first be
+  cleared by R-19 (T179).
 - [ ] T120 [US3] *(only if R-05 selects `platform`)* Implement the platform `SpeechSource` in
   `frontend/src/speech/platform.ts`, using the Expo module R-05a chose, in on-device-only mode.
   Add a test in `frontend/tests/speech/platform.test.ts`.
@@ -819,7 +826,7 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
   `ai/tests/providers/<name>.speech.test.ts`.
 - [ ] T123 [US3] Write the Maestro flows `frontend/tests/e2e/us3-speaking-unavailable.yaml`
   (microphone denied, airplane mode with a gateway source, quickstart scenario 11) and
-  `us3-speech-off.yaml` (`speech.yo.source = "none"`: no speaking exercises, and lessons
+  `us3-speech-off.yaml` (`source: "none"` in the bundle's `speech.json`: no speaking exercises, and lessons
   complete; SC-007).
 
 **Checkpoint**: speaking works with the selected source, or is cleanly turned off. The rest of the
@@ -829,9 +836,163 @@ loop never depends on speaking.
 
 ## Phase 8: Content pipeline and AI layer (cross-story; can start after Phase 2, alongside Phase 3)
 
-**Purpose**: AI drafting, automated pre-review checks, the native-speaker review workflow,
-corrections and withdrawals, provenance, cost limits and evals (Principle IV). All of it is
-exposed through role-checked backend functions that spec 002 can reuse.
+**Purpose**: language bundles, approval policies with Shadow Mode, AI drafting, automated
+validation, the review and audit workflow, corrections and withdrawals, provenance, cost limits
+and evals (Principle IV, v2.0.0). All of it is exposed through role-checked backend functions that
+spec 002 can reuse.
+
+**Order**: 8a first, because pack build, the engine test helpers and the review functions read
+bundles and approval records. 8b and 8c can then run in parallel. Every task that integrates an
+external Yoruba resource waits for R-19 (T179). Tests use recorded fixtures only, and CI makes no
+network calls.
+
+### 8a. Language bundles and the approval-policy gate (TDD, Principles I, II, IV and VII)
+
+- [ ] T160 [P] **(TDD)** Write tests in `content-schema/tests/bundle.test.ts` for the bundle part
+  schemas in contracts/language-bundle.md: `approval-policy.json`, `policy-changelog.json`,
+  `validators.json`, `resources.json`, `speech.json` and `ai-routing.json`. They must reject:
+  - a mode other than `human`, `shadow` or `auto_with_audit` (there is no `auto`);
+  - `auto_with_audit` without `auditRate` in (0, 1];
+  - a content type of an item kind with no policy entry;
+  - a resource with `allowedUses` while its audit is not `cleared`;
+  - a `cleared` resource with `unknown` licence terms;
+  - `draftingContext` on a resource that is non-commercial or share-alike;
+  - a change-log entry moving to `auto_with_audit` without `evidence`;
+  - a `languageCode` that differs between parts.
+
+  Cases cover `yo`, `en` (approval files only) and `zz-synthetic`.
+- [ ] T161 Implement the schemas in `content-schema/src/bundle.ts`, and add them to the JSON Schema
+  export (T019), so that T160 passes.
+- [ ] T162 [P] **(TDD)** Write tests in `tools/tests/bundle-loader.test.ts` for
+  `loadBundle(contentRoot, languageCode)`:
+  - it loads every part, and returns the defaults for absent optional parts (no validators,
+    `source: "none"`, no routing overrides) (FR-066);
+  - it fails closed, with typed errors, when `approval-policy.json` is missing, when a target
+    language has no profile, when the directory name differs from `languageCode`, when a
+    validator names an unregistered adapter, and when `auto_with_audit` is declared for a kind
+    that has no validators;
+  - it reconstructs the policy history from the change log;
+  - it contains no language-code literal. The tests run against temporary bundles named
+    `zz-alpha` and `zz-beta`.
+- [ ] T163 Implement `loadBundle` in `tools/src/lib/bundle.ts`, so that T162 passes. It depends on
+  T161.
+- [ ] T164 Migrate the existing per-language files into bundles, keeping every existing test
+  green:
+  - move `content/profiles/yo.json` to `content/languages/yo/profile.json`, and
+    `content/profiles/zz-synthetic.json` to `content/languages/zz-synthetic/profile.json`;
+  - move any `speech` routing out of `ai/config/routing.json` into each bundle's `speech.json`;
+  - create `approval-policy.json` and `policy-changelog.json` (`shadow` for every kind, with a
+    `created` entry) for `yo`, `zz-synthetic` and `en`;
+  - create `content/languages/yo/resources.json` listing the research A19 candidates (Yankari,
+    each ÌròyìnSpeech release, yotext, yoruba-g2p, the diacritic-restoration model and
+    Wiktionary), all `pending`, with empty `allowedUses`;
+  - give `yo` an empty `validators.json` until T178;
+  - update every reference: `engine/tests/helpers/profiles.ts`, `engine/tests/tsconfig.json`,
+    `content-schema/tests/profiles-data.test.ts`, the `tools/tests` helpers (`profilesDir`
+    becomes the bundle root), `tools/src/lib/paths.ts` (`readRouting`), `tools/src/commands/pack-build.ts`,
+    `.github/workflows/hermes.yml` path filters, `content/fixtures/README.md` and
+    `docs/launch/reviewers.md`.
+
+  Delete `content/profiles/` once nothing references it. It depends on T163.
+- [ ] T165 [P] **(TDD)** Extend the language-literal lint (T028) into
+  `tools/tests/no-language-literals.test.ts`, covering `content-schema/src`, `tools/src`,
+  `ai/src`, `frontend/src` and `backend/supabase/functions` as well as `engine/src`. Generated
+  files and bundle data are excluded. It fails first on the current `routing.json` reader if that
+  still keys speech by a literal. Fix any hits.
+- [ ] T166 [P] **(TDD)** Write tests in `tools/tests/language-add.test.ts` for
+  `soro language add <code>` (contracts/tools-cli.md):
+  - it scaffolds every bundle part with safe defaults: `shadow` for every kind (constitution
+    v2.0.0), a `created` change-log entry, no validators, no resources, `source: "none"` and no
+    routing overrides;
+  - the scaffolded profile is a template that `loadBundle` rejects until it is filled in, so a
+    half-made language can never be packed;
+  - it refuses an existing code or an invalid BCP 47 tag, and `zz-*` without `--synthetic`;
+  - it writes `docs/languages/<code>/licence-audit.md` from a template.
+- [ ] T167 Implement `soro language add` in `tools/src/commands/language-add.ts`, so that T166
+  passes. Write `docs/languages/adding-a-language.md`, a checklist covering: the profile and its
+  native-speaker review; the review baseline; the R-19 licence audit for every resource; choosing
+  validators and their adapters; the R-05 speech research for the language; reviewer recruitment;
+  the Shadow Mode baseline; and the evidence needed before any move to `auto_with_audit`.
+  Implement `soro language export` (with `--check`, added to `ci.yml`) in the same command file.
+- [ ] T168 [P] **(TDD)** Write tests in `content-schema/tests/approval-policy.test.ts` for the pure
+  policy functions in research A18:
+  - `policyInForce(history, language, kind, at)`;
+  - `automatedVerdict(validation, policyVersion)`: `approve` only when no check is `fail` or
+    `error` and the score is at or above the threshold; informational checks never change the
+    verdict;
+  - `isApprovalValid(record, history)`:
+    - a human approval is valid under every mode;
+    - an automated approval is valid only under an `auto_with_audit` version in force at
+      `approvedAt`, with an `approve` verdict;
+    - an approval made before a policy change stays valid after it;
+    - a record without approver, policy or validation is invalid;
+  - `canEnableAutoWithAudit(report, bar, bundle)`: it refuses when the sample is below
+    `minSample`, agreement is below `minAgreement`, false-approve is above `maxFalseApprove`, the
+    evidence is from a different threshold or from before a reversion, a kind has no validators,
+    a validator is `testOnly`, or a referenced resource is not `cleared`;
+  - `shouldRevert(audits, bar)`: over the last `auditWindow` audits.
+
+  Cases run for `yo` and `zz-synthetic`, and property tests (fast-check) check that
+  `shouldRevert` is monotonic in disagreements.
+- [ ] T169 Implement `content-schema/src/approval-policy.ts`, so that T168 passes.
+- [ ] T170 [P] **(TDD)** Update `content-schema/tests/item.test.ts` and
+  `content-schema/tests/pack.test.ts` for the ApprovalRecord (data-model.md
+  `ContentItem.approval`):
+  - `approved` requires `approver`, `policy`, `approvedAt` and `validation`;
+  - a human approver requires `reviewerId`, and an automated approver requires `policyId` and
+    `policyVersion`;
+  - `validation.checks[]` holds per-check results;
+  - `agreement` and `audit` have the documented shapes;
+  - manifest `items[]` require `policy`;
+  - the state machine allows `auto_checked → approved` only for an automated approver, and
+    `content correct` returns the item to `drafted`.
+- [ ] T171 Implement the ApprovalRecord in `content-schema/src/item.ts` (renaming `review` to
+  `approval`) and the manifest `items[].policy` in `content-schema/src/pack.ts`, so that T170
+  passes. Migrate the fixtures (`content/fixtures/*/items.json`, `content-schema/tests/fixtures.ts`,
+  the `tools/tests` and `frontend/tests` helpers, `engine/tests/hermes/pack-verify.test.ts`).
+  Fixture items become human approvals by `fixture-reviewer` under each bundle's `shadow`
+  policy, with core-check validation results.
+- [ ] T172 **(TDD)** Write tests in `tools/tests/pack-build-policy.test.ts` and extend
+  `content-schema/tests/pack-verify.test.ts`:
+  - pack build fails for an approved item with no approval record, for an automated approval
+    whose policy version in force was not `auto_with_audit`, and for an automated approval whose
+    verdict was not `approve`;
+  - a human approval under `shadow` packs;
+  - an item approved under policy v1 still packs after v2 changes the mode, and after an
+    automatic reversion;
+  - the same lesson built once with human approvals and once with valid automated approvals gives
+    identical `lesson.json` content and exercise output, apart from the approval records. This
+    proves the builder never branches on approver kind;
+  - `verifyPack` rejects a manifest item without `policy` (`APPROVAL_RECORD_MISSING`), and accepts
+    both approver kinds alike;
+  - `--env prod` refuses `zz-*` languages, `testOnly` validators, and validators using resources
+    that are not `cleared`;
+  - `course-config.json` carries the bundle's profile and speech setting.
+- [ ] T173 Implement T172 in `tools/src/commands/pack-build.ts`, `tools/src/commands/content-verify.ts`
+  and `content-schema/src/pack-verify.ts`, reading bundles through `loadBundle`. This adjusts the
+  completed T033 and T034; their existing build rules, signing, and release blocking are unchanged.
+  Update the frontend pack reader to take the profile from `course-config.json`
+  (contracts/lesson-pack.md). T172 must pass.
+- [ ] T174 **(TDD)** Write tests in `tools/tests/policy.test.ts` for `soro policy show|set|publish|sync`
+  (contracts/tools-cli.md), against recorded backend fixtures:
+  - `set --mode auto_with_audit` is refused without an agreement report that meets the bar, and
+    is refused when the kind has no validators, a validator is `testOnly`, or a resource is not
+    `cleared`;
+  - an accepted move writes a new policy version and a change-log entry with date, rationale and
+    the report as evidence;
+  - moves to `human` or `shadow` need only a rationale;
+  - `sync` appends backend `autoRevert` rows and bumps the version, and `sync --check` fails
+    while any are missing.
+- [ ] T175 Implement `tools/src/commands/policy.ts`, so that T174 passes. Add
+  `soro policy sync --check` to `.github/workflows/ci.yml`, skipped (not failed) when no backend
+  credential is available (fork PRs).
+
+**Checkpoint (8a)**: every language is a bundle; nothing can be packed without an approval record
+that is valid under the policy in force when it was approved; `auto_with_audit` cannot be enabled
+without recorded evidence.
+
+### 8b. AI layer, drafting, review and release
+
 
 - [ ] T124 [P] **(TDD)** Write tests in `ai/tests/router.test.ts`, `ai/tests/budget.test.ts` and
   `ai/tests/tasks.test.ts`, covering contracts/ai-interface.md "Rules":
@@ -843,7 +1004,9 @@ exposed through role-checked backend functions that spec 002 can reuse.
 - [ ] T125 Implement the `ai/` core. This task is the only one that creates `ai/src/interfaces.ts`
   (T117 later adds `SpeechSource` to it). The other files are `ai/src/router.ts`,
   `ai/src/budget.ts`, `ai/src/provenance.ts` and `ai/src/tasks.ts`, with
-  `ai/config/routing.json`. T124 must pass.
+  `ai/config/routing.json` holding the default task routing only. The router merges a bundle's
+  `ai-routing.json` overrides for the request's language (contracts/ai-interface.md). T124 must
+  pass, including a case for per-language overrides.
 - [ ] T126 [P] Create the prompt template format, with frontmatter (`task`, `version`,
   `outputSchema`, `languageCodes`, `changelog`), in `ai/prompts/README.md`. Add the first prompts:
   - `ai/prompts/draft.sentence/1.md`
@@ -853,16 +1016,23 @@ exposed through role-checked backend functions that spec 002 can reuse.
 
   Add a test in `ai/tests/prompts.test.ts` that fails if a prompt version that has been used is
   edited (immutable versions).
-- [ ] T127 **(TDD)** Write pgTAP tests in `backend/tests/pgtap/review.test.sql` for the review
-  state machine (data-model.md "Review state machine"; `content_items`, `content_review_events`):
-  - only an assigned reviewer can approve, and only for their language;
-  - automated checks can never set `approved`;
-  - every transition writes a `content_review_events` row;
-  - `content_correct` creates version v+1 in `in_review`;
+- [ ] T127 **(TDD)** Write pgTAP tests in `backend/tests/pgtap/review.test.sql` for the approval
+  state machine (data-model.md "Approval state machine"; `content_items`, `content_review_events`):
+  - only an assigned reviewer can make a human approval, and only for their language;
+  - `content_record_checks` never sets `approved`. It stores the validation result (score,
+    verdict and per-check results) in the item's approval record and in a `validation` event;
+  - `content_review_decision` records the human approver and the policy version in force. When a
+    validation result exists, it records `automated_verdict`, `human_decision` and `agreed`;
+  - every transition writes a `content_review_events` row with `actor_kind`, the actor and the
+    policy;
+  - `content_correct` creates version v+1 in `drafted`;
   - `content_withdraw` appends a `withdrawn` revision.
+
+  Automatic approval, audit and reversion are covered by T181.
 - [ ] T128 Create the migration `backend/supabase/migrations/0007_review.sql`. It covers
-  data-model.md tables `content_items` and `content_review_events` (`ai_calls` and `ai_budgets`
-  are already created in T051), and
+  data-model.md tables `content_items` (with `approval_status` and `approval jsonb`) and
+  `content_review_events` (with the actor kind, policy, validation and agreement columns), with
+  `ai_calls` and `ai_budgets` already created in T051. It also covers
   the functions `content_submit_drafts`, `content_record_checks`, `content_assign_review`,
   `content_review_decision`, `content_correct`, `content_withdraw` and `content_audit`, following
   contracts/backend-api.md "Content review and administration". T127 must pass.
@@ -870,19 +1040,19 @@ exposed through role-checked backend functions that spec 002 can reuse.
   validates against content-schema, writes to `content/drafts/` with provenance (data-model.md
   `ContentItem.provenance`), then calls `content_submit_drafts`. Add a fixture test in
   `tools/tests/draft.test.ts`.
-- [ ] T130 [P] Implement `soro check` in `tools/src/commands/check.ts`:
-  - the AI tone and diacritic check;
-  - NFC;
-  - a lexicon cross-check against approved items;
-  - schema validation;
-  - checks for missing profile dimension marks.
-
-  It records flags with `content_record_checks`, and only ever flags items. Add a test in
-  `tools/tests/check.test.ts`.
+- [ ] T130 [P] Implement `soro check` in `tools/src/commands/check.ts`. It runs every draft
+  through the validator registry (T177): the core checks (NFC, schema, profile dimension marks
+  and the lexicon cross-check against approved items) plus the validators in the item's bundle
+  (the AI tone and diacritic check becomes the `ai-tone-diacritics` adapter). It records each
+  ValidationResult with `content_record_checks`. Only when the **effective** policy is
+  `auto_with_audit` and the verdict is `approve` does it call `content_auto_approve` (T182).
+  Under `human` and `shadow` it never requests approval. Add a test in
+  `tools/tests/check.test.ts` covering all three modes with recorded fixtures. It depends on T177.
 - [ ] T131 [P] **Blocked by T159 for real items** (no real content item may be approved before
-  the yo.json review). Implement `soro review assign` and `soro review decide` in
-  `tools/src/commands/review.ts`, calling the backend functions (contracts/tools-cli.md). Add a
-  test in `tools/tests/review.test.ts`.
+  the Yoruba profile review). Implement `soro review assign` and `soro review decide` in
+  `tools/src/commands/review.ts`, calling the backend functions (contracts/tools-cli.md). The
+  reviewer sees the validation result next to the item. The decision records the policy in force,
+  and the backend records agreement (T127). Add a test in `tools/tests/review.test.ts`.
 - [ ] T132 [P] Implement `soro content correct` and `soro content withdraw` in
   `tools/src/commands/content-lifecycle.ts`, calling `content_correct` and `content_withdraw` with
   a reason. Add a test in `tools/tests/content-lifecycle.test.ts`.
@@ -895,7 +1065,8 @@ exposed through role-checked backend functions that spec 002 can reuse.
   300 items verified by native speakers. Score each provider on tone-mark accuracy, underdot
   accuracy, grammaticality, structured-output validity and cost, using `soro eval run
   yoruba-text-drafting`. Record a provider for each task in research.md R-12, and set it in
-  `ai/config/routing.json`. Then implement the chosen text adapter in
+  `content/languages/yo/ai-routing.json`, or in `ai/config/routing.json` if it is the default for
+  every language. Then implement the chosen text adapter in
   `ai/src/providers/<name>/text.ts`, with fixture tests.
 - [ ] T135 **SPIKE R-13**: build the Yoruba text-to-speech eval in `evals/tts/yo/`. About 100 clips
   per candidate get a blind review by at least 2 native speakers for tone, naturalness and
@@ -909,7 +1080,8 @@ exposed through role-checked backend functions that spec 002 can reuse.
   separate **private** repository (for example `soro-content`), because this repository is
   public:
   - `content/courses/<course>/` holds only approved items, and lives in the private repository;
-  - this repository keeps `content/drafts/`, `content/profiles/` (including `zz-synthetic.json`),
+  - this repository keeps `content/drafts/`, `content/languages/` (every bundle, including
+    `zz-synthetic`),
     `content/policy/`, `content/fixtures/` (dev and test fixtures, never shipped), and all
     schemas in `content-schema/`;
   - CI checks out the private repository for pack builds and `content verify`, using a read-only
@@ -920,12 +1092,100 @@ exposed through role-checked backend functions that spec 002 can reuse.
 
   This depends on T033 and T034, and blocks T137.
 - [ ] T137 **Blocked by T159.** Produce the launch content for at least one unit (5–8 lessons) of `yo-from-en` in
-  the private content repository (T157), under `content/courses/yo-from-en/`: draft, then check,
-  then native-speaker review, then approve. Then build packs with `soro pack build --env prod`
-  and `soro content verify`. This depends on T009, T134, T135 and T157.
+  the private content repository (T157), under `content/courses/yo-from-en/`: draft, then check
+  (validation), then native-speaker review and approval under the `shadow` policy. Then build
+  packs with `soro pack build --env prod` and `soro content verify`. This depends on T009, T134,
+  T135, T157, T173 and T182. If drafting uses any corpus, it also depends on T179 (R-19). The
+  first 100 drafts produced here may double as the T186 baseline.
 
-**Checkpoint**: content can be drafted, checked, reviewed, approved, corrected, withdrawn, packed
-and published. Every step is auditable, and no unapproved item can ship.
+### 8c. Validators, Shadow Mode, audit and the synthetic-language proof
+
+- [ ] T176 [P] **(TDD)** Write tests in `tools/tests/validators/` for the Validator interface
+  (contracts/language-bundle.md "Validator interface"):
+  - the registry resolves adapters by name, and an unknown name is an error;
+  - aggregation gives a weighted score with informational checks at weight 0, and a verdict
+    that is `approve` only with no `fail` or `error`;
+  - an adapter that throws, times out or returns malformed output yields `error`, so the item goes
+    to a human (fail closed);
+  - the subprocess adapter sends JSON to a fake executable fixture and parses its output, treats
+    a non-zero exit as `error`, passes `-I`, and makes no network calls;
+  - the `stub` adapter is deterministic and `testOnly`;
+  - validators receive only resources that are `cleared` for `validation`.
+- [ ] T177 Implement `tools/src/validators/{interface,registry,aggregate,subprocess,stub,core}.ts`,
+  so that T176 passes. Move the core checks here. Create `tools/python/requirements.txt` (pinned)
+  and `tools/python/README.md` (local setup; never shipped; not needed in CI).
+- [ ] T178 **Blocked by T179 (R-19).** Implement the Yoruba-candidate adapters, each with
+  recorded-fixture tests in `tools/tests/validators/<adapter>.test.ts`, only for resources R-19
+  clears: `yotext-orthography`, `diacritic-restoration-crosscheck` (strip, restore, flag
+  disagreeing words), `g2p-pronunciation` (informational only, never a tone judge),
+  `corpus-attestation` and `ai-tone-diacritics` (through `ai/`, prompt from T126). Adapter names
+  and code name tools or methods, never a language. Configure them in
+  `content/languages/yo/validators.json`. The Oxford Dictionaries API is not used (research A19).
+- [ ] T179 **R-19 licence audit for Yoruba** (research R-19). Confirm, from primary sources, the
+  licence and commercial-use terms of Yankari, each ÌròyìnSpeech release (text reported as
+  CC BY-NC 4.0; audio distributed by ELRA), yotext, yoruba-g2p, the chosen diacritic-restoration
+  model and its training data, and Wiktionary (CC BY-SA). Record the results in
+  `content/languages/yo/resources.json` and the evidence in
+  `docs/languages/yo/licence-audit.md`. Non-commercial or share-alike resources get no
+  `draftingContext` use. **Blocks** T178, T180 for real Yoruba data and T186. Flag any resource
+  that needs paid licensing before adopting it (CLAUDE.md budget rule).
+- [ ] T180 [P] Add retrieval context to `soro draft` (T129): retrieve example sentences from
+  resources cleared for `draftingContext`, pass them in a new prompt version
+  (`ai/prompts/draft.sentence/2.md`), and record `retrievedExampleIds` in provenance. Test against a
+  `zz-synthetic` corpus fixture in `tools/tests/draft-retrieval.test.ts`. The tests prove that an
+  uncleared or share-alike resource is never retrieved. The prompt and docs must not claim
+  grammatical correctness. **For Yoruba data, blocked by T179.**
+- [ ] T181 **(TDD)** Write pgTAP tests in `backend/tests/pgtap/approval-policy.test.sql`:
+  - `content_auto_approve` is refused unless the effective mode for the item's language and kind
+    is `auto_with_audit` and the verdict is `approve`; it records the automated approver and the
+    policy version;
+  - it samples into `content_audit_queue` at `audit_rate` with a seeded, recorded draw;
+  - `content_audit_decision` records agreement, and when agreement over `auditWindow` falls below
+    the bar, it sets `effective_mode = shadow` and writes an `autoRevert` row in the same
+    transaction;
+  - after reversion, `content_auto_approve` is refused, and already approved items are unchanged;
+  - `policy_publish` refuses `auto_with_audit` without a qualifying `reportId`;
+  - `content_agreement_report` returns agreement, false-approve rate, confusion matrix and sample
+    size per language, kind and check, from `content_review_events`;
+  - RLS: reviewers see only their own language's queue.
+- [ ] T182 Create the migration `backend/supabase/migrations/0009_approval_policy.sql`, with
+  `approval_policy_state`, `approval_policy_changes`, `content_audit_queue` and the functions
+  `content_auto_approve`, `content_audit_decision`, `content_agreement_report`,
+  `content_policy_state` and `policy_publish` (contracts/backend-api.md). T181 must pass. It
+  depends on T128.
+- [ ] T183 [P] Implement `soro report agreement` in `tools/src/commands/report.ts`, with a fixture
+  test in `tools/tests/report.test.ts` (per language, kind and check, with sample sizes; `--json`).
+- [ ] T184 [P] Implement `soro review audit list|decide` in `tools/src/commands/review.ts`. A
+  rejection prompts `content correct` or `content withdraw` (T132). Add a test in
+  `tools/tests/review-audit.test.ts`.
+- [ ] T185 **(TDD)** Write the end-to-end proof in `tools/tests/e2e/synthetic-bundle.test.ts`
+  (SC-023, FR-051):
+  1. Load the complete `zz-synthetic` bundle, which has a `stub` validator, `shadow` policy,
+     `source: "none"` and a resources fixture.
+  2. Run a validation over its fixture course with `soro check` against recorded backend
+     fixtures.
+  3. Record fixture-reviewer approvals under `shadow`, with agreement.
+  4. `soro pack build --env local`, then `verifyPack`.
+  5. Run an engine session over the built pack until the lesson completes.
+  6. In a temporary content root, run `soro language add zz-second --synthetic`, fill the profile
+     from a fixture, copy the fixture course, and repeat steps 2–5.
+
+  The test asserts that only files under the temporary content root changed, so no code change
+  is needed for a new language. Add the bundle to `content/languages/zz-synthetic/` as part of
+  T164 if it is not already complete.
+- [ ] T186 **Blocked by T179 (R-19), T009 (a reviewer), T159 and T178.** Run the first 100 Yoruba
+  drafts through `soro check` and human review under `shadow`. Then record the agreement baseline
+  (agreement, false-approve rate and sample size per kind and check) with `soro report agreement`
+  in `docs/languages/yo/shadow-baseline.md`. Propose the real `bar` values for
+  `content/languages/yo/approval-policy.json`, with a rationale. This task does **not** enable
+  `auto_with_audit`; that is a separate, evidence-gated decision (FR-063).
+- [ ] T187 [P] Update `docs/launch/reviewers.md` and the release checklist (T150) for Shadow Mode:
+  reviewers see validation results but decide independently, and audit duties begin only if a
+  kind moves to `auto_with_audit`.
+
+**Checkpoint**: content can be drafted, validated, reviewed, approved under the policy in force,
+audited, corrected, withdrawn, packed and published. Every step is auditable, policies change
+without code changes, and no item without a valid approval can ship.
 
 ---
 
@@ -1034,7 +1294,13 @@ and published. Every step is auditable, and no unapproved item can ship.
 - **Phase 7 (US3)**: depends on Phase 2 and the US1 lesson runner. T117 depends on T125 (Phase 8).
   T121 depends on T051 and T125. The source adapters (T120–T122) depend on R-05 (T119).
 - **Phase 8 (Content pipeline)**: depends on Phase 2. It can run in parallel with Phases 3–7.
-  T137 (launch content) depends on T009, T134, T135 and T159.
+  - 8a runs first: T160 → T161 → T162 → T163 → T164; then T165, T166 → T167, T168 → T169,
+    T170 → T171, T172 → T173 (after T164 and T171), and T174 → T175 (after T169).
+  - T130 depends on T177. T182 depends on T128. T185 depends on T164, T167, T173 and T177.
+  - **R-19 (T179)** blocks T178, T180 for Yoruba data, and T186. T186 also needs T009 and T159.
+  - T137 (launch content) depends on T009, T134, T135, T159, T173 and T182.
+  - The engine work in Phases 3–7 reads profiles through the test helpers that T164 updates. Do
+    T164 before starting new engine suites, so that paths change once.
 - **T159** (native-speaker review of `yo.json`) blocks every approval of a real content item and
   every non-dev pack build or publish (T131 on real items, T133, T137, `pack build --env prod`).
 - **Phase 9 (Usage data)**: depends on US5 for the age band (T090).
@@ -1080,7 +1346,8 @@ pgTAP tests).
 
 **US3**: `T111 T112 T113 T114` (tests), with `T119` (the R-05 spike) running alongside.
 
-**Phase 8**: `T126 T129 T130 T131 T132` once T125 and T128 are done.
+**Phase 8**: `T160 T162 T165 T166 T168 T170` (8a tests, written together and failing); then
+`T126 T129 T131 T132` once T125 and T128 are done; then `T176 T183 T184` alongside 8b.
 
 ## Implementation strategy
 
@@ -1098,7 +1365,7 @@ pgTAP tests).
    "progress is never lost" promise.
 2. Add US2 (listening) once R-08 and R-13 have decided the audio.
 3. Add US3 (speaking). It is either live with the source R-05 selected, or shipped turned off
-   with `speech.yo.source = "none"`.
+   with `source: "none"` in the Yoruba bundle.
 4. Run the content pipeline in parallel throughout. Launch content (T137) gates release.
 5. Finish with Phase 9 and the Phase 10 launch gates, then release in the UK, US and Canada.
 
@@ -1106,7 +1373,8 @@ pgTAP tests).
 
 R-01 is T012. R-02 is T011. R-03 is T089. R-04 is T010 (iOS backend) and T158 (Android). R-05 is T119. R-06 is T069. R-07 is T091.
 R-08 is T105. R-09 is T142. R-10 is T145. R-11 is T039. R-12 is T134. R-13 is T135. R-15 is T148.
-R-16 is T029. R-17 is T099. R-18 is T143.
+R-16 is T029. R-17 is T099. R-18 is T143. R-19 (Yoruba) is T179; for each later language it is a
+checklist step in `docs/languages/adding-a-language.md` (T167).
 
 **Devices** (2026-11-28): all manual testing uses the developer's iPhone 15 (Expo Go first, then a
 development build, which needs a paid Apple Developer Program membership). Android is covered by
