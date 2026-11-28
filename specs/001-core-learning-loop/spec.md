@@ -589,11 +589,12 @@ rate-limited. Then delete the account and confirm that its data is gone.
 
 **Devices and data use**
 
-- **FR-057**: The app MUST work smoothly on Android 9+ phones with 2 GB of RAM and on iOS 16.4+.
-  Performance MUST be verified on at least one real budget Android device at that floor, not only
-  on emulators.
-- **FR-058**: A typical lesson download MUST be at most 3 MB, with audio and images compressed. The
-  installed app MUST stay under 60 MB.
+- **FR-057**: The app MUST support the iPhone and Android phone OS versions supported by the
+  Expo SDK in use (currently iOS 16.4+ and Android 7+). There is no separate hardware floor.
+  iOS launches first. Performance targets MUST be verified on a real device, not only on
+  simulators or emulators: the developer's iPhone 15 for iOS. Before any Android store release,
+  the app MUST also be checked on an Android emulator and on at least one real Android device.
+- **FR-058**: A typical lesson download MUST be at most 3 MB, with audio and images compressed.
 - **FR-059**: Learners MUST see the download size before downloading a lesson or unit. A "download on
   Wi-Fi only" setting MUST be available. When it is on, no lesson downloads and no corrected media
   are fetched over mobile data. Withdrawals (FR-013) are not affected by this setting: they always
@@ -675,7 +676,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **SC-009**: Every lesson can be completed using only a screen reader, and passes an accessibility
   audit (labels, contrast, text scaling, non-colour feedback) with no critical issues.
   *Note*: This depends on research task R-18, which checks VoiceOver and TalkBack behaviour for
-  Yoruba-tagged text on the floor devices, and the fallback for when no Yoruba voice exists.
+  Yoruba-tagged text (VoiceOver on the developer's iPhone 15; TalkBack in the pre-release Android
+  check), and the fallback for when no Yoruba voice exists.
 - **SC-010**: In usability testing, at least 80% of participants describe the experience as modern
   or polished rather than textbook-like.
 - **SC-011**: The full learning-loop test suite passes against both the Yoruba profile and the
@@ -695,9 +697,9 @@ rate-limited. Then delete the account and confirm that its data is gone.
   device or from Soro afterwards.
 - **SC-018**: A learner can request account and data deletion through the web page without the app,
   and 100% of verified requests remove the same data as in-app deletion.
-- **SC-019**: On a real Android 9 phone with 2 GB of RAM, 95% of frames during exercise transitions
-  render in under 32 ms, and feedback appears within the SC-002 target. 95% of lesson downloads
-  are 3 MB or smaller, and the installed app is under 60 MB.
+- **SC-019**: On the developer's iPhone 15, and before any Android release on a real Android
+  device, 95% of frames during exercise transitions render in under 32 ms, and feedback appears
+  within the SC-002 target. 95% of lesson downloads are 3 MB or smaller.
 - **SC-020**: In interrupted-download tests, 0 bytes that have already arrived are downloaded again,
   and unchanged content is never re-fetched.
 
@@ -825,3 +827,17 @@ rate-limited. Then delete the account and confirm that its data is gone.
     the note on unmarked tones (FR-017).
   - Changed the speech-checking panel in SC-008.
   - Renumbered all functional requirements.
+- Revision 2026-11-28 (device floor dropped):
+  - The budget-device floor was removed. The answer to "What is the oldest and cheapest phone the
+    app must work well on" above is superseded: there is no "Android 9+ with 2 GB RAM" floor, no
+    real budget-device testing requirement, and no "installed app under 60 MB" limit.
+  - Supported OS versions are now whatever the Expo SDK in use supports, currently iOS 16.4+ and
+    Android 7+ (FR-057).
+  - Performance targets are measured on the developer's own test phones (FR-057, SC-019). SC-009's
+    note on R-18 now refers to those phones.
+  - Unchanged: the 3 MB lesson download limit (FR-058), the download-size display and Wi-Fi-only
+    setting (FR-059), and resumable downloads (FR-060).
+- Revision 2026-11-28 (test devices and launch order):
+  - iOS launches first. All manual testing uses the developer's iPhone 15 (FR-057, SC-019).
+  - Android is checked on an emulator and on at least one real Android device before any Android
+    store release (FR-057). SC-009's TalkBack check moves to that pre-release Android check.

@@ -6,10 +6,13 @@ This guide lists runnable checks that prove the feature works. It points to the
 ## Prerequisites
 
 - Node 24 LTS, pnpm 9+, and Docker (for the local Supabase stack).
-- The Supabase CLI, and an Expo dev build or EAS for device runs.
-- Maestro CLI, an Android emulator (API 28), and an iOS simulator (16.4+).
-- One real budget Android phone at the floor spec (Android 9, 2 GB RAM), used for the release
-  checks.
+- The Supabase CLI. Expo Go for quick device runs, and an Expo development build (local or EAS)
+  for native features Expo Go cannot run, such as speech recognition, Google sign-in and crash
+  reporting.
+- Maestro CLI, an Android emulator, and an iOS simulator (16.4+).
+- The developer's iPhone 15, used for all manual and release checks (Expo Go first; a development
+  build needs a paid Apple Developer Program membership). Before any Android release, a local
+  Android emulator and a borrowed real Android device (T158).
 - AI provider keys are **not** needed for any step except the optional evals.
 
 ## Setup
@@ -57,13 +60,12 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
 
 ## Manual and release checks
 
-- **Screen reader**: complete one full lesson with VoiceOver and with TalkBack on the floor
-  devices. Tone-marked words are read with the Yoruba language tag, or with the R-18 fallback
+- **Screen reader**: complete one full lesson with VoiceOver and with TalkBack: VoiceOver on the
+  iPhone 15, and TalkBack in the pre-release Android check (T158). Tone-marked words are read with the Yoruba language tag, or with the R-18 fallback
   where no Yoruba voice exists, and feedback is described in words (SC-009, FR-030, R-18).
-- **Real budget device**:
+- **Developer's iPhone 15** (and a real Android device before any Android release, T158):
   - 95% of transition frames render in under 32 ms (SC-019);
   - feedback appears in ≤ 0.5 s;
-  - the installed app is < 60 MB;
   - lesson downloads are ≤ 3 MB.
 
   Record the results in the release checklist (SC-019).

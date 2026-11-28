@@ -74,13 +74,16 @@ on (plan.md Phasing step 0).
   - `engine/` may import nothing outside the ECMAScript standard library and `content-schema`;
   - only `backend/` and `tools/` may import `ai/` provider adapters;
   - `frontend/` may import types only from `ai/interfaces`.
-- [ ] T004 [P] Create the Vitest workspace in `vitest.workspace.ts`, with projects for `engine`,
+- [ ] T004 [P] Create the Vitest workspace in `vitest.config.ts` (`test.projects`; Vitest 4 removed
+  `vitest.workspace.ts`), with projects for `engine`,
   `content-schema`, `ai` and `tools`. Add a fast-check dev dependency to `engine/package.json`.
 - [ ] T005 [P] Add root scripts `typecheck`, `lint`, `test`, `a11y` and `soro` (which runs the
   `tools` CLI) in `package.json`.
 - [ ] T006 Create the CI workflow in `.github/workflows/ci.yml`. On every pull request it runs
-  `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm a11y` and `pnpm soro content verify`. It also
-  runs secret scanning (gitleaks) and sets `AI_LIVE=0`, as constitution v1.1.0 Workflow requires.
+  `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm a11y`. It also runs secret scanning
+  (gitleaks) and sets `AI_LIVE=0`, as constitution v1.1.0 Workflow requires. The
+  `pnpm soro content verify` step is added by T034, once the command exists (decided 2026-11-28:
+  no stubbed safety gate).
 - [ ] T007 [P] Create `.github/workflows/e2e.yml` (nightly and on dispatch; a Maestro Android
   emulator job, a stub until R-10) and `.github/workflows/evals.yml` (`workflow_dispatch` only).
 - [ ] T008 [P] Document the branch protection for `main` (a pull request is required, all CI checks
@@ -102,10 +105,17 @@ on (plan.md Phasing step 0).
 
   Record the outcome and any workaround (a server-side link Edge Function, or switching to
   Firebase) in research.md R-02. Confirm or revise the A3 backend decision.
-- [ ] T012 **SPIKE R-01**: build a blank Expo app with the planned modules using EAS (Android
-  per-ABI split, iOS). Measure the installed size on real devices, and record the current Expo
-  SDK's minimum OS versions (iOS 16.4+, Android floor) in research.md R-01. Pin the Expo SDK
-  version in `frontend/package.json`.
+- [ ] T012 **SPIKE R-01**: create a blank Expo app in `frontend/` with the planned modules, and pin
+  the Expo SDK version in `frontend/package.json`. Record the current Expo SDK's minimum OS
+  versions (iOS 16.4+, Android 7+) in research.md R-01. List which planned modules run in Expo Go
+  and which need an Expo development build (`expo-dev-client`), and run the app on the
+  developer's iPhone 15 in Expo Go. There is no installed-size limit (FR-058).
+
+- [ ] T153 [P] Run `pnpm test:hermes` in CI only when `engine/` changes, in
+  `.github/workflows/hermes.yml`. Cache the Hermes binary built by
+  `engine/tests/hermes/build-hermes.sh`, keyed on the Hermes tag and the build script. On Linux
+  this exercises Hermes's ICU backend, so it complements, and does not replace, the device checks
+  (research R-04).
 
 **Checkpoint**: CI runs on every pull request. Hermes NFC is confirmed. The backend choice is
 confirmed (or changed) before Phase 2 backend work.
@@ -181,6 +191,23 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   segmentation (character tokens) for `zz-synthetic`, following data-model.md
   `LanguageProfile.segmentation`. The engine must never assume spaces.
 - [ ] T025 Implement `normalize` in `engine/src/normalize/index.ts`, so that T022 passes.
+- [ ] T154 [P] **(TDD)** Write tests in `engine/tests/unit/self-check.test.ts` for the engine
+  start-up self-check (research R-04):
+  - `checkPlatform()` passes when known decomposed Yoruba strings normalise to their composed
+    forms (for example `'o\u0323\u0301'` → `'\u1ECD\u0301'`, `'s\u0323'` → `'\u1E63'`), and
+    when canonical reordering works;
+  - it fails, with a typed reason, when `String.prototype.normalize` is broken. Simulate this by
+    stubbing `normalize` to return its input unchanged (Hermes's Unicode-Lite behaviour) and to
+    throw;
+  - after a failed check, every validation entry point returns a typed `ENGINE_UNAVAILABLE` error
+    and never returns a grade or classification;
+  - the tests also run in the Hermes harness (`pnpm test:hermes`).
+- [ ] T155 Implement the self-check in `engine/src/normalize/self-check.ts` and gate the
+  validation entry points on it, so that T154 passes. It depends on T025. Add the
+  `ENGINE_UNAVAILABLE` result to contracts/engine-api.md. The check uses only the ECMAScript
+  standard library (research A2). If the pre-release Android check (T158) finds Android
+  normalisation faulty, the fallback is a pure-JS NFC implementation vendored into
+  `engine/src/normalize/` as plain ECMAScript, which keeps the engine's dependency rule.
 - [ ] T026 Implement `loadProfile` in `engine/src/profile/index.ts`, using content-schema
   validation, so that T023 passes (contracts/engine-api.md Profiles).
 - [ ] T027 Implement `tokenize` in `engine/src/tokenize/index.ts`, with `space`, `none` and
@@ -225,8 +252,8 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   contracts/lesson-pack.md, including the stage-mix warning (FR-004) and the replacement rule for
   audio-dependent speaking exercises. T032 must pass.
 - [ ] T034 Implement `soro content verify` in `tools/src/commands/content-verify.ts`. It re-checks
-  every built pack with `verifyPack` and the size limits, and exits non-zero on failure. CI's
-  `content verify` step depends on it.
+  every built pack with `verifyPack` and the size limits, and exits non-zero on failure. Add the
+  blocking `pnpm soro content verify` step to `.github/workflows/ci.yml` (deferred from T006).
 - [ ] T035 [P] Create the CLI entry point and command router, with `--json` output and non-zero
   exits on failure, in `tools/src/cli.ts` (contracts/tools-cli.md).
 
@@ -245,8 +272,16 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 
 - [ ] T038 Scaffold the Expo app in `frontend/` using the SDK pinned in T012: TypeScript strict,
   `expo-router`, the New Architecture and Hermes. Use `jest-expo` with React Native Testing
-  Library (`frontend/jest.config.ts`). Set the iOS deployment target to 16.4 and Android minSdk to
-  28 in `frontend/app.config.ts` (spec FR-001, FR-057).
+  Library (`frontend/jest.config.ts`). Keep the Expo SDK's default iOS deployment target and
+  Android minSdk (iOS 16.4+, Android 7+ for SDK 58), and do not raise them (spec FR-001, FR-057).
+  Add `expo-dev-client` for the native features that Expo Go cannot run (research A4).
+- [ ] T156 Run the engine self-check (T155) once at app start-up in
+  `frontend/src/lesson/engineGuard.ts`. If it fails, the app fails closed: it refuses to validate
+  answers, shows a full-screen error from locale strings (`frontend/locales/en/errors.json`) with
+  a screen-reader label, and sends a crash report once crash reporting exists (T142). It must
+  never grade an answer while the check is failing. Add RNTL tests in
+  `frontend/tests/components/engineGuard.test.tsx` covering the passing and failing check. This
+  depends on T038, T039 and T155.
 - [ ] T039 [P] **R-11**: evaluate i18next with ICU against FormatJS on Hermes, including
   `Intl.PluralRules` support or a polyfill and the bundle cost. Record the result in research.md
   R-11, then set up the chosen library in `frontend/src/i18n/index.ts`, with
@@ -749,7 +784,8 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
 - [ ] T119 [US3] **SPIKE R-05** (runs alongside T111–T118): build the evaluation in
   `evals/speech/yo/`. The test set has about 150 learner-style recordings labelled per word, plus
   native-speaker recordings of clearly different phrases and mispronounced words. Evaluate in the
-  order R-05a (platform recognisers, on-device-only mode, on the floor devices), then R-05b
+  order R-05a (platform recognisers, on-device-only mode, on the developer's iPhone 15; Android recognisers are evaluated in
+  the pre-release Android check, T158), then R-05b
   (gateway speech-to-text models), then R-05c (verification mode). Score per-word accuracy,
   acceptance and rejection rates, latency, cost and privacy (zero retention). Calibrate
   `defaultAcceptThreshold` and `maxWordEditRatio` in `content/profiles/yo.json`. Record the
@@ -857,10 +893,24 @@ exposed through role-checked backend functions that spec 002 can reuse.
   workflow in `docs/content/audio-recording.md`.
 - [ ] T136 Implement `soro eval run <suite>` in `tools/src/commands/eval.ts`. It requires
   `AI_LIVE=1`, runs only on demand, and is wired into `.github/workflows/evals.yml`.
+- [ ] T157 Before any approved course content is committed, move approved course content into a
+  separate **private** repository (for example `soro-content`), because this repository is
+  public:
+  - `content/courses/<course>/` holds only approved items, and lives in the private repository;
+  - this repository keeps `content/drafts/`, `content/profiles/` (including `zz-synthetic.json`),
+    `content/policy/`, `content/fixtures/` (dev and test fixtures, never shipped), and all
+    schemas in `content-schema/`;
+  - CI checks out the private repository for pack builds and `content verify`, using a read-only
+    deploy key or fine-grained token stored as an Actions secret, never in the repository;
+  - the pack builder and `content verify` take the content root as a parameter, and pull-request
+    CI from forks (which cannot read secrets) skips the private-content steps rather than failing;
+  - document the layout and access in `docs/dev/content-repository.md`.
+
+  This depends on T033 and T034, and blocks T137.
 - [ ] T137 Produce the launch content for at least one unit (5–8 lessons) of `yo-from-en` in
-  `content/courses/yo-from-en/`: draft, then check, then native-speaker review, then approve. Then
-  build packs with `soro pack build --env prod` and `soro content verify`. This depends on T009,
-  T134 and T135.
+  the private content repository (T157), under `content/courses/yo-from-en/`: draft, then check,
+  then native-speaker review, then approve. Then build packs with `soro pack build --env prod`
+  and `soro content verify`. This depends on T009, T134, T135 and T157.
 
 **Checkpoint**: content can be drafted, checked, reviewed, approved, corrected, withdrawn, packed
 and published. Every step is auditable, and no unapproved item can ship.
@@ -898,26 +948,34 @@ and published. Every step is auditable, and no unapproved item can ship.
 
 ## Phase 10: Polish and launch gates
 
-- [ ] T143 [P] **R-18**: on the floor devices (iOS 16.4, Android 9), test VoiceOver and TalkBack on
-  Yoruba-tagged text. Is a Yoruba voice available? What happens without one? Are tone marks read
+- [ ] T143 [P] **R-18**: on the developer's iPhone 15, test VoiceOver on Yoruba-tagged text
+  (TalkBack is tested in the pre-release Android check, T158). Is a Yoruba voice available? What happens without one? Are tone marks read
   sensibly? Record the behaviour matrix in research.md R-18. Implement the chosen fallback (for
   example a spoken description from locale strings, plus a "play native audio" button) in
   `frontend/src/ui/TargetText.tsx`. SC-009 depends on this.
-- [ ] T144 Run the full screen-reader pass: complete one lesson with VoiceOver and one with
-  TalkBack on the floor devices, and fix any issues. Record the results in
+- [ ] T144 Run the full screen-reader pass: complete one lesson with VoiceOver on the developer's
+  iPhone 15, and fix any issues. The TalkBack pass is part of T158. Record the results in
   `docs/launch/a11y-audit.md` (SC-009, and the quickstart manual checks).
 - [ ] T145 [P] **R-10**: get Maestro with Expo dev builds running in GitHub Actions, with airplane
   mode toggled on the Android emulator, and finalise `.github/workflows/e2e.yml`. Write the
   accessibility checks that stay manual into `docs/launch/a11y-manual-checklist.md`.
-- [ ] T146 Do the real budget-device performance pass on an Android 9 phone with 2 GB of RAM:
+- [ ] T146 Do the performance pass on the developer's iPhone 15 (Android is covered by T158):
   - 95% of frames during exercise transitions render in under 32 ms (SC-019);
   - feedback appears in at most 0.5 s;
-  - the installed app is under 60 MB;
   - 95% of packs are at most 3 MB.
 
   Record the results in `docs/launch/device-checks.md` (SC-002, SC-019, FR-057, FR-058).
 - [ ] T147 [P] Smoke-test the app on iPad in iPhone compatibility mode (FR-001), and record the
   result in `docs/launch/device-checks.md`.
+- [ ] T158 **Pre-release Android check** (before any Android store release; iOS launches first):
+  - set up an Android emulator locally, matching the CI emulator (T145);
+  - on a borrowed real Android device, run a short check: one full lesson, the engine self-check
+    (T155), the R-04 harness bundles inside the app (the Android half of R-04), TalkBack on
+    Yoruba-tagged text (R-18), the R-05a Android recogniser if speaking is enabled, and the SC-019
+    frame-time and feedback targets;
+  - if Android normalisation is faulty, switch to the vendored pure-JS NFC fallback (T155) and
+    re-run the check;
+  - record the results in `docs/launch/device-checks.md` and research.md R-04 and R-18.
 - [ ] T148 [P] **R-15 (LEGAL)**: get a legal check of the age screen, the teen defaults, the
   invitation wording, and country determination from the device region (UK AADC, COPPA, PIPEDA).
   Record the sign-off or the required changes in `docs/privacy/legal-review.md`.
@@ -929,7 +987,7 @@ and published. Every step is auditable, and no unapproved item can ship.
   - `content verify`;
   - the R-15 sign-off;
   - the R-18 fallback;
-  - the device checks;
+  - the device checks (T146 on iOS; T158 before any Android release);
   - storefront availability limited to the UK, US and Canada (not Nigeria);
   - the Google Play account-deletion URL (T099).
 
@@ -950,7 +1008,8 @@ and published. Every step is auditable, and no unapproved item can ship.
 
 - **Phase 1 (Setup and spikes)**: no dependencies. T010 (R-04) and T011 (R-02) run first. The
   backend migrations in Phase 2 and later wait for T011's backend decision.
-- **Phase 2 (Foundational)**: depends on Phase 1. It blocks every user story. The settings shell
+- **Phase 2 (Foundational)**: depends on Phase 1. It blocks every user story. The engine
+  self-check runs T154 → T155 (after T025) → T156 (after T038 and T039). The settings shell
   (T045) is extended by T081, T097, T109 and T141. Backend migrations are numbered in creation
   order: 0001 roles, 0002 AI usage (T051), 0003–0005 (US4), 0006 (US5), 0007 (review), 0008
   (usage events).
@@ -1031,9 +1090,14 @@ pgTAP tests).
 
 ### Research task coverage
 
-R-01 is T012. R-02 is T011. R-03 is T089. R-04 is T010. R-05 is T119. R-06 is T069. R-07 is T091.
+R-01 is T012. R-02 is T011. R-03 is T089. R-04 is T010 (iOS backend) and T158 (Android). R-05 is T119. R-06 is T069. R-07 is T091.
 R-08 is T105. R-09 is T142. R-10 is T145. R-11 is T039. R-12 is T134. R-13 is T135. R-15 is T148.
 R-16 is T029. R-17 is T099. R-18 is T143.
+
+**Devices** (2026-11-28): all manual testing uses the developer's iPhone 15 (Expo Go first, then a
+development build, which needs a paid Apple Developer Program membership). Android is covered by
+CI emulator runs and the pre-release Android check (T158), which must pass before any Android
+store release. iOS launches first.
 
 **R-14** (Nigeria) is deliberately not a task in this feature. It gates only a future Nigeria
 launch, and is recorded in the release checklist (T150).

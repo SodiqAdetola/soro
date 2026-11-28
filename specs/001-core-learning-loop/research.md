@@ -28,7 +28,8 @@ Status values used in Part B: `OPEN` (not started), `SPIKE` (needs hands-on prot
   - `tools/`
   - `evals/`
 
-  Versioned data lives in `content/`. All code is TypeScript 5.x in strict mode, as ES modules.
+  Versioned data lives in `content/`. All code is TypeScript 6.0.x in strict mode, as ES modules (amended 2026-11-28 to match Expo
+  SDK 58, which expects TypeScript ~6.0).
   Node.js uses the current LTS release, which is 24.x.
 - **Rationale**: The user directed this layout, and it maps directly onto the constitution:
   - `engine/` is pure, which serves Principles I, II and VII.
@@ -103,12 +104,16 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   - `expo-localization` for the device region and locale.
 
   Builds are created with EAS Build.
-- **Device floor**: current Expo SDKs (56 and later) require **iOS 16.4+**. The spec has been
-  amended to match (FR-057).
-  - Any device that runs iOS 16 can update to 16.4, so the hardware floor does not change.
-  - Android 9 (API 28) is above Expo's Android floor (Android 7+).
-
-  See R-01.
+- **Development workflow**: use Expo Go where possible. Native features the spec needs (for
+  example platform speech recognition, Google and Apple sign-in, and crash reporting) use an Expo
+  development build (`expo-dev-client`). Features are never restricted to what Expo Go supports.
+- **Supported devices**: whatever the Expo SDK in use supports. SDK 58 supports **iOS 16.4+** and
+  **Android 7+** (FR-057). There is no separate hardware floor and no installed-size limit.
+- **Test devices and launch order**: iOS launches first. All manual testing uses the developer's
+  iPhone 15: Expo Go first, then a development build, which needs a paid Apple Developer Program
+  membership (a cost). Android runs on an emulator in CI, and a pre-release Android check (local
+  emulator plus a borrowed real device, T158) is required before any Android store release.
+  Performance is measured on the iPhone 15 (SC-019). See R-01.
 - **Alternatives considered**:
   - Bare React Native: more native maintenance for one person.
   - Flutter: user direction is React Native/Expo, and engine sharing with TS backend favours TS.
@@ -252,8 +257,8 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   - Every off-device source MUST guarantee zero retention and no training on learner audio.
     Otherwise it is disqualified.
   - Platform recognisers can send audio to Apple or Google when on-device recognition for the
-    locale is unavailable. Android 9 has no on-device recogniser API; that API arrived in
-    Android 12.
+    locale is unavailable. Android versions before 12 have no on-device recogniser API.
+    That API arrived in Android 12.
   - So `platform` is allowed only in `onDeviceOnly` mode, unless R-05 confirms that the
     off-device processing terms meet the rule.
 - **Rationale**: Keeping scoring in the engine means every source is judged the same way, and the
@@ -348,6 +353,10 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
     the same surface.
   - The pack builder refuses any item that is not `approved`, and CI blocks the release if
     verification fails.
+  - **Where content lives** (2026-11-28): this repository is public, so approved course content
+    (`content/courses/`) moves to a separate private repository before the first approved item is
+    committed (T157). CI checks it out with a read-only credential for pack builds. Drafts,
+    profiles (including `zz-synthetic`), policy, dev fixtures and schemas stay here.
 
 ### A16. Testing and CI
 
@@ -380,8 +389,9 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
     Gaps in automated RN accessibility checks are covered by a manual checklist (R-10).
   - **CI**: GitHub Actions runs `typecheck`, `lint`, `test`, a11y checks and `content:verify` on
     every pull request.
-    - Maestro runs nightly and on demand on an Android emulator. It also runs on a real budget
-      device before release (FR-057).
+    - Maestro runs nightly and on demand on an Android emulator. Before the iOS release, the
+      flows are also run on the developer's iPhone 15, and before any Android release on a real
+      Android device (T158, FR-057).
     - Evals run through `workflow_dispatch` only.
 
 ---
@@ -390,14 +400,14 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 
 | ID | Status | Question | Exit criteria | Blocks |
 |---|---|---|---|---|
-| R-01 | OPEN | Which Expo SDK is current, and what are its minimum OS versions? Search results suggest SDK 58 is current, with iOS 16.4+ and Android 7+. Can the installed app stay under 60 MB? | Expo's official SDK table records the iOS and Android minimums. A blank Expo app plus the planned modules is built with EAS for Android (per-ABI split) and iOS, and the installed size is measured on a real device. The installed size is ≤ 40 MB, leaving room for packs. The spec is now amended to iOS 16.4+ (FR-057). | Frontend scaffold |
-| R-02 | SPIKE | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
+| R-01 | OPEN | Which Expo SDK is current, and what are its minimum OS versions? Which of the planned modules run in Expo Go, and which need a development build? | Expo's official SDK table records the iOS and Android minimums. Checked 2026-11-28 at docs.expo.dev/versions/latest: SDK 58 (React Native 0.88) supports Android 7+ and iOS 16.4+, and needs Xcode 26.4+ and Node 22.13+. A blank Expo app with the planned modules is pinned in `frontend/package.json` and runs on the developer's iPhone 15 in Expo Go. The modules that need a development build are listed. There is no installed-size limit (FR-058 amended). | Frontend scaffold |
+| R-02 | SPIKE (prototype ready in `spikes/r02-supabase-linking/`; needs the hosted project) | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
 | R-03 | OPEN | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
-| R-04 | OPEN | Does Hermes in the current Expo SDK implement `String.prototype.normalize` fully (NFC/NFD), including for Yoruba combining sequences (e.g. ọ́ = ọ + U+0301)? | The engine test suite passes inside a Hermes test harness, not only in Node. | Engine on device |
-| R-05 | SPIKE | Speech checking for Yoruba. Candidates are evaluated **in this order**: **(R-05a)** platform recognisers: the iOS Speech framework and Android SpeechRecognizer, whether they support `yo` / `yo-NG`, on the device or off it, on the floor devices, and which Expo module exposes them; **(R-05b)** AI speech-to-text models through the gateway: cloud services and open models with Yoruba support (Whisper variants, Meta MMS, community fine-tunes); **(R-05c)** verification mode: audio-capable models given the recording plus the expected phrases, returning per-word results. | **Same test set for every candidate**: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, with per-word labels, plus a native-speaker set of clearly different phrases and deliberately mispronounced or substituted words. **Scores for each candidate**: per-word accuracy (recognised and not-recognised rates, SC-008); overall acceptance and rejection rates; p50 and p95 latency on the floor Android device over 3G/4G; cost per 1,000 checks; where audio is processed; and **whether audio is retained or used for training** (zero retention is required). Also calibrate the default threshold and `maxWordEditRatio`. **Selection rule**: per language, choose the simplest source in a→b→c order that passes SC-008 and the privacy rule. If none passes, set `speech.yo.source = "none"`: speaking is not offered at launch, and is enabled by configuration later. **SC-008 is committed only after this.** | Speaking (User Story 3) |
+| R-04 | PARTIAL (2026-11-28) | Does Hermes in the current Expo SDK implement `String.prototype.normalize` fully (NFC/NFD), including for Yoruba combining sequences (e.g. ọ́ = ọ + U+0301)? | The engine test suite passes inside a Hermes test harness, not only in Node. **Done for the Apple backend** (see "R-04 results" below). **Android deferred** to the pre-release Android check (T158), because Hermes uses a different Unicode backend there. Until then, the engine start-up self-check (T154–T156) fails closed if normalisation is broken. | Engine on device |
+| R-05 | SPIKE | Speech checking for Yoruba. Candidates are evaluated **in this order**: **(R-05a)** platform recognisers: the iOS Speech framework and Android SpeechRecognizer, whether they support `yo` / `yo-NG`, on the device or off it, on the developer's iPhone 15 (Android recognisers in the pre-release Android check, T158), and which Expo module exposes them; **(R-05b)** AI speech-to-text models through the gateway: cloud services and open models with Yoruba support (Whisper variants, Meta MMS, community fine-tunes); **(R-05c)** verification mode: audio-capable models given the recording plus the expected phrases, returning per-word results. | **Same test set for every candidate**: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, with per-word labels, plus a native-speaker set of clearly different phrases and deliberately mispronounced or substituted words. **Scores for each candidate**: per-word accuracy (recognised and not-recognised rates, SC-008); overall acceptance and rejection rates; p50 and p95 latency on the developer's iPhone 15 over mobile data; cost per 1,000 checks; where audio is processed; and **whether audio is retained or used for training** (zero retention is required). Also calibrate the default threshold and `maxWordEditRatio`. **Selection rule**: per language, choose the simplest source in a→b→c order that passes SC-008 and the privacy rule. If none passes, set `speech.yo.source = "none"`: speaking is not offered at launch, and is enabled by configuration later. **SC-008 is committed only after this.** | Speaking (User Story 3) |
 | R-06 | OPEN | Does the current `expo-file-system` API support resumable, Range-based downloads that survive the app being killed? Do Supabase Storage and its CDN honour Range requests? | A prototype: kill the app at 50% of a 3 MB pack; it resumes on relaunch with no re-fetched bytes (SC-020). | Offline downloads |
 | R-07 | SPIKE | Does the anonymous identity survive reinstall? On iOS, the Keychain behaviour across uninstall on iOS 16.4–current. On Android, Google Block Store vs Auto Backup for one small credential, and behaviour on devices without Google Play services. | A behaviour matrix for each platform and OS version. Decide `reinstallSafe` detection. | FR-041 |
-| R-08 | OPEN | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on budget Android speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
+| R-08 | OPEN | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on phone speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
 | R-09 | OPEN | Crash reporting: Sentry EU region, PII scrubbing, size impact of the RN SDK on the app, and confirmation that it contains no ad or tracking components. GlitchTip as a fallback. | A configuration document and an app-size delta. A DPIA input describing what a crash report contains. | Crash reporting |
 | R-10 | OPEN | E2E and accessibility tooling: Maestro with Expo dev builds in GitHub Actions, airplane-mode toggling on Android emulators, iOS simulator network conditioning; what automated RN accessibility checks can and cannot catch. | A working CI job running one flow, plus a written list of the accessibility checks that stay manual. | CI |
 | R-11 | OPEN | i18n library: i18next + ICU plugin vs FormatJS on Hermes. Does Hermes support `Intl.PluralRules`, or is a polyfill needed? What is the bundle cost? | A plural and interpolation demo running in Hermes, and a bundle-size delta. | Frontend copy |
@@ -407,7 +417,72 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-15 | LEGAL | UK Age Appropriate Design Code, plus US COPPA and Canadian PIPEDA, as they apply to a 13+ service with a neutral age screen. Check: the age-screen design; teen defaults; the wording of account invitations for teens; and that using the device region to determine the country is acceptable in the launch markets. **Country determination must be revisited before launching in any market where region spoofing is common.** | A sign-off from the legal check, or a list of changes needed. | Launch |
 | R-16 | OPEN | Content signing key management: where the Ed25519 release key lives (a GitHub Actions secret or a KMS), how it is rotated, and how the app handles more than one trusted public key. | A key-rotation runbook. The app accepts a list of public keys. | Pack building |
 | R-17 | OPEN | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
-| R-18 | SPIKE | How do VoiceOver (iOS 16.4+) and TalkBack (Android 9+) on the floor devices read text tagged as Yoruba? Is a Yoruba voice available, and what happens without one: is the text read with an English voice, spelled out, or skipped? Are tone marks and underdots read sensibly? | A behaviour matrix (platform × OS version × voice available or not) covering words, tone-marked words and feedback strings. A chosen fallback for when no Yoruba voice exists, for example a spoken description from locale strings ("ọkọ̀, with a low tone on the last vowel") alongside a button to play the native audio. **SC-009 depends on this.** | SC-009, the screen-reader release check |
+| R-18 | SPIKE | How do VoiceOver (on the developer's iPhone 15) and TalkBack (in the pre-release Android check, T158) read text tagged as Yoruba? Is a Yoruba voice available, and what happens without one: is the text read with an English voice, spelled out, or skipped? Are tone marks and underdots read sensibly? | A behaviour matrix (platform × OS version × voice available or not) covering words, tone-marked words and feedback strings. A chosen fallback for when no Yoruba voice exists, for example a spoken description from locale strings ("ọkọ̀, with a low tone on the last vowel") alongside a button to play the native audio. **SC-009 depends on this.** | SC-009, the screen-reader release check |
+
+### R-01 results (2026-11-28, T012, partial)
+
+- **SDK pinned**: Expo SDK 58 (`expo ~58.1.0`, React Native 0.88.1, React 19.3.0) in
+  `frontend/package.json`. Per docs.expo.dev/versions/latest, SDK 58 supports **Android 7+** and
+  **iOS 16.4+**, and builds need Xcode 26.4+ and Node 22.13+.
+- **Scaffold**: a blank TypeScript app with the planned modules, installed with `expo install` so
+  their versions match the SDK. `expo-doctor` passes 18/18 checks, and
+  `expo export --platform android` produces a 1.5 MB Hermes bytecode bundle.
+- **TypeScript**: the SDK 58 template and `expo-doctor` expect TypeScript ~6.0.3. Decided
+  2026-11-28: the whole repository uses TypeScript ~6.0.3 (plan amended).
+- **Expo Go or development build** (from each module's SDK 58 reference page):
+
+  | Module or feature | Expo Go? | Notes |
+  |---|---|---|
+  | expo-router, expo-file-system, expo-audio, expo-image, expo-localization | Yes | "Included in Expo Go". |
+  | expo-sqlite | Yes | SQLCipher is not supported in Expo Go (not planned). |
+  | expo-secure-store | Yes | `requireAuthentication` is not supported in Expo Go (not planned). |
+  | expo-apple-authentication | Yes, iOS only | Testable in Expo Go on iOS. Android uses the web flow. |
+  | Google sign-in | **No** | Expo's guide says these libraries need custom native code and a development build. |
+  | Crash reporting (Sentry) | Not stated | Expo's Sentry guide does not mention Expo Go. Plan on a development build, and confirm in R-09. |
+  | Platform speech recognition (`expo-speech-recognition`) | **No** (development build) | Its README lists versions only up to SDK 57. Confirm SDK 58 support in R-05a. |
+
+  So the core lesson loop (User Stories 1, 2 and 4) can be developed in Expo Go. Accounts with
+  Google sign-in, crash reporting and speaking need an `expo-dev-client` development build.
+- **Still open**: run the app on the developer's iPhone 15 in Expo Go. A development build comes
+  later; it needs a paid Apple Developer Program membership, and Xcode 26.4+ or EAS Build.
+
+### R-04 results (2026-11-28, T010)
+
+- **Hermes version tested**: Expo SDK 58 uses React Native 0.88.1, which depends on
+  `hermes-compiler` 260318099.0.5. That npm package contains only the compiler, and the newest
+  prebuilt Hermes CLI on GitHub (v0.13.0, 2024) is far older. So the harness builds the `hermes`
+  CLI from source at the matching tag, `hermes-v260318099.0.5`
+  (`engine/tests/hermes/build-hermes.sh`).
+- **Harness**: `pnpm test:hermes` (`engine/tests/hermes/run.ts`) bundles every engine test file
+  with esbuild, swaps `vitest` for a small compatible shim (`vitest-shim.ts`), runs the bundle in
+  Hermes and fails on any failed test or crash. The same files also run in Node under Vitest.
+  This was checked with deliberately failing tests and a file that throws at load time.
+- **Result on macOS (Apple CoreFoundation backend)**: all 33 checks in
+  `engine/tests/hermes/platform-normalize.test.ts` pass in both Hermes and Node. They cover NFC
+  composition (ẹ, ọ, ṣ, é); ọ́, ẹ̀ and ọ̄, which have no precomposed form; canonical reordering when
+  the tone mark is typed before the underdot; syllabic nasals ń, ǹ, ḿ and m̀; upper case; whole
+  phrases; NFD; `RangeError` for an unknown form; case mapping of Ọ, Ẹ, Ṣ and Ọ́; and fast-check
+  properties (NFC idempotence, NFC∘NFD = NFC, NFD∘NFC = NFD).
+- **Why Android is still open**: Hermes picks its Unicode implementation at build time.
+  - Apple platforms (iOS and the macOS CLI) use `PlatformUnicodeCF.cpp`, which calls
+    CoreFoundation. The CLI result therefore stands for iOS's backend.
+  - Android uses `PlatformUnicodeJava.cpp`, which calls `java.text.Normalizer` through JNI. That
+    path cannot run in the CLI.
+  - A `HERMES_UNICODE_LITE` build uses `PlatformUnicodeLite.cpp`, where `normalize()` and case
+    conversion are unimplemented stubs that **silently return the input unchanged**. React Native
+    app builds are not expected to use Lite, but nothing stops a misconfigured build from doing so.
+- **Decided next steps** (2026-11-28):
+  1. **Android is deferred** to the pre-release Android check (T158): the harness bundles run
+     inside the app on a borrowed real Android device. The harness bundles are plain scripts, so
+     a debug screen can evaluate them and show the results.
+  2. **Engine start-up self-check** (T154–T156): the engine checks that known decomposed Yoruba
+     strings normalise to their composed forms. If not, validation returns `ENGINE_UNAVAILABLE`
+     and the app shows an error instead of grading. It never mis-grades silently.
+  3. **Fallback**: if Android normalisation proves faulty, use a pure-JS NFC implementation,
+     vendored into `engine/src/normalize/` as plain ECMAScript so the engine keeps its
+     dependency rule (A2).
+  4. **CI**: `pnpm test:hermes` runs when `engine/` changes, with the Hermes build cached
+     (T153). On Linux it exercises Hermes's ICU backend, not the device backends.
 
 ### Sources consulted for this research (2026-11-28)
 

@@ -38,13 +38,18 @@ A Nigeria launch is out of scope for this feature. It is a future decision gated
 
 ## Technical Context
 
-**Language/Version**: TypeScript 5.x (strict) everywhere. Node.js 24 LTS for `tools/`, the tests
+**Language/Version**: TypeScript 6.0.x (strict) everywhere, matching Expo SDK 58 (amended
+2026-11-28; was 5.x). Node.js 24 LTS for `tools/`, the tests
 and CI. Deno for Supabase Edge Functions. Hermes in the app.
 
 **Primary Dependencies**:
 
 - **App**: the current Expo SDK (R-01), `expo-router`, `expo-sqlite`, `expo-file-system`,
   `expo-secure-store`, `expo-audio`, `expo-image`, `expo-localization`, and an i18n library (R-11).
+- **App development builds**: use Expo Go where it works. Native features the spec needs (for
+  example platform speech recognition, Google and Apple sign-in, and crash reporting) use an Expo
+  development build (`expo-dev-client`). Features are never restricted to what Expo Go supports
+  (research A4).
 - **Shared**: zod (`content-schema`), and `@noble/ed25519` or an equivalent pure-JS library for
   verifying pack signatures.
 - **Backend**: Supabase (Auth, Postgres with RLS, Storage, Edge Functions, `pg_cron`).
@@ -71,8 +76,13 @@ and CI. Deno for Supabase Edge Functions. Hermes in the app.
 
 **Target Platform**:
 
-- iOS **16.4+** (spec FR-057, amended to match current Expo SDKs; R-01 confirms).
-- Android 9+ (API 28) phones with 2 GB of RAM.
+- Whatever the Expo SDK in use supports (spec FR-057). For SDK 58 that is iOS **16.4+** and
+  Android **7+** (R-01). There is no separate hardware floor.
+- **Launch order**: iOS first. Android follows after the pre-release Android check (T158).
+- **Test devices**: all manual testing uses the developer's iPhone 15, in Expo Go first and later
+  in a development build. An iOS development build needs a paid Apple Developer Program
+  membership (**a cost**). Android runs on an emulator in CI. Before any Android store release, a
+  local emulator and a short check on a borrowed real Android device are required (T158).
 - The app is smoke-tested on iPad in iPhone compatibility mode.
 - There is also a minimal web deletion page.
 
@@ -82,14 +92,14 @@ monolith. There are no microservices.
 **Performance Goals**:
 
 - Feedback in ≤ 0.5 s, offline (SC-002).
-- 95% of exercise-transition frames under 32 ms on the floor device (SC-019).
+- 95% of exercise-transition frames under 32 ms on the developer's iPhone 15 (SC-019).
 - Progress syncs across devices in ≤ 1 min (SC-014).
 - First exercise in ≤ 60 s from first launch (SC-012).
 
 **Constraints**:
 
 - Offline-first: every lesson must be completable offline.
-- Lesson downloads ≤ 3 MB, and the installed app < 60 MB.
+- Lesson downloads ≤ 3 MB (FR-058).
 - No AI keys in the app.
 - No advertising or tracking SDKs.
 - Recordings are never stored.
@@ -125,7 +135,7 @@ recorded below for constitution v1.1.0.*
 | X | Accessibility & UX Consistency | WCAG 2.2 AA tokens, with a contrast check in CI. Touch targets are at least 44 pt. Feedback uses text and icons, not only colour. Target text carries a Yoruba language tag for screen readers. Listening exercises have alternatives. Components come from a shared design system in `frontend/src/ui/`. | ✅ PASS |
 | Platform | Data packaged offline; profiles and content versioned separately from code; release tooling blocks items that are not approved | `content/` plus `tools/pack build` and `content verify`, which CI makes blocking. | ✅ PASS |
 | Workflow | PR plus CI (tests, lint, type checks, accessibility checks) on every change | GitHub Actions on every PR. Branch protection on `main` is a setup task. | ✅ PASS (setup task) |
-| Device floor | Android 9 / 2 GB, iOS 16.4+, ≤ 3 MB lessons, < 60 MB app | Expo's Android floor is 7+ and its iOS floor is 16.4+, which matches the amended FR-057. Pack size limits are enforced at build. App size is measured in R-01 and checked at release. | ✅ PASS |
+| Devices | Expo SDK OS support (iOS 16.4+, Android 7+), ≤ 3 MB lessons | FR-057 now follows the Expo SDK's own OS support, with no hardware floor. Performance is checked on the developer's iPhone 15, and on a real Android device before any Android release (T158). Pack size limits are enforced at build. | ✅ PASS |
 | Data protection (launch markets) | UK GDPR and DPA 2018, US state privacy laws, Canada PIPEDA. Nigeria (NDPA 2023, GAID 2025) applies only to a future launch. | Data is minimised: no date of birth, no answer text in events, no stored audio. Data is held in one UK or EU region. Deletion works in the app and on the web. Soro is not offered in Nigerian storefronts, so no Nigeria cross-border transfer happens at launch. **R-14 (LEGAL)** blocks only a future Nigeria launch. | ✅ PASS for design |
 | Children's data | UK AADC, COPPA, PIPEDA | Neutral age screen with a minimum of 13 in all three launch markets. Teen defaults: no marketing, learning events off, neutral invitations. The country comes from the device region (R-15 revisits this before any market where region spoofing is common). Legal sign-off is R-15. | ⚠️ PASS for design; launch-gated on R-15 |
 
@@ -196,8 +206,9 @@ evals/                    # eval sets (native-verified) + scripts per language/t
 
 content/
 ├── profiles/{yo.json,zz-synthetic.json}
-├── courses/yo-from-en/
+├── courses/yo-from-en/    # approved content: lives in a private repository, pulled in by CI (T157)
 ├── policy/regional-age-policy.json
+├── fixtures/             # dev and test fixtures; never shipped
 └── drafts/               # pre-approval; never packed
 ```
 
@@ -228,8 +239,8 @@ copied into the signed `course-config.json`), not code (research A11).
    selects it. If R-05 finds no viable source, launch with `speech.yo.source = "none"`; the rest
    of the loop does not depend on speaking.
 6. **Content pipeline**: `tools/` and `ai/`, which run in parallel from phase 2.
-7. **Launch gates**: R-15, R-18, the real-device checks, and the screen-reader pass. R-14 gates
-   only a future Nigeria launch.
+7. **Launch gates**: R-15, R-18, the performance checks on the developer's iPhone 15, and the
+   screen-reader pass. Before any Android release, the pre-release Android check (T158). R-14 gates only a future Nigeria launch.
 
 **Launch-critical, non-engineering**: recruit 2–3 Standard Yoruba native-speaker reviewers. They
 are needed for the R-12 and R-13 eval sets and blind reviews, and for approving all launch content
@@ -243,3 +254,5 @@ are needed for the R-12 and R-13 eval sets and blind reviews, and for approving 
 | Signed lesson packs (Ed25519) | The device must verify approval offline (FR-012) and refuse tampered or unapproved content (IV). | An unsigned "status" field would only be trusted, not verified. |
 | Hybrid logical clock in the merge | Device clocks drift, so plain wall-clock last-writer-wins can drop the newer in-progress attempt. | A full CRDT library is more machinery than three data shapes need. |
 | Gateway task registry (`learnerFacing`/`producesTargetLanguage`) | Lets future learner-facing AI be added without redesign while enforcing Principle IV. | Ad-hoc checks per endpoint would drift. |
+| Separate private repository for approved course content (T157) | This repository is public. Approved course content is Soro's product and must not be published with the code. CI pulls it in for pack builds. | Keeping it here would publish it. A private code repository would need GitHub Pro for branch protection (T008). |
+| Engine start-up self-check (T154–T156) | Hermes's Unicode backend differs by platform, and one build mode silently skips normalisation (R-04). Without the check, a broken platform would mis-grade answers without anyone noticing (Principles II, III). | Trusting the platform would leave the Android backend unverified until the pre-release Android check. |
