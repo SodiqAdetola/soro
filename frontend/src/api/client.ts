@@ -4,9 +4,9 @@
 // BackendError carrying the contract's code (`VALIDATION`, `FORBIDDEN`, ...) or `NETWORK`; the
 // app shows the locale key, never server text (Principle V).
 //
-// The session comes from the identity bootstrap (T092, Phase 5), which registers its token
-// provider here. Until then there is no token, `backend()` reports `NOT_SIGNED_IN`, and the
-// app keeps working offline from installed packs; downloads and sync simply wait.
+// The session comes from the identity bootstrap (T092), which registers its token provider here.
+// Until then there is no token, `backend()` reports `NOT_SIGNED_IN`, and the app keeps working
+// offline from installed packs; downloads and sync simply wait.
 //
 // Config: `extra.backendUrl` and `extra.backendPublishableKey` (app.config.ts, from
 // SORO_BACKEND_URL and SORO_BACKEND_PUBLISHABLE_KEY). The publishable key is public by design.
@@ -35,7 +35,13 @@ const CONTRACT_CODES = new Set<string>([
 ]);
 
 export class BackendError extends Error {
-  constructor(readonly code: BackendErrorCode) {
+  constructor(
+    readonly code: BackendErrorCode,
+    /** From `error.retryAfterSeconds` on RATE_LIMITED (FR-043). */
+    readonly retryAfterSeconds?: number,
+    /** From `error.details`: issue paths and codes, never text (e.g. `invalid_code`). */
+    readonly details?: { path?: string[]; code?: string }[],
+  ) {
     super(code);
   }
 }
@@ -64,19 +70,30 @@ export function configFromExpo(): BackendConfig | undefined {
     : undefined;
 }
 
-async function codeOf(res: Response): Promise<BackendErrorCode> {
+async function errorOf(res: Response): Promise<BackendError> {
   try {
-    const body = (await res.json()) as { error?: { code?: unknown }; message?: unknown };
+    const body = (await res.json()) as {
+      error?: { code?: unknown; retryAfterSeconds?: unknown; details?: unknown };
+      message?: unknown;
+    };
     // Edge Functions: {error: {code}}. RPCs via PostgREST: {message: <code>} (0004_sync_rpc.sql).
     const code = body?.error?.code ?? body?.message;
-    if (typeof code === 'string' && CONTRACT_CODES.has(code)) return code as BackendErrorCode;
+    if (typeof code === 'string' && CONTRACT_CODES.has(code)) {
+      const retry = body?.error?.retryAfterSeconds;
+      const details = body?.error?.details;
+      return new BackendError(
+        code as BackendErrorCode,
+        typeof retry === 'number' ? retry : undefined,
+        Array.isArray(details) ? (details as { path?: string[]; code?: string }[]) : undefined,
+      );
+    }
   } catch {
     // fall through
   }
-  if (res.status === 401 || res.status === 403) return 'FORBIDDEN';
-  if (res.status === 404) return 'NOT_FOUND';
-  if (res.status === 429) return 'RATE_LIMITED';
-  return 'NETWORK';
+  if (res.status === 401 || res.status === 403) return new BackendError('FORBIDDEN');
+  if (res.status === 404) return new BackendError('NOT_FOUND');
+  if (res.status === 429) return new BackendError('RATE_LIMITED');
+  return new BackendError('NETWORK');
 }
 
 export function createBackend(
@@ -101,7 +118,7 @@ export function createBackend(
     } catch {
       throw new BackendError('NETWORK');
     }
-    if (!res.ok) throw new BackendError(await codeOf(res));
+    if (!res.ok) throw await errorOf(res);
     return (await res.json()) as T;
   };
   return {

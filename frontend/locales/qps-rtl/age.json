@@ -1,0 +1,13 @@
+{
+  "title": "‮Before you start‬",
+  "intro": "‮Please enter your date of birth. Soro uses it once, on this phone, to set things up for you. It isn''t kept.‬",
+  "day": "‮Day‬",
+  "month": "‮Month‬",
+  "year": "‮Year‬",
+  "continue": "‮Continue‬",
+  "invalid": "‮Please enter a real date.‬",
+  "blocked": {
+    "title": "‮Soro isn''t available for you right now‬",
+    "body": "‮Thank you for your interest in Soro. We can''t set it up for you at the moment.‬"
+  }
+}

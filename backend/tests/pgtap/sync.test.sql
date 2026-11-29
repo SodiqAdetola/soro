@@ -4,10 +4,13 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(53);
 
--- Two learners. Until T090 adds learner_identities, progress rows belong to auth.users.
+-- Two registered learners (progress rows belong to learner_identities since T090).
 insert into auth.users (id, aud, role) values
   ('aaaaaaaa-0000-4000-8000-00000000000a', 'authenticated', 'authenticated'),
   ('bbbbbbbb-0000-4000-8000-00000000000b', 'authenticated', 'authenticated');
+insert into public.learner_identities (id, age_band, age_policy_version, country) values
+  ('aaaaaaaa-0000-4000-8000-00000000000a', 'adult', '1.0.0', 'GB'),
+  ('bbbbbbbb-0000-4000-8000-00000000000b', 'adult', '1.0.0', 'GB');
 
 create function pg_temp.as_user(uid text) returns void language sql as $$
   select set_config('request.jwt.claims',
@@ -169,16 +172,28 @@ select throws_ok($$ update public.learning_item_outcomes set outcome = 'correct'
 select throws_ok($$ delete from public.learning_item_outcomes $$, '42501', null,
   'a learner cannot delete item outcomes');
 
--- Deleting the identity removes every row (delete_identity, T090, deletes the auth user too).
+-- delete_identity (T090) removes every row, and the auth user.
 reset role;
-delete from auth.users where id = 'aaaaaaaa-0000-4000-8000-00000000000a';
+select public.delete_identity('aaaaaaaa-0000-4000-8000-00000000000a', 'app');
 select is((select count(*)::int from public.learning_item_outcomes
   where identity_id = 'aaaaaaaa-0000-4000-8000-00000000000a')
   + (select count(*)::int from public.lesson_completions
   where identity_id = 'aaaaaaaa-0000-4000-8000-00000000000a')
+  + (select count(*)::int from public.lesson_unlocks
+  where identity_id = 'aaaaaaaa-0000-4000-8000-00000000000a')
+  + (select count(*)::int from public.lesson_attempts
+  where identity_id = 'aaaaaaaa-0000-4000-8000-00000000000a')
+  + (select count(*)::int from public.learner_settings
+  where identity_id = 'aaaaaaaa-0000-4000-8000-00000000000a')
   + (select count(*)::int from public.sync_ops_applied
-  where identity_id = 'aaaaaaaa-0000-4000-8000-00000000000a'), 0,
-  'deleting the identity removes its progress, outcomes and applied ops');
+  where identity_id = 'aaaaaaaa-0000-4000-8000-00000000000a')
+  + (select count(*)::int from public.sync_clocks
+  where identity_id = 'aaaaaaaa-0000-4000-8000-00000000000a')
+  + (select count(*)::int from public.learner_identities
+  where id = 'aaaaaaaa-0000-4000-8000-00000000000a')
+  + (select count(*)::int from auth.users
+  where id = 'aaaaaaaa-0000-4000-8000-00000000000a'), 0,
+  'delete_identity removes the identity, its progress, outcomes, applied ops, clock and auth user');
 
 -- Pruning sync_ops_applied after 30 days.
 update public.sync_ops_applied set applied_at = now() - interval '31 days';

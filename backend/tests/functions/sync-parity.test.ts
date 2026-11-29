@@ -131,6 +131,8 @@ Deno.test({
           .begin(async (tx) => {
             const uid = crypto.randomUUID();
             await tx`insert into auth.users (id, aud, role) values (${uid}, 'authenticated', 'authenticated')`;
+            await tx`insert into public.learner_identities (id, age_band, age_policy_version, country)
+              values (${uid}, 'adult', '1.0.0', 'GB')`;
             await tx`set local role authenticated`;
             await tx`select set_config('request.jwt.claims', ${JSON.stringify({
               sub: uid,

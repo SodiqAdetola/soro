@@ -13,5 +13,8 @@
   "downloads": {
     "title": "‮Downloads‬",
     "wifiOnly": "‮Download on Wi-Fi only‬"
+  },
+  "account": {
+    "title": "‮Account‬"
   }
 }

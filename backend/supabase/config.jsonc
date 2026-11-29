@@ -200,7 +200,9 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["https://127.0.0.1:3000"],
+    // R-02, T094: the app's OAuth return addresses. `soro://` is the development and store build's
+    // scheme; `exp://**` lets Expo Go on a device return from the browser flow.
+    "additional_redirect_urls": ["https://127.0.0.1:3000", "soro://auth-callback", "exp://**"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -215,9 +217,10 @@
     // Allow/disallow new user signups to your project. Existing users can still sign in.
     "enable_signup": true,
     // Allow/disallow anonymous sign-ins to your project.
-    "enable_anonymous_sign_ins": false,
-    // Allow/disallow testing manual linking of accounts
-    "enable_manual_linking": false,
+    "enable_anonymous_sign_ins": true,
+    // Allow/disallow testing manual linking of accounts. Needed to link Google or Apple to an
+    // anonymous learner (linkIdentity, T094).
+    "enable_manual_linking": true,
     // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
     "minimum_password_length": 6,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
@@ -237,8 +240,9 @@
     // },
 
     "rate_limit": {
-      // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      // Number of emails that can be sent per hour, project-wide. Requires auth.email.smtp to be
+      // enabled. Per-address limits (5 codes an hour) are enforced by the email-code function (R-03).
+      "email_sent": 30,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -266,20 +270,25 @@
       "enabled": true,
       // If enabled, a user will be required to confirm any email change on both the old, and new email
       // addresses. If disabled, only the new email is required to confirm.
-      "double_confirm_changes": true,
-      // If enabled, users need to confirm their email address before signing in.
-      "enable_confirmations": false,
+      // Off (R-03): an anonymous learner linking an email has no old address to confirm.
+      "double_confirm_changes": false,
+      // If enabled, users need to confirm their email address before signing in. MUST stay on
+      // (R-03): with it off, Auth auto-confirms, so linking an email (updateUser) sets the address
+      // at once with no code, and anyone could claim an address they do not own.
+      "enable_confirmations": true,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.
       "secure_password_change": false,
       // If enabled, users will need to provide their current password to change their password, unless
       // they signed in with a one-time password, magic link, or recovery link.
       // "require_current_password": true,
       // Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-      "max_frequency": "1s",
+      // R-03: one code per 60 s per user (Supabase's hosted default).
+      "max_frequency": "60s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
-      "otp_expiry": 3600,
+      // R-03 and spec Assumptions: codes expire after 10 minutes.
+      "otp_expiry": 600,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -292,13 +301,22 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // R-03, T093: every email carries a code ({{ .Token }}), never a link. The hosted project
+      // needs the same templates (research.md R-03).
+      "template": {
+        "confirmation": {
+          "subject": "Your Soro code",
+          "content_path": "./supabase/templates/confirmation.html",
+        },
+        "magic_link": {
+          "subject": "Your Soro sign-in code",
+          "content_path": "./supabase/templates/magic_link.html",
+        },
+        "email_change": {
+          "subject": "Your Soro code",
+          "content_path": "./supabase/templates/email_change.html",
+        },
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
@@ -389,6 +407,17 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
+      // T094: Google through Supabase's browser OAuth flow (works in Expo Go). Set the client in
+      // supabase/.env; never commit the secret. Off until the R-02 oauth-link step passes.
+      "google": {
+        "enabled": false,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
+        "redirect_uri": "",
+        "url": "",
+        "skip_nonce_check": false,
+        "email_optional": false,
+      },
       "apple": {
         "enabled": false,
         "client_id": "",
@@ -456,6 +485,13 @@
       "authorization_url_path": "/oauth/consent",
       // Allow dynamic client registration
       "allow_dynamic_registration": false,
+    },
+  },
+
+  // web-deletion is public: the static deletion page has no session (T099, R-17).
+  "functions": {
+    "web-deletion": {
+      "verify_jwt": false,
     },
   },
 

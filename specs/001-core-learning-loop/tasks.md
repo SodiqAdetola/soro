@@ -893,7 +893,7 @@ spec User Story 5.
 
 ### Tests for User Story 5
 
-- [ ] T084 [P] [US5] Write age-screen tests in `frontend/tests/identity/age-screen.test.tsx`:
+- [X] T084 [P] [US5] Write age-screen tests in `frontend/tests/identity/age-screen.test.tsx`:
   - the cutoff is never rendered;
   - the date of birth is never persisted;
   - the result is stored per data-model.md `age_screen` (`admitted`, `band`, `policy_version`,
@@ -901,13 +901,13 @@ spec User Story 5.
   - a blocked result persists across relaunch;
   - a region outside the launch markets is blocked (data-model.md
     `RegionalAgePolicy.default`).
-- [ ] T085 [P] [US5] Write pgTAP tests in `backend/tests/pgtap/identity.test.sql`:
+- [X] T085 [P] [US5] Write pgTAP tests in `backend/tests/pgtap/identity.test.sql`:
   - `learner_identities` has no date-of-birth column (data-model.md
     `learner_identities.age_band`);
   - RLS limits rows to the owner;
   - `delete_identity` cascades through progress, settings and usage events, and is transactional;
   - `deletion_requests.source` is either app or web.
-- [ ] T086 [P] [US5] Write Deno tests in `backend/tests/functions/accounts.test.ts` for
+- [X] T086 [P] [US5] Write Deno tests in `backend/tests/functions/accounts.test.ts` for
   `merge_anonymous_into_account` (anonymous progress merged, nothing lost or duplicated, and the
   anonymous identity removed), `delete_my_identity`, `web_deletion_request` (code check, rate
   limiting) and `support_recover_account` (admin only).

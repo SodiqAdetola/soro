@@ -19,6 +19,8 @@ const TABLES = [
   'sync_state',
   'pending_pack_updates',
   'fetched_outlines',
+  'invitation_state',
+  'wipe_guard',
 ];
 
 async function columns(db: ReturnType<typeof memoryDb>, table: string) {
@@ -48,6 +50,7 @@ describe('migrate', () => {
       'age_band',
       'reinstall_safe',
       'device_id',
+      'email',
     ]);
     expect(await columns(db, 'age_screen')).toEqual([
       'id',

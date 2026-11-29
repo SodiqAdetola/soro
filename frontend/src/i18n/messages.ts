@@ -1,5 +1,8 @@
 // Locale messages (constitution Principle V; research A5, R-11). Each `locales/<locale>/<file>.json`
 // is flattened to `<file>.<path>` keys, e.g. `errors.engineUnavailable.title`.
+import enAccount from '../../locales/en/account.json';
+import enAge from '../../locales/en/age.json';
+import enInvite from '../../locales/en/invite.json';
 import enCommon from '../../locales/en/common.json';
 import enCourse from '../../locales/en/course.json';
 import enDimension from '../../locales/en/dimension.json';
@@ -12,6 +15,9 @@ import enErrors from '../../locales/en/errors.json';
 import enSettings from '../../locales/en/settings.json';
 import enTips from '../../locales/en/tips.json';
 import enUi from '../../locales/en/ui.json';
+import rtlAccount from '../../locales/qps-rtl/account.json';
+import rtlAge from '../../locales/qps-rtl/age.json';
+import rtlInvite from '../../locales/qps-rtl/invite.json';
 import rtlCommon from '../../locales/qps-rtl/common.json';
 import rtlCourse from '../../locales/qps-rtl/course.json';
 import rtlDimension from '../../locales/qps-rtl/dimension.json';
@@ -26,6 +32,9 @@ import rtlTips from '../../locales/qps-rtl/tips.json';
 import rtlUi from '../../locales/qps-rtl/ui.json';
 
 const en = {
+  invite: enInvite,
+  age: enAge,
+  account: enAccount,
   common: enCommon,
   course: enCourse,
   dimension: enDimension,
@@ -63,6 +72,9 @@ export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export const MESSAGES: Record<Locale, Record<string, string>> = {
   en: flatten(en),
   'qps-rtl': flatten({
+    invite: rtlInvite,
+    age: rtlAge,
+    account: rtlAccount,
     common: rtlCommon,
     course: rtlCourse,
     dimension: rtlDimension,

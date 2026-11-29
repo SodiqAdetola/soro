@@ -47,7 +47,8 @@ export function backendSync(backend: Backend): SyncBackend {
 }
 
 export type SyncResult =
-  | { ok: true; pushed: number; pulled: number }
+  /** `changedSettings`: setting keys the pull changed, so the app can apply them (T101). */
+  | { ok: true; pushed: number; pulled: number; changedSettings: string[] }
   | { ok: false; error: 'NETWORK' | 'NOT_SIGNED_IN' | 'FORBIDDEN' | 'VALIDATION' | 'RATE_LIMITED' };
 
 const OUTBOX_BATCH = 200;
@@ -101,10 +102,11 @@ export async function syncOnce(
         )
       )?.pull_cursor ?? null;
     const pulled = await backend.pull(cursor);
-    const count = await applyPulled(db, pulled);
+    const { count, changedSettings } = await applyPulled(db, pulled);
     const cutoff = new Date(now().getTime() - KEEP_SENT_DAYS * 86_400_000).toISOString();
     await db.runAsync('DELETE FROM sync_outbox WHERE sent_at IS NOT NULL AND sent_at < ?', cutoff);
-    return { ok: true, pushed, pulled: count };
+    if (changedSettings.length) notifySettingsPulled(changedSettings);
+    return { ok: true, pushed, pulled: count, changedSettings };
   } catch (e) {
     return { ok: false, error: errorOf(e) };
   }
@@ -180,15 +182,15 @@ type OutcomeRow = {
   hlc: string;
 };
 
-async function nextBatch(db: Db) {
+async function nextBatch(db: Db, outboxLimit = OUTBOX_BATCH, attemptLimit = ATTEMPT_BATCH) {
   const rows = await db.getAllAsync<{ op_id: string; op: string }>(
     'SELECT op_id, op FROM sync_outbox WHERE sent_at IS NULL ORDER BY created_hlc LIMIT ?',
-    OUTBOX_BATCH,
+    outboxLimit,
   );
   const attempts = await db.getAllAsync<{ attempt_id: string }>(
     'SELECT attempt_id FROM item_outcomes WHERE synced = 0 AND hlc IS NOT NULL ' +
       'GROUP BY attempt_id ORDER BY min(hlc) LIMIT ?',
-    ATTEMPT_BATCH,
+    attemptLimit,
   );
   const ops: SyncOp[] = rows.map((r) => JSON.parse(r.op) as SyncOp);
   for (const { attempt_id } of attempts) {
@@ -221,10 +223,65 @@ async function nextBatch(db: Db) {
   };
 }
 
+/** Every op not yet acknowledged, for the anonymous-to-account merge (T095; FR-045): the merge
+ * request carries what the anonymous identity had not synced. At most `max`; null if more. */
+export async function pendingOps(db: Db, max = 500): Promise<SyncOp[] | null> {
+  await queueUnsynced(db);
+  const batch = await nextBatch(db, max + 1, max + 1);
+  return batch.ops.length > max ? null : batch.ops;
+}
+
+/** Marks everything queued as delivered: after a merge, the account holds it (T095). */
+export async function markAllDelivered(db: Db, now: Date = new Date()): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('UPDATE sync_outbox SET sent_at = ? WHERE sent_at IS NULL', now.toISOString());
+    await db.runAsync('UPDATE item_outcomes SET synced = 1 WHERE synced = 0');
+  });
+}
+
+/** Changes not yet acknowledged by the server: unsent ops plus unsynced answer attempts (FR-047). */
+export async function unsyncedCount(db: Db): Promise<number> {
+  const outbox = await db.getFirstAsync<{ n: number }>(
+    'SELECT count(*) AS n FROM sync_outbox WHERE sent_at IS NULL',
+  );
+  const attempts = await db.getFirstAsync<{ n: number }>(
+    'SELECT count(DISTINCT attempt_id) AS n FROM item_outcomes WHERE synced = 0',
+  );
+  const unqueued = await db.getFirstAsync<{ n: number }>(
+    'SELECT (SELECT count(*) FROM completions WHERE hlc IS NULL) + ' +
+      '(SELECT count(*) FROM unlocks WHERE hlc IS NULL) + ' +
+      '(SELECT count(*) FROM attempts WHERE hlc IS NULL) AS n',
+  );
+  return (outbox?.n ?? 0) + (attempts?.n ?? 0) + (unqueued?.n ?? 0);
+}
+
+// Pulled settings (T101; FR-046): the app applies a setting changed on another device, such as
+// `theme`, without a restart.
+const settingsListeners = new Set<(keys: string[]) => void>();
+export function onSettingsPulled(cb: (keys: string[]) => void): () => void {
+  settingsListeners.add(cb);
+  return () => settingsListeners.delete(cb);
+}
+function notifySettingsPulled(keys: string[]) {
+  for (const cb of settingsListeners) cb(keys);
+}
+
+// One sync, sign-in, sign-out or deletion at a time (T101): a background run never pushes or
+// pulls while the identity on the device is changing.
+let chain: Promise<unknown> = Promise.resolve();
+export function exclusive<T>(task: () => Promise<T>): Promise<T> {
+  const run = chain.then(task, task);
+  chain = run.catch(() => {});
+  return run;
+}
+
 const fromEntries = <V>(entries: [string, V][]) => Object.fromEntries(entries) as Record<string, V>;
 
 /** Merges pulled rows into the device tables with the engine merge (contracts/engine-api.md). */
-async function applyPulled(db: Db, p: Pulled): Promise<number> {
+async function applyPulled(
+  db: Db,
+  p: Pulled,
+): Promise<{ count: number; changedSettings: string[] }> {
   const remote: ProgressState = {
     completions: fromEntries(p.completions.map((c) => [c.lessonId, c.hlc])),
     unlocks: fromEntries(p.unlocks.map((c) => [c.lessonId, c.hlc])),
@@ -238,6 +295,7 @@ async function applyPulled(db: Db, p: Pulled): Promise<number> {
   };
   const local = await localState(db, remote);
   const merged = merge(local, remote);
+  const changedSettings: string[] = [];
 
   await db.withTransactionAsync(async () => {
     for (const [lessonId, hlc] of Object.entries(merged.completions)) {
@@ -269,6 +327,7 @@ async function applyPulled(db: Db, p: Pulled): Promise<number> {
     }
     for (const [key, s] of Object.entries(merged.settings)) {
       if (local.settings[key]?.hlc === s.hlc) continue;
+      changedSettings.push(key);
       await db.runAsync(
         'INSERT INTO settings (key, value, hlc) VALUES (?, ?, ?) ' +
           'ON CONFLICT (key) DO UPDATE SET value = excluded.value, hlc = excluded.hlc',
@@ -306,13 +365,15 @@ async function applyPulled(db: Db, p: Pulled): Promise<number> {
     for (const h of seen) await observeHlc(db, h);
     await db.runAsync('UPDATE sync_state SET pull_cursor = ? WHERE id = 1', p.serverHlc);
   });
-  return (
-    p.completions.length +
-    p.unlocks.length +
-    p.attempts.length +
-    p.settings.length +
-    p.itemOutcomes.length
-  );
+  return {
+    count:
+      p.completions.length +
+      p.unlocks.length +
+      p.attempts.length +
+      p.settings.length +
+      p.itemOutcomes.length,
+    changedSettings,
+  };
 }
 
 /** The device's state for the keys that were pulled. */

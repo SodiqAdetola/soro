@@ -1,0 +1,56 @@
+// The account invitation (T096; FR-041, FR-042, FR-044; docs/design/screens.md 6 and 7). A brand
+// InfoCard, never a modal, with "Create an account" and "Not now". On a platform where anonymous
+// progress cannot survive a reinstall it adds the "at risk" notice. Learners aged 13-17 get the
+// `invite.teen.*` wording: neutral information, with no urgency or fear of loss.
+import { StyleSheet, View } from 'react-native';
+import { useT, type MessageKey } from '../i18n/index.ts';
+import { Button } from '../ui/Button.tsx';
+import { InfoCard } from '../ui/InfoCard.tsx';
+import { Text } from '../ui/Text.tsx';
+import { useStyles, type Theme } from '../ui/theme.tsx';
+
+export function Invitation({
+  ageBand,
+  reinstallSafe,
+  onCreate,
+  onDismiss,
+}: {
+  ageBand: '13-17' | 'adult' | null;
+  reinstallSafe: boolean;
+  onCreate: () => void;
+  onDismiss: () => void;
+}) {
+  const t = useT();
+  const styles = useStyles(makeStyles);
+  // Anything other than a known adult gets the neutral wording.
+  const v = ageBand === 'adult' ? 'adult' : 'teen';
+  const key = (k: 'title' | 'body' | 'atRisk') => `invite.${v}.${k}` as MessageKey;
+  return (
+    <InfoCard
+      testID="invitation"
+      variant="brand"
+      title={t(key('title'))}
+      body={
+        <View style={styles.body}>
+          <Text color="onBrandMuted">{t(key('body'))}</Text>
+          {!reinstallSafe && (
+            <Text testID="invitation-at-risk" color="onBrand">
+              {t(key('atRisk'))}
+            </Text>
+          )}
+        </View>
+      }
+    >
+      <View style={styles.actions}>
+        <Button label={t('invite.create')} onPress={onCreate} />
+        <Button label={t('invite.notNow')} variant="secondary" onPress={onDismiss} />
+      </View>
+    </InfoCard>
+  );
+}
+
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    body: { gap: t.space[2] },
+    actions: { gap: t.space[2] },
+  });

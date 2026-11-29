@@ -1,12 +1,16 @@
 // The lesson completion screen (T063; FR-005, FR-053). It records the completion and unlocks the
 // next lesson in SQLite (grow-only, so replaying is safe), then shows a brief celebration. The
 // motion is skipped when the OS reduce-motion setting is on. Layout follows docs/design/
-// screens.md 6 (T222): a medallion, `display-xl` title, and the actions at the bottom.
+// screens.md 6 (T222): a medallion, `display-xl` title, and the actions at the bottom. An
+// anonymous learner may also see the account invitation here, never mid-lesson (T096, FR-042).
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { useDb } from '../../src/db/context.tsx';
 import { useT } from '../../src/i18n/index.ts';
+import { readIdentity } from '../../src/identity/bootstrap.ts';
+import { Invitation } from '../../src/identity/Invitation.tsx';
+import { inviteAfterCompletion } from '../../src/identity/invitation-schedule.ts';
 import { useContentEnv } from '../../src/packs/context.tsx';
 import { isLessonInstalled, loadInstalledLesson } from '../../src/packs/installed.ts';
 import { nextLessonId, recordCompletion } from '../../src/sync/local-progress.ts';
@@ -17,6 +21,7 @@ import { Text } from '../../src/ui/Text.tsx';
 import { useStyles, useTheme, type Theme } from '../../src/ui/theme.tsx';
 
 type Done = { count: number; next?: string; nextInstalled: boolean };
+type Invite = { ageBand: '13-17' | 'adult' | null; reinstallSafe: boolean };
 
 /** The medallion: a `brand-field` disc with a `celebrate` centre and a check. Decorative; the
  * heading below carries the meaning. It eases in over `motion-celebrate`, with no bounce
@@ -63,6 +68,7 @@ export function LessonComplete({ lessonId }: { lessonId: string }) {
   const router = useRouter();
   const styles = useStyles(makeStyles);
   const [done, setDone] = useState<Done>();
+  const [invite, setInvite] = useState<Invite>();
 
   useEffect(() => {
     let live = true;
@@ -73,6 +79,10 @@ export function LessonComplete({ lessonId }: { lessonId: string }) {
       await recordCompletion(db, outline, lessonId);
       const next = nextLessonId(outline, lessonId);
       const nextInstalled = !!next && (await isLessonInstalled(db, next));
+      const identity = await readIdentity(db);
+      if (await inviteAfterCompletion(db, outline, identity).catch(() => false)) {
+        if (live) setInvite({ ageBand: identity!.ageBand, reinstallSafe: identity!.reinstallSafe });
+      }
       if (live) {
         setDone({
           count: found.lesson.pack.lesson.lesson.exerciseIds.length,
@@ -105,6 +115,14 @@ export function LessonComplete({ lessonId }: { lessonId: string }) {
         )}
       </View>
       <View style={styles.actions}>
+        {invite && (
+          <Invitation
+            ageBand={invite.ageBand}
+            reinstallSafe={invite.reinstallSafe}
+            onCreate={() => router.push({ pathname: '/account/email', params: { mode: 'create' } })}
+            onDismiss={() => setInvite(undefined)}
+          />
+        )}
         {done?.next && done.nextInstalled && (
           <Button
             label={t('lesson.complete.next')}

@@ -6,3 +6,7 @@
 .env.keys
 .env.local
 .env.*.local
+
+# Edge Function secrets (EMAIL_HASH_KEY, WEB_DELETION_ORIGIN) and OAuth client secrets
+.env
+functions/.env

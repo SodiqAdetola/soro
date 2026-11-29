@@ -7,6 +7,7 @@ export { ChoiceOption, type ChoiceState } from './ChoiceOption.tsx';
 export { FontGate } from './fonts.tsx';
 export { Icon, type IconName } from './Icon.tsx';
 export { IconButton } from './IconButton.tsx';
+export { InfoCard } from './InfoCard.tsx';
 export { LessonNode, type NodeState } from './LessonNode.tsx';
 export { NewItem, type NewItemProps } from './NewItem.tsx';
 export { ProgressBar } from './ProgressBar.tsx';
@@ -16,6 +17,7 @@ export { SegmentedControl, type Segment } from './SegmentedControl.tsx';
 export { StatusBadge, type Status } from './StatusBadge.tsx';
 export { TargetText, type TargetStyle, type TargetTextProps } from './TargetText.tsx';
 export { Text, type TextProps } from './Text.tsx';
+export { TextField, type TextFieldProps } from './TextField.tsx';
 export {
   ThemeProvider,
   ThemedStatusBar,
