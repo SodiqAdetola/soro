@@ -1,13 +1,17 @@
-// Shared pieces for exercise components (T060; FR-006, FR-011, FR-030, Principle X).
-import type { ContentItem, Exercise } from '@soro/content-schema';
+// Shared pieces for exercise components (T060, T222; FR-006, FR-011, FR-030, Principle X).
+// Layout follows docs/design/screens.md "Exercise screens": the instruction in `title`, the
+// exercise body, and a bottom bar holding Check.
+import type { ContentItem, Exercise, LanguageProfile } from '@soro/content-schema';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useT, type MessageKey } from '../i18n/index.ts';
 import type { AnswerInput, GradeContext } from '../lesson/grade.ts';
+import { BottomBar } from '../ui/BottomBar.tsx';
 import { Button } from '../ui/Button.tsx';
-import { TargetText } from '../ui/TargetText.tsx';
+import { ChoiceOption } from '../ui/ChoiceOption.tsx';
+import { TargetText, type TargetStyle } from '../ui/TargetText.tsx';
 import { Text } from '../ui/Text.tsx';
-import { color, minTouchTarget, radius, space } from '../ui/tokens.ts';
+import { useStyles, type Theme } from '../ui/theme.tsx';
 
 export type ExerciseProps = {
   exercise: Exercise;
@@ -21,25 +25,51 @@ export type ExerciseProps = {
   onMediaFailure: () => void;
 };
 
-/** Text of an item in its own language: target text is never altered (FR-011), and each language
- * is announced as itself (FR-030). */
+export const profileOf = (ctx: GradeContext, itemId: string): LanguageProfile =>
+  ctx.items.get(itemId)?.languageCode === ctx.target.languageCode ? ctx.target : ctx.base;
+
+const isTarget = (ctx: GradeContext, itemId: string) =>
+  ctx.items.get(itemId)?.languageCode === ctx.target.languageCode;
+
+/** Text of an item in its own language, announced as that language (FR-030). Target-language
+ * text is never altered (FR-011) and is always set in a target style (FR-077); base-language
+ * prompts are interface copy, set in `title`, or `body` when `small`. */
 export function ItemText({
   ctx,
   itemId,
-  variant,
+  target = 'targetHero',
+  small,
 }: {
   ctx: GradeContext;
   itemId: string;
-  variant?: 'target' | 'body' | 'title';
+  target?: TargetStyle;
+  small?: boolean;
 }) {
   const item = ctx.items.get(itemId);
-  const profile = item?.languageCode === ctx.target.languageCode ? ctx.target : ctx.base;
-  return <TargetText text={item?.text ?? ''} profile={profile} variant={variant ?? 'target'} />;
+  const profile = profileOf(ctx, itemId);
+  if (isTarget(ctx, itemId)) {
+    return (
+      <TargetText
+        text={item?.text ?? ''}
+        profile={profile}
+        variant={small ? 'targetBody' : target}
+      />
+    );
+  }
+  return (
+    <Text
+      variant={small ? 'body' : 'title'}
+      color={small ? 'textMuted' : 'text'}
+      accessibilityLanguage={profile.screenReaderLang}
+      style={{ writingDirection: profile.direction }}
+    >
+      {item?.text ?? ''}
+    </Text>
+  );
 }
 
-export const profileOf = (ctx: GradeContext, itemId: string) =>
-  ctx.items.get(itemId)?.languageCode === ctx.target.languageCode ? ctx.target : ctx.base;
-
+/** The exercise layout: a scrolling body (instruction, then the exercise) and a bottom bar with
+ * Check. Once answered (`disabled`), Check goes and the feedback panel takes the bottom. */
 export function ExerciseFrame({
   instructionKey,
   children,
@@ -54,19 +84,25 @@ export function ExerciseFrame({
   onCheck: () => void;
 }) {
   const t = useT();
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.frame}>
-      <Text variant="title" accessibilityRole="header">
-        {t(instructionKey)}
-      </Text>
-      {children}
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <Text variant="title" accessibilityRole="header">
+          {t(instructionKey)}
+        </Text>
+        {children}
+      </ScrollView>
       {!disabled && (
-        <Button
-          label={t('lesson.check')}
-          disabled={!canCheck}
-          onPress={onCheck}
-          testID="exercise-check"
-        />
+        <BottomBar>
+          <Button
+            label={t('lesson.check')}
+            disabled={!canCheck}
+            onPress={onCheck}
+            testID="exercise-check"
+            block
+          />
+        </BottomBar>
       )}
     </View>
   );
@@ -75,28 +111,36 @@ export function ExerciseFrame({
 /** Renders a prompt sentence with its "___" blank shown as a gap and announced as "blank". */
 export function BlankSentence({ ctx, itemId }: { ctx: GradeContext; itemId: string }) {
   const t = useT();
+  const styles = useStyles(makeStyles);
   const item = ctx.items.get(itemId);
   const profile = profileOf(ctx, itemId);
   const text = item?.text ?? '';
   const [before, after] = text.includes('___') ? text.split('___', 2) : [text, undefined];
   return (
     <Text
-      variant="target"
+      variant={isTarget(ctx, itemId) ? 'targetL' : 'title'}
       accessibilityLanguage={profile.screenReaderLang}
       accessibilityLabel={after === undefined ? text : `${before}${t('exercises.blank')}${after}`}
       style={{ writingDirection: profile.direction }}
     >
       {before}
-      {after !== undefined && <Text style={styles.blank}>{'\u2003\u2003\u2003'}</Text>}
+      {after !== undefined && <Text style={styles.blank}>{'   '}</Text>}
       {after}
     </Text>
   );
 }
 
-export type Option = { key: string; label: string; languageTag: string; content?: ReactNode };
+export type Option = {
+  key: string;
+  label: string;
+  languageTag: string;
+  /** True for target-language text (target style). */
+  target: boolean;
+  content?: ReactNode;
+};
 
-/** A single-choice list: each option is a radio with a 44 pt target, and the selected one is
- * shown with a border, a check icon and its state (not colour alone, FR-031). */
+/** A single-choice list of ChoiceOptions. The selected one is shown with a border, fill and check
+ * icon and its checked state (not colour alone, FR-031). */
 export function OptionList({
   options,
   selected,
@@ -110,55 +154,35 @@ export function OptionList({
   onSelect: (key: string) => void;
   testIDPrefix?: string;
 }) {
+  const styles = useStyles(makeStyles);
   return (
     <View accessibilityRole="radiogroup" style={styles.options}>
-      {options.map((o) => {
-        const on = o.key === selected;
-        return (
-          <Pressable
-            key={o.key}
-            testID={`${testIDPrefix}-${o.key}`}
-            accessibilityRole="radio"
-            accessibilityLabel={o.label}
-            accessibilityLanguage={o.languageTag}
-            accessibilityState={{ checked: on, disabled }}
-            disabled={disabled}
-            onPress={() => onSelect(o.key)}
-            style={[styles.option, on && styles.optionOn]}
-          >
-            <Text accessibilityElementsHidden importantForAccessibility="no" variant="bodyStrong">
-              {on ? '\u25C9' : '\u25CB'}
-            </Text>
-            {o.content ?? (
-              <Text variant="target" accessibilityLanguage={o.languageTag}>
-                {o.label}
-              </Text>
-            )}
-          </Pressable>
-        );
-      })}
+      {options.map((o, i) => (
+        <ChoiceOption
+          key={o.key}
+          testID={`${testIDPrefix}-${o.key}`}
+          index={i + 1}
+          label={o.label}
+          languageTag={o.languageTag}
+          state={o.key === selected ? 'selected' : 'idle'}
+          disabled={disabled}
+          onPress={() => onSelect(o.key)}
+          target={o.target}
+        >
+          {o.content}
+        </ChoiceOption>
+      ))}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  frame: { gap: space.lg },
-  blank: { textDecorationLine: 'underline' },
-  options: { gap: space.sm },
-  option: {
-    minHeight: minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: color.border,
-    backgroundColor: color.background,
-  },
-  optionOn: { borderWidth: 3, borderColor: color.primary, backgroundColor: color.surface },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    frame: { flex: 1 },
+    body: { paddingHorizontal: t.space[5], paddingVertical: t.space[6], gap: t.space[6] },
+    blank: { textDecorationLine: 'underline', textDecorationColor: t.color.borderStrong },
+    options: { gap: t.space[3] },
+  });
 
 /** Options for text items, each announced in its own language. */
 export function itemOptions(ctx: GradeContext, itemIds: readonly string[]): Option[] {
@@ -166,5 +190,6 @@ export function itemOptions(ctx: GradeContext, itemIds: readonly string[]): Opti
     key: id,
     label: ctx.items.get(id)?.text ?? '',
     languageTag: profileOf(ctx, id).screenReaderLang,
+    target: isTarget(ctx, id),
   }));
 }

@@ -8,5 +8,6 @@
     "title": "No lessons yet",
     "body": "Lessons appear here once they are on this device."
   },
-  "settings": "Settings"
+  "settings": "Settings",
+  "unitProgress": "{done} of {total} done"
 }

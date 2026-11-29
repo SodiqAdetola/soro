@@ -1,15 +1,21 @@
 // The feedback panel (T062; FR-015 to FR-018, FR-030, FR-031). It states the outcome, always
 // shows the correct form, marks the affected words and characters with a shape and an icon (not
 // colour alone), and gives each dimension its own heading with spoken-style descriptions such as
-// "Missing high tone on the 2nd vowel of word 1".
+// "Missing high tone on the 2nd vowel of word 1". It is the design system's feedback sheet
+// (T222; bundle.css `.so-feedback`; screens.md 5 and 9): a `-subtle` ground per outcome, top
+// corners `radius-l`, the verdict with its icon, the correct form in `target-l`, one line per
+// difference, and Continue. Its ground runs under the home indicator; its content is padded by
+// the inset (FR-076).
 import { tokenize, type LanguageProfile } from '@soro/engine';
 import { Fragment, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useT, useTDynamic } from '../i18n/index.ts';
 import { Button } from '../ui/Button.tsx';
-import { StatusBadge } from '../ui/StatusBadge.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import { useBottomInset } from '../ui/Screen.tsx';
+import { STATUS_LOOK } from '../ui/StatusBadge.tsx';
 import { Text } from '../ui/Text.tsx';
-import { color, space } from '../ui/tokens.ts';
+import { useStyles, useTheme, type Theme } from '../ui/theme.tsx';
 import { clustersOf, describeAll } from './describe.ts';
 import type { Graded } from './grade.ts';
 
@@ -19,8 +25,11 @@ const LINE_PREFIX = `${MARK_ICON} `;
 const PAIR_SEPARATOR = ' \u2014 ';
 
 /** The correct form with affected words underlined and an icon after each; affected characters
- * are also bold. Read by screen readers as the plain text, in the answer's language. */
+ * get a double underline. Read by screen readers as the plain text, in the answer's language. */
 function MarkedAnswer({ graded }: { graded: Graded }) {
+  const styles = useStyles(makeStyles);
+  const { color: c } = useTheme();
+  const markColor = graded.outcome === 'incorrect' ? c.incorrect : c.accepted;
   const { matched, profile } = graded;
   const words = new Set(graded.wordsWithDifferences);
   const chars = new Set(graded.differences.map((d) => `${d.position.token}:${d.position.char}`));
@@ -37,7 +46,7 @@ function MarkedAnswer({ graded }: { graded: Graded }) {
         <Text
           key={`w${tok.index}`}
           testID={`feedback-word-${tok.index}`}
-          style={styles.affectedWord}
+          style={[styles.affectedWord, { textDecorationColor: markColor }]}
         >
           {clustersOf(tok.text).map((c, i) =>
             chars.has(`${tok.index}:${i}`) ? (
@@ -59,7 +68,7 @@ function MarkedAnswer({ graded }: { graded: Graded }) {
   if (at < matched.length) parts.push(<Fragment key="tail">{matched.slice(at)}</Fragment>);
   return (
     <Text
-      variant="target"
+      variant="targetL"
       testID="feedback-correct-form"
       accessibilityLabel={matched}
       accessibilityLanguage={profile.screenReaderLang}
@@ -78,6 +87,7 @@ function PairList({
   profile: LanguageProfile;
 }) {
   const t = useT();
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.group}>
       <Text variant="bodyStrong" accessibilityRole="header">
@@ -90,7 +100,7 @@ function PairList({
         >
           {p.prompt}
           {PAIR_SEPARATOR}
-          <Text variant="bodyStrong" accessibilityLanguage={profile.screenReaderLang}>
+          <Text variant="targetTile" accessibilityLanguage={profile.screenReaderLang}>
             {p.answer}
           </Text>
         </Text>
@@ -99,31 +109,47 @@ function PairList({
   );
 }
 
+const SHEET = {
+  correct: { ground: 'correctSubtle', tone: 'correct' },
+  acceptedWithDifferences: { ground: 'acceptedSubtle', tone: 'primary' },
+  incorrect: { ground: 'incorrectSubtle', tone: 'incorrect' },
+} as const;
+
 export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: () => void }) {
   const t = useT();
   const tKey = useTDynamic();
+  const { color: c } = useTheme();
+  const styles = useStyles(makeStyles);
+  const bottom = useBottomInset();
   const groups = describeAll(graded, graded.profile, t, tKey);
-  const status = t(`ui.status.${graded.outcome}`);
+  // Screen readers hear the same verdict that is shown (docs/design/README.md voice).
+  const status = t(`feedback.verdict.${graded.outcome}`);
+  const look = STATUS_LOOK[graded.outcome];
+  const sheet = SHEET[graded.outcome];
   return (
     <View
       testID="feedback"
       accessibilityLiveRegion="polite"
       style={[
         styles.panel,
-        graded.outcome === 'incorrect' ? styles.panelIncorrect : styles.panelOk,
+        { backgroundColor: c[sheet.ground], paddingBottom: styles.panel.paddingTop + bottom },
       ]}
     >
       <View
         accessible
         accessibilityLabel={t('feedback.summary', { status, answer: graded.matched })}
+        style={styles.verdict}
       >
-        <StatusBadge status={graded.outcome} />
+        <Icon name={look.icon} color={look.fg} />
+        <Text variant="title" color={look.fg} testID="feedback-verdict">
+          {status}
+        </Text>
       </View>
       {graded.pairs ? (
         <PairList pairs={graded.pairs} profile={graded.profile} />
       ) : (
         <View style={styles.group}>
-          <Text variant="caption" color="textMuted">
+          <Text variant="label" color={look.fg}>
             {t('feedback.correctForm')}
           </Text>
           <MarkedAnswer graded={graded} />
@@ -135,7 +161,7 @@ export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: (
             {g.label}
           </Text>
           {g.lines.map((line, i) => (
-            <Text key={i}>
+            <Text key={i} variant="bodyS">
               <Text accessibilityElementsHidden importantForAccessibility="no">
                 {LINE_PREFIX}
               </Text>
@@ -144,17 +170,32 @@ export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: (
           ))}
         </View>
       ))}
-      <Button label={t('lesson.continue')} onPress={onContinue} testID="feedback-continue" />
+      <Button
+        label={t('lesson.continue')}
+        onPress={onContinue}
+        testID="feedback-continue"
+        tone={sheet.tone}
+        block
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  panel: { gap: space.md, padding: space.lg, borderTopWidth: 2 },
-  panelOk: { backgroundColor: color.successSurface, borderTopColor: color.success },
-  panelIncorrect: { backgroundColor: color.dangerSurface, borderTopColor: color.danger },
-  group: { gap: space.xs },
-  affectedWord: { textDecorationLine: 'underline', textDecorationStyle: 'solid' },
-  affectedChar: { fontWeight: '700', textDecorationLine: 'underline' },
-  icon: { fontSize: 12 },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    panel: {
+      gap: t.space[3],
+      paddingTop: t.space[6],
+      paddingHorizontal: t.space[5],
+      borderTopStartRadius: t.radius.l,
+      borderTopEndRadius: t.radius.l,
+    },
+    verdict: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+    group: { gap: t.space[1] },
+    affectedWord: { textDecorationLine: 'underline', textDecorationStyle: 'solid' },
+    // No bold: a weight the bundled target font lacks would fall back to a system font that
+    // may not stack the marks. Affected characters get a double underline instead (iOS; a single
+    // underline elsewhere), beside the word's underline and the triangle icon.
+    affectedChar: { textDecorationLine: 'underline', textDecorationStyle: 'double' },
+    icon: { fontSize: 12 },
+  });

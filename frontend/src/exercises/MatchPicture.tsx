@@ -4,7 +4,7 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { radius } from '../ui/tokens.ts';
+import { useStyles, type Theme } from '../ui/theme.tsx';
 import { ExerciseFrame, ItemText, OptionList, profileOf, type ExerciseProps } from './shared.tsx';
 
 export function MatchPicture({
@@ -15,6 +15,7 @@ export function MatchPicture({
   onAnswer,
   onMediaFailure,
 }: ExerciseProps) {
+  const styles = useStyles(makeStyles);
   const [selected, setSelected] = useState<string>();
   const options = exercise.optionItemIds.map((id) => {
     const item = ctx.items.get(id);
@@ -23,6 +24,7 @@ export function MatchPicture({
       key: id,
       label: item?.text ?? '',
       languageTag: profileOf(ctx, id).screenReaderLang,
+      target: false,
       content: (
         <Image
           testID={`picture-${id}`}
@@ -56,6 +58,7 @@ export function MatchPicture({
   );
 }
 
-const styles = StyleSheet.create({
-  picture: { width: 120, height: 120, borderRadius: radius.sm },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    picture: { width: 120, height: 120, borderRadius: t.radius.s },
+  });

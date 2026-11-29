@@ -10,6 +10,7 @@ import { SettingsToggle } from '../../src/settings/SettingsToggle.tsx';
 import { getSetting } from '../../src/settings/store.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { memoryDb } from '../helpers/node-sqlite.ts';
+import { TestShell } from '../helpers/safe-area.tsx';
 import { pseudo, renderRtl } from '../helpers/render-rtl.tsx';
 
 const sections: SettingsSection[] = [
@@ -29,9 +30,11 @@ const sections: SettingsSection[] = [
 
 async function setup(db: Db, ui = <SettingsScreen sections={sections} />) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <DbProvider db={db}>
-      <I18nProvider locale="en">{children}</I18nProvider>
-    </DbProvider>
+    <TestShell>
+      <DbProvider db={db}>
+        <I18nProvider locale="en">{children}</I18nProvider>
+      </DbProvider>
+    </TestShell>
   );
   await render(ui, { wrapper });
 }

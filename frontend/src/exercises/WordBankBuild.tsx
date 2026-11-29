@@ -1,47 +1,17 @@
-// Build a sentence from a word bank, in either direction (T060; FR-006). Tiles are joined the
-// way the answer language's profile segments words (engine joinWords), never assuming spaces.
+// Build a sentence from a word bank, in either direction (T060, T222; FR-006; screens.md 2).
+// Tiles are joined the way the answer language's profile segments words (engine joinWords),
+// never assuming spaces. Placed tiles sit on the answer line, the most recent one selected; used
+// tiles leave a same-size ghost in the bank.
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useT } from '../i18n/index.ts';
-import { Text } from '../ui/Text.tsx';
-import { color, minTouchTarget, radius, space } from '../ui/tokens.ts';
+import { useStyles, type Theme } from '../ui/theme.tsx';
+import { WordTile, WordTileGhost } from '../ui/WordTile.tsx';
 import { ExerciseFrame, ItemText, profileOf, type ExerciseProps } from './shared.tsx';
-
-function Tile({
-  word,
-  label,
-  languageTag,
-  disabled,
-  onPress,
-  testID,
-}: {
-  word: string;
-  label: string;
-  languageTag: string;
-  disabled: boolean;
-  onPress: () => void;
-  testID: string;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityLanguage={languageTag}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={styles.tile}
-    >
-      <Text variant="target" accessibilityLanguage={languageTag}>
-        {word}
-      </Text>
-    </Pressable>
-  );
-}
 
 export function WordBankBuild({ exercise, ctx, disabled, onAnswer }: ExerciseProps) {
   const t = useT();
+  const styles = useStyles(makeStyles);
   const tiles = exercise.optionItemIds.map((id) => ctx.items.get(id)?.text ?? '');
   const [chosen, setChosen] = useState<number[]>([]);
   const answerIn = profileOf(ctx, exercise.accepted[0]!.itemId);
@@ -55,7 +25,7 @@ export function WordBankBuild({ exercise, ctx, disabled, onAnswer }: ExercisePro
       onCheck={() => onAnswer({ kind: 'tiles', value: words })}
     >
       {exercise.promptItemIds.map((id) => (
-        <ItemText key={id} ctx={ctx} itemId={id} />
+        <ItemText key={id} ctx={ctx} itemId={id} target="targetL" />
       ))}
       <View
         testID="wordbank-answer"
@@ -64,27 +34,24 @@ export function WordBankBuild({ exercise, ctx, disabled, onAnswer }: ExercisePro
         style={[styles.row, styles.answer, { direction: answerIn.direction }]}
       >
         {chosen.map((i, n) => (
-          <Tile
+          <WordTile
             key={`${i}`}
             testID={`wordbank-chosen-${n}`}
             word={tiles[i]!}
             label={t('exercises.removeTile', { word: tiles[i]! })}
             languageTag={lang}
+            selected={n === chosen.length - 1}
             disabled={disabled}
             onPress={() => setChosen(chosen.filter((x) => x !== i))}
           />
         ))}
       </View>
-      <View style={[styles.row, { direction: answerIn.direction }]}>
+      <View style={[styles.row, styles.bank, { direction: answerIn.direction }]}>
         {tiles.map((word, i) =>
           chosen.includes(i) ? (
-            <View
-              key={i}
-              style={[styles.tile, styles.used]}
-              importantForAccessibility="no-hide-descendants"
-            />
+            <WordTileGhost key={i} word={word} />
           ) : (
-            <Tile
+            <WordTile
               key={i}
               testID={`wordbank-tile-${i}`}
               word={word}
@@ -100,23 +67,16 @@ export function WordBankBuild({ exercise, ctx, disabled, onAnswer }: ExercisePro
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  answer: {
-    minHeight: minTouchTarget + space.lg,
-    padding: space.sm,
-    borderBottomWidth: 2,
-    borderColor: color.border,
-  },
-  tile: {
-    minHeight: minTouchTarget,
-    minWidth: minTouchTarget,
-    paddingHorizontal: space.md,
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: color.border,
-    backgroundColor: color.background,
-  },
-  used: { backgroundColor: color.surface, borderStyle: 'dashed' },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    row: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+    // bundle.css `.so-answer-line`: a ruled line the placed tiles sit on.
+    answer: {
+      minHeight: 64,
+      alignItems: 'flex-end',
+      paddingBottom: t.space[2],
+      borderBottomWidth: 2,
+      borderBottomColor: t.color.border,
+    },
+    bank: { justifyContent: 'center' },
+  });

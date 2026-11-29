@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { useDb } from '../db/context.tsx';
 import { Text } from '../ui/Text.tsx';
-import { color, minTouchTarget, space } from '../ui/tokens.ts';
+import { useStyles, useTheme, type Theme } from '../ui/theme.tsx';
 import { getSetting, setSetting } from './store.ts';
 
 export function SettingsToggle({
@@ -16,6 +16,8 @@ export function SettingsToggle({
   defaultValue: boolean;
 }) {
   const db = useDb();
+  const { color: c } = useTheme();
+  const styles = useStyles(makeStyles);
   const [value, setValue] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -43,19 +45,22 @@ export function SettingsToggle({
         value={!!value}
         disabled={value === null}
         onValueChange={onChange}
-        trackColor={{ true: color.primary, false: color.border }}
+        trackColor={{ true: c.primary, false: c.borderStrong }}
+        thumbColor={c.surface}
+        ios_backgroundColor={c.borderStrong}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: minTouchTarget,
-    gap: space.md,
-  },
-  label: { flexShrink: 1 },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: t.size.touch,
+      gap: t.space[3],
+    },
+    label: { flexShrink: 1 },
+  });

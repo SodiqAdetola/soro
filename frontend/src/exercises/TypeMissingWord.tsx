@@ -1,7 +1,8 @@
 // Complete a translation by typing the missing word (T060; FR-006). The first prompt item is the
 // sentence with "___"; the second, if any, is its translation.
 import { useState } from 'react';
-import { AnswerField } from './TypeTranslation.tsx';
+import { useT } from '../i18n/index.ts';
+import { AnswerField } from '../ui/AnswerField.tsx';
 import {
   BlankSentence,
   ExerciseFrame,
@@ -11,6 +12,7 @@ import {
 } from './shared.tsx';
 
 export function TypeMissingWord({ exercise, ctx, disabled, onAnswer }: ExerciseProps) {
+  const t = useT();
   const [value, setValue] = useState('');
   const [sentence, ...rest] = exercise.promptItemIds;
   const answerIn = profileOf(ctx, exercise.accepted[0]!.itemId);
@@ -24,7 +26,7 @@ export function TypeMissingWord({ exercise, ctx, disabled, onAnswer }: ExerciseP
     >
       {sentence && <BlankSentence ctx={ctx} itemId={sentence} />}
       {rest.map((id) => (
-        <ItemText key={id} ctx={ctx} itemId={id} variant="body" />
+        <ItemText key={id} ctx={ctx} itemId={id} small />
       ))}
       <AnswerField
         value={value}
@@ -33,6 +35,7 @@ export function TypeMissingWord({ exercise, ctx, disabled, onAnswer }: ExerciseP
         disabled={disabled}
         languageTag={answerIn.screenReaderLang}
         direction={answerIn.direction}
+        accessibilityLabel={t('exercises.answerInput')}
       />
     </ExerciseFrame>
   );

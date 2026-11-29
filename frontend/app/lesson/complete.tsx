@@ -1,24 +1,29 @@
 // The lesson completion screen (T063; FR-005, FR-053). It records the completion and unlocks the
 // next lesson in SQLite (grow-only, so replaying is safe), then shows a brief celebration. The
-// motion is skipped when the OS reduce-motion setting is on.
+// motion is skipped when the OS reduce-motion setting is on. Layout follows docs/design/
+// screens.md 6 (T222): a medallion, `display-xl` title, and the actions at the bottom.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { useDb } from '../../src/db/context.tsx';
 import { useT } from '../../src/i18n/index.ts';
 import { useContentEnv } from '../../src/packs/context.tsx';
 import { isLessonInstalled, loadInstalledLesson } from '../../src/packs/installed.ts';
 import { nextLessonId, recordCompletion } from '../../src/sync/local-progress.ts';
 import { Button } from '../../src/ui/Button.tsx';
+import { Icon } from '../../src/ui/Icon.tsx';
+import { Screen } from '../../src/ui/Screen.tsx';
 import { Text } from '../../src/ui/Text.tsx';
-import { color, motion, space } from '../../src/ui/tokens.ts';
-
-/** Decorative; the heading below carries the meaning. */
-const CHECK_ICON = '\u2713';
+import { useStyles, useTheme, type Theme } from '../../src/ui/theme.tsx';
 
 type Done = { count: number; next?: string; nextInstalled: boolean };
 
+/** The medallion: a `brand-field` disc with a `celebrate` centre and a check. Decorative; the
+ * heading below carries the meaning. It eases in over `motion-celebrate`, with no bounce
+ * (docs/design/README.md "Motion"). */
 function Celebration() {
+  const styles = useStyles(makeStyles);
+  const theme = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -27,25 +32,26 @@ function Celebration() {
       if (!live || reduce) return;
       scale.setValue(0.6);
       opacity.setValue(0);
+      const timing = { duration: theme.motion.celebrate, easing: Easing.out(Easing.cubic) };
       Animated.parallel([
-        Animated.spring(scale, { toValue: 1, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: motion.slow, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1, ...timing, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, ...timing, useNativeDriver: true }),
       ]).start();
     });
     return () => {
       live = false;
     };
-  }, [scale, opacity]);
+  }, [scale, opacity, theme.motion.celebrate]);
   return (
     <Animated.View
       testID="celebration"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.badge, { opacity, transform: [{ scale }] }]}
+      style={[styles.medallion, { opacity, transform: [{ scale }] }]}
     >
-      <Text variant="display" color="onPrimary">
-        {CHECK_ICON}
-      </Text>
+      <View style={styles.centre}>
+        <Icon name="check" size={48} color="onCelebrate" />
+      </View>
     </Animated.View>
   );
 }
@@ -55,6 +61,7 @@ export function LessonComplete({ lessonId }: { lessonId: string }) {
   const db = useDb();
   const { store, trustedKeys } = useContentEnv();
   const router = useRouter();
+  const styles = useStyles(makeStyles);
   const [done, setDone] = useState<Done>();
 
   useEffect(() => {
@@ -80,23 +87,28 @@ export function LessonComplete({ lessonId }: { lessonId: string }) {
   }, [db, store, trustedKeys, lessonId]);
 
   return (
-    <View style={styles.screen}>
-      <Celebration />
-      <Text variant="display" accessibilityRole="header">
-        {t('lesson.complete.title')}
-      </Text>
-      {done && (
-        <View style={styles.text} accessible>
-          {done.count > 0 && <Text>{t('lesson.complete.body', { count: done.count })}</Text>}
-          <Text color="textMuted">
-            {done.next ? t('lesson.complete.nextUnlocked') : t('lesson.complete.courseDone')}
-          </Text>
-        </View>
-      )}
+    <Screen testID="complete-screen">
+      <View style={styles.hero}>
+        <Celebration />
+        <Text variant="displayXl" accessibilityRole="header" style={styles.centred}>
+          {t('lesson.complete.title')}
+        </Text>
+        {done && (
+          <View style={styles.text} accessible>
+            {done.count > 0 && (
+              <Text style={styles.centred}>{t('lesson.complete.body', { count: done.count })}</Text>
+            )}
+            <Text color="textMuted" style={styles.centred}>
+              {done.next ? t('lesson.complete.nextUnlocked') : t('lesson.complete.courseDone')}
+            </Text>
+          </View>
+        )}
+      </View>
       <View style={styles.actions}>
         {done?.next && done.nextInstalled && (
           <Button
             label={t('lesson.complete.next')}
+            block
             onPress={() =>
               router.replace({ pathname: '/lesson/[lessonId]', params: { lessonId: done.next! } })
             }
@@ -105,15 +117,17 @@ export function LessonComplete({ lessonId }: { lessonId: string }) {
         <Button
           label={t('lesson.complete.replay')}
           variant="secondary"
+          block
           onPress={() => router.replace({ pathname: '/lesson/[lessonId]', params: { lessonId } })}
         />
         <Button
           label={t('lesson.complete.toCourse')}
-          variant="secondary"
+          variant="ghost"
+          block
           onPress={() => router.replace('/course')}
         />
       </View>
-    </View>
+    </Screen>
   );
 }
 
@@ -122,23 +136,35 @@ export default function LessonCompleteRoute() {
   return <LessonComplete lessonId={String(lessonId)} />;
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: space.xl,
-    gap: space.lg,
-    backgroundColor: color.background,
-  },
-  badge: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: color.success,
-  },
-  text: { gap: space.sm, alignItems: 'center' },
-  actions: { alignSelf: 'stretch', gap: space.md },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    hero: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: t.space[5],
+      gap: t.space[6],
+    },
+    medallion: {
+      width: 160,
+      height: 160,
+      borderRadius: t.radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.color.brandField,
+      borderWidth: t.space[1],
+      borderStyle: 'dotted',
+      borderColor: t.color.brandPattern,
+    },
+    centre: {
+      width: 96,
+      height: 96,
+      borderRadius: t.radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.color.celebrate,
+    },
+    text: { gap: t.space[2], alignItems: 'center' },
+    centred: { textAlign: 'center' },
+    actions: { paddingHorizontal: t.space[5], paddingBottom: t.space[4], gap: t.space[3] },
+  });

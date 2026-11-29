@@ -4,8 +4,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useT } from '../i18n/index.ts';
+import { edge } from '../ui/edge.ts';
 import { Text } from '../ui/Text.tsx';
-import { color, minTouchTarget, radius, space } from '../ui/tokens.ts';
+import { useStyles, useTheme, type Theme } from '../ui/theme.tsx';
 import {
   ExerciseFrame,
   OptionList,
@@ -16,6 +17,8 @@ import {
 
 export function MatchPairs({ exercise, ctx, disabled, onAnswer }: ExerciseProps) {
   const t = useT();
+  const { color: c } = useTheme();
+  const styles = useStyles(makeStyles);
   const [active, setActive] = useState<string | undefined>(exercise.promptItemIds[0]);
   const [pairs, setPairs] = useState<Record<string, string>>({});
   const text = (id: string) => ctx.items.get(id)?.text ?? '';
@@ -59,15 +62,23 @@ export function MatchPairs({ exercise, ctx, disabled, onAnswer }: ExerciseProps)
               accessibilityState={{ selected: on, disabled }}
               disabled={disabled}
               onPress={() => setActive(p)}
-              style={[styles.prompt, on && styles.promptOn]}
+              style={({ pressed }) => [
+                styles.prompt,
+                on
+                  ? { backgroundColor: c.primarySubtle, borderColor: c.primary }
+                  : { backgroundColor: c.surface, borderColor: c.borderStrong },
+                edge(on ? c.primary : c.tileEdge, pressed),
+              ]}
             >
-              <Text variant="bodyStrong">{text(p)}</Text>
+              <Text variant="bodyStrong" color={on ? 'onPrimarySubtle' : 'text'}>
+                {text(p)}
+              </Text>
               <Text
-                variant="target"
+                variant="targetTile"
                 accessibilityLanguage={
                   matched ? profileOf(ctx, matched).screenReaderLang : undefined
                 }
-                color={matched ? 'text' : 'textMuted'}
+                color={on ? 'onPrimarySubtle' : matched ? 'text' : 'textMuted'}
               >
                 {matched ? text(matched) : '\u2014'}
               </Text>
@@ -86,18 +97,18 @@ export function MatchPairs({ exercise, ctx, disabled, onAnswer }: ExerciseProps)
   );
 }
 
-const styles = StyleSheet.create({
-  prompts: { gap: space.sm },
-  prompt: {
-    minHeight: minTouchTarget,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: color.border,
-  },
-  promptOn: { borderWidth: 3, borderColor: color.primary },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    prompts: { gap: t.space[3] },
+    prompt: {
+      minHeight: t.size.touch,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: t.space[3],
+      paddingHorizontal: t.space[4],
+      paddingVertical: t.space[2],
+      borderRadius: t.radius.m,
+      borderWidth: 2,
+    },
+  });

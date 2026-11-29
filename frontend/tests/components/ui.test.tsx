@@ -1,22 +1,38 @@
-// T043: shared UI components: roles, labels, touch targets and RTL.
+// T043, T221: shared UI components. Roles, labels, touch targets and RTL; and every component takes
+// its values from the theme for the resolved scheme, in both themes (docs/design/; FR-077).
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Pressable, StyleSheet } from 'react-native';
-import { Button, ProgressBar, StatusBadge, TargetText, Text } from '../../src/ui/index.ts';
-import { minTouchTarget } from '../../src/ui/tokens.ts';
+import {
+  AnswerField,
+  Button,
+  ChoiceOption,
+  IconButton,
+  LessonNode,
+  ProgressBar,
+  SegmentedControl,
+  StatusBadge,
+  TargetText,
+  Text,
+  WordTile,
+  WordTileGhost,
+} from '../../src/ui/index.ts';
+import { colors, size, typography } from '../../src/ui/theme.generated.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { renderWithProviders } from '../helpers/render.tsx';
 import { pseudo, renderRtl } from '../helpers/render-rtl.tsx';
 
 const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
+const THEMES = ['light', 'dark'] as const;
 
 describe('Button', () => {
-  it('has a button role, its label, and a 44\u00D744 pt minimum', async () => {
+  it('has a button role, its label, and a size-touch (48 pt) minimum', async () => {
     const onPress = jest.fn();
     await renderWithProviders(<Button label="Continue" onPress={onPress} />);
     const button = screen.getByRole('button', { name: 'Continue' });
     const style = flat(button.props.style);
-    expect(style.minHeight).toBeGreaterThanOrEqual(minTouchTarget);
-    expect(style.minWidth).toBeGreaterThanOrEqual(minTouchTarget);
+    expect(size.touch).toBeGreaterThanOrEqual(44); // the constitution's floor
+    expect(style.minHeight).toBeGreaterThanOrEqual(size.touch);
+    expect(style.minWidth).toBeGreaterThanOrEqual(size.touch);
     await fireEvent.press(button);
     expect(onPress).toHaveBeenCalledTimes(1);
     expectAccessible(screen);
@@ -29,6 +45,52 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Go to lesson 2' });
     expect(button.props.accessibilityState).toEqual({ disabled: true });
   });
+
+  it.each(THEMES)(
+    'takes primary, secondary and disabled colours from the %s theme',
+    async (scheme) => {
+      const c = colors[scheme];
+      await renderWithProviders(
+        <>
+          <Button label="P" onPress={() => {}} />
+          <Button label="S" variant="secondary" onPress={() => {}} />
+          <Button label="D" disabled onPress={() => {}} />
+        </>,
+        { scheme },
+      );
+      const p = flat(screen.getByRole('button', { name: 'P' }).props.style);
+      expect(p.backgroundColor).toBe(c.primary);
+      expect(p.boxShadow).toBe(`0 3px 0 ${c.primaryPressed}`); // the tactile edge
+      expect(screen.getByText('P').props.style).toEqual(
+        expect.arrayContaining([expect.objectContaining({ color: c.onPrimary })]),
+      );
+      const s = flat(screen.getByRole('button', { name: 'S' }).props.style);
+      expect(s).toMatchObject({ backgroundColor: c.surface, borderColor: c.borderStrong });
+      const d = flat(screen.getByRole('button', { name: 'D' }).props.style);
+      expect(d.backgroundColor).toBe(c.surfaceSunken);
+      expect(d.boxShadow).toBeUndefined();
+    },
+  );
+
+  it('recolours a primary button by tone, for feedback sheets', async () => {
+    await renderWithProviders(<Button label="Got it" tone="incorrect" onPress={() => {}} />, {
+      scheme: 'dark',
+    });
+    expect(flat(screen.getByRole('button').props.style).backgroundColor).toBe(
+      colors.dark.incorrect,
+    );
+  });
+});
+
+describe('IconButton', () => {
+  it('is a size-touch square with a spoken label', async () => {
+    await renderWithProviders(
+      <IconButton icon="close" accessibilityLabel="Close" onPress={() => {}} />,
+    );
+    const b = screen.getByRole('button', { name: 'Close' });
+    expect(flat(b.props.style)).toMatchObject({ width: size.touch, height: size.touch });
+    expectAccessible(screen);
+  });
 });
 
 describe('Text', () => {
@@ -36,12 +98,25 @@ describe('Text', () => {
     await render(<Text>hello</Text>);
     expect(screen.getByText('hello').props.allowFontScaling).toBe(true);
   });
+
+  it.each(THEMES)('uses the type scale and %s colours', async (scheme) => {
+    await renderWithProviders(
+      <Text variant="title" color="textMuted">
+        hello
+      </Text>,
+      { scheme },
+    );
+    expect(flat(screen.getByText('hello').props.style)).toMatchObject({
+      ...typography.title,
+      color: colors[scheme].textMuted,
+    });
+  });
 });
 
-describe('TargetText (FR-011, FR-030)', () => {
+describe('TargetText (FR-011, FR-030, FR-077)', () => {
   const profile = { screenReaderLang: 'yo', direction: 'ltr' as const };
   // A test word with tone marks and an underdot, in NFC and with a combining mark.
-  const word = '\u1ECD\u0300k\u1ECD\u0301';
+  const word = 'ọ̀kọ́';
 
   it('sets the screen-reader language from the profile', async () => {
     await render(<TargetText text={word} profile={profile} />);
@@ -56,10 +131,17 @@ describe('TargetText (FR-011, FR-030)', () => {
   });
 
   it('uses the profile writing direction', async () => {
-    await render(
-      <TargetText text={'\u05D1\u05BC'} profile={{ screenReaderLang: 'und', direction: 'rtl' }} />,
+    await render(<TargetText text={'בּ'} profile={{ screenReaderLang: 'und', direction: 'rtl' }} />);
+    expect(flat(screen.getByText('בּ').props.style).writingDirection).toBe('rtl');
+  });
+
+  it('is always set in a target style', async () => {
+    await render(<TargetText text={word} profile={profile} />);
+    expect(flat(screen.getByText(word).props.style)).toMatchObject(typography.targetL);
+    await render(<TargetText text="x" profile={profile} variant="targetHero" />);
+    expect(flat(screen.getByText('x').props.style).fontFamily).toBe(
+      typography.targetHero.fontFamily,
     );
-    expect(flat(screen.getByText('\u05D1\u05BC').props.style).writingDirection).toBe('rtl');
   });
 });
 
@@ -82,6 +164,12 @@ describe('StatusBadge (FR-031)', () => {
     await rerender(<StatusBadge status="incorrect" />);
     expect(screen.queryByLabelText('Correct')).toBeNull();
   });
+
+  it.each(THEMES)('uses the status colour on its subtle ground in %s', async (scheme) => {
+    await renderWithProviders(<StatusBadge status="acceptedWithDifferences" />, { scheme });
+    const badge = screen.getByLabelText('Accepted, with differences');
+    expect(flat(badge.props.style).backgroundColor).toBe(colors[scheme].acceptedSubtle);
+  });
 });
 
 describe('ProgressBar', () => {
@@ -96,6 +184,157 @@ describe('ProgressBar', () => {
   it('clamps out-of-range values', async () => {
     await renderWithProviders(<ProgressBar done={20} total={12} accessibilityLabel="p" />);
     expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '12 of 12' });
+  });
+
+  it('shows the count beside the bar', async () => {
+    await renderWithProviders(<ProgressBar done={3} total={12} accessibilityLabel="p" />);
+    expect(screen.getByText('3 of 12')).toBeTruthy();
+  });
+});
+
+describe('WordTile', () => {
+  const tile = (selected?: boolean) => (
+    <WordTile
+      testID="t"
+      word="ọmọ"
+      label="Add ọmọ"
+      languageTag="yo"
+      selected={selected}
+      disabled={false}
+      onPress={() => {}}
+    />
+  );
+
+  it.each(THEMES)('is a button in the target-tile style, with %s colours', async (scheme) => {
+    await renderWithProviders(tile(), { scheme });
+    const b = screen.getByRole('button', { name: 'Add ọmọ' });
+    expect(flat(b.props.style)).toMatchObject({
+      backgroundColor: colors[scheme].surface,
+      minHeight: size.touch,
+    });
+    expect(flat(screen.getByText('ọmọ').props.style).fontFamily).toBe(
+      typography.targetTile.fontFamily,
+    );
+    expect(b.props.accessibilityLanguage).toBe('yo');
+  });
+
+  it('exposes the selected state and shows it with a primary outline', async () => {
+    await renderWithProviders(tile(true));
+    const b = screen.getByRole('button', { name: 'Add ọmọ' });
+    expect(b.props.accessibilityState).toMatchObject({ selected: true });
+    expect(flat(b.props.style).borderColor).toBe(colors.light.primary);
+  });
+
+  it('leaves a ghost the same size that screen readers skip', async () => {
+    await renderWithProviders(<WordTileGhost word="ọmọ" />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText('ọmọ')).toBeNull(); // hidden from accessibility queries
+  });
+});
+
+describe('ChoiceOption', () => {
+  const option = (state: 'idle' | 'selected' | 'correct' | 'incorrect') => (
+    <ChoiceOption
+      testID="o"
+      index={2}
+      label="ọ̀rẹ́"
+      languageTag="yo"
+      state={state}
+      disabled={false}
+      onPress={() => {}}
+    />
+  );
+
+  it('is a radio whose checked state follows selection', async () => {
+    const { rerender } = await renderWithProviders(option('idle'));
+    expect(screen.getByRole('radio', { name: 'ọ̀rẹ́' }).props.accessibilityState.checked).toBe(false);
+    await rerender(option('selected'));
+    expect(screen.getByRole('radio').props.accessibilityState.checked).toBe(true);
+    expectAccessible(screen);
+  });
+
+  it.each(THEMES)('marks correct and incorrect with their colours in %s', async (scheme) => {
+    const { rerender } = await renderWithProviders(option('correct'), { scheme });
+    expect(flat(screen.getByRole('radio').props.style).borderColor).toBe(colors[scheme].correct);
+    await rerender(option('incorrect'));
+    expect(flat(screen.getByRole('radio').props.style).borderColor).toBe(colors[scheme].incorrect);
+  });
+});
+
+describe('AnswerField', () => {
+  it('is a labelled input in the target body style that never autocorrects', async () => {
+    await renderWithProviders(
+      <AnswerField
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        disabled={false}
+        languageTag="yo"
+        direction="ltr"
+        accessibilityLabel="Your answer"
+      />,
+      { scheme: 'dark' },
+    );
+    const input = screen.getByLabelText('Your answer');
+    expect(input.props).toMatchObject({
+      autoCorrect: false,
+      autoCapitalize: 'none',
+      spellCheck: false,
+    });
+    expect(flat(input.props.style)).toMatchObject({
+      fontFamily: typography.targetBody.fontFamily,
+      backgroundColor: colors.dark.surfaceSunken,
+      borderColor: colors.dark.borderStrong,
+    });
+  });
+});
+
+describe('SegmentedControl', () => {
+  it('is a radio group; the chosen segment is checked', async () => {
+    const onChange = jest.fn();
+    await renderWithProviders(
+      <SegmentedControl
+        testID="seg"
+        accessibilityLabel="Theme"
+        segments={[
+          { key: 'a', label: 'A' },
+          { key: 'b', label: 'B' },
+        ]}
+        value="a"
+        onChange={onChange}
+      />,
+    );
+    expect(screen.getByTestId('seg').props.accessibilityRole).toBe('radiogroup');
+    expect(screen.getByRole('radio', { name: 'A' }).props.accessibilityState.checked).toBe(true);
+    await fireEvent.press(screen.getByRole('radio', { name: 'B' }));
+    expect(onChange).toHaveBeenCalledWith('b');
+    expectAccessible(screen);
+  });
+});
+
+describe('LessonNode', () => {
+  it.each([
+    ['completed', 'celebrate'],
+    ['current', 'primary'],
+    ['available', 'surface'],
+    ['locked', 'surfaceSunken'],
+  ] as const)('%s uses %s', async (state, token) => {
+    await renderWithProviders(
+      <LessonNode
+        testID="n"
+        state={state}
+        caption="Lesson 1"
+        accessibilityLabel="Lesson 1, x"
+        disabled={state === 'locked'}
+        onPress={() => {}}
+      />,
+      { scheme: 'dark' },
+    );
+    const node = screen.getByRole('button', { name: 'Lesson 1, x' });
+    expect(flat(node.props.style)).toMatchObject({
+      backgroundColor: colors.dark[token],
+      width: size.node,
+    });
   });
 });
 

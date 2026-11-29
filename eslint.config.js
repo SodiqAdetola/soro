@@ -19,6 +19,7 @@ import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 import { fixupPluginRules } from '@eslint/compat';
 import reactNativeA11y from 'eslint-plugin-react-native-a11y';
+import soroRules from './eslint-rules/no-raw-colors.js';
 
 const PACKAGES = ['engine', 'content-schema', 'ai', 'backend', 'frontend', 'tools', 'evals'];
 
@@ -180,6 +181,15 @@ export default tseslint.config(
         },
       ],
     },
+  },
+
+  // frontend/ screens and components: colours come from the generated theme through useTheme(),
+  // never raw values or raw tokens (T215; spec SC-027; constitution Principle X v2.1.0).
+  {
+    files: ['frontend/app/**/*.{ts,tsx}', 'frontend/src/**/*.{ts,tsx}'],
+    ignores: ['frontend/src/ui/theme.generated.ts'],
+    plugins: { soro: soroRules },
+    rules: { 'soro/no-raw-colors': 'error' },
   },
 
   prettier,

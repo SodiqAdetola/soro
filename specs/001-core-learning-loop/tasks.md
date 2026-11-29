@@ -656,7 +656,7 @@ Phase 3A's UI tasks (T204–T206) build on it if it lands first.
 
 ### Tests and implementation (test-first where it touches logic)
 
-- [ ] T212 [P] **(test-first)** Write tests in `tools/tests/theme-generate.test.ts` for the theme
+- [X] T212 [P] **(test-first)** Write tests in `tools/tests/theme-generate.test.ts` for the theme
   generator (research A21), seen to fail first:
   - every semantic token resolves to a hex value for every theme in `color.themes`, through its
     `{primitive}` alias;
@@ -668,21 +668,21 @@ Phase 3A's UI tasks (T204–T206) build on it if it lands first.
   - each type style maps its family and weight to a registered font name, and a weight with no
     bundled font is rejected;
   - the output is deterministic, and `--check` fails when the file on disk differs.
-- [ ] T213 Implement `tools/src/commands/theme-generate.ts` and `pnpm soro theme generate
+- [X] T213 Implement `tools/src/commands/theme-generate.ts` and `pnpm soro theme generate
   [--check]`, so that T212 passes. It writes `frontend/src/ui/theme.generated.ts` (typed
   `themes`, `type`, `space`, `radius`, `size`, `shadow` and `motion` exports). Commit the output.
   Add `soro theme generate --check` to `pnpm lint`, and add `prestart`, `preios`, `preandroid`
   and `pretest` scripts in `frontend/package.json` that regenerate it.
-- [ ] T214 [P] **(test-first)** Write tests in `tools/tests/lint-no-raw-colors.test.ts` for the
+- [X] T214 [P] **(test-first)** Write tests in `tools/tests/lint-no-raw-colors.test.ts` for the
   `soro/no-raw-colors` ESLint rule: hex, `rgb()`, `rgba()`, `hsl()`, `hsla()` and named colour
   strings in `frontend/app/**` and `frontend/src/**` are errors, in JSX props, style objects and
   template literals; `transparent` and non-colour strings are allowed; the generated module is
   exempt; importing `docs/design/tokens.json` or `frontend/src/ui/tokens.ts` from the frontend is
   an error (SC-027).
-- [ ] T215 Implement the rule in `eslint-rules/no-raw-colors.js` and register it for `frontend/`
+- [X] T215 Implement the rule in `eslint-rules/no-raw-colors.js` and register it for `frontend/`
   in `eslint.config.js`, so that T214 passes. Switch it on in the same pull request as T222, so
   `pnpm lint` stays green.
-- [ ] T216 [P] **(test-first)** Write tests in `frontend/tests/components/theme.test.tsx`, seen to
+- [X] T216 [P] **(test-first)** Write tests in `frontend/tests/components/theme.test.tsx`, seen to
   fail first:
   - `resolveScheme(preference, deviceScheme)`: `system` follows the device (and an unknown
     device scheme reads as light), `light` and `dark` override it;
@@ -690,10 +690,10 @@ Phase 3A's UI tasks (T204–T206) build on it if it lands first.
   - changing the device scheme while on `system` restyles in place: a stateful child keeps its
     state (SC-028);
   - an unknown stored preference reads as `system`.
-- [ ] T217 Implement `frontend/src/ui/theme.tsx` (`ThemeProvider`, `useTheme`, `resolveScheme`)
+- [X] T217 Implement `frontend/src/ui/theme.tsx` (`ThemeProvider`, `useTheme`, `resolveScheme`)
   so that T216 passes. Mount it in `frontend/app/_layout.tsx` and set the status bar style from
   the resolved scheme.
-- [ ] T218 Add the theme setting (FR-075), test-first: tests in
+- [X] T218 Add the theme setting (FR-075), test-first: tests in
   `frontend/tests/components/settings-appearance.test.tsx` cover the Appearance section in the
   settings shell (T045) with a System / Light / Dark segmented control (radio roles, selected
   state, labels from `frontend/locales/en/settings.json`), writing `theme` to the device
@@ -701,7 +701,7 @@ Phase 3A's UI tasks (T204–T206) build on it if it lands first.
   implement `frontend/src/settings/Appearance.tsx`, a shared `SegmentedControl` in
   `frontend/src/ui/`, and the store wiring. Syncing `theme` with the other learner settings is
   part of T101.
-- [ ] T219 Bundle the fonts (FR-077): add `expo-font`, `expo-splash-screen` and the
+- [X] T219 Bundle the fonts (FR-077): add `expo-font`, `expo-splash-screen` and the
   `@expo-google-fonts/noto-serif-display`, `@expo-google-fonts/instrument-sans` and
   `@expo-google-fonts/noto-sans` packages; register each weight the generated type styles use
   in `frontend/src/ui/fonts.ts`; load them in `frontend/app/_layout.tsx` with the splash screen
@@ -709,8 +709,9 @@ Phase 3A's UI tasks (T204–T206) build on it if it lands first.
   blocked). Copy the OFL texts to `frontend/assets/fonts/LICENSES/`. Add tests in
   `frontend/tests/components/fonts.test.tsx`: every type style's font is registered; every
   `target-*` style uses the target or display family; every registered font is a bundled module,
-  never a URL.
-- [ ] T220 Safe areas at the root (FR-076): `SafeAreaProvider` in `frontend/app/_layout.tsx`, a
+  never a URL. `tools/tests/font-coverage.test.ts` checks that every target font covers every
+  letter and mark of every production language profile (research A21).
+- [X] T220 Safe areas at the root (FR-076): `SafeAreaProvider` in `frontend/app/_layout.tsx`, a
   shared `Screen` component in `frontend/src/ui/Screen.tsx` that paints `bg` and pads the insets
   per edge, and bottom sheets and bars (the feedback panel, the lesson bottom bar) that run their
   background under the home indicator and pad their content by the inset. Add the test helper
@@ -718,7 +719,7 @@ Phase 3A's UI tasks (T204–T206) build on it if it lands first.
   `frontend/tests/components/safe-area.test.tsx`: `Screen` pads each edge it owns, and every
   screen and gate in `frontend/app/` and `frontend/src/{db,lesson}` keeps its content inside the
   insets (SC-027).
-- [ ] T221 Restyle the shared components in `frontend/src/ui/` to match `docs/design/bundle.css`,
+- [X] T221 Restyle the shared components in `frontend/src/ui/` to match `docs/design/bundle.css`,
   reading only `useTheme()`:
   - `Button`: primary, secondary and ghost; `size-touch` height; the solid bottom edge that
     compresses on press; the disabled state;
@@ -731,7 +732,7 @@ Phase 3A's UI tasks (T204–T206) build on it if it lands first.
   Delete `frontend/src/ui/tokens.ts`. Extend `frontend/tests/components/ui.test.tsx`: each
   component renders in both themes with that theme's values, keeps its role, label and minimum
   size, and exposes its selected and disabled states to screen readers.
-- [ ] T222 Restyle the existing screens to the design system, using `docs/design/screens.md` as
+- [X] T222 Restyle the existing screens to the design system, using `docs/design/screens.md` as
   the starting layout: the course screen (unit card on `brand-field`, lesson nodes for
   completed, current, unlocked and locked); the lesson runner (header with close button, progress
   and count; bottom bar with the primary action); the seven exercise types in
@@ -743,12 +744,12 @@ Phase 3A's UI tasks (T204–T206) build on it if it lands first.
   that do not exist yet (tab bar, course switcher, downloads, stats) are not built. Every
   existing screen test also renders in the dark theme and at iPhone 15 metrics, and RTL renders
   still pass. Switch on T215 in the same pull request.
-- [ ] T223 [P] Contrast in every theme (SC-026), test-first: rewrite
+- [X] T223 [P] Contrast in every theme (SC-026), test-first: rewrite
   `tools/tests/a11y-contrast.test.ts` (a pair failing only in dark is reported with its theme; a
   theme added to `tokens.json` is checked with no code change; the shipped tokens pass), then
   rewrite `tools/src/commands/a11y-contrast.ts` to read `docs/design/tokens.json` and check the
   research A21 pair list in every theme. `pnpm a11y` runs it in CI.
-- [ ] T224 Update `docs/design/screens.md` so it describes the screens as built in T222, noting
+- [X] T224 Update `docs/design/screens.md` so it describes the screens as built in T222, noting
   what is still to come (FR-078).
 - [ ] T225 Manual check on the developer's iPhone 15: Light, Dark and System (including changing
   the device appearance mid-lesson and with the feedback panel open); safe areas on every screen;

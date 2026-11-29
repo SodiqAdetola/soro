@@ -4,17 +4,20 @@ import { render, type RenderOptions } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import { I18nProvider } from '../../src/i18n/index.ts';
+import { TestShell } from './safe-area.tsx';
 
 export const RLO = String.fromCharCode(0x202e);
 export const PDF = String.fromCharCode(0x202c);
 
 function RtlProviders({ children }: { children: ReactNode }) {
   return (
-    <I18nProvider locale="qps-rtl">
-      <View testID="rtl-root" style={{ direction: 'rtl', flex: 1 }}>
-        {children}
-      </View>
-    </I18nProvider>
+    <TestShell>
+      <I18nProvider locale="qps-rtl">
+        <View testID="rtl-root" style={{ direction: 'rtl', flex: 1 }}>
+          {children}
+        </View>
+      </I18nProvider>
+    </TestShell>
   );
 }
 

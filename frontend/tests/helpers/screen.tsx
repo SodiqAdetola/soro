@@ -8,7 +8,9 @@ import { migrate, type Db } from '../../src/db/index.ts';
 import { I18nProvider, type Locale } from '../../src/i18n/index.ts';
 import { ContentProvider, type ContentEnv } from '../../src/packs/context.tsx';
 import { installPack } from '../../src/packs/store.ts';
+import type { ThemeId } from '../../src/ui/theme.tsx';
 import { memoryDb } from './node-sqlite.ts';
+import { TestShell } from './safe-area.tsx';
 import { buildLessonPack, memoryStore, readFixture, testKey } from './packs.ts';
 
 export const fixture = readFixture('yo-from-en-dev');
@@ -29,20 +31,27 @@ export async function installedContent(lessons: string[] = ['l1', 'l2']) {
 
 export async function renderScreen(
   ui: ReactElement,
-  { db, env, locale = 'en' }: { db: Db; env: ContentEnv; locale?: Locale },
+  {
+    db,
+    env,
+    locale = 'en',
+    scheme = 'light',
+  }: { db: Db; env: ContentEnv; locale?: Locale; scheme?: ThemeId },
 ) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <DbProvider db={db}>
-      <ContentProvider env={env}>
-        <I18nProvider locale={locale}>
-          {locale === 'qps-rtl' ? (
-            <View style={{ direction: 'rtl', flex: 1 }}>{children}</View>
-          ) : (
-            children
-          )}
-        </I18nProvider>
-      </ContentProvider>
-    </DbProvider>
+    <TestShell scheme={scheme}>
+      <DbProvider db={db}>
+        <ContentProvider env={env}>
+          <I18nProvider locale={locale}>
+            {locale === 'qps-rtl' ? (
+              <View style={{ direction: 'rtl', flex: 1 }}>{children}</View>
+            ) : (
+              children
+            )}
+          </I18nProvider>
+        </ContentProvider>
+      </DbProvider>
+    </TestShell>
   );
   return render(ui, { wrapper });
 }

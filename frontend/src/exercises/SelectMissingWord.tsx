@@ -21,7 +21,7 @@ export function SelectMissingWord({ exercise, ctx, disabled, onAnswer }: Exercis
     >
       {sentence && <BlankSentence ctx={ctx} itemId={sentence} />}
       {rest.map((id) => (
-        <ItemText key={id} ctx={ctx} itemId={id} variant="body" />
+        <ItemText key={id} ctx={ctx} itemId={id} small />
       ))}
       <OptionList
         options={itemOptions(ctx, exercise.optionItemIds)}

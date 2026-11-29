@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc -b && pnpm --filter @soro/frontend exec tsc --noEmit",
-    "lint": "eslint . && prettier --check . && pnpm -s soro locales lint",
+    "lint": "eslint . && prettier --check . && pnpm -s soro locales lint && pnpm -s soro theme generate --check",
     "format": "prettier --write .",
     "test": "vitest run && pnpm --filter @soro/frontend test",
     "test:hermes": "pnpm --filter @soro/engine run test:hermes",

@@ -599,6 +599,18 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
     fonts on iOS), so the generator maps (family, weight) to a registered name. The OFL texts are
     kept in `frontend/assets/fonts/LICENSES/`. Stacked marks are checked on the iPhone 15 (T225)
     and on Android in T158.
+  - **Glyph coverage** (checked 2026-11-29, `tools/tests/font-coverage.test.ts`): Noto Sans and
+    Noto Serif Display cover every letter and mark each production language profile declares
+    (for Yoruba: the tone marks, the dot below and the precomposed underdot letters), with mark
+    positioning. **Instrument Sans does not** (it lacks the dot below and ọ, ẹ, ṣ). Target-language
+    text must therefore never be set in an interface style, including Yoruba quoted inside
+    interface copy; the test fails if a target style moves to the interface family. No bold is
+    applied to target text, because a weight the bundle lacks would fall back to a system font.
+  - **Design-system additions made for the app** (2026-11-29, in `docs/design/` first, per
+    Principle X): `motion-press`, `motion-sheet` and `motion-celebrate` (the README's durations as
+    tokens); and `on-brand`, `on-brand-muted` and `celebrate-edge`, because `bundle.css` used the
+    primitives `paper`, `indigo-200` and `brass-700` directly. `bundle.css` now uses the semantic
+    tokens.
   - **Dynamic Type**: every text style keeps `allowFontScaling`. Target styles keep their tall line
     heights scaled in proportion, never clamped.
   - **Safe areas**: `react-native-safe-area-context`'s `SafeAreaProvider` at the root, and a
@@ -608,7 +620,8 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
     34 pt bottom).
   - **Icons**: Lucide (`lucide-react-native`, ISC licence, with `react-native-svg`, MIT), 24 pt
     with a 2 pt stroke, as the README proposes. Icons sit beside words and are hidden from screen
-    readers.
+    readers. Its React Native entry is ES modules (`.mjs`), so Jest maps it to the package's CommonJS
+    build (`frontend/jest.config.ts`); Metro bundles the ES build.
 - **Rationale**: generating the module keeps one source of truth while giving the app typed,
   per-theme values with no JSON parsing or alias resolution at runtime. Committing it with a
   `--check` gate is the same pattern as other generated artefacts, and works in Expo Go. A

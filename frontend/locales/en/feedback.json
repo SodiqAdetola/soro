@@ -20,5 +20,10 @@
   },
   "noMark": "no mark",
   "summary": "{status}. Correct answer: {answer}",
-  "mark": "mark"
+  "mark": "mark",
+  "verdict": {
+    "correct": "Correct",
+    "acceptedWithDifferences": "Correct, but check the marks",
+    "incorrect": "Not quite"
+  }
 }

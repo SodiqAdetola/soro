@@ -52,7 +52,7 @@ describe('Feedback', () => {
         onContinue={() => {}}
       />,
     );
-    expect(screen.getByText('Accepted, with differences')).toBeTruthy();
+    expect(screen.getByText('Correct, but check the marks')).toBeTruthy();
     expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual([
       'Tone',
       'Underdots and spelling',
@@ -95,7 +95,7 @@ describe('Feedback', () => {
         onContinue={() => {}}
       />,
     );
-    expect(screen.getByText('Incorrect')).toBeTruthy();
+    expect(screen.getByText('Not quite')).toBeTruthy();
     expect(
       screen.getByText('Should be low tone, not high tone, on the 2nd vowel of word 1', {
         exact: false,

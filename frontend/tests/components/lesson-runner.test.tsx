@@ -102,7 +102,7 @@ describe('LessonRunner', () => {
     await continueOn();
     await fireEvent.changeText(await screen.findByLabelText('Your answer'), 'zoke');
     await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
-    expect(await screen.findByText('Accepted, with differences')).toBeTruthy();
+    expect(await screen.findByText('Correct, but check the marks')).toBeTruthy();
     const last = (await loadAttempt(c.db, 'l1'))!.answers.at(-1) as {
       differences: unknown[];
       outcome: string;
@@ -125,7 +125,7 @@ describe('LessonRunner', () => {
     await fireEvent.press(await screen.findByRole('button', { name: `Add ${second}` }));
     await fireEvent.press(screen.getByRole('button', { name: `Add ${first}` }));
     await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
-    expect(await screen.findByText('Incorrect')).toBeTruthy();
+    expect(await screen.findByText('Not quite')).toBeTruthy();
     const session = (await loadAttempt(c.db, 'l1'))!.session as { queue: string[] };
     expect(session.queue.at(-1)).toBe('l1.e01');
     expect(session.queue[0]).toBe('l1.e02');
@@ -146,7 +146,7 @@ describe('LessonRunner', () => {
       await screen.findByRole('button', { name: 'Check' });
       await answerCorrectly(byId.get(id)!);
       await screen.findByTestId('feedback');
-      expect(screen.queryByText('Incorrect')).toBeNull();
+      expect(screen.queryByText('Not quite')).toBeNull();
       await continueOn();
     }
     expect(mockRouter.replace).toHaveBeenCalledWith({

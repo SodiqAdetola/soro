@@ -32,6 +32,7 @@ Rules:
 - Use `border-strong` for anything that outlines a control (it meets 3:1); `border` only for decorative hairlines.
 - Focus: a 2px solid `focus` ring, offset 2px, on every interactive element. It meets 3:1 on every surface.
 - Large brand areas (splash, unit headers, onboarding) use `brand-field` with the `brand-pattern` dot motif.
+- Text on `brand-field` is `on-brand`; eyebrows and subtitles there are `on-brand-muted`. The solid edge under a `celebrate` fill (completed lesson nodes) is `celebrate-edge`.
 
 ## Theming: light, dark and beyond
 
@@ -68,7 +69,7 @@ Rules:
 
 ## Motion
 
-- Keep motion short and purposeful: 120ms for presses, 250ms for the feedback sheet and progress fill, 400ms for the lesson-complete moment.
+- Keep motion short and purposeful: 120ms for presses (`motion-press`), 250ms for the feedback sheet and progress fill (`motion-sheet`), 400ms for the lesson-complete moment (`motion-celebrate`).
 - Use ease-out for things arriving and ease-in for things leaving. No bouncing on errors.
 - With Reduce Motion on, replace movement with a cross-fade or an instant change.
 

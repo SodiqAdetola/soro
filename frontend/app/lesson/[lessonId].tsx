@@ -6,7 +6,7 @@ import type { ContentItem } from '@soro/content-schema';
 import { createLessonSession, restoreLessonSession, type Session } from '@soro/engine';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useDb } from '../../src/db/context.tsx';
 import { EXERCISE_COMPONENTS } from '../../src/exercises/index.tsx';
 import { useT } from '../../src/i18n/index.ts';
@@ -22,9 +22,11 @@ import { useContentEnv } from '../../src/packs/context.tsx';
 import { loadInstalledLesson } from '../../src/packs/installed.ts';
 import { loadAttempt, saveAttempt } from '../../src/sync/local-progress.ts';
 import { Button } from '../../src/ui/Button.tsx';
+import { IconButton } from '../../src/ui/IconButton.tsx';
 import { ProgressBar } from '../../src/ui/ProgressBar.tsx';
+import { Screen } from '../../src/ui/Screen.tsx';
 import { Text } from '../../src/ui/Text.tsx';
-import { color, space } from '../../src/ui/tokens.ts';
+import { useStyles, useTheme, type Theme } from '../../src/ui/theme.tsx';
 
 type Ready = {
   ctx: GradeContext;
@@ -46,6 +48,8 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const busy = useRef(false);
+  const theme = useTheme();
+  const styles = useStyles(makeStyles);
 
   const finish = useCallback(
     () => router.replace({ pathname: '/lesson/complete', params: { lessonId } }),
@@ -142,9 +146,11 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
 
   if (state.kind === 'loading') {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator accessibilityLabel={t('common.loading')} color={color.primary} />
-      </View>
+      <Screen testID="lesson-screen">
+        <View style={styles.center}>
+          <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.color.primary} />
+        </View>
+      </Screen>
     );
   }
   if (state.kind === 'unavailable' || state.kind === 'engineUnavailable') {
@@ -157,36 +163,41 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
         ? t('lesson.unavailable.body')
         : t('errors.engineUnavailable.body');
     return (
-      <View style={styles.center}>
-        <View accessible accessibilityRole="alert" style={styles.message}>
-          <Text variant="title">{title}</Text>
-          <Text color="textMuted">{body}</Text>
+      <Screen testID="lesson-screen">
+        <View style={styles.center}>
+          <View accessible accessibilityRole="alert" style={styles.message}>
+            <Text variant="title">{title}</Text>
+            <Text color="textMuted">{body}</Text>
+          </View>
+          <Button
+            label={t('lesson.back')}
+            variant="secondary"
+            onPress={() => router.replace('/course')}
+          />
         </View>
-        <Button
-          label={t('lesson.back')}
-          variant="secondary"
-          onPress={() => router.replace('/course')}
-        />
-      </View>
+      </Screen>
     );
   }
 
   const Component = exercise ? EXERCISE_COMPONENTS[exercise.type] : undefined;
   const progressSession = state.feedback?.next ?? state.session;
   const { done, total } = progressSession.progress();
+  // The bottom edge is left to the exercise's bottom bar or the feedback panel: their
+  // background runs under the home indicator and they pad their content by the inset (FR-076).
   return (
-    <View style={styles.screen}>
+    <Screen testID="lesson-screen" edges={['top', 'left', 'right']}>
       <View style={styles.top}>
-        <Button
-          label={t('lesson.close')}
-          variant="secondary"
+        <IconButton
+          icon="close"
+          accessibilityLabel={t('lesson.close')}
           onPress={() => router.replace('/course')}
+          testID="lesson-close"
         />
         <View style={styles.progress}>
           <ProgressBar done={done} total={total} accessibilityLabel={t('lesson.progressLabel')} />
         </View>
       </View>
-      <ScrollView contentContainerStyle={styles.body}>
+      <View style={styles.body}>
         {exercise && Component ? (
           <Component
             key={`${exercise.exerciseId}#${state.session.serialize().position}`}
@@ -198,9 +209,9 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
             onMediaFailure={onMediaFailure}
           />
         ) : null}
-      </ScrollView>
+      </View>
       {state.feedback && <Feedback graded={state.feedback.graded} onContinue={onContinue} />}
-    </View>
+    </Screen>
   );
 }
 
@@ -209,17 +220,19 @@ export default function LessonRoute() {
   return <LessonRunner lessonId={String(lessonId)} />;
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.background },
-  top: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
-  progress: { flex: 1 },
-  body: { padding: space.xl, gap: space.lg },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: space.xl,
-    gap: space.lg,
-    backgroundColor: color.background,
-  },
-  message: { gap: space.md },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    // screens.md "lesson header": close button, progress track and count.
+    top: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: t.space[2],
+      paddingStart: t.space[2],
+      paddingEnd: t.space[5],
+      paddingVertical: t.space[1],
+    },
+    progress: { flex: 1 },
+    body: { flex: 1 },
+    center: { flex: 1, justifyContent: 'center', padding: t.space[5], gap: t.space[6] },
+    message: { gap: t.space[3] },
+  });

@@ -2,8 +2,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useT } from '../i18n/index.ts';
+import { Screen } from '../ui/Screen.tsx';
 import { Text } from '../ui/Text.tsx';
-import { color, space } from '../ui/tokens.ts';
+import { useStyles, useTheme, type Theme } from '../ui/theme.tsx';
 import { DbProvider } from './context.tsx';
 import { openAppDatabase, type Db } from './index.ts';
 
@@ -15,6 +16,8 @@ export function DbGate({
   open?: () => Promise<Db>;
 }) {
   const t = useT();
+  const theme = useTheme();
+  const styles = useStyles(makeStyles);
   const [state, setState] = useState<{ db?: Db; failed?: boolean }>({});
   useEffect(() => {
     let live = true;
@@ -29,26 +32,23 @@ export function DbGate({
 
   if (state.db) return <DbProvider db={state.db}>{children}</DbProvider>;
   return (
-    <View style={styles.screen}>
-      {state.failed ? (
-        <View accessible accessibilityRole="alert" style={styles.message}>
-          <Text variant="title">{t('errors.databaseUnavailable.title')}</Text>
-          <Text color="textMuted">{t('errors.databaseUnavailable.body')}</Text>
-        </View>
-      ) : (
-        <ActivityIndicator accessibilityLabel={t('common.loading')} color={color.primary} />
-      )}
-    </View>
+    <Screen testID="db-gate-screen">
+      <View style={styles.screen}>
+        {state.failed ? (
+          <View accessible accessibilityRole="alert" style={styles.message}>
+            <Text variant="title">{t('errors.databaseUnavailable.title')}</Text>
+            <Text color="textMuted">{t('errors.databaseUnavailable.body')}</Text>
+          </View>
+        ) : (
+          <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.color.primary} />
+        )}
+      </View>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: space.xl,
-    backgroundColor: color.background,
-  },
-  message: { gap: space.md },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    screen: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: t.space[5] },
+    message: { gap: t.space[3] },
+  });

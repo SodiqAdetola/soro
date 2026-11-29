@@ -1,30 +1,48 @@
-// StatusBadge (T043; FR-031): shows a state as an icon and text, never by colour alone. The icon
-// is decorative (hidden from screen readers); the text label carries the meaning.
+// StatusBadge (T043, T221; FR-031): a state as an icon and words, never colour alone. The icon is
+// decorative (hidden from screen readers); the label carries the meaning. Colours follow
+// docs/design/README.md: correct teal, accepted brass, incorrect clay red, each on its -subtle
+// ground; completed lessons in celebrate.
 import { StyleSheet, View } from 'react-native';
 import { useT, type MessageKey } from '../i18n/index.ts';
+import { Icon, type IconName } from './Icon.tsx';
 import { Text } from './Text.tsx';
-import { color, radius, space, type ColorToken } from './tokens.ts';
+import { useStyles, useTheme, type ColorToken, type Theme } from './theme.tsx';
 
 export type Status =
   'correct' | 'acceptedWithDifferences' | 'incorrect' | 'locked' | 'unlocked' | 'completed';
 
-const LOOK: Record<Status, { icon: string; fg: ColorToken; bg: ColorToken; label: MessageKey }> = {
-  correct: { icon: '\u2713', fg: 'success', bg: 'successSurface', label: 'ui.status.correct' },
+export const STATUS_LOOK: Record<
+  Status,
+  { icon: IconName; fg: ColorToken; bg: ColorToken; label: MessageKey }
+> = {
+  correct: { icon: 'check', fg: 'correct', bg: 'correctSubtle', label: 'ui.status.correct' },
   acceptedWithDifferences: {
-    icon: '!',
-    fg: 'warning',
-    bg: 'warningSurface',
+    icon: 'alert',
+    fg: 'accepted',
+    bg: 'acceptedSubtle',
     label: 'ui.status.acceptedWithDifferences',
   },
-  incorrect: { icon: '\u2715', fg: 'danger', bg: 'dangerSurface', label: 'ui.status.incorrect' },
-  locked: { icon: '\u25CB', fg: 'textMuted', bg: 'surface', label: 'ui.status.locked' },
-  unlocked: { icon: '\u25CF', fg: 'primary', bg: 'surface', label: 'ui.status.unlocked' },
-  completed: { icon: '\u2713', fg: 'success', bg: 'successSurface', label: 'ui.status.completed' },
+  incorrect: {
+    icon: 'close',
+    fg: 'incorrect',
+    bg: 'incorrectSubtle',
+    label: 'ui.status.incorrect',
+  },
+  locked: { icon: 'lock', fg: 'textMuted', bg: 'surfaceSunken', label: 'ui.status.locked' },
+  unlocked: {
+    icon: 'play',
+    fg: 'onPrimarySubtle',
+    bg: 'primarySubtle',
+    label: 'ui.status.unlocked',
+  },
+  completed: { icon: 'check', fg: 'onCelebrate', bg: 'celebrate', label: 'ui.status.completed' },
 };
 
 export function StatusBadge({ status }: { status: Status }) {
   const t = useT();
-  const look = LOOK[status];
+  const { color } = useTheme();
+  const styles = useStyles(makeStyles);
+  const look = STATUS_LOOK[status];
   const label = t(look.label);
   return (
     <View
@@ -33,29 +51,23 @@ export function StatusBadge({ status }: { status: Status }) {
       accessibilityLabel={label}
       style={[styles.badge, { backgroundColor: color[look.bg] }]}
     >
-      <Text
-        color={look.fg}
-        variant="bodyStrong"
-        importantForAccessibility="no"
-        accessibilityElementsHidden
-      >
-        {look.icon}
-      </Text>
-      <Text color={look.fg} variant="bodyStrong">
+      <Icon name={look.icon} size={16} color={look.fg} />
+      <Text color={look.fg} variant="label">
         {label}
       </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: space.xs,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    borderRadius: radius.pill,
-  },
-});
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    badge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: t.space[1],
+      paddingHorizontal: t.space[2],
+      paddingVertical: t.space[1],
+      borderRadius: t.radius.s,
+    },
+  });
