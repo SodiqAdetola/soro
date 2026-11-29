@@ -15,6 +15,7 @@ import {
   type Exercise,
   type LearningItem,
   type Lesson,
+  type SpeechRoute,
   type Tip,
   type TrustedKey,
 } from '@soro/content-schema';
@@ -73,7 +74,7 @@ export function buildLessonPack(
   fx: Fixture,
   lessonId: string,
   key: { keyId: string; secretKey: string },
-  opts: { packVersion?: number; courseVersion?: string } = {},
+  opts: { packVersion?: number; courseVersion?: string; speech?: SpeechRoute } = {},
 ): BuiltPack {
   const lesson = fx.lessons.find((l) => l.lessonId === lessonId)!;
   const ids = new Set(lesson.exerciseIds);
@@ -105,7 +106,10 @@ export function buildLessonPack(
       utf8(
         JSON.stringify({
           courseId: course.courseId,
-          language: { profile: profileJson(course.targetLanguage), speech: { source: 'none' } },
+          language: {
+            profile: profileJson(course.targetLanguage),
+            speech: opts.speech ?? { source: 'none' },
+          },
           baseLanguage: { profile: profileJson(course.baseLanguage) },
           outline,
         }),

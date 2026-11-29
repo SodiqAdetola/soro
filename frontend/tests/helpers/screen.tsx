@@ -1,5 +1,6 @@
 // Renders a screen with a migrated in-memory database and the dev fixture course installed
 // through installPack (verifyPack), signed by a per-test key the content env trusts.
+import type { SpeechRoute } from '@soro/content-schema';
 import { createLessonSession } from '@soro/engine';
 import { render } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
@@ -32,13 +33,17 @@ export async function resumeAt(db: Db, lessonId: string, exerciseId: string) {
   return s.progress();
 }
 
-export async function installedContent(lessons: string[] = ['l1', 'l2'], fx: Fixture = fixture) {
+export async function installedContent(
+  lessons: string[] = ['l1', 'l2'],
+  fx: Fixture = fixture,
+  opts: { speech?: SpeechRoute } = {},
+) {
   const db = memoryDb();
   await migrate(db);
   const store = memoryStore();
   const key = testKey();
   for (const l of lessons) {
-    const r = await installPack(db, store, buildLessonPack(fx, l, key), [key.trusted]);
+    const r = await installPack(db, store, buildLessonPack(fx, l, key, opts), [key.trusted]);
     if (!r.ok) throw new Error(`fixture pack ${l} refused: ${JSON.stringify(r.error)}`);
   }
   const prepare = jest.fn(async () => {});

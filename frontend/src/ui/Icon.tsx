@@ -11,6 +11,9 @@ import {
   Download,
   Lightbulb,
   Lock,
+  Mic,
+  Circle,
+  Square,
   Play,
   RotateCcw,
   Settings,
@@ -41,6 +44,9 @@ const ICONS = {
   offline: CircleCheck,
   audio: Volume2,
   retry: RotateCcw,
+  mic: Mic,
+  stop: Square,
+  notRecognised: Circle,
 } satisfies Record<string, LucideIcon>;
 
 /** Icons that point along the reading direction, so they mirror in a right-to-left layout. */

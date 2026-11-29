@@ -195,7 +195,8 @@ export const size = {
   touch: 48,
   node: 64,
   icon: 24,
-  progress: 12
+  progress: 12,
+  mic: 112
 } as const;
 /** Durations in ms. */
 export const motion = {

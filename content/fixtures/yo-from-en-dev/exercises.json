@@ -594,5 +594,38 @@
     "dependsOnItemIds": ["yo.aD", "yo.wD"],
     "practises": ["li.wD"],
     "introduces": []
+  },
+  {
+    "exerciseId": "l3.e11",
+    "type": "listenRepeat",
+    "modality": "speaking",
+    "promptItemIds": ["yo.aP1", "yo.p1"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "z\u1ecd\u0301k\u1eb9\u0300 v\u00e0\u1e63\u00ed",
+        "itemId": "yo.p1"
+      }
+    ],
+    "replacementExerciseId": "l3.e12",
+    "dependsOnItemIds": ["yo.aP1", "yo.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e12",
+    "type": "readAloud",
+    "modality": "speaking",
+    "promptItemIds": ["yo.p1"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "z\u1ecd\u0301k\u1eb9\u0300 v\u00e0\u1e63\u00ed",
+        "itemId": "yo.p1"
+      }
+    ],
+    "dependsOnItemIds": ["yo.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
   }
 ]

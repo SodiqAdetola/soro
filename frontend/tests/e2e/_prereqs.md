@@ -41,3 +41,14 @@ now includes the listening lesson `l3` and its five fixture clips. It finishes `
 answer "ńzà" from the clipboard, because Maestro's `inputText` is ASCII-only on Android; confirm
 `setClipboard` and `pasteText` on the first CI run (R-10, T145). Maestro cannot hear audio, so
 whether slow playback keeps its pitch is checked by ear (research R-08).
+
+# Prerequisites for the US3 flows (T123)
+
+`us3-speech-off.yaml` needs only a dev build with the dev seed: the dev course's speech source is
+`none`, as Yoruba's is until R-05 (T119) selects one, and its lesson `l3` contains a speaking
+exercise (`l3.e11`), so the flow checks that a course with speaking content but no source shows
+no speaking at all (SC-007).
+
+`us3-speaking-unavailable.yaml` (quickstart scenario 11) is **pending**: it needs the dev course
+routed to a built speech source. No adapter exists until R-05 selects a source and T120 (platform)
+or T121 (gateway) builds it. Its part 2 (airplane mode) applies to a gateway source only.

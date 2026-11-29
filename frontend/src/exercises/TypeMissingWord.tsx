@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n/index.ts';
 import { AnswerField } from '../ui/AnswerField.tsx';
+import { SpeakInstead } from './speaking.tsx';
 import {
   BlankSentence,
   ExerciseFrame,
@@ -11,7 +12,8 @@ import {
   type ExerciseProps,
 } from './shared.tsx';
 
-export function TypeMissingWord({ exercise, ctx, disabled, onAnswer }: ExerciseProps) {
+export function TypeMissingWord(props: ExerciseProps) {
+  const { exercise, ctx, disabled, onAnswer } = props;
   const t = useT();
   const [value, setValue] = useState('');
   const [sentence, ...rest] = exercise.promptItemIds;
@@ -37,6 +39,7 @@ export function TypeMissingWord({ exercise, ctx, disabled, onAnswer }: ExerciseP
         direction={answerIn.direction}
         accessibilityLabel={t('exercises.answerInput')}
       />
+      <SpeakInstead {...props} />
     </ExerciseFrame>
   );
 }

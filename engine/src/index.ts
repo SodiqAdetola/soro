@@ -36,6 +36,15 @@ export {
   type SessionOptions,
   type SkipReason,
 } from './session/index.ts';
+export {
+  scoreSpeechCandidates,
+  scoreVerifiedWords,
+  type InvalidJudgement,
+  type ScoreCandidatesArgs,
+  type ScoreVerifiedArgs,
+  type SpeechScore,
+} from './speech/index.ts';
+export { speakingOff, type SpeakingOptions } from './session/speaking.ts';
 export { withdrawnExerciseIds } from './session/withdrawn.ts';
 export { compareHlc, HLC_ZERO, hlcMax, hlcNow, isHlc, parseHlc, type Hlc } from './sync/hlc.ts';
 export {

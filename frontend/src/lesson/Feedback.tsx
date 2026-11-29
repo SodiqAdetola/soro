@@ -5,7 +5,8 @@
 // (T222; bundle.css `.so-feedback`; screens.md 5 and 9): a `-subtle` ground per outcome, top
 // corners `radius-l`, the verdict with its icon, the correct form in `target-l`, one line per
 // difference, and Continue. Its ground runs under the home indicator; its content is padded by
-// the inset (FR-076).
+// the inset (FR-076). A spoken answer (T118; FR-023) also lists each expected word, recognised or
+// not, with an icon and words (WordResults).
 import { tokenize, type LanguageProfile } from '@soro/engine';
 import { Fragment, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -15,6 +16,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { useBottomInset } from '../ui/Screen.tsx';
 import { STATUS_LOOK } from '../ui/StatusBadge.tsx';
 import { Text } from '../ui/Text.tsx';
+import { WordResults } from '../ui/WordResults.tsx';
 import { useStyles, useTheme, type Theme } from '../ui/theme.tsx';
 import { clustersOf, describeAll } from './describe.ts';
 import type { Graded } from './grade.ts';
@@ -121,7 +123,8 @@ export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: (
   const { color: c } = useTheme();
   const styles = useStyles(makeStyles);
   const bottom = useBottomInset();
-  const groups = describeAll(graded, graded.profile, t, tKey);
+  // A spoken answer's words are described by WordResults instead.
+  const groups = graded.words ? [] : describeAll(graded, graded.profile, t, tKey);
   // Screen readers hear the same verdict that is shown (docs/design/README.md voice).
   const status = t(`feedback.verdict.${graded.outcome}`);
   const look = STATUS_LOOK[graded.outcome];
@@ -155,6 +158,7 @@ export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: (
           <MarkedAnswer graded={graded} />
         </View>
       )}
+      {graded.words && <WordResults words={graded.words} profile={graded.profile} />}
       {groups.map((g) => (
         <View key={g.labelKey} style={styles.group} testID={`feedback-dimension-${g.labelKey}`}>
           <Text variant="bodyStrong" accessibilityRole="header">

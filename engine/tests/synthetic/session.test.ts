@@ -2,7 +2,7 @@
 // zz-synthetic-dev). The session never looks at the language; this proves it runs a real
 // fixture lesson end to end, including the re-queue rule.
 import { describe, expect, it } from 'vitest';
-import { exerciseSchema, lessonSchema } from '@soro/content-schema';
+import { exerciseSchema, isAudioDependent, lessonSchema } from '@soro/content-schema';
 import { createLessonSession, restoreLessonSession } from '../../src/index.ts';
 import lessonsJson from '../../../content/fixtures/zz-synthetic-dev/lessons.json';
 import exercisesJson from '../../../content/fixtures/zz-synthetic-dev/exercises.json';
@@ -84,9 +84,13 @@ describe('listening skips over the zz-synthetic fixture course (T103, T106)', ()
   it.each(withListening.map((l) => [l.lessonId, l] as const))(
     "lesson %s: can't listen now, or listening off, leaves only the other exercises and completes",
     (_id, lesson) => {
-      const others = lesson.exerciseIds.filter(
-        (id) => exercises.find((e) => e.exerciseId === id)!.modality !== 'listening',
-      );
+      // Listening exercises leave; an audio-dependent speaking exercise (l3.e11 listen and
+      // repeat) is presented as its replacement (l3.e12 read aloud; FR-032).
+      const others = lesson.exerciseIds.flatMap((id) => {
+        const e = exercises.find((x) => x.exerciseId === id)!;
+        if (e.modality === 'listening') return [];
+        return isAudioDependent(e.type) ? [e.replacementExerciseId!] : [id];
+      });
       for (let s of [
         createLessonSession(lesson, exercises).skipModality('listening'),
         createLessonSession(lesson, exercises, { listeningEnabled: false }),
@@ -102,4 +106,17 @@ describe('listening skips over the zz-synthetic fixture course (T103, T106)', ()
       }
     },
   );
+
+  it('lesson l3 with no speech source: no speaking exercise is presented, and it completes (T116)', () => {
+    const l3 = withListening[0]!;
+    let s = createLessonSession(l3, exercises, { speechSource: 'none' });
+    const presented: string[] = [];
+    while (!s.isComplete()) {
+      const id = s.next()!.exerciseId;
+      presented.push(id);
+      s = s.submit(id, 'correct');
+    }
+    const modalityOf = (id: string) => exercises.find((e) => e.exerciseId === id)!.modality;
+    expect(presented).toEqual(l3.exerciseIds.filter((id) => modalityOf(id) !== 'speaking'));
+  });
 });

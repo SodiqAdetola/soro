@@ -283,6 +283,9 @@ describe('dev fixtures (T036, T037)', () => {
           'typeWhatYouHear',
           'chooseWhatYouHear',
           'buildWhatYouHear',
+          // l3.e11 listen and repeat, replaced by l3.e12 read aloud (Phase 7, FR-008, FR-032).
+          'listenRepeat',
+          'readAloud',
         ]),
       );
       expect(new Set(items.map((i) => i.review.reviewerId))).toEqual(new Set(['fixture-reviewer']));

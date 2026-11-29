@@ -216,3 +216,52 @@ describe('Lessons group: listening and "I can\'t use audio" switches (T109; FR-0
     ).toBeTruthy();
   });
 });
+
+describe('Lessons group: speaking and microphone consent (T118; FR-024, FR-028)', () => {
+  const lessons = <SettingsScreen sections={[LESSONS_SECTION]} />;
+
+  it('has a speaking switch, on by default, persisted as `speaking` with a sync op', async () => {
+    const db = await freshDb();
+    await setup(db, lessons);
+    const sw = await screen.findByRole('switch', {
+      name: 'Speaking exercises, Say your answers out loud',
+    });
+    await waitFor(() => expect(sw.props.value).toBe(true));
+    await fireEvent(sw, 'valueChange', false);
+    expect(await getSetting(db, 'speaking', true)).toBe(false);
+    const ops = await db.getAllAsync<{ op: string }>('SELECT op FROM sync_outbox');
+    expect(ops.map((o) => JSON.parse(o.op))).toContainEqual(
+      expect.objectContaining({ kind: 'putSetting', key: 'speaking', value: false }),
+    );
+  });
+
+  it('shows no consent row until consent is given', async () => {
+    await setup(await freshDb(), lessons);
+    await screen.findByRole('switch', { name: /^Speaking exercises/ });
+    expect(screen.queryByTestId('settings-mic-consent')).toBeNull();
+  });
+
+  it('withdraws consent, on this device only: no sync op, and the row goes', async () => {
+    const db = await freshDb();
+    await db.runAsync("INSERT INTO settings (key, value) VALUES ('micConsent', 'true')");
+    await setup(db, lessons);
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Withdraw microphone consent' }),
+    );
+    expect(await getSetting(db, 'micConsent', true)).toBe(false);
+    const ops = await db.getAllAsync<{ op: string }>('SELECT op FROM sync_outbox');
+    expect(ops.map((o) => JSON.parse(o.op).key)).not.toContain('micConsent');
+    await waitFor(() => expect(screen.queryByTestId('settings-mic-consent')).toBeNull());
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'is accessible with consent given (%s theme)',
+    async (scheme) => {
+      const db = await freshDb();
+      await db.runAsync("INSERT INTO settings (key, value) VALUES ('micConsent', 'true')");
+      await setup(db, lessons, scheme);
+      await screen.findByRole('button', { name: 'Withdraw microphone consent' });
+      expectAccessible(screen);
+    },
+  );
+});

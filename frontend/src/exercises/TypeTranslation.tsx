@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { useT } from '../i18n/index.ts';
 import { AnswerField } from '../ui/AnswerField.tsx';
+import { SpeakInstead } from './speaking.tsx';
 import { ExerciseFrame, ItemText, profileOf, type ExerciseProps } from './shared.tsx';
 
-export function TypeTranslation({ exercise, ctx, disabled, onAnswer }: ExerciseProps) {
+export function TypeTranslation(props: ExerciseProps) {
+  const { exercise, ctx, disabled, onAnswer } = props;
   const t = useT();
   const [value, setValue] = useState('');
   const answerIn = profileOf(ctx, exercise.accepted[0]!.itemId);
@@ -29,6 +31,7 @@ export function TypeTranslation({ exercise, ctx, disabled, onAnswer }: ExerciseP
         direction={answerIn.direction}
         accessibilityLabel={t('exercises.answerInput')}
       />
+      <SpeakInstead {...props} />
     </ExerciseFrame>
   );
 }

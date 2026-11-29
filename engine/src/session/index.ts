@@ -11,14 +11,16 @@
 // Modality skips (T106; FR-027, FR-028, FR-032): `skipModality('listening')` ("can't listen
 // now") and `listeningEnabled: false` remove listening exercises and present audio-dependent
 // speaking exercises as their declared replacements (modality.ts). Skipped modalities are saved
-// in the state and re-applied on restore. Speech availability (speechUnavailable,
-// speakingEnabled, speechSource) is added by T116. Withdrawn content (T079) is skipped on
+// in the state and re-applied on restore. Speech availability (T116; speaking.ts):
+// `speechSource: "none"` and `speakingEnabled: false` skip speaking from the start, and
+// `speechUnavailable()` skips it for the rest of the attempt, by the same modality rules. Withdrawn content (T079) is skipped on
 // creation, on restore and after a replacement, so a withdrawal that arrives while an attempt is
 // saved still applies when it resumes.
 import type { Exercise, Lesson, Modality } from '@soro/content-schema';
 import type { Result } from '../result.ts';
 import type { Outcome } from '../validate/index.ts';
 import { applyModalitySkips } from './modality.ts';
+import { modalitiesOff, type SpeakingOptions } from './speaking.ts';
 import { withdrawnExerciseIds } from './withdrawn.ts';
 
 /** Why the runner skips one exercise: its media failed to load, its content was withdrawn, or
@@ -48,7 +50,7 @@ export type AttemptState = {
   missed?: string[];
 };
 
-export type SessionOptions = {
+export type SessionOptions = SpeakingOptions & {
   /** Items with any non-skipped recorded outcome on this device (FR-071; T203). */
   seenLearningItemIds?: Iterable<string>;
   /** Items withdrawn on this device (FR-013; T079). Exercises that depend on them are skipped
@@ -78,6 +80,9 @@ export interface Session {
   /** Skips the rest of a modality for this attempt, without penalty (FR-027). With listening
    * skipped, audio-dependent speaking exercises are presented as their replacements (FR-032). */
   skipModality(modality: Modality): Session;
+  /** Speech checking is unavailable, or the learner chose "can't speak now": the same as
+   * `skipModality('speaking')` for the rest of the attempt (FR-025, FR-027). */
+  speechUnavailable(): Session;
   isComplete(): boolean;
   /** done: exercises answered correctly; total: done plus the distinct exercises still queued. */
   progress(): { done: number; total: number };
@@ -176,6 +181,7 @@ function makeSession(state: AttemptState, env: Env): Session {
       s.skippedModalities.push(modality);
       return make(normalise(s, env));
     },
+    speechUnavailable: () => session.skipModality('speaking'),
     isComplete: () => frozen.queue.length === 0,
     progress: () => ({
       done: frozen.answered.length,
@@ -200,10 +206,9 @@ function envOf(catalogue: Catalogue, exercises: readonly Exercise[], opts: Sessi
 
 /** The saved modalities plus any the options turn off. */
 function withSettings(state: AttemptState, opts: SessionOptions): AttemptState {
-  if (opts.listeningEnabled !== false || state.skippedModalities.includes('listening')) {
-    return state;
-  }
-  return { ...state, skippedModalities: [...state.skippedModalities, 'listening'] };
+  const added = modalitiesOff(opts).filter((m) => !state.skippedModalities.includes(m));
+  if (added.length === 0) return state;
+  return { ...state, skippedModalities: [...state.skippedModalities, ...added] };
 }
 
 /** Starts a new attempt at `lesson`. `exercises` must include every exercise the lesson names. */

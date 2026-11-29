@@ -25,7 +25,12 @@
       "expo-router",
       "expo-sqlite",
       "expo-secure-store",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Soro uses the microphone only to check what you say in speaking exercises. Each recording is deleted as soon as it has been checked."
+        }
+      ],
       "expo-image",
       "expo-localization",
       "expo-asset",

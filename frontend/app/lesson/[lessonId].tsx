@@ -17,6 +17,18 @@
 // accessible "skip" alternative is skipped like a media failure, without penalty; its text version
 // is offered only with a screen reader running or "I can't use audio" on (decided 2026-11-29).
 //
+// Speaking (T118; FR-022 to FR-028): the course's speech source comes from the signed course
+// configuration (speech/routing.ts). With no usable source, or speaking turned off, the session
+// starts with speaking skipped. Before a speaking exercise the speaking gate runs (consent, then
+// the microphone permission, then the source's own availability; speech/availability.ts): without
+// consent the consent card shows in its place; anything unavailable, a failed check, or "can't
+// speak now" skips speaking for the rest of the attempt, presenting replacements (FR-025, FR-027),
+// saved straight away like "can't listen now". Typed exercises with a target-language answer offer
+// "Speak instead" whenever there is a usable source and speaking is on (FR-009). Tapping it runs
+// the same gate, as the learner's own request: the consent card if consent is not given yet
+// ("Not now" just returns to the typed exercise), then the microphone permission; unavailable
+// skips speaking for the rest of the attempt, which hides the button.
+//
 // Retries (T235; FR-021): an exercise shown again after an incorrect answer carries the "Missed
 // earlier" marker above it.
 //
@@ -24,8 +36,9 @@
 // (worded for offline when there is no connection) with a way to the downloads screen, never a
 // partial lesson. After a force-quit the runner resumes from `attempts.state`, which is written
 // after every answer.
+import type { SpeechSource } from '@soro/ai/interfaces';
 import type { Exercise, LearningItem, Tip } from '@soro/content-schema';
-import { isAudioDependent } from '@soro/content-schema';
+import { isAudioDependent, modalityOf } from '@soro/content-schema';
 import {
   attributeItemOutcomes,
   createLessonSession,
@@ -39,7 +52,26 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useDb } from '../../src/db/context.tsx';
 import { EXERCISE_COMPONENTS } from '../../src/exercises/index.tsx';
 import { useT } from '../../src/i18n/index.ts';
-import { answered, skipped, type SavedAnswer } from '../../src/lesson/attempt-record.ts';
+import {
+  answered,
+  inputKindOf,
+  skipped,
+  type SavedAnswer,
+} from '../../src/lesson/attempt-record.ts';
+import type { SpeechProps } from '../../src/speech/attempt.ts';
+import {
+  MIC_CONSENT_SETTING_KEY,
+  SPEAKING_SETTING_KEY,
+  speakingGate,
+} from '../../src/speech/availability.ts';
+import { deviceMicrophone, type Microphone } from '../../src/speech/microphone.ts';
+import { MicConsent } from '../../src/speech/MicConsent.tsx';
+import {
+  resolveSpeechSource,
+  sessionSpeechSource,
+  SPEECH_ADAPTERS,
+  type SpeechAdapters,
+} from '../../src/speech/routing.ts';
 import { Feedback } from '../../src/lesson/Feedback.tsx';
 import {
   gradeExercise,
@@ -59,7 +91,7 @@ import {
   seenTipIds,
 } from '../../src/sync/item-outcomes.ts';
 import { CANT_USE_AUDIO_SETTING_KEY, LISTENING_SETTING_KEY } from '../../src/settings/Lessons.tsx';
-import { getSetting } from '../../src/settings/store.ts';
+import { getSetting, setSetting } from '../../src/settings/store.ts';
 import { loadAttempt, saveAttempt } from '../../src/sync/local-progress.ts';
 import { Button } from '../../src/ui/Button.tsx';
 import { IconButton } from '../../src/ui/IconButton.tsx';
@@ -84,7 +116,14 @@ type Ready = {
   answers: SavedAnswer[];
   /** The "I can't use audio" setting: listening exercises offer their text version (FR-032). */
   cantUseAudio: boolean;
+  /** The course's speech source, or null when it has none (T117). */
+  speechSource: SpeechSource | null;
+  /** Microphone consent on this device (FR-024; never synced). */
+  micConsent: boolean;
 };
+
+/** The speaking gate for the current showing of an exercise. */
+type Gate = { key: string; state: 'checking' | 'needsConsent' | 'ready' | 'off' };
 
 type State =
   | { kind: 'loading' }
@@ -96,9 +135,14 @@ type State =
 export function LessonRunner({
   lessonId,
   network = currentNetwork,
+  speechAdapters = SPEECH_ADAPTERS,
+  microphone = deviceMicrophone,
 }: {
   lessonId: string;
   network?: () => Promise<NetworkState>;
+  /** The built speech source adapters (tests inject fakes). */
+  speechAdapters?: SpeechAdapters;
+  microphone?: Microphone;
 }) {
   const t = useT();
   const db = useDb();
@@ -140,10 +184,13 @@ export function LessonRunner({
       const withdrawn = new Set(found.lesson.pack.withdrawnItemIds);
       // Exercises that depend on withdrawn items are skipped without penalty, on a fresh start
       // and on resume (FR-013; T079).
+      const speechSource = resolveSpeechSource(found.course.speech, speechAdapters);
       const opts = {
         seenLearningItemIds: await seenLearningItemIds(db, courseId),
         withdrawnItemIds: withdrawn,
         listeningEnabled: await getSetting(db, LISTENING_SETTING_KEY, true),
+        speechSource: sessionSpeechSource(speechSource),
+        speakingEnabled: await getSetting(db, SPEAKING_SETTING_KEY, true),
       };
       const saved = await loadAttempt(db, lessonId);
       const restored = saved
@@ -157,6 +204,7 @@ export function LessonRunner({
       const startTips = tips.filter((tip) => tip.showAtUnitStart && !seenTips.has(tip.tipId));
       if (!live) return;
       const cantUseAudio = await getSetting(db, CANT_USE_AUDIO_SETTING_KEY, false);
+      const micConsent = await getSetting(db, MIC_CONSENT_SETTING_KEY, false);
       if (!live) return;
       if (s.isComplete()) return finish(s);
       setState({
@@ -171,12 +219,14 @@ export function LessonRunner({
         session: s,
         answers,
         cantUseAudio,
+        speechSource,
+        micConsent,
       });
     })().catch(() => live && setState({ kind: 'unavailable' }));
     return () => {
       live = false;
     };
-  }, [db, store, trustedKeys, lessonId, finish, network]);
+  }, [db, store, trustedKeys, lessonId, finish, network, speechAdapters]);
 
   /** Saves the attempt and appends the latest answer's item outcomes, together (FR-036). */
   const save = useCallback(
@@ -208,12 +258,29 @@ export function LessonRunner({
     for (const tip of shown) if (tip.showAtUnitStart) await markTipSeen(db, tip.tipId);
   }, [state, db]);
 
+  /** Skips speaking for the rest of the attempt and saves at once, like "can't listen now":
+   * speaking exercises leave the queue or become their replacements (FR-025, FR-027). */
+  const skipSpeaking = useCallback(
+    async (ready: Extract<State, { kind: 'ready' }>) => {
+      const next = ready.session.speechUnavailable();
+      await saveAttempt(db, lessonId, { session: next.serialize(), answers: ready.answers });
+      if (next.isComplete()) return finish(next);
+      setState({ ...ready, session: next, feedback: undefined });
+    },
+    [db, lessonId, finish],
+  );
+
   const onAnswer = useCallback(
     async (answer: AnswerInput) => {
       if (state.kind !== 'ready' || !exercise || state.feedback || busy.current) return;
       busy.current = true;
       try {
         const graded = gradeExercise(exercise, answer, state.ctx);
+        // A verification judgement that does not match the phrase: speech checking is
+        // unavailable, not an answer (contracts/engine-api.md; FR-025).
+        if (!('outcome' in graded) && graded.error === 'INVALID_JUDGEMENT') {
+          return await skipSpeaking(state);
+        }
         if (!('outcome' in graded)) return setState({ kind: 'engineUnavailable' });
         const next = state.session.submit(exercise.exerciseId, graded.outcome);
         const items = attributeItemOutcomes({
@@ -230,7 +297,7 @@ export function LessonRunner({
         busy.current = false;
       }
     },
-    [state, exercise, save],
+    [state, exercise, save, skipSpeaking],
   );
 
   const onContinue = useCallback(() => {
@@ -273,8 +340,59 @@ export function LessonRunner({
     }
   }, [state, db, lessonId, finish]);
 
-  // Speaking components arrive with US3 (T117). Until then an exercise with no component is
-  // skipped without penalty rather than blocking the lesson.
+  const onSpeechUnavailable = useCallback(async () => {
+    if (state.kind !== 'ready' || state.feedback || busy.current) return;
+    busy.current = true;
+    try {
+      await skipSpeaking(state);
+    } finally {
+      busy.current = false;
+    }
+  }, [state, skipSpeaking]);
+  const speechOff = useRef(onSpeechUnavailable);
+  speechOff.current = onSpeechUnavailable;
+
+  const onAllowConsent = useCallback(async () => {
+    if (state.kind !== 'ready') return;
+    await setSetting(db, MIC_CONSENT_SETTING_KEY, true);
+    setState({ ...state, micConsent: true });
+  }, [state, db]);
+
+  // The speaking gate (T118; FR-024, FR-025), once per showing of a speaking exercise, and when
+  // the learner taps "Speak instead" on a typed exercise.
+  const [gate, setGate] = useState<Gate | null>(null);
+  /** The showing (gate key) on which the learner tapped "Speak instead". */
+  const [speakRequested, setSpeakRequested] = useState('');
+  const requested = useRef('');
+  const ready = state.kind === 'ready' ? state : undefined;
+  const gateKey = exercise ? `${exercise.exerciseId}#${ready!.session.serialize().position}` : '';
+  const speaking = !!exercise && modalityOf(exercise.type) === 'speaking';
+  const speakingSkipped = !!ready?.session.serialize().skippedModalities.includes('speaking');
+  const typed = !!exercise && inputKindOf(exercise.type) === 'typed';
+  const canSpeakInstead =
+    !!ready && typed && !ready.feedback && !speakingSkipped && !!ready.speechSource;
+  const asked = canSpeakInstead && speakRequested === gateKey;
+  const wantsGate =
+    !!ready && !!exercise && !ready.feedback && !speakingSkipped && (speaking || asked);
+  const speechSource = ready?.speechSource ?? null;
+  const micConsent = ready?.micConsent ?? false;
+  useEffect(() => {
+    if (!wantsGate) return;
+    const key = `${gateKey}|${micConsent}`;
+    if (requested.current === key) return;
+    requested.current = key;
+    setGate({ key: gateKey, state: 'checking' });
+    void speakingGate({ source: speechSource, consented: micConsent, microphone }).then((g) => {
+      if (requested.current !== key) return;
+      if (g.state === 'ready') return setGate({ key: gateKey, state: 'ready' });
+      if (g.state === 'needsConsent') return setGate({ key: gateKey, state: 'needsConsent' });
+      setGate({ key: gateKey, state: 'off' });
+      void speechOff.current();
+    });
+  }, [wantsGate, gateKey, micConsent, speechSource, speaking, microphone]);
+  const gateState = gate?.key === gateKey ? gate.state : 'checking';
+
+  // An exercise with no component is skipped without penalty rather than blocking the lesson.
   const unsupported = !!exercise && !EXERCISE_COMPONENTS[exercise.type];
   useEffect(() => {
     if (unsupported) void onMediaFailure();
@@ -343,6 +461,14 @@ export function LessonRunner({
   }
 
   const Component = exercise ? EXERCISE_COMPONENTS[exercise.type] : undefined;
+  const speech: SpeechProps | undefined =
+    state.speechSource && gateState === 'ready' && !speakingSkipped && (speaking || asked)
+      ? {
+          source: state.speechSource,
+          languageCode: state.ctx.target.languageCode,
+          onUnavailable: () => void onSpeechUnavailable(),
+        }
+      : undefined;
   const newItems = exercise ? newItemsFor(exercise, state) : [];
   const progressSession = state.feedback?.next ?? state.session;
   const { done, total } = progressSession.progress();
@@ -388,7 +514,14 @@ export function LessonRunner({
             ))}
           </View>
         )}
-        {exercise && Component ? (
+        {exercise && (speaking || asked) && gateState === 'needsConsent' ? (
+          <MicConsent
+            onAllow={() => void onAllowConsent()}
+            // "Not now" on "Speak instead" just returns to typing; on a speaking exercise it is
+            // "can't speak now" (FR-027).
+            onNotNow={() => (speaking ? void onSpeechUnavailable() : setSpeakRequested(''))}
+          />
+        ) : exercise && Component ? (
           <Component
             key={`${exercise.exerciseId}#${state.session.serialize().position}`}
             exercise={exercise}
@@ -400,6 +533,9 @@ export function LessonRunner({
             onAlternativeSkip={onAlternativeSkip}
             cantUseAudio={state.cantUseAudio}
             {...(isAudioDependent(exercise.type) ? { onCantListen } : {})}
+            {...(speech ? { speech } : {})}
+            {...(canSpeakInstead ? { onRequestSpeech: () => setSpeakRequested(gateKey) } : {})}
+            {...(speaking ? { onCantSpeak: () => void onSpeechUnavailable() } : {})}
           />
         ) : null}
       </View>

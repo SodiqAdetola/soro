@@ -5,16 +5,60 @@
 // device setting `listening` (on by default, T109; FR-028): when off, lessons start with
 // listening skipped. "I can't use audio" is `cantUseAudio` (off by default, decided 2026-11-29):
 // when on, listening exercises offer their text version, as they do with a screen reader running
-// (FR-032). The speaking switch (T118) joins this group.
+// (FR-032). "Speaking exercises" is `speaking` (on by default, T118; FR-028): when off, lessons
+// start with speaking skipped and speaking exercises become their replacements. Microphone
+// consent (`micConsent`, this device only, never synced; FR-024) is withdrawn here: the row shows
+// only while consent is given, and the app asks again before the next speaking exercise.
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
+import { useDb } from '../db/context.tsx';
 import { useT } from '../i18n/index.ts';
+import { MIC_CONSENT_SETTING_KEY, SPEAKING_SETTING_KEY } from '../speech/availability.ts';
+import { Button } from '../ui/Button.tsx';
 import { SettingsGroup, SettingsRow } from '../ui/SettingsGroup.tsx';
+import { getSetting, setSetting } from './store.ts';
 import type { SettingsSection, SettingsSectionProps } from './registry.ts';
 import { SettingsToggle } from './SettingsToggle.tsx';
 
 export const WIFI_ONLY_SETTING_KEY = 'wifiOnly';
 export const LISTENING_SETTING_KEY = 'listening';
 export const CANT_USE_AUDIO_SETTING_KEY = 'cantUseAudio';
+
+/** Withdraws microphone consent (FR-024). Shown only while consent is given. */
+function MicConsentRow() {
+  const t = useT();
+  const db = useDb();
+  const [given, setGiven] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void getSetting(db, MIC_CONSENT_SETTING_KEY, false).then((v) => live && setGiven(v));
+    return () => {
+      live = false;
+    };
+  }, [db]);
+  if (!given) return null;
+  const withdraw = async () => {
+    await setSetting(db, MIC_CONSENT_SETTING_KEY, false);
+    setGiven(false);
+    AccessibilityInfo.announceForAccessibility(t('settings.lessons.micConsentWithdrawn'));
+  };
+  return (
+    <SettingsRow
+      testID="settings-mic-consent"
+      label={t('settings.lessons.micConsent')}
+      sub={t('settings.lessons.micConsentSub')}
+      accessory={
+        <Button
+          label={t('settings.lessons.micConsentWithdraw')}
+          variant="ghost"
+          onPress={() => void withdraw()}
+          testID="settings-mic-consent-withdraw"
+        />
+      }
+    />
+  );
+}
 
 function LessonsSettings({ title, testID }: SettingsSectionProps) {
   const t = useT();
@@ -39,6 +83,13 @@ function LessonsSettings({ title, testID }: SettingsSectionProps) {
         sub={t('settings.lessons.cantUseAudioSub')}
         defaultValue={false}
       />
+      <SettingsToggle
+        settingKey={SPEAKING_SETTING_KEY}
+        label={t('settings.lessons.speaking')}
+        sub={t('settings.lessons.speakingSub')}
+        defaultValue
+      />
+      <MicConsentRow />
       <SettingsToggle
         settingKey={WIFI_ONLY_SETTING_KEY}
         label={t('settings.lessons.wifiOnly')}

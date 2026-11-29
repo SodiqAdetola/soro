@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useT } from '../i18n/index.ts';
 import { AnswerField } from '../ui/AnswerField.tsx';
 import { AccessibleAlternative, ListenCard } from './listening.tsx';
+import { SpeakInstead } from './speaking.tsx';
 import { ExerciseFrame, profileOf, type ExerciseProps } from './shared.tsx';
 
 export function TypeWhatYouHear(props: ExerciseProps) {
@@ -31,6 +32,7 @@ export function TypeWhatYouHear(props: ExerciseProps) {
         direction={answerIn.direction}
         accessibilityLabel={t('exercises.answerInput')}
       />
+      <SpeakInstead {...props} />
       <AccessibleAlternative {...props} />
     </ExerciseFrame>
   );

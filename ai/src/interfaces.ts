@@ -1,0 +1,102 @@
+// The provider-agnostic AI interfaces (contracts/ai-interface.md). Created early by T117 for the
+// speech types only (decided 2026-11-29); T125 extends this file with TextGenerator, TextToSpeech
+// and the router, budget and task registry around them.
+//
+// The frontend imports only types from here (`import type`), never provider adapters.
+
+/** Who answered an AI call, and what it cost (contracts/ai-interface.md `Provenance`). */
+export type AiCallProvenance = {
+  provider: string;
+  model: string;
+  promptId?: string;
+  promptVersion?: string;
+  requestId: string;
+  /** ISO 8601. */
+  timestamp: string;
+  costUsd: number;
+  latencyMs: number;
+};
+
+export type AiError =
+  'BUDGET_EXCEEDED' | 'PROVIDER_ERROR' | 'SCHEMA_INVALID' | 'UNSUPPORTED_LANGUAGE';
+
+export type AiResult<T> =
+  | { ok: true; value: T; provenance: AiCallProvenance }
+  | { ok: false; error: AiError; provenance?: AiCallProvenance };
+
+/** Audio for one speech check. It is streamed to the provider and never stored (FR-026). */
+export type AudioInput = {
+  /** The recording, in memory only. */
+  bytes: Uint8Array;
+  mimeType: 'audio/mp4' | 'audio/wav' | 'audio/webm';
+  sampleRateHz?: number;
+};
+
+/** Candidate text from a recogniser (sources a and b). */
+export type SpeechCandidates = { candidates: string[] };
+
+/** Per-word judgements against the expected phrases (source c, verification mode). */
+export type SpeechVerification = {
+  phraseIndex: number;
+  words: { index: number; recognised: boolean }[];
+};
+
+/** The gateway's speech-to-text, used by `ai-gateway/speech-check` (research A11). Every provider
+ * behind it is configured for zero retention and no training. */
+export interface SpeechToText {
+  transcribe(req: {
+    audio: AudioInput;
+    languageCode: string;
+    zeroRetention: true;
+  }): Promise<AiResult<SpeechCandidates>>;
+  verify(req: {
+    audio: AudioInput;
+    expectedPhrases: string[];
+    languageCode: string;
+    zeroRetention: true;
+  }): Promise<AiResult<SpeechVerification>>;
+}
+
+// --- The app's speech source (T117; research A11 "Sources") --------------------------------
+
+/** Why speech checking cannot be used right now. Any of these skips or replaces the exercise
+ * (FR-025), the same as "can't speak now". */
+export type SpeechUnavailableReason =
+  'micPermissionDenied' | 'offline' | 'localeUnsupported' | 'busy' | 'error';
+
+export type SpeechAvailability =
+  { available: true } | { available: false; reason: SpeechUnavailableReason };
+
+/** A recording in progress. The source owns the audio: `discard()` deletes it, and is always
+ * called once the attempt is judged, or abandoned (FR-026). Nothing is ever played back. */
+export interface SpeechCapture {
+  /** Stops recording. */
+  stop(): Promise<void>;
+  /** Deletes the recording (file or buffer). Safe to call more than once. */
+  discard(): Promise<void>;
+}
+
+/** What a source returns for one attempt. The engine scores it per word
+ * (`scoreSpeechCandidates` or `scoreVerifiedWords`). */
+export type SpeechCheck =
+  | { ok: true; kind: 'candidates'; candidates: string[] }
+  | { ok: true; kind: 'verified'; verification: SpeechVerification }
+  | { ok: false; reason: SpeechUnavailableReason };
+
+/** One speech source behind the app's speaking exercises: `platform` (the device recogniser,
+ * on-device only), `gatewayTranscribe` or `gatewayVerify` (through `ai-gateway/speech-check`).
+ * The source is chosen per language in configuration (the signed `course-config.json`), never in
+ * code. Microphone consent is checked by the app before any of these is called (FR-024). */
+export interface SpeechSource {
+  readonly kind: 'platform' | 'gatewayTranscribe' | 'gatewayVerify';
+  /** Microphone permission, connectivity when the source needs it, and recogniser support for
+   * the locale. Never prompts. */
+  isAvailable(): Promise<SpeechAvailability>;
+  /** Starts recording. */
+  capture(): Promise<SpeechCapture>;
+  /** Checks a stopped capture against the approved expected phrases. */
+  check(
+    capture: SpeechCapture,
+    req: { expectedPhrases: string[]; languageCode: string },
+  ): Promise<SpeechCheck>;
+}

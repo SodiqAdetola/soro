@@ -4,7 +4,7 @@
 // `input.value` stays inside the attempt state on this device: it is never part of `items`.
 import type { Exercise, ExerciseType } from '@soro/content-schema';
 import { modalityOf } from '@soro/content-schema';
-import type { Difference, ItemOutcome } from '@soro/engine';
+import type { Difference, ItemOutcome, WordResult } from '@soro/engine';
 import { uuidv7 } from '../lib/uuidv7.ts';
 import type { InputKind } from '../sync/item-outcomes.ts';
 import type { Graded } from './grade.ts';
@@ -21,6 +21,9 @@ export type SavedAnswer = {
     expected: string;
     actual: string;
   }[];
+  /** Spoken answers only: each expected word, recognised or not, and the share (FR-023). */
+  words?: WordResult[];
+  recognisedShare?: number;
   items: ItemOutcome[];
 };
 
@@ -73,6 +76,7 @@ export const answered = (
   input: g.input,
   outcome: g.outcome,
   differences: groupDifferences(g.differences),
+  ...(g.words ? { words: g.words, recognisedShare: g.recognisedShare ?? 0 } : {}),
   items,
 });
 

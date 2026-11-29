@@ -136,7 +136,7 @@ scoreVerifiedWords(args: {
   verified: { phraseIndex: number; words: { index: number; recognised: boolean }[] };
   profile: LanguageProfile;
   acceptThreshold?: number;
-}): SpeechScore | EngineUnavailable
+}): SpeechScore | { ok: false; error: 'INVALID_JUDGEMENT' } | EngineUnavailable
 ```
 
 **Guarantees**:
@@ -150,7 +150,12 @@ scoreVerifiedWords(args: {
   is at or above the threshold but some words are not recognised; and `incorrect` otherwise.
   Unrecognised words are always listed.
 - `scoreVerifiedWords` rejects any judgement whose word indexes do not match the profile's
-  segmentation of the expected phrase, and treats that as `unavailable` at the caller.
+  segmentation of the expected phrase (a missing, extra, duplicated or out-of-range index, or a
+  `phraseIndex` that names no expected phrase) with `INVALID_JUDGEMENT`, which the caller treats
+  as speech checking being unavailable.
+- Words that are only punctuation are not spoken: they are left out of `words`, and the indexes
+  of the other words still follow `tokenize`. The threshold is the share of spoken words, rounded
+  down, with a minimum of one.
 - The scorer has no knowledge of the source. It is tested against fixtures for every source, and
   against `zz-synthetic`.
 

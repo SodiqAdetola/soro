@@ -14,6 +14,7 @@ import enLesson from '../../locales/en/lesson.json';
 import enNav from '../../locales/en/nav.json';
 import enErrors from '../../locales/en/errors.json';
 import enSettings from '../../locales/en/settings.json';
+import enSpeaking from '../../locales/en/speaking.json';
 import enTips from '../../locales/en/tips.json';
 import enUi from '../../locales/en/ui.json';
 import rtlAccount from '../../locales/qps-rtl/account.json';
@@ -30,6 +31,7 @@ import rtlLesson from '../../locales/qps-rtl/lesson.json';
 import rtlNav from '../../locales/qps-rtl/nav.json';
 import rtlErrors from '../../locales/qps-rtl/errors.json';
 import rtlSettings from '../../locales/qps-rtl/settings.json';
+import rtlSpeaking from '../../locales/qps-rtl/speaking.json';
 import rtlTips from '../../locales/qps-rtl/tips.json';
 import rtlUi from '../../locales/qps-rtl/ui.json';
 
@@ -48,6 +50,7 @@ const en = {
   lesson: enLesson,
   nav: enNav,
   settings: enSettings,
+  speaking: enSpeaking,
   tips: enTips,
   ui: enUi,
 };
@@ -89,6 +92,7 @@ export const MESSAGES: Record<Locale, Record<string, string>> = {
     lesson: rtlLesson,
     nav: rtlNav,
     settings: rtlSettings,
+    speaking: rtlSpeaking,
     tips: rtlTips,
     ui: rtlUi,
   }),

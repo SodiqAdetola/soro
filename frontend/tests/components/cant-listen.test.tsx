@@ -23,7 +23,11 @@ beforeEach(() => {
 const items = new Map(fixture.items.map((i) => [i.itemId, i]));
 const text = (id: string) => items.get(id)?.text ?? '';
 const byId = new Map(fixture.exercises.map((e) => [e.exerciseId, e]));
-const l3 = fixture.lessons.find((l) => l.lessonId === 'l3')!;
+const fullL3 = fixture.lessons.find((l) => l.lessonId === 'l3')!;
+// The dev course has no speech source, so l3's speaking exercise (l3.e11, T116) is skipped from
+// the start: these tests follow the exercises l3 actually presents.
+const SPEAKING = fullL3.exerciseIds.filter((id) => byId.get(id)!.modality === 'speaking');
+const l3 = { ...fullL3, exerciseIds: fullL3.exerciseIds.filter((id) => !SPEAKING.includes(id)) };
 const LISTENING = l3.exerciseIds.filter((id) => byId.get(id)!.modality === 'listening');
 const READ_WRITE = l3.exerciseIds.filter((id) => byId.get(id)!.modality === 'readWrite');
 const INSTRUCTION: Record<string, string> = {
@@ -121,9 +125,12 @@ describe("Can't listen now (FR-027; scenario 2)", () => {
       queue: string[];
       skipped: { exerciseId: string; reason: string }[];
     };
-    expect(saved.skippedModalities).toEqual(['listening']);
+    // The dev course has no speech source, so speaking is skipped from the start (T116).
+    expect(saved.skippedModalities).toEqual(['speaking', 'listening']);
     expect(saved.queue).toEqual(READ_WRITE);
-    expect(saved.skipped.map((s) => s.exerciseId).sort()).toEqual([...LISTENING].sort());
+    expect(saved.skipped.map((s) => s.exerciseId).sort()).toEqual(
+      [...SPEAKING, ...LISTENING].sort(),
+    );
     expect(new Set(saved.skipped.map((s) => s.reason))).toEqual(new Set(['modality']));
     await first.unmount();
 
@@ -230,7 +237,8 @@ describe('one listening exercise skipped without penalty', () => {
       skippedModalities: string[];
     };
     expect(saved.skipped).toContainEqual({ exerciseId: target, reason: 'alternative' });
-    expect(saved.skippedModalities).toEqual([]);
+    // Only speaking, which the dev course has no source for (T116): listening is not skipped.
+    expect(saved.skippedModalities).toEqual(['speaking']);
     // The later listening exercises are still queued.
     const later = LISTENING.filter(
       (id) => l3.exerciseIds.indexOf(id) > l3.exerciseIds.indexOf(target),
@@ -250,6 +258,9 @@ describe('one listening exercise skipped without penalty', () => {
     const saved = (await loadAttempt(c.db, 'l3'))!.session as {
       skipped: { exerciseId: string; reason: string }[];
     };
-    expect(saved.skipped).toEqual([{ exerciseId: first, reason: 'mediaFailure' }]);
+    expect(saved.skipped).toEqual([
+      ...SPEAKING.map((exerciseId) => ({ exerciseId, reason: 'modality' })),
+      { exerciseId: first, reason: 'mediaFailure' },
+    ]);
   });
 });

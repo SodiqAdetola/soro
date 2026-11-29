@@ -1146,7 +1146,7 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
 
 ### Tests for User Story 3 (scorer tests are TDD)
 
-- [ ] T111 [P] [US3] **(TDD)** Write tests in `engine/tests/unit/speech-score.test.ts` for
+- [X] T111 [P] [US3] **(TDD)** Write tests in `engine/tests/unit/speech-score.test.ts` for
   `scoreSpeechCandidates`:
   - every word recognised gives `correct`;
   - 3 of 4 words recognised, with the 60% default threshold, gives `acceptedWithDifferences`, with
@@ -1157,17 +1157,17 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
   - with several candidates and several expected phrases, the best pairing is used
     (contracts/engine-api.md "Per-word speech scoring"; data-model.md `LanguageProfile.speech`,
     `Exercise.speech`).
-- [ ] T112 [P] [US3] **(TDD)** Write tests in `engine/tests/unit/speech-verify.test.ts` and
+- [X] T112 [P] [US3] **(TDD)** Write tests in `engine/tests/unit/speech-verify.test.ts` and
   `engine/tests/synthetic/speech.test.ts` for `scoreVerifiedWords`. Mismatched word indexes are
   rejected. The `zz-synthetic` profile (`segmentation: none`) scores per character token.
-- [ ] T113 [P] [US3] **(TDD)** Write session tests in
+- [X] T113 [P] [US3] **(TDD)** Write session tests in
   `engine/tests/unit/session-speaking.test.ts`:
   - `speechSource: "none"`, or speaking turned off, means no speaking exercises are presented;
   - `speechUnavailable()` replaces exercises with a non-speaking `replacementExerciseId`, or skips
     them when the replacement is itself a speaking exercise or is missing (data-model.md
     `Exercise.replacementExerciseId`; FR-025, FR-032);
   - completion is unaffected.
-- [ ] T114 [P] [US3] Write frontend tests in `frontend/tests/speech/availability.test.ts` and
+- [X] T114 [P] [US3] Write frontend tests in `frontend/tests/speech/availability.test.ts` and
   `frontend/tests/components/exercises/speaking.test.tsx`:
   - the consent gate appears before the first recording;
   - a denied or revoked microphone permission means the exercise is skipped or replaced;
@@ -1177,27 +1177,40 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
 
 ### Implementation for User Story 3
 
-- [ ] T115 [US3] Implement `scoreSpeechCandidates` and `scoreVerifiedWords` (Needleman–Wunsch
+- [X] T115 [US3] Implement `scoreSpeechCandidates` and `scoreVerifiedWords` (Needleman–Wunsch
   token alignment, the per-word edit-distance ratio, and the threshold) in
   `engine/src/speech/index.ts`, so that T111 and T112 pass (research A11). Results follow the
   data-model.md "Answer attempt" shape: `words[].status` (recognised or not recognised) and
   `recognisedShare`, with `outcome` from contracts/engine-api.md.
-- [ ] T116 [US3] Extend the engine session with `speechSource` handling and `speechUnavailable()`
+- [X] T116 [US3] Extend the engine session with `speechSource` handling and `speechUnavailable()`
   in `engine/src/session/speaking.ts`, so that T113 passes.
-- [ ] T117 [US3] **Depends on T125**, which creates `ai/src/interfaces.ts`. Add the `SpeechSource`
+- [X] T117 [US3] **Depends on T125**, which creates `ai/src/interfaces.ts`. Add the `SpeechSource`
   interface (`isAvailable()`, `capture()`, and `check()`, which returns candidates or verified
   words) to `ai/src/interfaces.ts`, following
   contracts/ai-interface.md `SpeechToText.transcribe` and `.verify`. Read the speech routing from
   the signed `course-config.json` (`language.speech`, from the bundle, T173) in
   `frontend/src/speech/routing.ts` (data-model.md "Speech routing").
-- [ ] T118 [US3] Create the speaking exercise components in `frontend/src/exercises/`:
+  *(2026-11-29: done ahead of T125 and T173, as decided by the maintainer: `ai/src/interfaces.ts`
+  was created with the speech types only, exported as `@soro/ai/interfaces`, and T125 now extends
+  it. The routing reads `language.speech` from the course configuration the current pack builder
+  already signs; T173 changes only where the builder gets it from. `SPEECH_ADAPTERS` is empty
+  until T120–T122, so every route behaves as `none`.)*
+- [X] T118 [US3] Create the speaking exercise components in `frontend/src/exercises/`:
   `ListenRepeat`, `ReadAloud`, `SpeakTranslation` and `DialogueRespond` (FR-008). Add the
   speak-instead-of-typing option to typed exercises; it is hidden when speech checking is
   unavailable or the source is `none` (FR-009, FR-025). Build the `WordResults` view with icons,
   text and screen-reader announcements. Add the microphone consent screen, with copy in
   `frontend/locales/en/speaking.json`, plus "can't speak now" and the speaking setting (a switch in the Lessons group
   of the settings screen, T230). Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T119 [US3] **SPIKE R-05** (runs alongside T111–T118): build the evaluation in
+  *(2026-11-29, confirmed by the maintainer: "Speak instead" is offered only for answers in the
+  target language, because the speech source is the target language's, and whenever a source is
+  usable and speaking is on. Tapping it without consent shows the consent card, as a
+  learner-initiated action; "Not now" returns to typing. The mockup's live per-word
+  status is not built: sources return results only when checked, so word states show in the
+  feedback sheet (screens.md 4, 14).)*
+- [ ] T119 [US3] **SPIKE R-05** *(open 2026-11-29: needs the ~150 labelled learner recordings, native
+  speakers and the iPhone 15; until it selects a source, Yoruba stays on `source: "none"` and T120–T122
+  are not started)* (runs alongside T111–T118): build the evaluation in
   `evals/speech/yo/`. The test set has about 150 learner-style recordings labelled per word, plus
   native-speaker recordings of clearly different phrases and mispronounced words. Evaluate in the
   order R-05a (platform recognisers, on-device-only mode, on the developer's iPhone 15; Android recognisers are evaluated in
@@ -1207,7 +1220,10 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
   `defaultAcceptThreshold` and `maxWordEditRatio` in `content/languages/yo/profile.json`. Record
   the selection in research.md R-05, and set the source in `content/languages/yo/speech.json`
   (T164). Any speech corpus used for the evaluation (for example ÌròyìnSpeech) must first be
-  cleared by R-19 (T179).
+  cleared by R-19 (T179). The recordings of learners and native speakers are test data, never
+  shipped (decided 2026-11-29): store them outside this public repository (private content
+  repository, T157, or private storage), get written consent from each speaker first, and
+  follow `evals/speech/README.md` for the consent terms, storage and manifest.
 - [ ] T120 [US3] *(only if R-05 selects `platform`)* Implement the platform `SpeechSource` in
   `frontend/src/speech/platform.ts`, using the Expo module R-05a chose, in on-device-only mode.
   Add a test in `frontend/tests/speech/platform.test.ts`.
@@ -1225,10 +1241,14 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
 - [ ] T122 [US3] *(only if R-05 selects a gateway mode)* Implement the provider adapter that R-05
   selects in `ai/src/providers/<name>/speech.ts`. Add fixture tests in
   `ai/tests/providers/<name>.speech.test.ts`.
-- [ ] T123 [US3] Write the Maestro flows `frontend/tests/e2e/us3-speaking-unavailable.yaml`
+- [X] T123 [US3] Write the Maestro flows `frontend/tests/e2e/us3-speaking-unavailable.yaml`
   (microphone denied, airplane mode with a gateway source, quickstart scenario 11) and
   `us3-speech-off.yaml` (`source: "none"` in the bundle's `speech.json`: no speaking exercises, and lessons
   complete; SC-007).
+  *(2026-11-29: both written; dev lesson `l3` gained a speaking exercise, `l3.e11`, for them.
+  `us3-speech-off.yaml` runs against the dev course as it is. `us3-speaking-unavailable.yaml` is
+  pending a built speech source (T119–T121); see `frontend/tests/e2e/_prereqs.md`. Neither has
+  run yet: Maestro in CI waits on R-10, T145.)*
 
 **Checkpoint**: speaking works with the selected source, or is cleanly turned off. The rest of the
 loop never depends on speaking.
@@ -1445,8 +1465,9 @@ without recorded evidence.
   - the task registry refuses a task that is both `learnerFacing` and `producesTargetLanguage`;
   - every result carries provenance;
   - a network guard fails any live call when `AI_LIVE=0`.
-- [ ] T125 Implement the `ai/` core. This task is the only one that creates `ai/src/interfaces.ts`
-  (T117 later adds `SpeechSource` to it). The other files are `ai/src/router.ts`,
+- [ ] T125 Implement the `ai/` core. `ai/src/interfaces.ts` already exists with the speech types
+  (`SpeechToText`, `SpeechSource`, `AiResult`; created early by T117, decided 2026-11-29): this
+  task extends it with `TextGenerator` and `TextToSpeech`, and no other task creates it. The other files are `ai/src/router.ts`,
   `ai/src/budget.ts`, `ai/src/provenance.ts` and `ai/src/tasks.ts`, with
   `ai/config/routing.json` holding the default task routing only. The router merges a bundle's
   `ai-routing.json` overrides for the request's language (contracts/ai-interface.md). T124 must

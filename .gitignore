@@ -41,3 +41,11 @@ engine/.hermes-harness/
 
 # R-02 spike session state (holds refresh tokens)
 spikes/**/.spike-state.json
+
+# Speech eval recordings are never committed (evals/speech/README.md)
+evals/**/*.wav
+evals/**/*.m4a
+evals/**/*.mp3
+evals/**/*.flac
+evals/**/*.ogg
+evals/**/*.webm

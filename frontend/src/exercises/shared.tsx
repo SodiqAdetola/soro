@@ -1,12 +1,14 @@
 // Shared pieces for exercise components (T060, T222; FR-006, FR-011, FR-030, Principle X).
 // Layout follows docs/design/screens.md "Exercise screens": the instruction in `title`, the
 // exercise body, and a bottom bar holding Check (and, for audio-dependent exercises, "Can't
-// listen now" above it; T109, FR-027).
+// listen now" above it; T109, FR-027). Speaking exercises (T118) have no Check: the attempt is
+// judged when the learner stops recording. Their bar holds "Can't speak now" (FR-027).
 import type { ContentItem, Exercise, LanguageProfile } from '@soro/content-schema';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useT, type MessageKey } from '../i18n/index.ts';
 import type { AnswerInput, GradeContext } from '../lesson/grade.ts';
+import type { SpeechProps } from '../speech/attempt.ts';
 import { BottomBar } from '../ui/BottomBar.tsx';
 import { Button } from '../ui/Button.tsx';
 import { ChoiceOption } from '../ui/ChoiceOption.tsx';
@@ -33,6 +35,17 @@ export type ExerciseProps = {
   /** The learner's "I can't use audio" setting: listening exercises offer their text version
    * (FR-032), as they do while a screen reader runs. */
   cantUseAudio?: boolean;
+  /** Speech checking, when it can be used for this exercise (T118; FR-009, FR-022, FR-025).
+   * Given to speaking exercises once the speaking gate is passed, and to a typed exercise once
+   * the learner has asked to speak instead and the gate has passed. */
+  speech?: SpeechProps;
+  /** Typed exercises: the learner tapped "Speak instead" (FR-009). Given whenever the language
+   * has a speech source and speaking is on; the runner then asks for consent if it has not been
+   * given, checks the microphone, and passes `speech`. */
+  onRequestSpeech?: () => void;
+  /** "Can't speak now": the runner skips speaking for the rest of the lesson (FR-027). Given to
+   * speaking exercises. */
+  onCantSpeak?: () => void;
 };
 
 export const profileOf = (ctx: GradeContext, itemId: string): LanguageProfile =>
@@ -87,6 +100,8 @@ export function ExerciseFrame({
   disabled,
   onCheck,
   onCantListen,
+  onCantSpeak,
+  noCheck,
 }: {
   instructionKey: MessageKey;
   children: ReactNode;
@@ -94,6 +109,9 @@ export function ExerciseFrame({
   disabled: boolean;
   onCheck: () => void;
   onCantListen?: (() => void) | undefined;
+  onCantSpeak?: (() => void) | undefined;
+  /** Speaking: no Check button, the attempt is judged automatically (screens.md 4). */
+  noCheck?: boolean;
 }) {
   const t = useT();
   const styles = useStyles(makeStyles);
@@ -116,13 +134,24 @@ export function ExerciseFrame({
               block
             />
           )}
-          <Button
-            label={t('lesson.check')}
-            disabled={!canCheck}
-            onPress={onCheck}
-            testID="exercise-check"
-            block
-          />
+          {onCantSpeak && (
+            <Button
+              label={t('speaking.cantSpeak')}
+              variant="ghost"
+              onPress={onCantSpeak}
+              testID="cant-speak"
+              block
+            />
+          )}
+          {!noCheck && (
+            <Button
+              label={t('lesson.check')}
+              disabled={!canCheck}
+              onPress={onCheck}
+              testID="exercise-check"
+              block
+            />
+          )}
         </BottomBar>
       )}
     </View>

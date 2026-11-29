@@ -5,7 +5,8 @@
 #
 # l3 runs e01 choose what you hear, e02 choose the translation, e03 type what you hear, e04 match
 # the picture, e05 build what you hear, e06 type the translation, e07 choose what you hear, e08
-# select the missing word, e09 word bank, e10 type what you hear.
+# select the missing word, e09 word bank, e10 type what you hear. Its speaking exercise e11 is
+# skipped from the start: the dev course has no speech source (us3-speech-off.yaml).
 #
 # Maestro cannot hear audio. The flow checks that play and slow play can be pressed again and
 # again without the exercise changing or the controls disabling (unlimited replay), that "0.7×" is

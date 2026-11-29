@@ -13,7 +13,11 @@ Each has one `A1` section (`a1`) with one unit (stage `recognition`) of three le
 `chooseTranslation`, `matchPicture` and `matchPairs`. `l3` (10 exercises, Phase 6) mixes
 reading/writing with every listening type (FR-007): `chooseWhatYouHear` (`e01`, `e07`),
 `typeWhatYouHear` (`e03`, `e10`) and `buildWhatYouHear` (`e05`). It introduces nothing: it
-practises words introduced in `l1` and `l2`.
+practises words introduced in `l1` and `l2`. Since Phase 7 it ends with a speaking exercise,
+`e11` (`listenRepeat`), whose declared replacement `e12` (`readAloud`, not in the lesson's own
+list) is itself speaking. The dev course's speech source is `none`, so both are skipped from the
+start and `l3` plays its ten exercises as before; with "can't listen now" and a usable source,
+`e11` is presented as `e12` (FR-032). With speech unavailable, `e11` is skipped (FR-025).
 
 ## Audio (Phase 6)
 

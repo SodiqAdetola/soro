@@ -1,0 +1,57 @@
+# T123: speaking turned off by configuration (spec User Story 3 "Independent Test"; FR-025,
+# SC-007). The dev course's signed course-config.json has `speech: { source: "none" }`, as Yoruba
+# does until R-05 (T119) selects a source. Lesson l3 contains a speaking exercise (l3.e11, listen
+# and repeat, replaced by l3.e12 read aloud), yet no speaking exercise, consent card or "Speak
+# instead" appears, and the lesson completes and unlocks as usual. Turning the speaking switch
+# off and on in Settings changes nothing either.
+#
+# Needs only what us1-lesson.yaml needs: a dev build with the dev seed. CI runs it once R-10
+# (T145) sets up Maestro.
+#
+# Run: maestro test -e APP_ID=<dev build bundle or package ID> frontend/tests/e2e/us3-speech-off.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- runFlow: _admit.yaml
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 60000
+- tapOn:
+    id: lesson-l1
+- tapOn: 'Got it'
+- runFlow: _finish-l1.yaml
+- tapOn: 'Back to the course'
+- tapOn:
+    id: lesson-l2
+- runFlow: _finish-l2.yaml
+- tapOn: 'Back to the course'
+- tapOn:
+    id: lesson-l3
+
+# No speech source: typed exercises offer no "Speak instead", and l3.e11 never appears.
+- assertVisible: 'Choose what you hear'
+- runFlow: _l3-before-speaking.yaml
+- assertNotVisible: 'Say this phrase'
+- assertNotVisible: 'Before you speak'
+- assertNotVisible: 'Tap to speak'
+- assertVisible: 'Lesson complete!'
+- assertVisible: "You've finished every lesson in this course."
+- tapOn: 'Back to the course'
+- assertVisible: 'Lesson 3, Completed'
+
+# The speaking switch is in the Lessons group; with no source, either setting gives the same
+# lesson. Practise l3 again with speaking off, then turn it back on.
+- tapOn: 'Settings'
+- assertVisible: '.*Speaking exercises.*'
+- tapOn: '.*Speaking exercises.*'
+- tapOn: 'Learn'
+- tapOn:
+    id: lesson-l3
+- tapOn: 'Can’t listen now'
+- assertNotVisible: 'Tap to speak'
+- tapOn:
+    id: lesson-close
+- tapOn: 'Settings'
+- tapOn: '.*Speaking exercises.*'
