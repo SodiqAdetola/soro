@@ -51,7 +51,9 @@ assumed. The largest are:
   models, then verification mode. Speaking ships only if a source passes, and the source is
   chosen per language in configuration;
 - Yoruba text-to-speech provider choice (R-13; AI-generated audio only, no native-speaker
-  recordings, decided 2026-11-29);
+  recordings, decided 2026-11-29). The informal pass favours Google Gemini-TTS, with ElevenLabs
+  Eleven v3 as the fallback; a formal blind check is pending (T135). Both are paid, so no live
+  call is made before the maintainer approves the cost;
 - the Supabase anonymous-to-email-code link (R-02);
 - VoiceOver and TalkBack behaviour for Yoruba text (R-18);
 - the licence audit of every external Yoruba resource (R-19), which blocks every validator and
@@ -335,10 +337,12 @@ type, so approval policies can change with no code changes.
 7. **Launch gates**: R-15, R-18, the performance checks on the developer's iPhone 15, and the
    screen-reader pass. Before any Android release, the pre-release Android check (T158). R-14 gates only a future Nigeria launch.
 
-**Launch-critical, non-engineering**: recruit 2–3 Standard Yoruba native-speaker reviewers. They
-are needed for the R-12 and R-13 eval sets and blind reviews, for approving all launch content
-under `shadow` (Principle IV), and for the agreement baseline (T186). Start this immediately,
-because it lies on the critical path for content. The R-19 licence audit (free, but it may need
+**Launch-critical, non-engineering**: native-speaker review. **Decided 2026-11-29**: the project
+owner is the primary Standard Yoruba reviewer (`rev-yo-01` in `docs/launch/reviewers.md`), covering
+the profile review (T159), the R-12 and R-13 eval sets and ratings, R-05 labelling, approval of all
+launch text and audio under `shadow` (Principle IV), and the agreement baseline (T186). A second
+fluent reader, when available, does a non-blocking spot check of the profile and about 10% of each
+unit's items. The R-19 licence audit (free, but it may need
 advice on specific licences) is also on that path.
 
 ## Complexity Tracking

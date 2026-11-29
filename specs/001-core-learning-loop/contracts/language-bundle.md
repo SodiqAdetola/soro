@@ -17,6 +17,7 @@ content/languages/<languageCode>/
 ├── validators.json          # optional. Default: { "validators": [] }
 ├── resources.json           # optional. Default: { "resources": [] }
 ├── speech.json              # optional. Default: { "source": "none" }
+├── tts.json                 # optional. Default: { "provider": "none" } (no audio; T234, T244)
 ├── ai-routing.json          # optional. Default: no overrides (ai/config/routing.json applies)
 └── README.md                # optional notes for maintainers
 ```
@@ -267,6 +268,44 @@ Those are the backend's job:
   `profile.json` under `speech`, because the engine's scorer reads them from the profile
   (contracts/engine-api.md). R-05 calibrates them per language.
 - `pack build` copies the resolved speech setting into the signed `course-config.json`.
+
+## `tts.json`
+
+Text-to-speech provider and voice, all as data (decided 2026-11-29; T244). Switching provider or
+voice is a change to this file only; the next `soro audio regenerate` makes new clips, which are
+approved like any other version.
+
+```json
+{
+  "languageCode": "yo",
+  "provider": "google",
+  "model": "gemini-2.5-flash-tts",
+  "voiceName": "<chosen in R-13>",
+  "voiceLocale": "en-US",
+  "styleInstruction": "<the Yoruba-accent instruction recorded in R-13>",
+  "speakingRate": 1.0,
+  "pitch": 0,
+  "sampleRateHz": 24000,
+  "phoneticInput": { "supported": false, "formats": [] },
+  "g2p": null
+}
+```
+
+- `provider` names an adapter registered in `ai/` (`google`, `elevenlabs`), or is `"none"`, in
+  which case every other field is absent and the language has no audio (T234).
+- `voiceLocale` is the voice's own locale, which may differ from the language: the Yoruba
+  candidate is an English voice given fully marked Yoruba text with a style instruction (R-13).
+- `styleInstruction` is passed to providers that accept a natural-language style prompt
+  (Gemini-TTS); it is null for others. Provider-specific settings that have no field here go in
+  an optional `providerSettings` object (for ElevenLabs: `stability`, `similarityBoost`, `style`),
+  validated by the adapter's own schema.
+- `phoneticInput.formats` lists the phoneme formats the provider accepts for this voice (for
+  example `"ipa"`), as R-13 found. `--input phonemes` (T243) is refused when it is empty.
+- `g2p` is `{ "adapter": "<registered name>", "format": "ipa" }` or null (FR-084, T243).
+- **Every** field here is part of each clip's fingerprint (T247): changing any of them means new
+  clips, and leaving them unchanged means existing clips are reused.
+- This file is read by `tools/` only. It is not copied into packs or the backend export: neither
+  the app nor the backend ever calls a text-to-speech provider (research A12).
 
 ## `ai-routing.json`
 

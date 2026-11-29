@@ -197,8 +197,10 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   review itself is tracked separately as T159 (decided 2026-11-28).
 - [ ] T159 **Native-speaker review of the Yoruba profile** (`content/languages/yo/profile.json`
   after T164): the tone inventory, the marks,
-  the input equivalences and the review baseline. Track it in `docs/launch/reviewers.md`. It
-  depends on recruiting a reviewer (T009). **Blocking**: it MUST be completed before any content
+  the input equivalences and the review baseline. Track it in `docs/launch/reviewers.md`. The
+  reviewer is `rev-yo-01`, the project owner (decided 2026-11-29); no separate recruitment is
+  needed. A second fluent reader, when available, spot-checks the profile once (non-blocking;
+  docs/launch/reviewers.md "Second-reviewer spot check"). **Blocking**: it MUST be completed before any content
   item is approved (T131 `soro review decide` on real items, T137) and before any non-dev pack is
   built or published (`soro pack build --env prod` in T033, T133, T137).
 
@@ -1621,28 +1623,45 @@ without recorded evidence.
   `tools/tests/pack-publish.test.ts` (it refuses when verify fails, it refuses fixtures with
   `--env prod`, and it uploads and updates `packs` against the local Supabase stack).
 - [ ] T134 **SPIKE R-12**: build the Yoruba text eval in `evals/text/yo/`. The eval set has about
-  300 items verified by native speakers. Score each provider on tone-mark accuracy, underdot
+  300 items verified by `rev-yo-01` (decided 2026-11-29), with about 10% spot-checked by a second
+  fluent reader when one is available. Score each provider on tone-mark accuracy, underdot
   accuracy, grammaticality, structured-output validity and cost, using `soro eval run
   yoruba-text-drafting`. Record a provider for each task in research.md R-12, and set it in
   `content/languages/yo/ai-routing.json`, or in `ai/config/routing.json` if it is the default for
   every language. Then implement the chosen text adapter in
   `ai/src/providers/<name>/text.ts`, with fixture tests.
-- [ ] T135 **SPIKE R-13**: build the Yoruba text-to-speech eval in `evals/tts/yo/`. Soro does not
-  use native-speaker recordings (decided 2026-11-29), so this compares **AI text-to-speech
-  providers only**: for example ElevenLabs, 9jaLingo, and any others that support Yoruba and permit
-  commercial use. Before generating eval clips with a candidate, clear its licence and commercial
-  terms through R-19 (T179), and **flag any paid provider, with its cost, and ask the maintainer
-  before adopting it** (CLAUDE.md "Budget"). About 100 clips per candidate, with provider and voice
-  hidden, get a blind rating by at least 2 native speakers for tone accuracy, naturalness and
-  slow-speed clarity (0.7×). Set the pass bar in `evals/tts/yo/README.md` before rating starts.
-  Record the ratings, costs and the selection in research.md R-13, and implement the selected
-  provider's adapter in `ai/src/providers/<name>/tts.ts`, with fixture tests. The set includes
-  isolated words as well as sentences (FR-082). Record which candidates accept phoneme or IPA
-  input and in which format; for those, rate the same items generated from the marked text and
-  from the g2p adapter's tone-marked transcription, and compare tone accuracy with and without it
-  (FR-084; the g2p adapter only once R-19 clears it, T179). If no candidate
-  passes, set `provider: "none"` in `content/languages/yo/tts.json` (T234): Yoruba then ships with
-  audio-dependent exercises turned off until a provider passes.
+- [ ] T135 **SPIKE R-13**: the Yoruba text-to-speech eval in `evals/tts/yo/`. Soro does not use
+  native-speaker recordings (decided 2026-11-29), so this compares **AI text-to-speech providers
+  only**.
+  - **Informal pass (done 2026-11-29, by `rev-yo-01`)**: Google text-to-speech (Gemini-TTS: an
+    English voice given fully marked Yoruba text, with a style instruction for a Yoruba accent)
+    produced correct tones and vowels, including ọkọ / ọkọ̀ / ọkọ́, e/ẹ and o/ọ, and costs less
+    than ElevenLabs. It is recorded in research.md "R-13 results". **Google is the primary
+    Yoruba candidate and ElevenLabs Eleven v3 the fallback** (ElevenLabs lists Yoruba only on
+    v3). Each candidate's full settings are recorded as data in `evals/tts/yo/candidates.json`,
+    in the `tts.json` shape (T244), so either can be made the bundle's provider by copying it.
+  - **Formal blind check (required before any launch content is approved)**: a short check of
+    sampled clips from each candidate, with provider and voice hidden (the clip files are renamed
+    and shuffled by `soro eval run tts-blind`; the key is kept outside the rater's view), rated
+    by `rev-yo-01`, plus a second listener when one is available. Rate tone accuracy, vowel
+    (underdot) accuracy, naturalness and clarity at slow speed (0.7×). Set the pass bar in
+    `evals/tts/yo/README.md` before rating starts.
+  - **Hard gate**: the test set MUST include tone minimal pairs and triples (for example ọkọ /
+    ọkọ̀ / ọkọ́, igbá / igba / ìgbà) and underdot pairs (e/ẹ, o/ọ, s/ṣ), as isolated words and in
+    sentences (FR-082). A voice that gets any minimal pair wrong fails, however natural it
+    sounds.
+  - **Phonetic input (FR-084)**: record which candidates accept phoneme or IPA input, and in which
+    format. For those, rate the same items generated from the marked text and from the g2p
+    adapter's tone-marked transcription (the g2p adapter only once R-19 clears it, T179).
+  - **Cost and terms**: the pricing, free allowance and commercial terms checked on 2026-11-29 are
+    in research.md "R-13 results". Both candidates are paid for any real use (Google Gemini-TTS
+    has no free allowance; ElevenLabs needs a paid plan for commercial use). **No live call to
+    either provider is made until the maintainer approves the cost** (CLAUDE.md "Budget"), and
+    each provider's licence and output terms are cleared through R-19 (T179) first.
+  - Record the ratings and the selection in research.md R-13, and set the selected candidate in
+    `content/languages/yo/tts.json` (T244). The adapters are T245 and T246. If no candidate
+    passes, set `provider: "none"` (T234): Yoruba then ships with audio-dependent exercises
+    turned off until a provider passes.
 - [ ] T233 **(TDD)** Audio provenance (data-model.md `ContentItem.provenance`; FR-010, FR-012).
   Add the `aiSynthesized` origin to `provenanceSchema` in `content-schema/src/item.ts`, with
   `provider`, `model`, `voiceId`, `settings`, `speechInput` (`{ kind: "text" }` by default;
@@ -1650,14 +1669,15 @@ without recorded evidence.
   must have `origin: aiSynthesized`; `humanAuthored` audio is rejected. Generated clips go through
   the same validation, review and approval as text, under the policy in force (`shadow` at
   launch). Add `soro content synthesize` in `tools/src/commands/synthesize.ts`: it generates a clip
-  from an approved text item through `TextToSpeech.synthesize`, records the provenance, and
-  queues the clip for review. A rejected clip is regenerated as a new version with adjusted text,
+  from an approved text item through `TextToSpeech.synthesize` with the voice settings in the
+  language's `tts.json` (T244), **through the generation cache (T247)**, records the provenance
+  (including the clip's fingerprint), and queues the clip for review. A rejected clip is regenerated as a new version with adjusted text,
   settings or voice; there is no command or workflow for recording audio. Tests in
-  `content-schema/tests/provenance.test.ts` and `tools/tests/synthesize.test.ts`. Depends on T125
-  and T135.
-- [ ] T234 **(TDD)** A language with no text-to-speech provider (FR-010, FR-028, FR-032). Add
-  `content/languages/<code>/tts.json` (`provider`, or `"none"`) to the bundle contract
-  (contracts/language-bundle.md) and to `soro language add`, which scaffolds `"none"`. With
+  `content-schema/tests/provenance.test.ts` and `tools/tests/synthesize.test.ts`. Depends on T125,
+  T244 and T247; live clips also wait on T135.
+- [ ] T234 **(TDD)** A language with no text-to-speech provider (FR-010, FR-028, FR-032).
+  `content/languages/<code>/tts.json` is defined by T244 (contracts/language-bundle.md
+  "`tts.json`"); `soro language add` scaffolds `provider: "none"`. With
   `"none"`, the pack builder refuses listening exercises and audio items, and requires every
   audio-dependent speaking exercise to have a replacement; the signed `course-config.json` carries
   the flag, and the lesson runner starts every session with listening skipped
@@ -1685,8 +1705,9 @@ without recorded evidence.
 - [ ] T137 **Blocked by T159.** Produce the launch content for at least one unit (5–8 lessons) of `yo-from-en` in
   the private content repository (T157), under `content/courses/yo-from-en/`: draft, then check
   (validation), then native-speaker review and approval under the `shadow` policy. Then build
-  packs with `soro pack build --env prod` and `soro content verify`. This depends on T009, T134,
-  T135, T157, T173 and T182. If drafting uses any corpus, it also depends on T179 (R-19). The
+  packs with `soro pack build --env prod` and `soro content verify`. The reviewer is `rev-yo-01`;
+  when a second fluent reader is available, they spot-check about 10% of each unit's items
+  (non-blocking; docs/launch/reviewers.md). This depends on T134, T135, T157, T173 and T182. If drafting uses any corpus, it also depends on T179 (R-19). The
   first 100 drafts produced here may double as the T186 baseline. The content follows the
   curriculum structure (Phase 3A): an A1 section, a can-do goal per unit, learning items with
   meanings and prerequisites, introductions before recall, and Tips only where exposure alone
@@ -1776,7 +1797,7 @@ without recorded evidence.
   The test asserts that only files under the temporary content root changed, so no code change
   is needed for a new language. Add the bundle to `content/languages/zz-synthetic/` as part of
   T164 if it is not already complete.
-- [ ] T186 **Blocked by T179 (R-19), T009 (a reviewer), T159 and T178.** Run the first 100 Yoruba
+- [ ] T186 **Blocked by T179 (R-19), T159 and T178.** The human reviewer is `rev-yo-01`. Run the first 100 Yoruba
   drafts through `soro check` and human review under `shadow`. Then record the agreement baseline
   (agreement, false-approve rate and sample size per kind and check) with `soro report agreement`
   in `docs/languages/yo/shadow-baseline.md`. Propose the real `bar` values for
@@ -1803,6 +1824,81 @@ without recorded evidence.
   Document creating the fine-grained token (this repository only; Issues read and write) in
   `docs/dev/policy-drift.md`. GitHub fine-grained tokens, `pg_cron` and `pg_net` are free. T188
   must pass. It depends on T182.
+
+### 8d. Text-to-speech providers and the audio lifecycle (decided 2026-11-29)
+
+Audio is generated **only in the content pipeline (`tools/`)**, never at runtime: neither the app
+nor the backend ever calls a text-to-speech provider for a learner. Every provider is an adapter
+behind `ai/`'s `TextToSpeech` interface, and every voice setting is data in the language bundle.
+Clips are generated once per fingerprint, mastered in private storage, and reused; rebuilding packs
+never calls a provider. All adapter tests use recorded fixtures; CI makes no live calls
+(`AI_LIVE=0`).
+
+- [ ] T244 **(TDD)** Text-to-speech settings as bundle data (contracts/language-bundle.md
+  "`tts.json`"). Add the `tts.json` schema to `content-schema/src/bundle.ts` and `loadBundle`:
+  `provider` (a registered adapter name, or `"none"`), `model`, `voiceName`, `voiceLocale`,
+  `styleInstruction` (or null), `speakingRate`, `pitch`, `sampleRateHz`, `phoneticInput`
+  (`{ supported, formats[] }`) and the optional `g2p` (T243). Tests in
+  `content-schema/tests/bundle.test.ts` and `tools/tests/bundle-loader.test.ts`. Write
+  `content/languages/yo/tts.json` from the primary R-13 candidate (Google), and
+  `evals/tts/yo/candidates.json` with both candidates (T135).
+  **Synthetic-language proof** in `tools/tests/tts-swap.test.ts`: switching `zz-synthetic`'s
+  `tts.json` from the Google adapter to the ElevenLabs adapter (and changing its voice) changes
+  only the bundle file, routes the next synthesis to the other recorded-fixture adapter, gives
+  every clip a new fingerprint, and needs no code change (the test asserts that only files under
+  the temporary content root changed).
+- [ ] T245 [P] **(TDD)** Google text-to-speech adapter in `ai/src/providers/google/tts.ts`, behind
+  `TextToSpeech` (contracts/ai-interface.md). It sends the bundle's model (Gemini-TTS), voice name,
+  voice locale, style instruction (as the prompt), speaking rate and pitch, and asks for the
+  provider's highest-quality uncompressed output for the master (T248). Phoneme input is used
+  only where `phoneticInput.supported` is true (Gemini-TTS phoneme support is unconfirmed; R-13
+  tests it). Tests in `ai/tests/providers/google-tts.test.ts` against recorded fixtures
+  (`ai/tests/fixtures/google-tts/`): the request built from a bundle, a successful response, a
+  provider error, a refused phoneme input, cost in provenance, and the network guard failing any
+  live call when `AI_LIVE=0`. Keys come from environment variables only.
+- [ ] T246 [P] **(TDD)** ElevenLabs adapter in `ai/src/providers/elevenlabs/tts.ts`, behind the same
+  interface, with the same kind of recorded-fixture tests in
+  `ai/tests/providers/elevenlabs-tts.test.ts`. Which model supports which language is **data**
+  in `ai/config/tts-providers.json` (for ElevenLabs, Yoruba is listed only for Eleven v3, as
+  checked 2026-11-29), so the adapter returns `UNSUPPORTED_LANGUAGE` for a bundle that pairs a
+  language with a model that does not list it, without naming a language in code.
+- [ ] T247 **(TDD)** The audio generation cache in `tools/src/lib/audio-cache.ts`. A clip's
+  **fingerprint** is the SHA-256 of a canonical JSON of: the displayed text (NFC), the
+  `speechInput` (FR-084), the provider, model, voice name, voice locale and every other setting in
+  `tts.json`. `synthesize` reuses any existing clip with the same fingerprint, and calls a provider
+  only for a new fingerprint. There is one clip per learning-item form, reused across lessons and
+  units (FR-082). `soro pack build` never calls a provider: it only reads existing clips. Tests in
+  `tools/tests/audio-cache.test.ts` with a recorded-fixture provider that counts calls: the same
+  item twice makes one call; a second lesson using the same form makes none; a changed setting,
+  voice, provider or `speechInput` makes a new fingerprint; a whitespace or NFC-only difference
+  in the displayed text does not; a full pack rebuild makes zero calls.
+- [ ] T248 **(TDD)** Masters, storage and the clip record (data-model.md `audio_clips`;
+  research A12 "Audio lifecycle"). Each approved clip keeps a high-quality **master** (the
+  provider's uncompressed output, stored losslessly as FLAC) in a **private** Supabase Storage
+  bucket (`audio-masters`), never in this public repository (the command refuses to write a
+  master inside the working tree, and `.gitignore` covers `**/audio-masters/`; only the dev
+  fixtures' placeholder clips are committed), plus the compressed pack version (AAC-LC `.m4a`,
+  A12). Add the migration
+  `backend/supabase/migrations/0010_audio_clips.sql` (table `audio_clips`: fingerprint, item and
+  version, approval, provenance, master and pack storage paths, sizes and hashes; reviewer and
+  admin read, function-only writes) with pgTAP tests in `backend/tests/pgtap/audio-clips.test.sql`.
+  Add `soro audio encode [--language <code>]`, which re-encodes pack versions from masters with
+  **no provider calls** (tested with a provider that fails if called).
+- [ ] T249 **(TDD)** `soro audio regenerate --language <code> --where provider=<old>` (also
+  `model=`, `voice=`) in `tools/src/commands/audio.ts`: for every matching clip it generates a new
+  version with the bundle's current `tts.json`, through the cache, and queues it for approval
+  under the policy in force. The old approved version stays in packs until the new one is
+  approved. `--dry-run` lists the clips and the estimated cost. Tests in
+  `tools/tests/audio-regenerate.test.ts` with recorded fixtures.
+- [ ] T250 **(TDD)** Per-clip cost logging. Every provider call is logged (the `tools/` cost log and
+  `ai_calls`, with the clip fingerprint and item); a cache hit is logged as a reuse with zero cost
+  and makes no call. The budget guard (T125) applies to synthesis. `soro report audio-cost
+  [--language <code>]` totals calls, characters and cost per provider. Tests in
+  `tools/tests/audio-cost.test.ts`.
+- [ ] T251 [P] **(TDD)** Runtime guard: the `tts.synthesize` task is registered with
+  `allowedCallers: ['tools']` only, so the gateway refuses it; and a lint test in
+  `tools/tests/no-runtime-tts.test.ts` fails if `frontend/src` or `backend/supabase/functions`
+  imports a text-to-speech adapter or the `TextToSpeech` implementation.
 
 **Checkpoint**: content can be drafted, validated, reviewed, approved under the policy in force,
 audited, corrected, withdrawn, packed and published. Every step is auditable, policies change
@@ -1929,7 +2025,7 @@ without code changes, and no item without a valid approval can ship.
   self-check runs T154 → T155 (after T025) → T156 (after T038 and T039). The settings shell
   (T045) is extended by T081, T097, T109 and T141. Backend migrations are numbered in creation
   order: 0001 roles, 0002 AI usage (T051), 0003–0005 (US4), 0006 (US5), 0007 (review), 0008
-  (usage events).
+  (usage events), 0009 (approval policy, T182), 0010 (audio clips, T248).
 - **Phase 3 (US1, MVP)**: depends on Phase 2 only.
 - **Phase 3A (Curriculum structure)**: depends on Phase 3. T194, T198 and T199 land together.
   T206's audio button waits for T107. T208 and T209 sit in Phase 4 because they extend the sync
@@ -1951,8 +2047,11 @@ without code changes, and no item without a valid approval can ship.
   - CI never holds backend credentials. Backend drift is found by the `policy-drift` job
     (T188, T189), not by CI.
   - **R-19 (T179)** blocks T178, T180 for Yoruba data, T186, and the yoruba-g2p adapter in T243.
-  - **T148** (the legal review of the R-05 consent terms) blocks any recording for T119. T186 also needs T009 and T159.
-  - T137 (launch content) depends on T009, T134, T135, T159, T173, T182 and T233 (its audio is
+  - **T148** (the legal review of the R-05 consent terms) blocks any recording for T119. T186 also needs T159 (the reviewer is `rev-yo-01`).
+  - 8d (text-to-speech): T244 → (T245, T246 in parallel) and T247 → T248 → (T249, T250); T251 any
+    time after T125. T233 depends on T244 and T247. No live provider call before the maintainer
+    approves the cost (T135).
+  - T137 (launch content) depends on T134, T135, T159, T173, T182 and T233 (its audio is
     AI-generated and approved clip by clip; T234 applies if no provider passes R-13).
   - The engine work in Phases 3–7 reads profiles through the test helpers that T164 updates. Do
     T164 before starting new engine suites, so that paths change once.
@@ -2030,7 +2129,8 @@ pgTAP tests).
 ### Research task coverage
 
 R-01 is T012. R-02 is T011. R-03 is T089. R-04 is T010 (iOS backend) and T158 (Android). R-05 is T119. R-06 is T069. R-07 is T091.
-R-08 is T105. R-09 is T142. R-10 is T145. R-11 is T039. R-12 is T134. R-13 is T135. R-15 is T148.
+R-08 is T105. R-09 is T142. R-10 is T145. R-11 is T039. R-12 is T134. R-13 is T135 (with its
+adapters and audio lifecycle in 8d, T244–T251). R-15 is T148.
 R-16 is T029. R-17 is T099. R-18 is T143. R-19 (language-independent: the CEFR Companion
 Volume) is T210. R-19 (Yoruba) is T179; for each later language it is a
 checklist step in `docs/languages/adding-a-language.md` (T167).

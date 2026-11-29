@@ -26,9 +26,21 @@ interface SpeechToText {
 // The frontend's platform recogniser (source a) implements the same transcribe shape on the device.
 // The frontend imports only these types, never provider adapters.
 
+// tools/ only (decided 2026-11-29): registered with allowedCallers: ['tools'], refused by the
+// gateway. Adapters: ai/src/providers/google/tts.ts, ai/src/providers/elevenlabs/tts.ts.
 interface TextToSpeech {
-  synthesize(req: { text: string; languageCode: string; voiceId: string; format: 'aac-m4a' }): Promise<AiResult<{ audio: Uint8Array }>>;
+  synthesize(req: {
+    text: string;                       // the displayed text, NFC; never changed
+    speechInput:                        // FR-084; what the provider is actually given
+      | { kind: 'text' }                // the fully marked displayed text (default)
+      | { kind: 'phonemes'; format: string; value: string };
+    languageCode: string;
+    voice: TtsVoiceConfig;              // the bundle's tts.json, minus languageCode and g2p
+  }): Promise<AiResult<{ audio: Uint8Array; mimeType: 'audio/wav' | 'audio/flac'; sampleRateHz: number; characters: number }>>;
 }
+// The master is uncompressed or lossless; tools/ encodes the pack version (AAC-LC .m4a, research A12).
+// Which models list which languages, and which phoneme formats they accept, is data in
+// ai/config/tts-providers.json, never code.
 
 type AiResult<T> =
   | { ok: true; value: T; provenance: Provenance }
@@ -68,5 +80,8 @@ type Provenance = {
 - **Secrets**: provider keys are read from environment variables only: Supabase secrets for the
   gateway, and developer-machine or CI secrets for `tools/`. CI fails if a key-like string is
   committed (secret scanning).
+- **Text-to-speech** is generated only by `tools/` in the content pipeline, through the
+  generation cache (a provider is called only for a new fingerprint). Each call is logged with
+  the clip fingerprint; a cache hit costs nothing and is logged as a reuse.
 - **Tests**: adapters are tested against recorded fixtures. In CI, `AI_LIVE=0` is enforced and a
   network guard fails any live call.

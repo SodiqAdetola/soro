@@ -292,6 +292,25 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
     named in the language bundle's `tts.json` (`g2p`; for Yoruba, yoruba-g2p, once R-19 clears
     it). The input used is recorded in the clip's provenance (`speechInput`).
 
+  - **Audio lifecycle and cost (decided 2026-11-29; T244–T251)**:
+    - Audio is generated **only in the content pipeline** (`tools/`), never at runtime. The app
+      and the backend never call a text-to-speech provider for learners; the `tts.synthesize`
+      task is tools-only and the gateway refuses it.
+    - **Generation cache**: each clip's fingerprint is a SHA-256 of the displayed text (NFC),
+      the `speechInput`, the provider, model, voice and every setting in `tts.json`. Any existing
+      clip with the same fingerprint is reused, and a provider is called only for a new
+      fingerprint. There is one clip per learning-item form, reused across lessons. Rebuilding
+      packs never regenerates audio.
+    - **Masters**: each approved clip keeps a high-quality master (the provider's uncompressed
+      output, stored as FLAC) in a **private** Storage bucket, never in this public repository,
+      plus the compressed pack version. Re-encoding (for example a new bitrate) uses the masters
+      and makes no provider calls.
+    - **Records**: the database (`audio_clips`) holds each clip's fingerprint, approval,
+      provenance and storage locations; the files live in Storage.
+    - **Regenerating** (a new voice, provider or setting) creates a new version that goes
+      through approval: `soro audio regenerate --language <code> --where provider=<old>`.
+    - **Cost logging** records every provider call per clip; a cached reuse costs nothing.
+
   Rough budget for one lesson (revised 2026-11-29 for audio on all target-language text,
   FR-079 to FR-082, at the measured 8.2 KB/s including the `.m4a` header, R-08 results):
   - about 30 sentence clips (prompts, sentence options, listening prompts, Tip examples)
@@ -335,7 +354,9 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
     - `SpeechToText.transcribe(audio, languageCode)` and
       `SpeechToText.verify(audio, expectedPhrases, languageCode)`. Both return results that
       `engine/speech/` scores per word;
-    - `TextToSpeech.synthesize(text, languageCode, voice)`.
+    - `TextToSpeech.synthesize(text, speechInput, languageCode, voice)`, where `voice` is the
+      bundle's `tts.json` (tools-only; contracts/ai-interface.md). The adapters are Google
+      (Gemini-TTS, primary for Yoruba) and ElevenLabs (Eleven v3, fallback), decided 2026-11-29.
   - **Providers** are adapters registered by name. The per-task provider choice lives in
     configuration, never in code that the engine or frontend import: the defaults are in
     `ai/config/routing.json`, and a language bundle's `ai-routing.json` overrides them for that
@@ -674,13 +695,60 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-10 | OPEN | E2E and accessibility tooling: Maestro with Expo dev builds in GitHub Actions, airplane-mode toggling on Android emulators, iOS simulator network conditioning; what automated RN accessibility checks can and cannot catch. | A working CI job running one flow, plus a written list of the accessibility checks that stay manual. | CI |
 | R-11 | DONE (2026-11-28, see "R-11 results"; on-device confirmation pending) | i18n library: i18next + ICU plugin vs FormatJS on Hermes. Does Hermes support `Intl.PluralRules`, or is a polyfill needed? What is the bundle cost? | A plural and interpolation demo running in Hermes, and a bundle-size delta. | Frontend copy |
 | R-12 | SPIKE | AI text provider comparison for Yoruba. Candidate providers are evaluated on drafting sentences, distractors and accepted alternatives. The eval set is ~300 items verified by native speakers (Standard Yoruba). | Per provider: tone-mark accuracy, underdot accuracy, grammaticality (rated by native speakers), structured-output validity rate, and cost per 100 items. A recommendation per task (drafting, pre-review checks), with the eval scripts committed in `evals/`. | Content pipeline provider config (the per-language choice goes in the bundle's `ai-routing.json`). Retrieval-augmented drafting (research A19) is evaluated as a variant once R-19 clears a corpus. |
-| R-13 | SPIKE | Yoruba text-to-speech provider. **Soro does not use native-speaker recordings (decided 2026-11-29): all target-language audio is AI-generated.** R-13 compares AI text-to-speech providers and voices only: for example ElevenLabs, 9jaLingo, and any others that support Yoruba and permit commercial use. Each candidate's licence and commercial terms are cleared by R-19 before its clips are generated for the eval, and a paid provider is flagged to the maintainer, with its cost, before adoption (CLAUDE.md "Budget"). | A blind rating by ≥2 native speakers of ~100 clips per candidate, provider and voice hidden, scoring **tone accuracy**, **naturalness** and **clarity at slow speed** (0.7×, R-08). The set includes isolated words as well as sentences, since every learning-item form gets its own clip (FR-082). **Pronunciation input (FR-084)**: record which candidates accept phoneme or IPA input (and in which format), and for those, rate the same items generated from the marked text and from the g2p adapter's tone-marked transcription, comparing tone accuracy with and without it (the g2p adapter is used only once R-19 clears it). Also recorded per candidate: cost per 1,000 clips (or per character), licence and output-ownership terms, and whether it can be called from `tools/` only (no runtime calls). **Selection rule**: per language, the cheapest candidate whose ratings pass the bar set in `evals/tts/<code>/` before rating starts. **If none passes**, the language ships with audio-dependent exercises turned off (listening exercises excluded, audio-dependent speaking exercises replaced, by the existing modality and replacement rules; FR-010, FR-028, FR-032) until a provider passes. Every generated clip is then a content item approved under the policy in force (`shadow` at launch), like text; a rejected clip is regenerated with adjusted text, settings or voice, never recorded; and provenance records the provider, voice and settings (data-model.md `ContentItem.provenance`). | Launch content, pack building |
+| R-13 | SPIKE (informal pass 2026-11-29, see "R-13 results"; formal blind check pending) | Yoruba text-to-speech provider. **Soro does not use native-speaker recordings (decided 2026-11-29): all target-language audio is AI-generated.** R-13 compares AI text-to-speech providers and voices only: for example ElevenLabs, 9jaLingo, and any others that support Yoruba and permit commercial use. Each candidate's licence and commercial terms are cleared by R-19 before its clips are generated for the eval, and a paid provider is flagged to the maintainer, with its cost, before adoption (CLAUDE.md "Budget"). | A short blind check of sampled clips per candidate by the primary reviewer (`rev-yo-01`), plus a second listener when one is available (decided 2026-11-29), provider and voice hidden, scoring **tone accuracy**, **vowel (underdot) accuracy**, **naturalness** and **clarity at slow speed** (0.7×, R-08). The set includes isolated words as well as sentences, since every learning-item form gets its own clip (FR-082), and MUST include tone minimal pairs and underdot pairs: **a voice that fails them fails, regardless of naturalness**. **Pronunciation input (FR-084)**: record which candidates accept phoneme or IPA input (and in which format), and for those, rate the same items generated from the marked text and from the g2p adapter's tone-marked transcription, comparing tone accuracy with and without it (the g2p adapter is used only once R-19 clears it). Also recorded per candidate: cost per 1,000 clips (or per character), licence and output-ownership terms, and whether it can be called from `tools/` only (no runtime calls). **Selection rule**: per language, the cheapest candidate whose ratings pass the bar set in `evals/tts/<code>/` before rating starts. **If none passes**, the language ships with audio-dependent exercises turned off (listening exercises excluded, audio-dependent speaking exercises replaced, by the existing modality and replacement rules; FR-010, FR-028, FR-032) until a provider passes. Every generated clip is then a content item approved under the policy in force (`shadow` at launch), like text; a rejected clip is regenerated with adjusted text, settings or voice, never recorded; and provenance records the provider, voice and settings (data-model.md `ContentItem.provenance`). | Launch content, pack building |
 | R-14 | LEGAL | **Future Nigeria launch only.** Soro is not offered in Nigerian storefronts at launch. Nigeria Data Protection Act (NDPA) 2023 and the GAID 2025: if Soro launches in Nigeria, Nigerian learners' data stored in a UK or EU region is a cross-border transfer. Questions: which lawful basis applies (adequacy, an NDPC-approved transfer instrument, consent, or contract necessity); whether a DPIA must be filed with the NDPC; whether Soro must register as a data controller; and the obligations of the age screen under NDPA child-data rules. Sources suggest the NDPC has not published a formal adequacy list. | Written advice from a Nigerian data-protection practitioner, a DPIA draft, a privacy notice, and any transfer instrument. It also sets the Nigerian age policy (18+, or verified parental consent). **This blocks only a future Nigeria launch.** It does not block the UK, US or Canada launch. | Future Nigeria launch |
 | R-15 | LEGAL | UK Age Appropriate Design Code, plus US COPPA and Canadian PIPEDA, as they apply to a 13+ service with a neutral age screen. Check: the age-screen design; teen defaults; the wording of account invitations for teens; and that using the device region to determine the country is acceptable in the launch markets. **Country determination must be revisited before launching in any market where region spoofing is common.** | A sign-off from the legal check, or a list of changes needed. | Launch |
 | R-16 | OPEN | Content signing key management: where the Ed25519 release key lives (a GitHub Actions secret or a KMS), how it is rotated, and how the app handles more than one trusted public key. | A key-rotation runbook. The app accepts a list of public keys. | Pack building |
 | R-17 | DECIDED (2026-11-29, see "R-17 results"); page built, not yet deployed | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
 | R-19 | LEGAL / OPEN | **Licence audit, per language, plus language-independent references.** Before integrating any corpus, dictionary, model or tool, confirm its licence and commercial-use terms (and share-alike and attribution duties). For Yoruba this includes: the Yankari corpus; each ÌròyìnSpeech release (the text corpus release is reported as CC BY-NC 4.0, and the audio as distributed by ELRA under its own licence); yotext; yoruba-g2p (reported as MIT); any diacritic-restoration model **and its training data**; and Wiktionary (CC BY-SA). **Language-independent (added 2026-11-29)**: the CEFR Companion Volume's terms of use (whether its level names and can-do descriptors may be quoted or adapted in a commercial app, and the attribution required; research A20); and, before any future spaced-repetition spec, FSRS and its TypeScript implementation, and Duolingo's half-life regression code and data (reported as MIT). These are recorded in `docs/curriculum/licence-audit.md`, not in a language bundle. | `resources.json` in the language's bundle records, for each resource: the licence ID and source, `commercialUse`, `shareAlike`, attribution duties, `audit.status` (`cleared` or `excluded`), the auditor and date, and `allowedUses`. The evidence is in `docs/languages/<code>/licence-audit.md`. **Anything non-commercial or share-alike is excluded from content generation** (no `draftingContext` use). Lookup-only use is allowed only where the terms permit it. | **All integration tasks for that language**: validator adapters, drafting retrieval and the agreement baseline (for Yoruba: T178, T180 on real data, T186) |
 | R-18 | SPIKE | How do VoiceOver (on the developer's iPhone 15) and TalkBack (in the pre-release Android check, T158) read text tagged as Yoruba? Is a Yoruba voice available, and what happens without one: is the text read with an English voice, spelled out, or skipped? Are tone marks and underdots read sensibly? | A behaviour matrix (platform × OS version × voice available or not) covering words, tone-marked words and feedback strings. A chosen fallback for when no Yoruba voice exists, for example a spoken description from locale strings ("ọkọ̀, with a low tone on the last vowel") alongside a button to play the approved audio. **SC-009 depends on this.** | SC-009, the screen-reader release check |
+
+### R-13 results (2026-11-29, informal pass; T135)
+
+**Informal pass by `rev-yo-01`** (the project owner, the primary Yoruba reviewer): Google
+text-to-speech, using **Gemini-TTS with an English voice** given **fully marked Yoruba text** and a
+**style instruction asking for a Yoruba accent**, produced correct tones and vowels, including the
+tone triple ọkọ / ọkọ̀ / ọkọ́ and the vowel pairs e/ẹ and o/ọ. It also costs less than ElevenLabs.
+This pass was not blind, so it does not replace the formal check.
+
+**Decision**:
+- **Primary Yoruba candidate: Google text-to-speech (Gemini-TTS)**. **Fallback: ElevenLabs Eleven
+  v3**, the only ElevenLabs model that lists Yoruba.
+- Both are adapters behind `TextToSpeech` (T245, T246). The provider and every voice setting are
+  data in the bundle's `tts.json` (T244), so switching is a bundle change only.
+- A **short formal blind check** of sampled clips (by `rev-yo-01`, plus a second listener when one
+  is available) is still required before any launch content is approved. The test set includes
+  tone minimal pairs and underdot pairs. A voice that fails them fails, however natural it sounds.
+
+**Pricing and terms, checked 2026-11-29**. Google's pricing page did not render for the fetch
+tool, so the Google figures come from Google's own pages as indexed by search, not a direct read.
+Re-check them on the console before the first paid call.
+
+| | Google Gemini-TTS (`gemini-2.5-flash-tts`, Cloud Text-to-Speech) | ElevenLabs Eleven v3 |
+|---|---|---|
+| Price | $0.50 per million input text tokens, $10.00 per million output audio tokens; audio is about 25 tokens per second | API $0.08 per 1,000 characters (the same on every plan); in the web app, 1 credit per character |
+| Free allowance | **None** for Gemini-TTS on Cloud Text-to-Speech (the pricing table lists no free tier). For comparison, Chirp 3: HD has 1 million characters a month free, then $30 per million, and Standard voices have 4 million free. The Gemini API's free tier for the preview TTS model is not used: free-tier data terms differ, and it is not the Cloud endpoint. | Free plan: 10,000 credits a month, **no commercial licence** (commercial use starts on Starter) |
+| Plans | Pay as you go on a Cloud billing account | Starter $6/month (30k credits; commercial licence), Creator $22 (121k), Pro $99 (600k), Scale $299 (1.8M), Business $990 (6M); paid-plan credits roll over for up to two months |
+| Style instruction | Yes: a natural-language prompt steers accent, pace and tone | No prompt; voice settings (stability, similarity, style) |
+| Phoneme or IPA input | Not confirmed for Gemini-TTS. Chirp 3: HD supports custom pronunciations in IPA or X-SAMPA, but takes no style prompt. **R-13 tests this.** | Not stated on the models page for v3. **R-13 tests this.** |
+| Yoruba | Not a listed locale; the candidate uses an English voice (`voiceLocale` `en-US`) with marked Yoruba text | Listed for Eleven v3 and v3 Conversational only (not v4, Multilingual v2 or Flash) |
+| Commercial and output terms | Not confirmed from the pages read; Google Cloud Service Terms and the generative AI terms are to be cleared in R-19 (T179) | Not stated on the pricing and models pages (help centre and terms not reachable). To clear in R-19 before use. Zero retention is documented only for a medical speech-to-text model. |
+
+**Estimated cost** (Gemini-TTS): a 2.5 s sentence clip is about 63 audio tokens, about $0.0006; a
+0.8 s word clip about $0.0002. One unit (about 8 lessons, with clips reused by fingerprint, about
+300 distinct clips) is about **$0.15**. The R-13 eval (a few hundred clips, with retries) is under
+**$1**. ElevenLabs v3 would be about $0.08 per 1,000 characters, so the same unit (about 6,000
+characters) is about $0.50, but needs at least the Starter plan ($6/month) for commercial use.
+
+**Flag (CLAUDE.md "Budget")**: both are **paid**. Gemini-TTS has no free allowance, and
+ElevenLabs commercial use needs a paid plan. **No live call to either provider is made until the
+maintainer approves the cost.** All adapter tests use recorded fixtures, and CI runs with
+`AI_LIVE=0`.
+
+Sources: Google Cloud Text-to-Speech pricing (cloud.google.com/text-to-speech/pricing), the
+Gemini-TTS and Chirp 3: HD docs (docs.cloud.google.com/text-to-speech/docs), the Gemini API pricing
+page (ai.google.dev/gemini-api/docs/pricing); ElevenLabs pricing (elevenlabs.io/pricing,
+elevenlabs.io/pricing/api) and models (elevenlabs.io/docs/models).
 
 ### R-01 results (2026-11-28, T012)
 

@@ -49,3 +49,6 @@ evals/**/*.mp3
 evals/**/*.flac
 evals/**/*.ogg
 evals/**/*.webm
+
+# Text-to-speech masters live in private Storage, never in this public repository (T248)
+**/audio-masters/

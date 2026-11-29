@@ -64,6 +64,12 @@ Work through the steps in order. Keep each box ticked in the pull request that a
 
 - [ ] Recruit native-speaker reviewers for the language and give them the reviewer role for it.
       Under `shadow` every item still needs a human approval.
+- [ ] One fluent native-speaker reviewer is enough to start (for Yoruba, the project owner is
+      reviewer one). When a second fluent reader is available, have them spot-check the profile
+      and about 10% of each unit's items; this is recommended, not blocking
+      (`docs/launch/reviewers.md`).
+- [ ] Choose a text-to-speech provider and voice in a blind check that includes the language's
+      minimal pairs (tone, vowel quality), and write every voice setting into `tts.json`.
 
 ## 8. The Shadow Mode baseline
 

@@ -409,7 +409,10 @@ rate-limited. Then delete the account and confirm that its data is gone.
   settings or voice), never recorded. If no text-to-speech provider passes research task R-13 for
   a language, that language ships with audio-dependent exercises turned off: listening exercises
   are excluded and audio-dependent speaking exercises are presented as their replacements, under
-  the same rules as listening turned off (FR-028, FR-032), until a provider passes.
+  the same rules as listening turned off (FR-028, FR-032), until a provider passes. Audio is
+  generated only while content is produced, never while a learner uses Soro, and a clip whose
+  text, pronunciation input, provider, voice and settings are unchanged is reused, never generated
+  again (decided 2026-11-29).
 - **FR-011**: Target-language text MUST always be shown with complete and correct tone marks and
   underdots. The system MUST NOT strip or simplify diacritics for display.
 - **FR-012**: Every content item MUST carry its provenance and its approval record (FR-064), and the
@@ -982,7 +985,9 @@ Tips are course content data, validated by content-schema and checked by the pac
   built to support others.
 - **Content**: Launch content for at least one unit may be AI-drafted or human-authored. It is
   approved under the Yoruba launch policy (`shadow`: a Standard Yoruba native-speaker reviewer
-  approves every item) and is delivered with its approval record. This feature includes the
+  approves every item) and is delivered with its approval record. The primary reviewer is the
+  project owner, a native speaker (decided 2026-11-29); a second fluent reader spot-checks the
+  profile and about 10% of each unit when available, without blocking release. This feature includes the
   command-line content pipeline (drafting, validation, review, audit, approval policies,
   corrections and withdrawals). A web-based review tool is out of scope (spec 002).
 - **Audio source**: All target-language audio is AI-generated text-to-speech, chosen per language
@@ -1183,5 +1188,11 @@ Tips are course content data, validated by content-schema and checked by the pac
   - Clips may be generated from a hidden pronunciation input (marked text, or a tone-marked
     phonetic transcription from the bundle's grapheme-to-phoneme adapter), recorded in
     provenance (FR-084).
+- Revision 2026-11-29 (reviewer, text-to-speech provider and audio lifecycle):
+  - The project owner is the primary Yoruba native-speaker reviewer, with a recommended,
+    non-blocking second-reviewer spot check (the native-speaker review assumption).
+  - Audio is generated only during content production and reused when nothing about it changed
+    (FR-010). The provider and voice are per-language data; R-13's formal check requires tone
+    minimal pairs and underdot pairs to be right.
 - Revision 2026-11-29 (retry marker):
   - An exercise shown again after an incorrect answer carries a "Missed earlier" marker (FR-021).

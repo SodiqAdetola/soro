@@ -1,20 +1,30 @@
 # Native-speaker reviewers (Standard Yoruba)
 
-**Launch-critical.** Soro needs 2–3 Standard Yoruba native-speaker reviewers before any content can
-reach learners (constitution Principle IV, plan.md Phasing). They are on the critical path for:
+**Launch-critical.** Every Yoruba content item needs a Standard Yoruba native-speaker reviewer
+before it can reach learners (constitution Principle IV, plan.md Phasing).
 
-- **R-12**: verifying the ~300-item eval set for AI text providers;
-- **R-13**: blind rating of ~100 AI text-to-speech clips per candidate provider, for tone accuracy,
-  naturalness and slow-speed clarity (at least 2 reviewers). Soro does not use native-speaker
-  recordings, so reviewers rate and approve audio; they are never asked to record it;
-- **R-05**: labelling the speech-checking test set per word;
+**Decided 2026-11-29**: the project owner is the **primary native-speaker reviewer for Yoruba**,
+recorded below as `rev-yo-01`. A separately recruited reviewer is no longer required for launch.
+`rev-yo-01` covers:
+
+- **T159**: the native-speaker review of the Yoruba profile;
 - **approval of all launch content**: text, whether AI-drafted or human-authored, and every
-  AI-generated audio clip.
+  AI-generated audio clip;
+- **R-13**: the text-to-speech ratings, including the formal blind check of sampled clips (T135).
+  Soro does not use native-speaker recordings, so reviewers rate and approve audio; they are never
+  asked to record it;
+- **R-05**: labelling the speech-checking test set per word;
+- **R-12**: verifying the eval set for AI text providers.
+
+A **second-reviewer spot check** is recommended but does not block launch (see below).
 
 > **This repository is public.** Record only the pseudonymous reviewer IDs and status here. Keep
 > names, contact details, rates and signed contracts outside the repository.
 
 ## Selection criteria
+
+These apply to any reviewer recruited later, including a second reviewer for the spot check.
+`rev-yo-01` (the project owner) is exempt from the paid selection test and the contract.
 
 - Native speaker of Yoruba, fluent and literate in **Standard Yoruba** (the review baseline that
   `content/languages/yo/profile.json` declares as `reviewBaseline`).
@@ -37,7 +47,10 @@ reach learners (constitution Principle IV, plan.md Phasing). They are on the cri
   stored in the audit trail (`content_review_events`) permanently.
 - Data protection: what personal data Soro holds about the reviewer (a contact email and their
   account), where it is held (UK/EU), and for how long.
-- Conflict of interest: a reviewer does not approve items they authored themselves.
+- Conflict of interest: a reviewer does not approve items they authored themselves. `rev-yo-01`
+  approves AI-drafted items; any item the project owner writes or substantially rewrites by hand
+  is marked `humanAuthored` with the owner as author, and is always included in the second-reviewer
+  spot check when one runs.
 - Notice period and handover of any items in their review queue.
 
 ## Reviewer IDs
@@ -46,34 +59,53 @@ Each reviewer gets a Supabase account with the `reviewer` role (data-model.md). 
 ID is what `content_review_events.actor_id` records, so every approval is traceable to one
 reviewer. The label below is the human-readable pseudonym used in this file and in review notes.
 
-| Label                | `actor_id` (Supabase user ID) | Roles in launch work | Status        |
-| -------------------- | ----------------------------- | -------------------- | ------------- |
-| rev-yo-01            | _not created_                 | —                    | Not recruited |
-| rev-yo-02            | _not created_                 | —                    | Not recruited |
-| rev-yo-03 (optional) | _not created_                 | —                    | Not recruited |
+| Label                | `actor_id` (Supabase user ID) | Roles in launch work                                                                    | Status                                     |
+| -------------------- | ----------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------ |
+| rev-yo-01            | _not created_                 | Primary reviewer: T159, approval of all text and audio, R-13 and R-05 ratings, R-12 set | Confirmed 2026-11-29 (the project owner)   |
+| rev-yo-02 (optional) | _not created_                 | Second-reviewer spot check (non-blocking), second R-13 listener                         | Not recruited; when a fluent reader exists |
 
 ## Onboarding checklist (per reviewer)
+
+For `rev-yo-01`, steps 1, 2 and 5 do not apply.
 
 1. Selection test passed.
 2. Contract signed (stored outside the repository).
 3. Supabase account created with the `reviewer` role; `actor_id` recorded above.
 4. Briefed on the review baseline, the strict-teaching rule (Principle III), and how to request
    changes versus approve.
-5. Completed a trial batch of 20 items, double-checked by a second reviewer.
+5. Completed a trial batch of 20 items, double-checked by `rev-yo-01`.
+
+## Second-reviewer spot check (recommended, non-blocking; decided 2026-11-29)
+
+When a second fluent reader of Standard Yoruba is available (`rev-yo-02`), they do **one** review
+of:
+
+- the Yoruba profile (`content/languages/yo/profile.json`), after T159;
+- about **10% of each unit's items**, sampled at random per content type (text and audio), plus
+  every item the project owner wrote or rewrote by hand.
+
+The spot check never blocks a pack build or a release. A disagreement is recorded in the review
+notes. A confirmed error is fixed with `soro content correct` (or withdrawn), and the rest of that
+unit's items of the same kind are re-read by `rev-yo-01`. Spot-check results feed the agreement
+figures for Shadow Mode only as an extra human signal; they are not the automated verdict.
 
 ## Pending reviews
 
 | Task       | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Status                                                         | Blocks                                                             |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
-| T159       | Review `content/languages/yo/profile.json`: the tone inventory (high acute, low grave, mid unmarked), tone-bearing vowels and syllabic nasals, the underdot letters ọ ẹ ṣ, the keyboard input equivalences (o→ọ, e→ẹ, s→ṣ), the tone value names used in screen-reader feedback (acute = high, grave = low, unmarked = mid; `valueLabelKeys`, added 2026-11-28) and the review baseline (Standard Yoruba).                                                          | Waiting for a reviewer                                         | Approving any real content item; any non-dev pack build or publish |
+| T159       | Review `content/languages/yo/profile.json`: the tone inventory (high acute, low grave, mid unmarked), tone-bearing vowels and syllabic nasals, the underdot letters ọ ẹ ṣ, the keyboard input equivalences (o→ọ, e→ẹ, s→ṣ), the tone value names used in screen-reader feedback (acute = high, grave = low, unmarked = mid; `valueLabelKeys`, added 2026-11-28) and the review baseline (Standard Yoruba).                                                          | Waiting for `rev-yo-01`                                        | Approving any real content item; any non-dev pack build or publish |
+| T135       | R-13 formal blind check of sampled text-to-speech clips from the primary candidate (Google Gemini-TTS) and the fallback (ElevenLabs Eleven v3), provider and voice hidden, including tone minimal pairs and underdot pairs (a voice that fails them fails). Rater: `rev-yo-01`, plus a second listener if available.                                                                                                                                                | Informal pass done 2026-11-29; formal check waiting            | Approving any launch audio clip                                    |
+| —          | Second-reviewer spot check: the Yoruba profile, and about 10% of each unit's items. Recommended, non-blocking.                                                                                                                                                                                                                                                                                                                                                      | Waiting for a second fluent reader                             | Nothing                                                            |
 | —          | Review `content/languages/en/profile.json`, the **base-language** profile (decided 2026-11-28): Latin script, left to right, space segmentation, no dimensions, review baseline "Standard written English". **Reviewer: the project owner** (a fluent English speaker), not a recruited native-speaker reviewer.                                                                                                                                                    | **Approved** by the project owner, 2026-11-28 (profile v1.0.0) | Nothing (it blocked non-dev pack builds until approved)            |
 | T191, T192 | Review `content/languages/en/profile.json` **v1.1.0** additions (2026-11-29): the `spellingVariants` list (79 British/American groups, such as colour/color, organise/organize, centre/center, practise/practice, licence/license) and the `typoTolerance` allowance for typed English answers (one letter edit, in words of at least five letters). Check for missing common pairs and for pairs that are really different words. **Reviewer: the project owner.** | Waiting for the project owner                                  | Nothing in dev; the release of v1.1.0 in a non-dev pack            |
 
 ## Status log
 
-| Date       | Update                                                                                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-28 | Tracker created. Recruitment not started.                                                                                                                                       |
-| 2026-11-28 | `yo.json` drafted (T021); its native-speaker review is T159.                                                                                                                    |
-| 2026-11-28 | `en.json` (base-language profile) added for grading typed English answers; the project owner reviews it.                                                                        |
-| 2026-11-28 | `en.json` v1.0.0 **approved by the project owner** after a plain-English review. Follow-ups: British/American spelling variants (T191) and base-language typo tolerance (T192). |
+| Date       | Update                                                                                                                                                                                                                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-28 | Tracker created. Recruitment not started.                                                                                                                                                                                                                                                     |
+| 2026-11-28 | `yo.json` drafted (T021); its native-speaker review is T159.                                                                                                                                                                                                                                  |
+| 2026-11-28 | `en.json` (base-language profile) added for grading typed English answers; the project owner reviews it.                                                                                                                                                                                      |
+| 2026-11-28 | `en.json` v1.0.0 **approved by the project owner** after a plain-English review. Follow-ups: British/American spelling variants (T191) and base-language typo tolerance (T192).                                                                                                               |
+| 2026-11-29 | The project owner confirmed as the primary Yoruba reviewer (`rev-yo-01`): T159, content and audio approval, R-05 and R-13 ratings. A second-reviewer spot check (profile plus about 10% of each unit) is recommended, non-blocking.                                                           |
+| 2026-11-29 | R-13 informal pass by `rev-yo-01`: Google text-to-speech (an English voice given fully marked Yoruba text, with a Yoruba-accent style instruction) produced correct tones and vowels, including ọkọ / ọkọ̀ / ọkọ́, e/ẹ and o/ọ. A formal blind check of sampled clips is still required (T135). |
