@@ -155,6 +155,11 @@ function matchers(actual: unknown, negate: boolean) {
       check(deepEqual(actual, expected), `to equal ${show(expected)}`),
     toStrictEqual: (expected: unknown) =>
       check(deepEqual(actual, expected), `to strictly equal ${show(expected)}`),
+    toContainEqual: (expected: unknown) =>
+      check(
+        Array.isArray(actual) && actual.some((x) => deepEqual(x, expected)),
+        `to contain an element equal to ${show(expected)}`,
+      ),
     toBeTruthy: () => check(Boolean(actual), 'to be truthy'),
     toBeFalsy: () => check(!actual, 'to be falsy'),
     toBeGreaterThan: (n: number) => check((actual as number) > n, `to be > ${n}`),

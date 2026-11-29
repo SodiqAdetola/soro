@@ -195,10 +195,32 @@ describe('applyOps', () => {
           );
           if (puts.length === 0) continue;
           const latest = puts.reduce((w, o) => (compareHlc(o.hlc, w.hlc) > 0 ? o : w));
-          expect(s.settings[key]).toEqual({ value: latest.value, hlc: latest.hlc });
+          // Equal HLCs (possible in this generator) fall back to canonical JSON in the engine,
+          // so the winner is one of the writes at the latest HLC, whatever their order.
+          const tied = puts.filter((o) => o.hlc === latest.hlc).map((o) => o.value);
+          expect(s.settings[key]!.hlc).toBe(latest.hlc);
+          expect(tied).toContainEqual(s.settings[key]!.value);
+          expect(applyOps(EMPTY_PROGRESS, [...ops].reverse()).settings[key]).toEqual(
+            s.settings[key],
+          );
         }
       }),
     );
+  });
+
+  it('breaks an equal-HLC tie between settings writes the same way in any order', () => {
+    const hlc = hlcNow(HLC_ZERO, 5, 'dev-a');
+    const put = (n: number, value: string): SyncOp => ({
+      opId: `0190a000-0000-7000-8000-00000000000${n}`,
+      deviceId: 'dev-a',
+      hlc,
+      kind: 'putSetting',
+      key: 'theme',
+      value,
+    });
+    const ab = applyOps(EMPTY_PROGRESS, [put(1, 'a'), put(2, 'z')]).settings.theme;
+    const ba = applyOps(EMPTY_PROGRESS, [put(2, 'z'), put(1, 'a')]).settings.theme;
+    expect(ab).toEqual(ba);
   });
 
   it('holds every item outcome ever recorded, once, by outcomeId (T208)', () => {
