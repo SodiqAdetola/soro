@@ -23,7 +23,8 @@ practises words introduced in `l1` and `l2`.
   `afconvert -f m4af -d aac -b 48000 -c 1` (AAC-LC, 48 kbps, mono; research R-08). They are
   obviously not Yoruba. The words they stand for are in the exercise's `accepted` answer.
 - Accessible alternatives (FR-032): `e01`, `e03` and `e07` offer the base-language meaning as a
-  text version; `e05` and `e10` offer a skip.
+  text version (shown only with a screen reader running or "I can't use audio" on; otherwise a
+  skip); `e05` and `e10` offer a skip.
 
 ## Curriculum structure (T199; FR-069 to FR-072)
 
@@ -36,7 +37,8 @@ practises words introduced in `l1` and `l2`.
   `e07` E; l2: `e12` D), before any recall use. Exercise IDs keep their original numbers, so
   `lessons.json` order differs from the IDs.
 - **Tips** (`tips.json`): `tip.u1.start` is shown at unit start, and `tip.u1.marks` is
-  on demand. Each has an explanation block and a target-language example.
+  on demand. Each has an explanation block and a target-language example. `tip.u1.marks`'s
+  example has audio (`yo.aP1`, the phrase clip; Phase 6), so it has a play button.
 
 ## Rules
 

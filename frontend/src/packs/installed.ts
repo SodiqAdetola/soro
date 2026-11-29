@@ -12,6 +12,12 @@ import { appTrustedKeys } from './trusted-keys.ts';
 
 export type InstalledLesson = { pack: VerifiedPack; dir: string };
 
+/** Resolves a media item's file inside an installed pack directory. */
+export const mediaUriIn =
+  (dir: string) =>
+  (item: { mediaPath?: string | undefined }): string | undefined =>
+    item.mediaPath ? `${dir.replace(/\/$/, '')}/${item.mediaPath}` : undefined;
+
 export type InstalledCourse = {
   courseId: string;
   outline: CourseOutline;

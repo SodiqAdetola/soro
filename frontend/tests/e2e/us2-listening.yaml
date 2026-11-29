@@ -56,10 +56,10 @@ appId: ${APP_ID}
     id: audio-play
 - assertVisible: 'Choose what you hear'
 - assertVisible: 'Can’t listen now'
-# The accessible alternative (scenario 4): the text version.
-- tapOn: 'Show as text'
-- assertVisible: 'Text version'
-- assertVisible: 'test word A'
+# The accessible alternative (scenario 4): with no screen reader and "I can't use audio" off,
+# a skip without penalty, never the text version (decided 2026-11-29).
+- assertVisible: 'Skip this exercise'
+- assertNotVisible: 'Show as text'
 - tapOn: 'zọ́kẹ̀'
 - tapOn: 'Check'
 - assertVisible: 'Correct'
@@ -161,3 +161,18 @@ appId: ${APP_ID}
 - tapOn: 'Back to the course'
 - tapOn: 'Settings'
 - tapOn: '.*Listening exercises.*'
+
+# Scenario 4 for learners who cannot use audio: with "I can't use audio" on, listening exercises
+# offer their text version (FR-032; decided 2026-11-29).
+- tapOn: '.*I can’t use audio.*'
+- tapOn: 'Learn'
+- tapOn:
+    id: lesson-l3
+- assertVisible: 'Choose what you hear'
+- tapOn: 'Show as text'
+- assertVisible: 'Text version'
+- assertVisible: 'test word A'
+- tapOn:
+    id: lesson-close
+- tapOn: 'Settings'
+- tapOn: '.*I can’t use audio.*'

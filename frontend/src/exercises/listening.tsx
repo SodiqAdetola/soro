@@ -6,12 +6,14 @@
 // exercise without penalty.
 //
 // AccessibleAlternative: every listening exercise declares one (data-model.md
-// `Exercise.accessibleAlternative`). It is offered to everyone, not only to screen-reader users
-// (constitution Principle X: no single-sense exercises): "Show as text" reveals the text
-// equivalent; "Skip this exercise" skips it without penalty.
+// `Exercise.accessibleAlternative`; FR-032; constitution Principle X). The text version would let
+// a learner bypass listening practice, so "Show as text" is offered only when a screen reader is
+// running or the learner has turned on "I can't use audio" (decided 2026-11-29). Everyone else
+// gets "Skip this exercise", without penalty, on every listening exercise, besides "Can't listen
+// now" for the rest of the lesson.
 import type { Exercise } from '@soro/content-schema';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { useT } from '../i18n/index.ts';
 import { RATES, useClip } from '../lesson/audio.ts';
 import type { GradeContext } from '../lesson/grade.ts';
@@ -54,17 +56,41 @@ export function ListenCard({
   );
 }
 
+/** Whether a screen reader (VoiceOver, TalkBack) is running, kept up to date. */
+export function useScreenReaderEnabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    let live = true;
+    // A change event is newer than the initial query, so it wins if it arrives first.
+    let changed = false;
+    void AccessibilityInfo.isScreenReaderEnabled()
+      .then((v) => live && !changed && setEnabled(v))
+      .catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', (v: boolean) => {
+      changed = true;
+      setEnabled(v);
+    });
+    return () => {
+      live = false;
+      sub?.remove();
+    };
+  }, []);
+  return enabled;
+}
+
 export function AccessibleAlternative({
   exercise,
   ctx,
   disabled,
   onAlternativeSkip,
-}: Pick<ExerciseProps, 'exercise' | 'ctx' | 'disabled' | 'onAlternativeSkip'>) {
+  cantUseAudio,
+}: Pick<ExerciseProps, 'exercise' | 'ctx' | 'disabled' | 'onAlternativeSkip' | 'cantUseAudio'>) {
   const t = useT();
   const styles = useStyles(makeStyles);
   const [shown, setShown] = useState(false);
+  const screenReader = useScreenReaderEnabled();
   const alt = exercise.accessibleAlternative;
-  if (alt?.kind === 'text' && alt.itemId) {
+  if (alt?.kind === 'text' && alt.itemId && (screenReader || cantUseAudio)) {
     return shown ? (
       <View style={styles.alternative} testID="alternative-text">
         <Text variant="label" color="textMuted">
@@ -82,7 +108,7 @@ export function AccessibleAlternative({
       />
     );
   }
-  if (alt?.kind === 'skip' && onAlternativeSkip) {
+  if (alt && onAlternativeSkip) {
     return (
       <Button
         label={t('exercises.alternative.skip')}

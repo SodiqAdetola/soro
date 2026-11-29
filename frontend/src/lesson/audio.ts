@@ -138,3 +138,27 @@ export function useClip(
   const play = useCallback((speed: Speed) => void clip.current?.play(speed), []);
   return { play, playing };
 }
+
+/** Plays short clips on demand, one at a time, such as a Tip's examples (T107, decided
+ * 2026-11-29). Each call stops the previous clip and plays `uri` from the start at normal speed.
+ * A clip that cannot load is ignored: there is no exercise to skip. Freed on unmount. */
+export function useClipPlayer(create?: CreatePlayer): (uri: string | undefined) => void {
+  const current = useRef<Clip | undefined>(undefined);
+  useEffect(
+    () => () => {
+      current.current?.release();
+      current.current = undefined;
+    },
+    [],
+  );
+  return useCallback(
+    (uri) => {
+      current.current?.release();
+      if (!uri) return void (current.current = undefined);
+      const clip = createClip(uri, { onFailure: () => undefined }, create);
+      current.current = clip;
+      void clip.play('normal');
+    },
+    [create],
+  );
+}

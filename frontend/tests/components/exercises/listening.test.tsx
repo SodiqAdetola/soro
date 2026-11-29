@@ -1,10 +1,12 @@
 // T104: the listening exercises (FR-007, FR-032; spec User Story 2 scenarios 1 and 4). Replay is
-// unlimited at normal and slow speed, a clip that cannot load is reported as a media failure, the
-// accessible alternative is offered, and "Can't listen now" is offered. Each type renders in both
+// unlimited at normal and slow speed, a clip that cannot load is reported as a media failure,
+// "Can't listen now" and a per-exercise skip are offered, and the text version only with a screen
+// reader running or "I can't use audio" on. Each type renders in both
 // themes and in RTL, and is accessible.
 import type { ContentItem, Exercise, ExerciseType } from '@soro/content-schema';
 import { modalityOf } from '@soro/content-schema';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { createAudioPlayer } from 'expo-audio';
 import type { ComponentType } from 'react';
 import { BuildWhatYouHear } from '../../../src/exercises/BuildWhatYouHear.tsx';
@@ -187,19 +189,59 @@ describe('the listening components', () => {
   });
 });
 
-describe('accessible alternative (FR-032; scenario 4)', () => {
-  it('offers the text equivalent, shown on request', async () => {
+describe('accessible alternative (FR-032; scenario 4; decided 2026-11-29)', () => {
+  /** Simulates VoiceOver or TalkBack running. */
+  const screenReaderOn = () =>
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+  afterEach(() => jest.restoreAllMocks());
+
+  it('does not offer the text version to everyone: they get a skip without penalty', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    const p = lp(typeEx);
+    await renderWithProviders(<TypeWhatYouHear {...p} />);
+    expect(screen.queryByRole('button', { name: 'Show as text' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip this exercise' }));
+    expect(p.onAlternativeSkip).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Can’t listen now' })).toBeTruthy();
+  });
+
+  it('offers the text version while a screen reader is running', async () => {
+    screenReaderOn();
     await renderWithProviders(<TypeWhatYouHear {...lp(typeEx)} />);
     expect(screen.queryByTestId('alternative-text')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Show as text' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Show as text' }));
     expect(screen.getByText('Text version')).toBeTruthy();
     expect(screen.getByText(text('en.wA'))).toBeTruthy();
   });
 
-  it('offers a skip without penalty when the alternative is a skip', async () => {
-    const p = lp(buildEx);
+  it('follows the screen reader being turned on mid-exercise', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    let changed: ((on: boolean) => void) | undefined;
+    jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(((
+      _e: string,
+      l: (on: boolean) => void,
+    ) => {
+      changed = l;
+      return { remove: jest.fn() };
+    }) as never);
+    await renderWithProviders(<TypeWhatYouHear {...lp(typeEx)} />);
+    expect(screen.queryByRole('button', { name: 'Show as text' })).toBeNull();
+    await act(async () => changed!(true));
+    expect(screen.getByRole('button', { name: 'Show as text' })).toBeTruthy();
+  });
+
+  it('offers the text version when the learner has turned on "I can\'t use audio"', async () => {
+    await renderWithProviders(<ChooseWhatYouHear {...lp(chooseEx, { cantUseAudio: true })} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Show as text' }));
+    expect(screen.getByText(text('en.wA'))).toBeTruthy();
+  });
+
+  it('offers a skip without penalty when the alternative is a skip, even with a screen reader', async () => {
+    screenReaderOn();
+    const p = lp(buildEx, { cantUseAudio: true });
     await renderWithProviders(<BuildWhatYouHear {...p} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Skip this exercise' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Skip this exercise' }));
+    expect(screen.queryByRole('button', { name: 'Show as text' })).toBeNull();
     expect(p.onAlternativeSkip).toHaveBeenCalledTimes(1);
     expect(p.onAnswer).not.toHaveBeenCalled();
   });

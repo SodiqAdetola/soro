@@ -28,7 +28,7 @@ describe('LessonComplete', () => {
     await c.db.runAsync(
       "INSERT INTO attempts (lesson_id, state) VALUES ('l1', '{\"session\":{}}')",
     );
-    await renderScreen(<LessonComplete lessonId="l1" />, c);
+    await renderScreen(<LessonComplete lessonId="l1" answered={12} />, c);
     expect(await screen.findByText('The next lesson is now unlocked.')).toBeTruthy();
     expect(screen.getByText('You answered 12 exercises.')).toBeTruthy();
     const p = await readProgress(c.db);
@@ -49,6 +49,24 @@ describe('LessonComplete', () => {
     await renderScreen(<LessonComplete lessonId="l3" />, c);
     expect(await screen.findByText("You've finished every lesson in this course.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Next lesson' })).toBeNull();
+  });
+
+  it('counts only the exercises answered, not skipped ones (decided 2026-11-29)', async () => {
+    const c = await installedContent(['l1', 'l2', 'l3']);
+    await renderScreen(<LessonComplete lessonId="l3" answered={7} />, c);
+    expect(await screen.findByText('You answered 7 exercises.')).toBeTruthy();
+    expect(screen.queryByText(/You answered 10/)).toBeNull();
+  });
+
+  it('shows no count when every exercise was skipped, or none is given', async () => {
+    const c = await installedContent();
+    await renderScreen(<LessonComplete lessonId="l1" answered={0} />, c);
+    await screen.findByText('The next lesson is now unlocked.');
+    expect(screen.queryByText(/You answered/)).toBeNull();
+    await screen.unmount();
+    await renderScreen(<LessonComplete lessonId="l1" />, c);
+    await screen.findByText('The next lesson is now unlocked.');
+    expect(screen.queryByText(/You answered/)).toBeNull();
   });
 
   it('does not offer a next lesson that is not on the device', async () => {

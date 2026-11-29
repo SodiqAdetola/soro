@@ -1,7 +1,7 @@
 // T059, T205: the course screen. Sections in order with their level, units with their can-do goal
 // and Tips; only the first lesson unlocked for a new learner; completing a lesson unlocks the
 // next, across sections; completed lessons can be replayed (FR-005, FR-069, FR-074).
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { CourseScreen } from '../../app/(tabs)/course.tsx';
 import { recordCompletion } from '../../src/sync/local-progress.ts';
@@ -9,6 +9,7 @@ import { expectAccessible } from '../helpers/a11y.ts';
 import { pseudo } from '../helpers/render-rtl.tsx';
 import { fixtureOutline } from '../helpers/packs.ts';
 import { fixture, installedContent, renderScreen } from '../helpers/screen.tsx';
+import { players } from '../helpers/expo-audio.ts';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock('expo-router', () => {
@@ -160,6 +161,16 @@ describe('CourseScreen', () => {
       await renderScreen(<CourseScreen />, c);
       await screen.findByTestId('unit-u1');
       expect(screen.queryByTestId('cando-u1')).toBeNull();
+    });
+
+    it("plays a Tip example's audio from the installed pack (decided 2026-11-29)", async () => {
+      players.length = 0;
+      await renderScreen(<CourseScreen />, await installedContent());
+      await fireEvent.press(await screen.findByRole('button', { name: 'Tips' }));
+      const sheet = await screen.findByTestId('tip-sheet');
+      await fireEvent.press(within(sheet).getByRole('button', { name: 'Play the example' }));
+      await waitFor(() => expect(players.at(-1)?.play).toHaveBeenCalled());
+      expect(players.at(-1)!.uri).toMatch(/\/media\/clipP1\.m4a$/);
     });
 
     it("opens the unit's Tips from the course screen", async () => {

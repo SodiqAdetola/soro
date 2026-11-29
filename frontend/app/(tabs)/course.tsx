@@ -16,7 +16,11 @@ import { useDb } from '../../src/db/context.tsx';
 import { useT } from '../../src/i18n/index.ts';
 import { TipSheet, visibleTips } from '../../src/lesson/Tips.tsx';
 import { useContentEnv } from '../../src/packs/context.tsx';
-import { loadInstalledCourses, type InstalledCourse } from '../../src/packs/installed.ts';
+import {
+  loadInstalledCourses,
+  mediaUriIn,
+  type InstalledCourse,
+} from '../../src/packs/installed.ts';
 import { isUnlocked, readProgress, type Progress } from '../../src/sync/local-progress.ts';
 import { Icon } from '../../src/ui/Icon.tsx';
 import { IconButton } from '../../src/ui/IconButton.tsx';
@@ -36,7 +40,11 @@ function unitTips(course: InstalledCourse, unit: OutlineUnit) {
     if (!lesson) continue;
     const { tips, items } = lesson.pack.lesson;
     const byId = new Map(items.map((i) => [i.itemId, i]));
-    return { tips: visibleTips(tips, byId, course.withdrawn), items: byId };
+    return {
+      tips: visibleTips(tips, byId, course.withdrawn),
+      items: byId,
+      mediaUri: mediaUriIn(lesson.dir),
+    };
   }
   return undefined;
 }
@@ -138,6 +146,7 @@ export function CourseScreen() {
     course: InstalledCourse;
     tips: Tip[];
     items: NonNullable<ReturnType<typeof unitTips>>['items'];
+    mediaUri: NonNullable<ReturnType<typeof unitTips>>['mediaUri'];
   }>();
 
   useFocusEffect(
@@ -285,6 +294,7 @@ export function CourseScreen() {
           target={sheet.course.profile}
           base={sheet.course.baseProfile}
           onClose={() => setSheet(undefined)}
+          mediaUri={sheet.mediaUri}
         />
       ) : null}
     </Screen>

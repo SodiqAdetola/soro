@@ -1099,6 +1099,9 @@ a listening off switch, and accessible alternatives.
   on both platforms. Run a native-speaker listening test of AAC-LC 48 kbps mono at 0.7×, and
   measure a real lesson's size. Record the results in research.md R-08. If pitch correction is
   unavailable, add pre-rendered slow files to `tools/src/commands/pack-build.ts`.
+  *(2026-11-29: pitch correction is confirmed from the module source on both platforms, and a
+  local clip has been measured (research.md "R-08 results"). Kept open until approved Yoruba
+  audio exists (R-13), for the native-speaker listening test and a real lesson's size.)*
 - [X] T106 [US2] Implement `skipModality`, including replacing audio-dependent speaking exercises,
   in `engine/src/session/index.ts`, so that T103 passes.
 - [X] T107 [P] [US2] Create an audio player service in `frontend/src/lesson/audio.ts`. It plays
@@ -1693,6 +1696,10 @@ without code changes, and no item without a valid approval can ship.
 - [ ] T145 [P] **R-10**: get Maestro with Expo dev builds running in GitHub Actions, with airplane
   mode toggled on the Android emulator, and finalise `.github/workflows/e2e.yml`. Write the
   accessibility checks that stay manual into `docs/launch/a11y-manual-checklist.md`.
+  *(2026-11-29: on the first CI run, confirm that `setClipboard` plus `pasteText` enters the
+  tone-marked answer "ńzà" in `frontend/tests/e2e/_finish-l2.yaml` (l2.e04, strict tone) on the
+  Android emulator. Maestro's `inputText` is ASCII-only on Android. If pasting fails, find
+  another way to enter it there; `us2-listening.yaml` depends on it to unlock l3.)*
 - [ ] T146 Do the performance pass on the developer's iPhone 15 (Android is covered by T158):
   - 95% of frames during exercise transitions render in under 32 ms (SC-019);
   - feedback appears in at most 0.5 s;

@@ -4,7 +4,7 @@
 // does a lesson started with the listening setting off. An exercise's accessible "skip"
 // alternative and a clip that fails to load each skip only that exercise.
 import type { Exercise } from '@soro/content-schema';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { LessonRunner } from '../../app/lesson/[lessonId].tsx';
 import { setSetting } from '../../src/settings/store.ts';
 import { loadAttempt } from '../../src/sync/local-progress.ts';
@@ -37,10 +37,11 @@ const INSTRUCTION: Record<string, string> = {
   wordBankBuild: 'Build the sentence from the words below',
 };
 
-const completed = () =>
+/** The completion screen opened, counting only the exercises answered (not skipped ones). */
+const completed = (answered: number) =>
   expect(mockRouter.replace).toHaveBeenCalledWith({
     pathname: '/lesson/complete',
-    params: { lessonId: 'l3' },
+    params: { lessonId: 'l3', answered: String(answered) },
   });
 
 /** Waits for `id` to be the exercise on screen. */
@@ -102,7 +103,7 @@ describe("Can't listen now (FR-027; scenario 2)", () => {
       expect(screen.queryByTestId('listen-card')).toBeNull();
       await answerCorrectly(byId.get(id)!);
     }
-    completed();
+    completed(READ_WRITE.length);
 
     // Nothing was recorded for the skipped listening exercises: no outcome, no answer.
     const outcomes = await outcomeExerciseIds(c.db);
@@ -156,7 +157,7 @@ describe("Can't listen now (FR-027; scenario 2)", () => {
     await renderScreen(<LessonRunner lessonId="l3" />, c);
     await showing(last);
     await fireEvent.press(screen.getByRole('button', { name: 'Can’t listen now' }));
-    await waitFor(completed);
+    await waitFor(() => completed(l3.exerciseIds.length - 1));
   });
 });
 
@@ -174,8 +175,29 @@ describe('listening turned off in settings (FR-028; scenario 3)', () => {
       expect(screen.queryByTestId('listen-card')).toBeNull();
       await answerCorrectly(byId.get(id)!);
     }
-    completed();
+    completed(READ_WRITE.length);
     expect(players).toHaveLength(0);
+  });
+});
+
+describe('"I can\'t use audio" (FR-032; decided 2026-11-29)', () => {
+  it('off (the default): no text version, a skip without penalty instead', async () => {
+    await renderScreen(<LessonRunner lessonId="l3" />, await installedContent(['l1', 'l2', 'l3']));
+    await showing(l3.exerciseIds[0]!);
+    expect(screen.queryByRole('button', { name: 'Show as text' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Skip this exercise' })).toBeTruthy();
+  });
+
+  it('on: listening exercises offer their text version', async () => {
+    const c = await installedContent(['l1', 'l2', 'l3']);
+    await setSetting(c.db, 'cantUseAudio', true);
+    await renderScreen(<LessonRunner lessonId="l3" />, c);
+    await showing(l3.exerciseIds[0]!);
+    await fireEvent.press(screen.getByRole('button', { name: 'Show as text' }));
+    const alt = byId.get(l3.exerciseIds[0]!)!.accessibleAlternative!;
+    expect(
+      within(screen.getByTestId('alternative-text')).getByText(text(alt.itemId!)),
+    ).toBeTruthy();
   });
 });
 

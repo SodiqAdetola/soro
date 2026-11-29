@@ -7,7 +7,11 @@ import { SettingsScreen } from '../../app/(tabs)/settings.tsx';
 import { migrate, type Db } from '../../src/db/index.ts';
 import { DbProvider } from '../../src/db/context.tsx';
 import { I18nProvider } from '../../src/i18n/index.ts';
-import { LESSONS_SECTION, LISTENING_SETTING_KEY } from '../../src/settings/Lessons.tsx';
+import {
+  CANT_USE_AUDIO_SETTING_KEY,
+  LESSONS_SECTION,
+  LISTENING_SETTING_KEY,
+} from '../../src/settings/Lessons.tsx';
 import type { SettingsSection } from '../../src/settings/registry.ts';
 import { SettingsToggle } from '../../src/settings/SettingsToggle.tsx';
 import { Button } from '../../src/ui/Button.tsx';
@@ -137,7 +141,7 @@ describe('SettingsScreen', () => {
   });
 });
 
-describe('Lessons group: listening switch (T109; FR-028)', () => {
+describe('Lessons group: listening and "I can\'t use audio" switches (T109; FR-028, FR-032)', () => {
   const lessons = <SettingsScreen sections={[LESSONS_SECTION]} />;
 
   it('is on by default, with its description, in the Lessons group', async () => {
@@ -187,6 +191,21 @@ describe('Lessons group: listening switch (T109; FR-028)', () => {
     await setup(await freshDb(), lessons, 'dark');
     await screen.findByRole('switch', { name: /^Listening exercises/ });
     expectAccessible(screen);
+  });
+
+  it('has an "I can\'t use audio" switch, off by default, persisted as `cantUseAudio`', async () => {
+    const db = await freshDb();
+    await setup(db, lessons);
+    const sw = await screen.findByRole('switch', {
+      name: 'I can’t use audio, Shows a text version of listening exercises',
+    });
+    await waitFor(() => expect(sw.props.value).toBe(false));
+    await fireEvent(sw, 'valueChange', true);
+    expect(await getSetting(db, CANT_USE_AUDIO_SETTING_KEY, false)).toBe(true);
+    const ops = await db.getAllAsync<{ op: string }>('SELECT op FROM sync_outbox');
+    expect(ops.map((o) => JSON.parse(o.op))).toContainEqual(
+      expect.objectContaining({ kind: 'putSetting', key: 'cantUseAudio', value: true }),
+    );
   });
 
   it('renders in the RTL pseudo-locale', async () => {

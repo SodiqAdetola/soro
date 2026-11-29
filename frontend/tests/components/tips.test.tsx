@@ -1,9 +1,11 @@
 // T206: the Tip sheet (FR-072): shown once at unit start, one tap from the lesson header, hides a
-// withdrawn Tip, labelled for screen readers, and rendered in RTL.
+// withdrawn Tip, labelled for screen readers, and rendered in RTL. An example with audio plays
+// through the audio service (T107; decided 2026-11-29), in the lesson and on the course screen.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { LessonRunner } from '../../app/lesson/[lessonId].tsx';
 import { TipSheet, visibleTips } from '../../src/lesson/Tips.tsx';
 import { seenTipIds } from '../../src/sync/item-outcomes.ts';
+import { players } from '../helpers/expo-audio.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { renderWithProviders } from '../helpers/render.tsx';
 import { pseudo, renderRtl } from '../helpers/render-rtl.tsx';
@@ -15,6 +17,10 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useLocalSearchPar
 const items = new Map(fixture.items.map((i) => [i.itemId, i]));
 const yo = { screenReaderLang: 'yo', direction: 'ltr' as const };
 const en = { screenReaderLang: 'en', direction: 'ltr' as const };
+
+beforeEach(() => {
+  players.length = 0;
+});
 
 describe('TipSheet', () => {
   it('shows titles, explanations and target-language examples, labelled by language', async () => {
@@ -54,18 +60,14 @@ describe('TipSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('shows a play button only when an audio service is supplied', async () => {
-    const tips = [
-      {
-        ...fixture.tips[0]!,
-        blocks: [{ kind: 'example' as const, itemId: 'yo.wA', audioItemId: 'yo.wA' }],
-      },
-    ];
+  it('plays an example with audio through the audio service, replaying on each press', async () => {
+    const tips = fixture.tips.filter((t) => t.tipId === 'tip.u1.marks');
+    const mediaUri = (i: { mediaPath?: string | undefined }) => `file:///pack/${i.mediaPath}`;
     const { rerender } = await renderWithProviders(
       <TipSheet visible tips={tips} items={items} target={yo} base={en} onClose={() => {}} />,
     );
+    // Without the pack's files there is nothing to play: the example is text only.
     expect(screen.queryByRole('button', { name: 'Play the example' })).toBeNull();
-    const onPlay = jest.fn();
     await rerender(
       <TipSheet
         visible
@@ -74,11 +76,54 @@ describe('TipSheet', () => {
         target={yo}
         base={en}
         onClose={() => {}}
-        onPlay={onPlay}
+        mediaUri={mediaUri}
+      />,
+    );
+    const play = screen.getByRole('button', { name: 'Play the example' });
+    await fireEvent.press(play);
+    await fireEvent.press(play);
+    await waitFor(() => expect(players.flatMap((p) => p.play.mock.calls)).toHaveLength(2));
+    expect(players.map((p) => p.uri)).toEqual([
+      'file:///pack/media/clipP1.m4a',
+      'file:///pack/media/clipP1.m4a',
+    ]);
+    // One clip at a time: the first is freed when the second starts.
+    expect(players[0]!.remove).toHaveBeenCalled();
+    expect(players[0]!.setPlaybackRate).toHaveBeenCalledWith(1, 'high');
+  });
+
+  it('shows no play button for an example without audio', async () => {
+    const tips = fixture.tips.filter((t) => t.tipId === 'tip.u1.start');
+    await renderWithProviders(
+      <TipSheet
+        visible
+        tips={tips}
+        items={items}
+        target={yo}
+        base={en}
+        onClose={() => {}}
+        mediaUri={() => 'file:///x'}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Play the example' })).toBeNull();
+  });
+
+  it('frees the clip when the sheet closes', async () => {
+    const tips = fixture.tips.filter((t) => t.tipId === 'tip.u1.marks');
+    const r = await renderWithProviders(
+      <TipSheet
+        visible
+        tips={tips}
+        items={items}
+        target={yo}
+        base={en}
+        onClose={() => {}}
+        mediaUri={(i) => `file:///pack/${i.mediaPath}`}
       />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Play the example' }));
-    expect(onPlay).toHaveBeenCalledWith('yo.wA');
+    await r.unmount();
+    expect(players.at(-1)!.remove).toHaveBeenCalled();
   });
 
   it('visibleTips hides a Tip whose title or any block item is withdrawn (FR-013)', () => {
@@ -128,6 +173,18 @@ describe('Tips in the lesson runner', () => {
     await renderScreen(<LessonRunner lessonId="l2" />, c);
     await screen.findByRole('button', { name: 'Check' });
     expect(screen.queryByTestId('tip-sheet')).toBeNull();
+  });
+
+  it("plays a Tip example's audio from the installed pack, in the lesson", async () => {
+    const c = await installedContent();
+    await c.db.runAsync("INSERT INTO tips_seen (tip_id, at) VALUES ('tip.u1.start', 'x')");
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    await screen.findByRole('button', { name: 'Check' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Tips' }));
+    const sheet = await screen.findByTestId('tip-sheet');
+    await fireEvent.press(within(sheet).getByRole('button', { name: 'Play the example' }));
+    await waitFor(() => expect(players.at(-1)?.play).toHaveBeenCalled());
+    expect(players.at(-1)!.uri).toMatch(/^mem:\/\/packs\/.+\/media\/clipP1\.m4a$/);
   });
 
   it('opens every Tip of the unit from the header, one tap away', async () => {

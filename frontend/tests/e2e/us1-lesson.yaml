@@ -99,7 +99,7 @@ appId: ${APP_ID}
 - tapOn: 'Add zọ̀kẹ̀'
 - tapOn: 'Add vàṣí'
 - tapOn: 'Check'
-- assertVisible: 'Incorrect'
+- assertVisible: 'Not quite'
 - assertVisible:
     id: feedback-correct-form
 - assertVisible: 'Tone'
@@ -118,7 +118,7 @@ appId: ${APP_ID}
     id: exercise-input
 - inputText: 'zoke'
 - tapOn: 'Check'
-- assertVisible: 'Accepted, with differences'
+- assertVisible: 'Correct, but check the marks'
 - assertVisible: 'Underdots and spelling'
 - assertVisible: '.*Missing underdot on the 2nd letter of word 1.*'
 - tapOn: 'Continue'
@@ -136,7 +136,7 @@ appId: ${APP_ID}
     id: exercise-input
 - inputText: 'vasi'
 - tapOn: 'Check'
-- assertVisible: 'Accepted, with differences'
+- assertVisible: 'Correct, but check the marks'
 - tapOn: 'Continue'
 
 # Scenario 4: l1.e01 reappears; answer it correctly.
@@ -186,7 +186,7 @@ appId: ${APP_ID}
     id: exercise-input
 - inputText: 'nza'
 - tapOn: 'Check'
-- assertVisible: 'Incorrect'
+- assertVisible: 'Not quite'
 - assertVisible: 'Tone'
 - assertNotVisible: 'Underdots and spelling'
 - assertVisible: '.*Missing high tone on the 1st syllabic nasal of word 1.*'

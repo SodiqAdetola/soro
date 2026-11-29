@@ -14,13 +14,14 @@
 // listening for the rest of the attempt: listening exercises leave the queue and audio-dependent
 // speaking exercises become their replacements. Neither is an answer, so no outcome is recorded;
 // the attempt state is saved straight away, so a resumed attempt keeps the skip. An exercise's
-// accessible "skip" alternative is skipped like a media failure, without penalty.
+// accessible "skip" alternative is skipped like a media failure, without penalty; its text version
+// is offered only with a screen reader running or "I can't use audio" on (decided 2026-11-29).
 //
 // Offline (T082; FR-035, FR-036, FR-038): a lesson with no installed pack shows "needs download"
 // (worded for offline when there is no connection) with a way to the downloads screen, never a
 // partial lesson. After a force-quit the runner resumes from `attempts.state`, which is written
 // after every answer.
-import type { ContentItem, Exercise, LearningItem, Tip } from '@soro/content-schema';
+import type { Exercise, LearningItem, Tip } from '@soro/content-schema';
 import { isAudioDependent } from '@soro/content-schema';
 import {
   attributeItemOutcomes,
@@ -44,7 +45,7 @@ import {
   type Graded,
 } from '../../src/lesson/grade.ts';
 import { useContentEnv } from '../../src/packs/context.tsx';
-import { isLessonInstalled, loadInstalledLesson } from '../../src/packs/installed.ts';
+import { isLessonInstalled, loadInstalledLesson, mediaUriIn } from '../../src/packs/installed.ts';
 import type { NetworkState } from '../../src/packs/manager.ts';
 import { currentNetwork } from '../../src/net/network.ts';
 import { TipSheet, visibleTips } from '../../src/lesson/Tips.tsx';
@@ -54,7 +55,7 @@ import {
   seenLearningItemIds,
   seenTipIds,
 } from '../../src/sync/item-outcomes.ts';
-import { LISTENING_SETTING_KEY } from '../../src/settings/Lessons.tsx';
+import { CANT_USE_AUDIO_SETTING_KEY, LISTENING_SETTING_KEY } from '../../src/settings/Lessons.tsx';
 import { getSetting } from '../../src/settings/store.ts';
 import { loadAttempt, saveAttempt } from '../../src/sync/local-progress.ts';
 import { Button } from '../../src/ui/Button.tsx';
@@ -77,6 +78,8 @@ type Ready = {
   openTips?: Tip[] | undefined;
   session: Session;
   answers: SavedAnswer[];
+  /** The "I can't use audio" setting: listening exercises offer their text version (FR-032). */
+  cantUseAudio: boolean;
 };
 
 type State =
@@ -102,8 +105,14 @@ export function LessonRunner({
   const theme = useTheme();
   const styles = useStyles(makeStyles);
 
+  /** Opens the completion screen with the number of exercises answered: skipped ones are not
+   * counted (decided 2026-11-29). */
   const finish = useCallback(
-    () => router.replace({ pathname: '/lesson/complete', params: { lessonId } }),
+    (done: Session) =>
+      router.replace({
+        pathname: '/lesson/complete',
+        params: { lessonId, answered: String(done.serialize().answered.length) },
+      }),
     [router, lessonId],
   );
 
@@ -143,7 +152,9 @@ export function LessonRunner({
       const seenTips = await seenTipIds(db);
       const startTips = tips.filter((tip) => tip.showAtUnitStart && !seenTips.has(tip.tipId));
       if (!live) return;
-      if (s.isComplete()) return finish();
+      const cantUseAudio = await getSetting(db, CANT_USE_AUDIO_SETTING_KEY, false);
+      if (!live) return;
+      if (s.isComplete()) return finish(s);
       setState({
         kind: 'ready',
         ctx,
@@ -155,6 +166,7 @@ export function LessonRunner({
         openTips: startTips.length ? startTips : undefined,
         session: s,
         answers,
+        cantUseAudio,
       });
     })().catch(() => live && setState({ kind: 'unavailable' }));
     return () => {
@@ -220,7 +232,7 @@ export function LessonRunner({
   const onContinue = useCallback(() => {
     if (state.kind !== 'ready' || !state.feedback) return;
     const { next } = state.feedback;
-    if (next.isComplete()) return finish();
+    if (next.isComplete()) return finish(next);
     setState({ ...state, session: next, feedback: undefined });
   }, [state, finish]);
 
@@ -233,7 +245,7 @@ export function LessonRunner({
         const next = state.session.skipExercise(exercise.exerciseId, reason);
         const answers = [...state.answers, skipped(exercise)];
         await save(next, answers, state.courseId);
-        if (next.isComplete()) return finish();
+        if (next.isComplete()) return finish(next);
         setState({ ...state, session: next, answers });
       } finally {
         busy.current = false;
@@ -250,7 +262,7 @@ export function LessonRunner({
     try {
       const next = state.session.skipModality('listening');
       await saveAttempt(db, lessonId, { session: next.serialize(), answers: state.answers });
-      if (next.isComplete()) return finish();
+      if (next.isComplete()) return finish(next);
       setState({ ...state, session: next });
     } finally {
       busy.current = false;
@@ -264,11 +276,8 @@ export function LessonRunner({
     if (unsupported) void onMediaFailure();
   }, [unsupported, onMediaFailure]);
 
-  const mediaUri = useMemo(() => {
-    const dir = state.kind === 'ready' ? state.packDir : '';
-    return (item: ContentItem) =>
-      item.mediaPath ? `${dir.replace(/\/$/, '')}/${item.mediaPath}` : undefined;
-  }, [state]);
+  const packDir = state.kind === 'ready' ? state.packDir : '';
+  const mediaUri = useMemo(() => mediaUriIn(packDir), [packDir]);
 
   if (state.kind === 'loading') {
     return (
@@ -380,6 +389,7 @@ export function LessonRunner({
             onAnswer={onAnswer}
             onMediaFailure={onMediaFailure}
             onAlternativeSkip={onAlternativeSkip}
+            cantUseAudio={state.cantUseAudio}
             {...(isAudioDependent(exercise.type) ? { onCantListen } : {})}
           />
         ) : null}
@@ -393,6 +403,7 @@ export function LessonRunner({
           target={state.ctx.target}
           base={state.ctx.base}
           onClose={() => void closeTips()}
+          mediaUri={mediaUri}
         />
       ) : null}
     </Screen>

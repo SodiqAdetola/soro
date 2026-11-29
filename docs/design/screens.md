@@ -77,7 +77,7 @@ Global rules for every screen:
   - Account, anonymous: a call to action on `surface` with the invitation wording (`invite.teen.*` for 13–17s), a `primary` "Create an account" button and an "I already have an account" ghost button. Below all the groups, "Delete my data" as a destructive text button (`incorrect`, transparent).
   - Account, signed in: a row "Signed in as …" with a chevron that pushes the Account screen: a `ScreenHeader` titled "Account", a group with the email and a Sign out row (chevron, pushes the confirmation), then "Delete account" as a destructive text button. Settings shows a signed-in learner no "Delete my data" (decided 2026-11-29): "Delete account" on the Account screen is the only deletion action they see.
   - The account sub-screens (`app/account/`: methods, email code, sign out, delete) have a `ScreenHeader` with Back and keep the age screen's page layout: a `display-l` title, `text-muted` body, `TextField`s and full-width buttons. Finishing sign-up or sign-in returns to Settings; signing out returns to the course.
-- **Built** (T109): the "Listening exercises" switch ("Type or tap what you hear", on by default) in the Lessons group, between Downloads and "Download on Wi-Fi only".
+- **Built** (T109): the "Listening exercises" switch ("Type or tap what you hear", on by default) and the "I can't use audio" switch ("Shows a text version of listening exercises", off by default; decided 2026-11-29) in the Lessons group, between Downloads and "Download on Wi-Fi only".
 - **Not yet**: the Speaking switch in the Lessons group (T118).
 
 ## 8. Course path (dark)
@@ -90,7 +90,7 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 ## 10. Tip sheet (Phase 3A, T206; not from a mockup)
 - A bottom sheet (`TipSheet`) on `surface` with `radius-l` top corners, rising like the feedback sheet (cross-fade with Reduce Motion). Header: "Tips" (`title`) and a close button at the end. Each Tip: its title (`body-strong`), explanation paragraphs (`body`), and examples in `surface-sunken` cards in `target-body`. "Got it" (primary, full width) at the bottom; its ground runs under the home indicator.
 - **Built**: shown before the first exercise the first time any lesson of a unit with a unit-start Tip is started (then recorded in `tips_seen`), from the lesson header's Tips button (lightbulb, next to the progress bar), and from the course screen's Tips action. Tips with a withdrawn item are hidden; with none left, the Tips button and action are not shown. It is dismissed in place, never pushed.
-- **Not yet**: the example play button, which appears once the audio service exists (US2, T107).
+- **Built** (decided 2026-11-29): an example with audio has a play button (`play` icon in `link`, "Play the example") at its end, in the lesson and from the course screen. It plays through the audio service, one clip at a time, from the start on every press.
 
 ## 11. Downloads (Phase 4, T081; not from a mockup)
 - A pushed screen: a `ScreenHeader` with Back and the title "Downloads" (T229), then a `text-muted` line saying downloaded lessons work offline and deleting keeps progress. Reached from the course's Downloads button and from the Downloads row in Settings.
@@ -104,7 +104,7 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 
 ## 12. Listening exercises (Phase 6, T108; not from a mockup)
 - Type, choose and build what you hear share one layout: the instruction in `title` ("Type what you hear", "Choose what you hear", "Build what you hear from the words below"), the listen card (screens.md 4's play and slow-play buttons, "0.7×", on a `surface` card), then the answer: an `AnswerField`, `ChoiceOption`s, or the word bank's answer line and tiles.
-- Below the answer, the accessible alternative as a ghost button: "Show as text" reveals a `surface-sunken` "Text version" card; "Skip this exercise" skips it without penalty (FR-032).
+- Below the answer, the accessible alternative as a ghost button (FR-032): "Skip this exercise" skips it without penalty. Only while a screen reader is running, or with "I can't use audio" on, an exercise whose alternative is a text version shows "Show as text" instead, which reveals a `surface-sunken` "Text version" card (decided 2026-11-29: the text version is not offered to everyone, so it cannot be used to bypass listening practice).
 - Bottom bar: "Can't listen now" (full-width ghost, `link`) above Check. It skips the rest of the lesson's listening (FR-027).
 - There is no autoplay: the learner presses play, so a screen reader is never talked over.
 

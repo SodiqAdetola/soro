@@ -3,13 +3,15 @@
 // target-language examples in TargetText. It is dismissible in one tap (the close button, the
 // "Got it" button, or the system back gesture), never blocks an exercise, and with Reduce Motion
 // on it cross-fades instead of sliding. A Tip whose title or any block item is withdrawn is
-// hidden (FR-013). The example play button appears only once an audio service is passed in
-// (US2, T107): until then examples are text only.
+// hidden (FR-013). An example with audio has a play button when the caller supplies `mediaUri`
+// (the installed pack's files); it plays through the audio service (T107; decided 2026-11-29),
+// one clip at a time, and replays from the start on every press.
 import type { ContentItem, LanguageProfile, Tip } from '@soro/content-schema';
 import { tipItemRefs } from '@soro/content-schema';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useT } from '../i18n/index.ts';
+import { useClipPlayer } from './audio.ts';
 import { Button } from '../ui/Button.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
 import { useBottomInset } from '../ui/Screen.tsx';
@@ -33,8 +35,9 @@ export type TipSheetProps = {
   target: Pick<LanguageProfile, 'screenReaderLang' | 'direction'>;
   base: Pick<LanguageProfile, 'screenReaderLang' | 'direction'>;
   onClose: () => void;
-  /** Plays an example's audio item; supplied by the audio service (T107). */
-  onPlay?: (audioItemId: string) => void;
+  /** The file URI of an audio item inside the installed pack. Without it, examples are text
+   * only. */
+  mediaUri?: (item: ContentItem) => string | undefined;
 };
 
 function useReduceMotion() {
@@ -53,11 +56,16 @@ function useReduceMotion() {
   return reduce;
 }
 
-export function TipSheet({ visible, tips, items, target, base, onClose, onPlay }: TipSheetProps) {
+export function TipSheet({ visible, tips, items, target, base, onClose, mediaUri }: TipSheetProps) {
   const t = useT();
   const styles = useStyles(makeStyles);
   const bottom = useBottomInset();
   const reduceMotion = useReduceMotion();
+  const play = useClipPlayer();
+  const audioUri = (id: string | undefined) => {
+    const item = id === undefined ? undefined : items.get(id);
+    return item?.kind === 'audio' && mediaUri ? mediaUri(item) : undefined;
+  };
   const text = (id: string) => items.get(id)?.text ?? '';
   return (
     <Modal
@@ -105,12 +113,13 @@ export function TipSheet({ visible, tips, items, target, base, onClose, onPlay }
                         variant="targetBody"
                         style={styles.flex}
                       />
-                      {b.audioItemId && onPlay ? (
+                      {audioUri(b.audioItemId) ? (
                         <IconButton
                           icon="play"
                           color="link"
                           accessibilityLabel={t('tips.play')}
-                          onPress={() => onPlay(b.audioItemId!)}
+                          onPress={() => play(audioUri(b.audioItemId))}
+                          testID={`tip-play-${b.audioItemId}`}
                         />
                       ) : null}
                     </View>

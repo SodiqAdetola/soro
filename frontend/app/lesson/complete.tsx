@@ -61,7 +61,9 @@ function Celebration() {
   );
 }
 
-export function LessonComplete({ lessonId }: { lessonId: string }) {
+/** `answered`: the exercises the learner answered in this attempt; skipped ones are not counted
+ * (decided 2026-11-29). Without it, no count is shown. */
+export function LessonComplete({ lessonId, answered }: { lessonId: string; answered?: number }) {
   const t = useT();
   const db = useDb();
   const { store, trustedKeys } = useContentEnv();
@@ -84,17 +86,13 @@ export function LessonComplete({ lessonId }: { lessonId: string }) {
         if (live) setInvite({ ageBand: identity!.ageBand, reinstallSafe: identity!.reinstallSafe });
       }
       if (live) {
-        setDone({
-          count: found.lesson.pack.lesson.lesson.exerciseIds.length,
-          next,
-          nextInstalled,
-        });
+        setDone({ count: answered ?? 0, next, nextInstalled });
       }
     })().catch(() => live && setDone({ count: 0, nextInstalled: false }));
     return () => {
       live = false;
     };
-  }, [db, store, trustedKeys, lessonId]);
+  }, [db, store, trustedKeys, lessonId, answered]);
 
   return (
     <Screen testID="complete-screen">
@@ -150,8 +148,14 @@ export function LessonComplete({ lessonId }: { lessonId: string }) {
 }
 
 export default function LessonCompleteRoute() {
-  const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
-  return <LessonComplete lessonId={String(lessonId)} />;
+  const { lessonId, answered } = useLocalSearchParams<{ lessonId: string; answered?: string }>();
+  const n = Number(answered);
+  return (
+    <LessonComplete
+      lessonId={String(lessonId)}
+      {...(answered !== undefined && Number.isInteger(n) && n >= 0 ? { answered: n } : {})}
+    />
+  );
 }
 
 const makeStyles = (t: Theme) =>

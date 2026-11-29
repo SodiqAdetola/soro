@@ -28,7 +28,8 @@
       },
       {
         "kind": "example",
-        "itemId": "zz.p1"
+        "itemId": "zz.p1",
+        "audioItemId": "zz.aP1"
       }
     ]
   }

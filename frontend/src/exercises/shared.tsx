@@ -30,6 +30,9 @@ export type ExerciseProps = {
   /** "Can't listen now": the runner skips listening for the rest of the lesson (FR-027). Given
    * only for audio-dependent exercises. */
   onCantListen?: () => void;
+  /** The learner's "I can't use audio" setting: listening exercises offer their text version
+   * (FR-032), as they do while a screen reader runs. */
+  cantUseAudio?: boolean;
 };
 
 export const profileOf = (ctx: GradeContext, itemId: string): LanguageProfile =>

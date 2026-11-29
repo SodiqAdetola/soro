@@ -177,7 +177,7 @@ describe('LessonRunner', () => {
     }
     expect(mockRouter.replace).toHaveBeenCalledWith({
       pathname: '/lesson/complete',
-      params: { lessonId: 'l1' },
+      params: { lessonId: 'l1', answered: '12' },
     });
   }, 30000);
 
@@ -223,7 +223,7 @@ describe('LessonRunner', () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     expect(mockRouter.replace).toHaveBeenCalledWith({
       pathname: '/lesson/complete',
-      params: { lessonId: 'l1' },
+      params: { lessonId: 'l1', answered: '12' },
     });
   });
 
