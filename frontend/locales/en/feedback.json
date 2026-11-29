@@ -11,7 +11,8 @@
     "letter": "Word {word} is spelled differently",
     "wordMissing": "Word {word} is missing",
     "wordExtra": "There is an extra word",
-    "wordDifferent": "Word {word} is different"
+    "wordDifferent": "Word {word} is different",
+    "typo": "Word {word} is spelled {expected}"
   },
   "position": {
     "vowel": "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} vowel",
@@ -24,6 +25,8 @@
   "verdict": {
     "correct": "Correct",
     "acceptedWithDifferences": "Correct, but check the marks",
-    "incorrect": "Not quite"
-  }
+    "incorrect": "Not quite",
+    "acceptedWithTypo": "Correct, but check the spelling"
+  },
+  "typoHeading": "Check the spelling"
 }

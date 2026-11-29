@@ -5,7 +5,7 @@ T037). **They are never released to learners.**
 
 - `yo-from-en-dev/`: a Yoruba-profile course (target `yo`, base `en`).
 - `zz-synthetic-dev/`: the same course built on the synthetic test language
-  (`content/profiles/zz-synthetic.json`), used by the engine and e2e synthetic tests.
+  (`content/languages/zz-synthetic/profile.json`), used by the engine and e2e synthetic tests.
 
 Each has one `A1` section (`a1`) with one unit (stage `recognition`) of three lessons. `l1` and
 `l2` (12 exercises each) cover every reading/writing exercise type (FR-006): `wordBankBuild`,

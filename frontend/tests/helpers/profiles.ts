@@ -4,7 +4,7 @@ import path from 'node:path';
 import { loadProfile, type LanguageProfile } from '@soro/engine';
 
 export function profile(code: string): LanguageProfile {
-  const file = path.resolve(__dirname, '../../../content/profiles', `${code}.json`);
+  const file = path.resolve(__dirname, '../../../content/languages', code, 'profile.json');
   const r = loadProfile(JSON.parse(readFileSync(file, 'utf8')));
   if (!r.ok) throw new Error(JSON.stringify(r.error));
   return r.value;

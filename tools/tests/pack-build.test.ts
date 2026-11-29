@@ -1,5 +1,13 @@
 // T032 (TDD): every build-time rule in contracts/lesson-pack.md "Build-time rules".
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,8 +40,7 @@ function opts(courseDir: string, over: Partial<BuildOptions> = {}): BuildOptions
     outDir: mkdtempSync(path.join(tmpdir(), 'soro-packs-')),
     env: 'dev',
     signingKey: key,
-    profilesDir: path.join(repoRoot, 'content/profiles'),
-    routing: { speech: { yo: { source: 'none' } } },
+    contentRoot: path.join(repoRoot, 'content'),
     fixturesRoot: path.join(repoRoot, 'content/fixtures'),
     now: () => new Date('2026-11-28T12:00:00Z'),
     ...over,
@@ -51,7 +58,7 @@ async function build(
 }
 
 const readProfile = (code: string): unknown =>
-  JSON.parse(readFileSync(path.join(repoRoot, 'content/profiles', `${code}.json`), 'utf8'));
+  JSON.parse(readFileSync(path.join(repoRoot, 'content/languages', code, 'profile.json'), 'utf8'));
 
 const codes = (issues: { code: string }[]) => issues.map((i) => i.code);
 
@@ -119,7 +126,7 @@ describe('soro pack build', () => {
       // The profiles travel in the signed pack (decided 2026-11-28; contracts/lesson-pack.md).
       expect(verified.value.courseConfig).toEqual({
         courseId: 'yo-from-en-test',
-        language: { profile: readProfile('yo'), speech: { source: 'none' } },
+        language: { profile: readProfile('yo'), speech: { source: 'none', onDeviceOnly: true } },
         baseLanguage: { profile: readProfile('en') },
         // The whole course outline, so the course screen works offline (T059).
         outline: { courseVersion: expect.any(String), sections: expect.any(Array) },
@@ -146,7 +153,7 @@ describe('soro pack build', () => {
     ['changes_requested', 'ITEM_NOT_APPROVED'],
   ])('fails on an item with status %s', async (status) => {
     const { result } = await build((c) => {
-      c.items[0]!.review = { status, baseline: 'Standard Yoruba' };
+      c.items[0]!.approval = { status, baseline: 'Standard Yoruba' };
     });
     expect(codes(result.errors)).toContain('ITEM_NOT_APPROVED');
     expect(result.errors.find((e) => e.code === 'ITEM_NOT_APPROVED')?.itemId).toBe('yo.w1');
@@ -161,7 +168,7 @@ describe('soro pack build', () => {
 
   it('ignores problems in items the pack does not use', async () => {
     const { result } = await build((c) => {
-      c.items[3]!.review = { status: 'drafted', baseline: 'Standard Yoruba' };
+      c.items[3]!.approval = { status: 'drafted', baseline: 'Standard Yoruba' };
     });
     expect(result.errors).toEqual([]);
   });
@@ -314,33 +321,37 @@ describe('soro pack build', () => {
     });
   });
 
-  describe('profiles (carried in course-config.json)', () => {
-    const profilesWithout = (code: string) => {
-      const dir = mkdtempSync(path.join(tmpdir(), 'soro-profiles-'));
-      for (const f of readdirSync(path.join(repoRoot, 'content/profiles'))) {
-        if (f.endsWith('.json') && f !== `${code}.json`) {
-          writeFileSync(
-            path.join(dir, f),
-            readFileSync(path.join(repoRoot, 'content/profiles', f)),
-          );
-        }
-      }
-      return dir;
+  describe('profiles (carried in course-config.json, from the bundles)', () => {
+    /** A content root with every committed bundle except `code`'s profile. */
+    const bundlesWithoutProfile = (code: string) => {
+      const root = mkdtempSync(path.join(tmpdir(), 'soro-bundles-'));
+      cpSync(path.join(repoRoot, 'content/languages'), path.join(root, 'languages'), {
+        recursive: true,
+      });
+      rmSync(path.join(root, 'languages', code, 'profile.json'));
+      return root;
     };
 
-    it('fails when the base language has no valid profile', async () => {
-      const { result } = await build(() => {}, { profilesDir: profilesWithout('en') });
+    it('fails when the base language has no profile', async () => {
+      const { result } = await build(() => {}, { contentRoot: bundlesWithoutProfile('en') });
       expect(result.errors).toContainEqual(
         expect.objectContaining({
-          code: 'PROFILE_INVALID',
+          code: 'PROFILE_MISSING',
           message: expect.stringContaining('en'),
         }),
       );
     });
 
-    it('fails when the target language has no valid profile', async () => {
-      const { result } = await build(() => {}, { profilesDir: profilesWithout('yo') });
-      expect(codes(result.errors)).toContain('PROFILE_INVALID');
+    it('fails when the target language has no profile', async () => {
+      const { result } = await build(() => {}, { contentRoot: bundlesWithoutProfile('yo') });
+      expect(codes(result.errors)).toContain('PROFILE_MISSING');
+    });
+
+    it('fails when a language has no bundle', async () => {
+      const { result } = await build((c) => {
+        c.course.targetLanguage = 'zz-none';
+      });
+      expect(codes(result.errors)).toContain('BUNDLE_NOT_FOUND');
     });
   });
 
@@ -400,7 +411,7 @@ describe('soro pack build', () => {
     it('refuses items approved by the fixture reviewer', async () => {
       const { result } = await build(
         (c) => {
-          c.items[0]!.review = { ...c.items[0]!.review, reviewerId: 'fixture-reviewer' };
+          c.items[0]!.approval.approver = { kind: 'human', reviewerId: 'fixture-reviewer' };
         },
         { env: 'prod', releaseKeys: releaseKeys('active') },
       );
@@ -527,7 +538,7 @@ describe('soro pack build', () => {
       [
         'unapproved',
         (c: CourseFiles) =>
-          (c.items.find((i) => i.itemId === 'en.cando.u1')!.review = {
+          (c.items.find((i) => i.itemId === 'en.cando.u1')!.approval = {
             status: 'in_review',
             baseline: 'Standard English',
           }),
@@ -544,7 +555,9 @@ describe('soro pack build', () => {
 
     it('fails when the can-do item is not base-language text', async () => {
       const { result } = await build((c) => {
-        c.items.find((i) => i.itemId === 'en.cando.u1')!.languageCode = 'yo';
+        const item = c.items.find((i) => i.itemId === 'en.cando.u1')!;
+        item.languageCode = 'yo';
+        item.approval.policy.policyId = 'yo.approval';
       });
       expect(codes(result.errors)).toContain('CAN_DO_INVALID');
     });
@@ -554,7 +567,7 @@ describe('soro pack build', () => {
       expect(codes(missing.result.errors)).toContain('ITEM_NOT_FOUND');
       const drafted = await build((c) => {
         c.items.push(textItem('en.meaning', 'test meaning', 'en'));
-        c.items.at(-1)!.review = { status: 'drafted', baseline: 'Standard English' };
+        c.items.at(-1)!.approval = { status: 'drafted', baseline: 'Standard English' };
         c.learningItems[0]!.meaningItemId = 'en.meaning';
         c.exercises[0]!.dependsOnItemIds.push('en.meaning');
       });

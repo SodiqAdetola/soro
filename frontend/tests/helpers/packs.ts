@@ -60,7 +60,7 @@ export function fixtureOutline(fx: Fixture, courseVersion = fx.course.version) {
 }
 
 export const profileJson = (code: string) =>
-  json(`content/profiles/${code}.json`) as { version: string };
+  json(`content/languages/${code}/profile.json`) as { version: string };
 
 export function testKey(keyId = 'test-key') {
   const secretKey = generateSecretKey();
@@ -140,6 +140,10 @@ export function buildLessonPack(
       version: i.version,
       status: 'approved',
       origin: i.provenance.origin,
+      policy: {
+        policyId: i.approval.policy!.policyId,
+        policyVersion: i.approval.policy!.policyVersion,
+      },
     })),
   };
   files.set('manifest.json', utf8(JSON.stringify(manifest)));

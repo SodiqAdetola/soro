@@ -119,6 +119,7 @@ An append-only array. The first entry records the policy's creation.
   "contentType": "text",
   "from": null,
   "to": "shadow",
+  "entry": { "mode": "shadow", "threshold": 0.9, "bar": { "minAgreement": 0.98, "minSample": 300, "maxFalseApprove": 0.01, "auditWindow": 100 } },
   "reason": "created",
   "rationale": "Launch policy (constitution v2.0.0).",
   "evidence": null,
@@ -126,10 +127,16 @@ An append-only array. The first entry records the policy's creation.
 }]
 ```
 
-- `reason` is one of `created`, `manual` or `autoRevert`.
+- `reason` is one of `created`, `manual` or `autoRevert`. An `autoRevert` always moves to `shadow`.
+- `entry` is the content type's full policy entry after the change (`mode`, `threshold`,
+  `auditRate`, `bar`; decided 2026-11-29), so every past version, including its threshold and bar,
+  can be rebuilt from the log alone. `entry.mode` equals `to`. A change to `threshold` or `bar`
+  with the mode unchanged is an ordinary entry (`from` and `to` equal). `from` is null when the
+  content type is first declared.
 - A move to `auto_with_audit` MUST carry `evidence`:
-  `{ "reportId", "window": {from, to}, "sampleSize", "agreement", "falseApproveRate", "perCheck": {...} }`,
-  taken from the backend's agreement report.
+  `{ "reportId", "window": {from, to}, "threshold", "sampleSize", "agreement", "falseApproveRate", "perCheck": {...} }`,
+  taken from the backend's agreement report. `threshold` is the rule the agreement was measured
+  under (decided 2026-11-29); it must equal the entry's `threshold`.
 - Every entry has a stable `changeId`. For entries that come from the backend, it is the
   `approval_policy_changes` row ID.
 - `soro policy sync` runs on the maintainer's machine, signed in with their own admin account. It

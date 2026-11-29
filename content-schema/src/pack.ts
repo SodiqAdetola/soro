@@ -8,6 +8,7 @@ import {
   nfcStringSchema,
   semverSchema,
   sha256HexSchema,
+  speechSourceSchema,
 } from './common.ts';
 import {
   cefrLevelSchema,
@@ -52,6 +53,8 @@ export const packItemSchema = z.strictObject({
   /** Only approved items can be in a pack (Principle IV). */
   status: z.literal('approved'),
   origin: z.enum(['aiDrafted', 'humanAuthored']),
+  /** The policy version the item was approved under (FR-064). */
+  policy: z.strictObject({ policyId: z.string().min(1), policyVersion: z.int().min(1) }),
 });
 
 export const packManifestSchema = z
@@ -94,14 +97,6 @@ export const packLessonSchema = z.strictObject({
   tips: z.array(tipSchema),
 });
 export type PackLesson = z.infer<typeof packLessonSchema>;
-
-export const speechSourceSchema = z.enum([
-  'platform',
-  'gatewayTranscribe',
-  'gatewayVerify',
-  'none',
-]);
-export type SpeechSourceKind = z.infer<typeof speechSourceSchema>;
 
 export const speechRouteSchema = z.strictObject({
   source: speechSourceSchema,

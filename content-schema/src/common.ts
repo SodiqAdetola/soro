@@ -36,3 +36,16 @@ export type StrictnessLevel = z.infer<typeof strictnessLevelSchema>;
 /** Per-dimension strictness; keys are profile dimension IDs. */
 export const strictnessMapSchema = z.record(dimensionIdSchema, strictnessLevelSchema);
 export type StrictnessMap = z.infer<typeof strictnessMapSchema>;
+
+/** Where speech checking runs (research A11). Shared by `speech.json` and `course-config.json`. */
+export const speechSourceSchema = z.enum([
+  'platform',
+  'gatewayTranscribe',
+  'gatewayVerify',
+  'none',
+]);
+export type SpeechSourceKind = z.infer<typeof speechSourceSchema>;
+
+/** `zz-*` codes are reserved for synthetic test languages (constitution Principle II). Their
+ * bundles are never packed for production. */
+export const isSyntheticLanguageCode = (code: string): boolean => /^zz-/.test(code);

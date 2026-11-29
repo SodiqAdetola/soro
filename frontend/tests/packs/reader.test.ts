@@ -43,11 +43,26 @@ const item = (itemId: string, text: string, languageCode = 'zz-synthetic') => ({
     author: 'fixture-author',
     createdAt: '2026-11-28T12:00:00Z',
   },
-  review: {
+  approval: {
     status: 'approved',
-    reviewerId: 'fixture-reviewer',
-    reviewedAt: '2026-11-28T12:00:00Z',
     baseline: 'x',
+    validation: {
+      runId: `run.${itemId}`,
+      itemId,
+      itemVersion: 1,
+      at: '2026-11-28T12:00:00Z',
+      score: 1,
+      verdict: 'approve',
+      checks: [{ checkId: 'nfc', adapter: 'core', adapterVersion: '1', verdict: 'pass', score: 1 }],
+    },
+    approver: { kind: 'human', reviewerId: 'fixture-reviewer' },
+    policy: {
+      policyId: `${languageCode}.approval`,
+      policyVersion: 1,
+      contentType: 'text',
+      mode: 'shadow',
+    },
+    approvedAt: '2026-11-28T12:00:00Z',
   },
   withdrawn: false,
 });
@@ -94,6 +109,7 @@ function writePack(): string {
       version: 1,
       status: 'approved',
       origin: 'humanAuthored',
+      policy: { policyId: i.approval.policy.policyId, policyVersion: 1 },
     })),
   };
   writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));

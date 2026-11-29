@@ -82,7 +82,12 @@ export type DimensionGroup = { labelKey: string; label: string; lines: string[] 
  * Affected words with no reported difference (a base language with no letter dimension) are
  * listed last under "Words to check". */
 export function describeAll(
-  r: { matched: string; differences: Difference[]; wordsWithDifferences: number[] },
+  r: {
+    matched: string;
+    differences: Difference[];
+    wordsWithDifferences: number[];
+    typos?: readonly { token: number; expected: string }[];
+  },
   profile: LanguageProfile,
   t: T,
   tKey: TDynamic,
@@ -95,7 +100,21 @@ export function describeAll(
     if (lines.length)
       groups.push({ labelKey: dim.labelKey, label: tKey(dim.labelKey) ?? dim.id, lines });
   }
-  const covered = new Set(r.differences.map((d) => d.position.token));
+  // Typos (base-language answers, T192): each word with its correct spelling.
+  const typos = r.typos ?? [];
+  if (typos.length) {
+    groups.push({
+      labelKey: 'feedback.typoHeading',
+      label: t('feedback.typoHeading'),
+      lines: typos.map((ty) =>
+        t('feedback.describe.typo', { word: ty.token + 1, expected: ty.expected }),
+      ),
+    });
+  }
+  const covered = new Set([
+    ...r.differences.map((d) => d.position.token),
+    ...typos.map((ty) => ty.token),
+  ]);
   const other = r.wordsWithDifferences.filter((w) => !covered.has(w));
   if (other.length) {
     groups.push({

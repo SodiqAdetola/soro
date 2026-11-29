@@ -1,0 +1,137 @@
+{
+  "resources": [
+    {
+      "id": "yankari",
+      "kind": "corpus",
+      "name": "Yankari corpus",
+      "source": "Yankari Yoruba text corpus; citation and URL to be confirmed by R-19",
+      "licence": {
+        "id": "unknown",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": null,
+        "auditor": null,
+        "notes": "R-19. Candidate uses: drafting context (retrieved examples) and lexicon evidence (corpus-attestation)."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "iroyinspeech-text",
+      "kind": "corpus",
+      "name": "\u00ccr\u00f2y\u00ecnSpeech (text release)",
+      "source": "\u00ccr\u00f2y\u00ecnSpeech text corpus release; citation to be confirmed by R-19",
+      "licence": {
+        "id": "CC-BY-NC-4.0 (reported, unconfirmed)",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": null,
+        "auditor": null,
+        "notes": "R-19. Reported as non-commercial, which would exclude draftingContext."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "iroyinspeech-audio",
+      "kind": "corpus",
+      "name": "\u00ccr\u00f2y\u00ecnSpeech (audio release)",
+      "source": "\u00ccr\u00f2y\u00ecnSpeech audio, as distributed by ELRA; citation to be confirmed by R-19",
+      "licence": {
+        "id": "ELRA licence (reported, unconfirmed)",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": null,
+        "auditor": null,
+        "notes": "R-19. Candidate use: R-05 speech evaluation only."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "yotext",
+      "kind": "tool",
+      "name": "yotext",
+      "source": "yotext orthography tools; citation to be confirmed by R-19",
+      "licence": {
+        "id": "unknown",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": null,
+        "auditor": null,
+        "notes": "R-19. Candidate adapter: yotext-orthography (validation)."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "yoruba-g2p",
+      "kind": "tool",
+      "name": "yoruba-g2p",
+      "source": "yoruba-g2p grapheme-to-phoneme tool; citation to be confirmed by R-19",
+      "licence": {
+        "id": "MIT (reported, unconfirmed)",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": null,
+        "auditor": null,
+        "notes": "R-19. Candidate adapter: g2p-pronunciation (informational only, never a judge of tone)."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "restoration-model",
+      "kind": "model",
+      "name": "Diacritic-restoration model (to be chosen)",
+      "source": "Model to be chosen in R-19, which must also clear its training data",
+      "licence": {
+        "id": "unknown",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": null,
+        "auditor": null,
+        "notes": "R-19. Candidate adapter: diacritic-restoration-crosscheck (validation)."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "wiktionary",
+      "kind": "dictionary",
+      "name": "Wiktionary",
+      "source": "https://www.wiktionary.org/",
+      "licence": {
+        "id": "CC-BY-SA (reported, unconfirmed)",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": null,
+        "auditor": null,
+        "notes": "R-19. Lookup only: share-alike terms exclude it from content generation."
+      },
+      "allowedUses": []
+    }
+  ]
+}

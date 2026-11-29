@@ -10,13 +10,21 @@ import { createElement, useCallback, type ReactNode } from 'react';
 import { IntlProvider, useIntl } from 'react-intl';
 import {
   MESSAGES,
+  PSEUDO_RTL_LOCALE,
+  REFERENCE_LOCALE,
   RTL_LOCALES,
   SUPPORTED_LOCALES,
   type Locale,
   type MessageKey,
 } from './messages.ts';
 
-export { MESSAGES, SUPPORTED_LOCALES, type Locale, type MessageKey } from './messages.ts';
+export {
+  MESSAGES,
+  REFERENCE_LOCALE,
+  SUPPORTED_LOCALES,
+  type Locale,
+  type MessageKey,
+} from './messages.ts';
 
 export type MessageValues = Record<string, string | number | boolean | Date | null | undefined>;
 
@@ -24,19 +32,19 @@ export type MessageValues = Record<string, string | number | boolean | Date | nu
 export function pickLocale(preferred: readonly string[]): Locale {
   for (const tag of preferred) {
     const base = tag.toLowerCase().split('-')[0];
-    const match = SUPPORTED_LOCALES.find((l) => l !== 'qps-rtl' && l === base);
+    const match = SUPPORTED_LOCALES.find((l) => l !== PSEUDO_RTL_LOCALE && l === base);
     if (match) return match;
   }
-  return 'en';
+  return REFERENCE_LOCALE;
 }
 
 export const isRtl = (locale: Locale): boolean => RTL_LOCALES.has(locale);
 
 export function I18nProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
   return createElement(IntlProvider, {
-    locale: locale === 'qps-rtl' ? 'en' : locale,
+    locale: locale === PSEUDO_RTL_LOCALE ? REFERENCE_LOCALE : locale,
     messages: MESSAGES[locale],
-    defaultLocale: 'en',
+    defaultLocale: REFERENCE_LOCALE,
     onError: (err: Error) => {
       // A missing or broken message is a bug: fail loudly in development and tests.
       if (process.env.NODE_ENV !== 'production') throw err;

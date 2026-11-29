@@ -56,12 +56,17 @@ validateAnswer(args: {
   profile: LanguageProfile;
   strictness: Record<DimensionId, 'strict' | 'lenient' | 'ignore'>;
   ignoreCaseAndPunctuation?: boolean;       // default true (FR-020)
+  asBaseLanguage?: boolean;                 // true when `profile` grades a base-language answer
+                                            // (T192); only then does `typoTolerance` apply
 }): EngineUnavailable | {
   outcome: 'correct' | 'acceptedWithDifferences' | 'incorrect';
   matched: string;                          // the accepted answer used for feedback (correct form)
   differences: Difference[];                // one entry per dimension per position
   wordsWithDifferences: number[];           // indexes of affected words, for feedback (FR-016)
+  typos?: Typo[];                           // words accepted as typos (T192); only when non-empty
 }
+
+type Typo = { token: number; expected: string; actual: string };   // token = word index in matched
 
 type Difference = {
   dimensionId: DimensionId;                 // from the profile, e.g. 'tone', 'underdot'
@@ -100,6 +105,18 @@ resolveStrictness(args: {                   // FR-017; T057
 - With several accepted answers, the best outcome wins, then the closest alignment.
 - Typed base-language answers (for example `typeTranslation` with `targetToBase`) are graded with
   the base language's profile (decided 2026-11-28).
+- **Spelling variants** (T191; decided 2026-11-28): a profile may declare `spellingVariants`,
+  groups of interchangeable spellings of one word (for `en`, British and American spellings such
+  as colour/color). A word typed as another spelling in the same group counts as that word, with
+  no difference, so the outcome can be `correct`; `matched` is the answer as authored. Variants are
+  data in the profile, and apply whichever role the profile has.
+- **Typo tolerance** (T192; decided 2026-11-28; constitution Principle III): a profile may declare
+  `typoTolerance: { maxEdits, minWordLength }`. Only when `asBaseLanguage` is true, a word of at
+  least `minWordLength` letters that is at most `maxEdits` letter edits from the expected word is
+  accepted as a typo: it is listed in `typos` and `wordsWithDifferences`, reports no `Difference`,
+  and makes the outcome `acceptedWithDifferences`. It never applies to target-language answers,
+  where one letter can change the meaning, even if the profile declares an allowance. An exact or
+  variant match always beats a typo match.
 
 **Guarantees** (each covered by property tests and by tests against the synthetic language):
 
@@ -108,7 +125,8 @@ resolveStrictness(args: {                   // FR-017; T057
 - `lenient` accepts a `missing` mark and any declared input equivalence, but not a `wrong` mark.
 - For a dimension whose `unmarkedValue` is set, an omitted mark counts as `missing`. In lenient
   mode, `missing` is accepted (FR-017 note).
-- `acceptedWithDifferences` always comes with a non-empty `differences` list (FR-018).
+- `acceptedWithDifferences` always comes with a non-empty `differences` list (FR-018), or, for a
+  base-language answer, a non-empty `typos` list (T192).
 - The engine contains no literal language code checks.
 
 ## Per-word speech scoring (FR-022, FR-023)

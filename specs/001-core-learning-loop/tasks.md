@@ -1353,7 +1353,7 @@ network calls.
 
 ### 8a. Language bundles and the approval-policy gate (TDD, Principles I, II, IV and VII)
 
-- [ ] T160 [P] **(TDD)** Write tests in `content-schema/tests/bundle.test.ts` for the bundle part
+- [X] T160 [P] **(TDD)** Write tests in `content-schema/tests/bundle.test.ts` for the bundle part
   schemas in contracts/language-bundle.md: `approval-policy.json`, `policy-changelog.json`,
   `validators.json`, `resources.json`, `speech.json` and `ai-routing.json`. They must reject:
   - a mode other than `human`, `shadow` or `auto_with_audit` (there is no `auto`);
@@ -1371,9 +1371,9 @@ network calls.
   - a `languageCode` that differs between parts.
 
   Cases cover `yo`, `en` (approval files only) and `zz-synthetic`.
-- [ ] T161 Implement the schemas in `content-schema/src/bundle.ts`, and add them to the JSON Schema
+- [X] T161 Implement the schemas in `content-schema/src/bundle.ts`, and add them to the JSON Schema
   export (T019), so that T160 passes.
-- [ ] T162 [P] **(TDD)** Write tests in `tools/tests/bundle-loader.test.ts` for
+- [X] T162 [P] **(TDD)** Write tests in `tools/tests/bundle-loader.test.ts` for
   `loadBundle(contentRoot, languageCode)`:
   - it loads every part, and returns the defaults for absent optional parts (no validators,
     `source: "none"`, no routing overrides) (FR-066);
@@ -1384,9 +1384,9 @@ network calls.
   - it reconstructs the policy history from the change log;
   - it contains no language-code literal. The tests run against temporary bundles named
     `zz-alpha` and `zz-beta`.
-- [ ] T163 Implement `loadBundle` in `tools/src/lib/bundle.ts`, so that T162 passes. It depends on
+- [X] T163 Implement `loadBundle` in `tools/src/lib/bundle.ts`, so that T162 passes. It depends on
   T161.
-- [ ] T164 Migrate the existing per-language files into bundles, keeping every existing test
+- [X] T164 Migrate the existing per-language files into bundles, keeping every existing test
   green:
   - move `content/profiles/yo.json` to `content/languages/yo/profile.json`,
     `content/profiles/zz-synthetic.json` to `content/languages/zz-synthetic/profile.json`, and
@@ -1406,12 +1406,18 @@ network calls.
     `docs/launch/reviewers.md`.
 
   Delete `content/profiles/` once nothing references it. It depends on T163.
-- [ ] T165 [P] **(TDD)** Extend the language-literal lint (T028) into
+  *(2026-11-29: done. The `created` entries are dated 2026-11-28T00:00:00Z, the constitution v2.0.0
+  date, so the existing fixture approvals (2026-11-28T12:00Z) fall under the launch policy. The
+  pack builder now reads profiles and speech through `loadBundle`; `ai/config/routing.json` is `{}`.)*
+- [X] T165 [P] **(TDD)** Extend the language-literal lint (T028) into
   `tools/tests/no-language-literals.test.ts`, covering `content-schema/src`, `tools/src`,
   `ai/src`, `frontend/src` and `backend/supabase/functions` as well as `engine/src`. Generated
   files and bundle data are excluded. It fails first on the current `routing.json` reader if that
   still keys speech by a literal. Fix any hits.
-- [ ] T166 [P] **(TDD)** Write tests in `tools/tests/language-add.test.ts` for
+  *(2026-11-29: done. The engine-only copy (`engine/tests/unit/no-language-literals.test.ts`) is
+  folded into this test. The only real hits were UI-locale codes; as decided by the maintainer,
+  the reference and pseudo-locales are now data in `frontend/locales/locales.json`.)*
+- [X] T166 [P] **(TDD)** Write tests in `tools/tests/language-add.test.ts` for
   `soro language add <code>` (contracts/tools-cli.md):
   - it scaffolds every bundle part with safe defaults: `shadow` for every kind (constitution
     v2.0.0), a `created` change-log entry, no validators, no resources, `source: "none"` and no
@@ -1420,14 +1426,14 @@ network calls.
     half-made language can never be packed;
   - it refuses an existing code or an invalid BCP 47 tag, and `zz-*` without `--synthetic`;
   - it writes `docs/languages/<code>/licence-audit.md` from a template.
-- [ ] T167 Implement `soro language add` in `tools/src/commands/language-add.ts`, so that T166
+- [X] T167 Implement `soro language add` in `tools/src/commands/language-add.ts`, so that T166
   passes. Write `docs/languages/adding-a-language.md`, a checklist covering: the profile and its
   native-speaker review; the review baseline; the R-19 licence audit for every resource; choosing
   validators and their adapters; the R-05 speech research for the language; reviewer recruitment;
   the Shadow Mode baseline; and the evidence needed before any move to `auto_with_audit`. Link
   `docs/curriculum/authoring.md` from it (T211 wrote that guide before this file existed).
   Implement `soro language export` (with `--check`, added to `ci.yml`) in the same command file.
-- [ ] T168 [P] **(TDD)** Write tests in `content-schema/tests/approval-policy.test.ts` for the pure
+- [X] T168 [P] **(TDD)** Write tests in `content-schema/tests/approval-policy.test.ts` for the pure
   policy functions in research A18:
   - `policyInForce(history, language, kind, at)`;
   - `automatedVerdict(validation, policyVersion)`: `approve` only when no check is `fail` or
@@ -1450,8 +1456,8 @@ network calls.
 
   Cases run for `yo` and `zz-synthetic`, and property tests (fast-check) check that
   `shouldRevert` is monotonic in disagreements.
-- [ ] T169 Implement `content-schema/src/approval-policy.ts`, so that T168 passes.
-- [ ] T170 [P] **(TDD)** Update `content-schema/tests/item.test.ts` and
+- [X] T169 Implement `content-schema/src/approval-policy.ts`, so that T168 passes.
+- [X] T170 [P] **(TDD)** Update `content-schema/tests/item.test.ts` and
   `content-schema/tests/pack.test.ts` for the ApprovalRecord (data-model.md
   `ContentItem.approval`):
   - `approved` requires `approver`, `policy`, `approvedAt` and `validation`;
@@ -1464,13 +1470,13 @@ network calls.
   - manifest `items[]` require `policy`;
   - the state machine allows `auto_checked → approved` only for an automated approver, and
     `content correct` returns the item to `drafted`.
-- [ ] T171 Implement the ApprovalRecord in `content-schema/src/item.ts` (renaming `review` to
+- [X] T171 Implement the ApprovalRecord in `content-schema/src/item.ts` (renaming `review` to
   `approval`) and the manifest `items[].policy` in `content-schema/src/pack.ts`, so that T170
   passes. Migrate the fixtures (`content/fixtures/*/items.json`, `content-schema/tests/fixtures.ts`,
   the `tools/tests` and `frontend/tests` helpers, `engine/tests/hermes/pack-verify.test.ts`).
   Fixture items become human approvals by `fixture-reviewer` under each bundle's `shadow`
   policy, with core-check validation results.
-- [ ] T172 **(TDD)** Write tests in `tools/tests/pack-build-policy.test.ts` and extend
+- [X] T172 **(TDD)** Write tests in `tools/tests/pack-build-policy.test.ts` and extend
   `content-schema/tests/pack-verify.test.ts`:
   - pack build fails for an approved item with no approval record, for an automated approval
     whose policy version in force was not `auto_with_audit`, and for an automated approval whose
@@ -1490,12 +1496,12 @@ network calls.
     route as `{ language: { profile, speech }, baseLanguage: { profile } }`, `verifyPack` checks
     the target profile against `manifest.profile`, and the frontend reader uses it. T172/T173
     switch the source to `loadBundle`.)*
-- [ ] T173 Implement T172 in `tools/src/commands/pack-build.ts`, `tools/src/commands/content-verify.ts`
+- [X] T173 Implement T172 in `tools/src/commands/pack-build.ts`, `tools/src/commands/content-verify.ts`
   and `content-schema/src/pack-verify.ts`, reading bundles through `loadBundle`. This adjusts the
   completed T033 and T034; their existing build rules, signing, and release blocking are unchanged.
   Update the frontend pack reader to take the profile from `course-config.json`
   (contracts/lesson-pack.md). T172 must pass.
-- [ ] T174 **(TDD)** Write tests in `tools/tests/policy.test.ts` for
+- [X] T174 **(TDD)** Write tests in `tools/tests/policy.test.ts` for
   `soro policy show|set|publish|sync|lint` (contracts/tools-cli.md). Backend calls use recorded
   fixtures:
   - `set --mode auto_with_audit` is refused without an agreement report that meets the bar, and
@@ -1512,10 +1518,14 @@ network calls.
     base); a version mismatch; an `auto_with_audit` entry whose recorded evidence misses the
     bar, uses another threshold, or predates the last `autoRevert`; a `testOnly` validator or
     uncleared resource under `auto_with_audit`; and an item using an undeclared content type.
-- [ ] T175 Implement `tools/src/commands/policy.ts`, so that T174 passes. Add `soro policy lint`
+- [X] T175 Implement `tools/src/commands/policy.ts`, so that T174 passes. Add `soro policy lint`
   to `.github/workflows/ci.yml`. CI MUST NOT be given any backend credential for this or any
   other step (contracts/backend-api.md). Backend drift detection is T188 and T189.
-- [ ] T191 [P] **(TDD)** Base-language spelling variants (decided 2026-11-28). Typed
+  *(2026-11-29: done. The backend functions do not exist yet (8b), so the recorded fixtures in
+  `tools/tests/fixtures/backend/` follow the request and response shapes documented in
+  `policy.ts`; re-record them from the real functions. CI passes `--base` (the PR base or the
+  previous push) with a full checkout.)*
+- [X] T191 [P] **(TDD)** Base-language spelling variants (decided 2026-11-28). Typed
   base-language answers accept both British and American spellings (for example colour/color,
   organise/organize). The variants are **data** in the `en` bundle (for example a `variants` list
   in `content/languages/en/`, validated by a content-schema schema), never hard-coded, and the
@@ -1524,7 +1534,7 @@ network calls.
   `engine/tests/unit/validate-variants.test.ts` and against `zz-synthetic` (a synthetic variant
   list). Do it after T164, which moves `en` into a bundle. Have the project owner review the
   variant list (docs/launch/reviewers.md).
-- [ ] T192 [P] **(TDD)** Typo tolerance for base-language answers (decided 2026-11-28; constitution
+- [X] T192 [P] **(TDD)** Typo tolerance for base-language answers (decided 2026-11-28; constitution
   "teach strictly, accept leniently"). A small, configurable edit-distance allowance (for example
   one character for words of at least a configured length), declared as data in the base
   language's profile or bundle. A typo within the allowance gives `acceptedWithDifferences` with a

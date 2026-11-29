@@ -26,10 +26,3 @@ export function findCourseDir(root: string, courseId: string): string | undefine
     .map((d) => path.join(root, d, courseId))
     .find((d) => existsSync(path.join(d, 'course.json')));
 }
-
-export function readRouting(ctx: Context): { speech?: Record<string, unknown> } {
-  const file = path.join(ctx.repoRoot, 'ai/config/routing.json');
-  return existsSync(file)
-    ? (JSON.parse(readFileSync(file, 'utf8')) as { speech?: Record<string, unknown> })
-    : {};
-}

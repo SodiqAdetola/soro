@@ -73,6 +73,55 @@ export const validOutline = () => ({
   ],
 });
 
+/** Core-check validation results, as fixture items carry (T171). */
+export const coreValidation = (itemId: string, version = 1) => ({
+  runId: `run.${itemId}.${version}`,
+  itemId,
+  itemVersion: version,
+  at: '2026-11-28T12:00:00Z',
+  score: 1,
+  verdict: 'approve',
+  checks: [
+    { checkId: 'nfc', adapter: 'core', adapterVersion: '1', verdict: 'pass', score: 1 },
+    { checkId: 'schema', adapter: 'core', adapterVersion: '1', verdict: 'pass', score: 1 },
+  ],
+});
+
+/** A human approval by the fixture reviewer under the language's v1 `shadow` policy. */
+export const humanApproval = (
+  itemId = 'xx.word.one',
+  languageCode = 'xx-test',
+  contentType = 'text',
+  over: Record<string, unknown> = {},
+) => ({
+  status: 'approved',
+  baseline: 'Standard Test',
+  validation: coreValidation(itemId),
+  approver: { kind: 'human', reviewerId: 'fixture-reviewer' },
+  policy: { policyId: `${languageCode}.approval`, policyVersion: 1, contentType, mode: 'shadow' },
+  approvedAt: '2026-11-28T12:00:00Z',
+  ...over,
+});
+
+/** An automated approval under an `auto_with_audit` policy version. */
+export const automatedApproval = (
+  itemId = 'xx.word.one',
+  languageCode = 'xx-test',
+  version = 2,
+) => ({
+  status: 'approved',
+  baseline: 'Standard Test',
+  validation: coreValidation(itemId),
+  approver: { kind: 'automated', policyId: `${languageCode}.approval`, policyVersion: version },
+  policy: {
+    policyId: `${languageCode}.approval`,
+    policyVersion: version,
+    contentType: 'text',
+    mode: 'auto_with_audit',
+  },
+  approvedAt: '2026-12-05T12:00:00Z',
+});
+
 export const validItem = (over: Record<string, unknown> = {}) => ({
   itemId: 'xx.word.one',
   version: 1,
@@ -84,12 +133,7 @@ export const validItem = (over: Record<string, unknown> = {}) => ({
     author: 'fixture-author',
     createdAt: '2026-11-28T12:00:00Z',
   },
-  review: {
-    status: 'approved',
-    reviewerId: 'fixture-reviewer',
-    reviewedAt: '2026-11-28T12:00:00Z',
-    baseline: 'Standard Test',
-  },
+  approval: humanApproval(),
   withdrawn: false,
   ...over,
 });
@@ -179,7 +223,15 @@ export const validManifest = () => ({
     { path: 'lesson.json', sha256: sha('a'), bytes: 100 },
     { path: 'media/x.webp', sha256: sha('b'), bytes: 50 },
   ],
-  items: [{ itemId: 'xx.word.one', version: 1, status: 'approved', origin: 'humanAuthored' }],
+  items: [
+    {
+      itemId: 'xx.word.one',
+      version: 1,
+      status: 'approved',
+      origin: 'humanAuthored',
+      policy: { policyId: 'xx-test.approval', policyVersion: 1 },
+    },
+  ],
 });
 
 /** Collects the issue messages from a failed safeParse, for readable assertions. */

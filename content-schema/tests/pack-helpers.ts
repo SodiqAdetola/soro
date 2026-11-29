@@ -50,7 +50,12 @@ export function lessonJson(
   };
 }
 
-type Item = { itemId: string; version: number; provenance: { origin: string } };
+type Item = {
+  itemId: string;
+  version: number;
+  provenance: { origin: string };
+  approval: { policy?: { policyId: string; policyVersion: number } };
+};
 type OutlineUnit = { canDo?: { itemId: string; version: number } };
 
 /** The outline's can-do items, which the manifest lists so the signature covers them. */
@@ -66,6 +71,7 @@ function canDoItems(courseConfig: unknown) {
       version: c.version,
       status: 'approved',
       origin: 'humanAuthored',
+      policy: { policyId: 'en.approval', policyVersion: 1 },
     }));
 }
 
@@ -102,6 +108,11 @@ export function buildPack(
         version: i.version,
         status: 'approved',
         origin: i.provenance.origin,
+        // A test that strips the record still gets a well-formed manifest entry.
+        policy: {
+          policyId: i.approval.policy?.policyId ?? 'xx-test.approval',
+          policyVersion: i.approval.policy?.policyVersion ?? 1,
+        },
       })),
       ...canDoItems(courseConfig),
     ],

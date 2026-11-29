@@ -9,6 +9,8 @@ export * from './tip.ts';
 export * from './curriculum.ts';
 export * from './pack.ts';
 export * from './policy.ts';
+export * from './bundle.ts';
+export * from './approval-policy.ts';
 export * from './canonical-json.ts';
 export * from './keys.ts';
 export * from './pack-verify.ts';

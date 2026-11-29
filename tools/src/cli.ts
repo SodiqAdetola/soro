@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { a11yContrastCommand } from './commands/a11y-contrast.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
+import { languageAddCommand, languageExportCommand } from './commands/language-add.ts';
 import { localesLintCommand, localesPseudoCommand } from './commands/locales-lint.ts';
 import { packBuildCommand } from './commands/pack-build.ts';
+import { policyCommands } from './commands/policy.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
 import { UsageError, type Command, type Context, type Outcome } from './lib/command.ts';
@@ -17,12 +19,15 @@ import type { Issue } from './lib/issues.ts';
 export const COMMANDS: Command[] = [
   packBuildCommand,
   contentVerifyCommand,
+  languageAddCommand,
+  languageExportCommand,
   localesLintCommand,
   localesPseudoCommand,
   a11yContrastCommand,
   themeGenerateCommand,
   supportOpenCommand(),
   supportRecoverCommand(),
+  ...policyCommands(),
 ];
 
 export type Io = { out: (s: string) => void; err: (s: string) => void };
@@ -102,8 +107,15 @@ export async function main(
       allowPositionals: true,
       strict: true,
     });
-    if (positionals.length) throw new UsageError(`unexpected argument: ${positionals[0]}`);
-    const outcome = await command.run(values as Record<string, string | boolean | undefined>, ctx);
+    const names = command.positionals ?? [];
+    if (positionals.length > names.length) {
+      throw new UsageError(`unexpected argument: ${positionals[names.length]}`);
+    }
+    const named = Object.fromEntries(names.map((n, i) => [n, positionals[i]]));
+    const outcome = await command.run(
+      { ...(values as Record<string, string | boolean | undefined>), ...named },
+      ctx,
+    );
     report(command.name, outcome);
     return outcome.ok ? 0 : 1;
   } catch (e) {

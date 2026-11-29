@@ -75,6 +75,21 @@ export const profileSpeechSchema = z.strictObject({
   defaultAcceptThreshold: z.number().min(0).max(1),
 });
 
+/** Groups of interchangeable spellings of one word, as data (decided 2026-11-28; T191): for a base
+ * language, for example British and American spellings. Each word is a single word in NFC. */
+export const spellingVariantsSchema = z.array(
+  z.array(nfcStringSchema.regex(/^\S+$/u, { message: 'singleWord' })).min(2),
+);
+
+/** A small edit-distance allowance for typed answers, applied only when the profile grades a
+ * base-language answer, never a target-language one (T192; constitution Principle III). */
+export const typoToleranceSchema = z.strictObject({
+  /** Letter edits allowed in one word. */
+  maxEdits: z.int().min(1),
+  /** Only words at least this many letters long get the allowance. */
+  minWordLength: z.int().min(1),
+});
+
 export const languageProfileSchema = z
   .strictObject({
     languageCode: languageCodeSchema,
@@ -89,6 +104,8 @@ export const languageProfileSchema = z
     speech: profileSpeechSchema,
     reviewBaseline: z.string().min(1),
     screenReaderLang: languageCodeSchema,
+    spellingVariants: spellingVariantsSchema.optional(),
+    typoTolerance: typoToleranceSchema.optional(),
   })
   .superRefine((p, ctx) => {
     const ids = new Set<string>();
@@ -153,6 +170,21 @@ export const languageProfileSchema = z
           path: ['speech', 'stripDimensions', i],
         });
       }
+    });
+
+    const variantWords = new Set<string>();
+    (p.spellingVariants ?? []).forEach((group, i) => {
+      group.forEach((word, j) => {
+        const key = word.toLowerCase();
+        if (variantWords.has(key)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'duplicateVariant',
+            path: ['spellingVariants', i, j],
+          });
+        }
+        variantWords.add(key);
+      });
     });
 
     if (p.segmentation === 'custom' && !p.segmenter) {

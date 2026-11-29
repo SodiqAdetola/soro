@@ -36,6 +36,15 @@ describe('packManifestSchema (contracts/lesson-pack.md)', () => {
     }
   });
 
+  it('every item names the policy it was approved under (T170)', () => {
+    const m = clone(validManifest());
+    delete (m.items[0] as { policy?: unknown }).policy;
+    expect(parse(m).success).toBe(false);
+    const n = clone(validManifest());
+    n.items[0]!.policy = { policyId: 'xx-test.approval', policyVersion: 0 };
+    expect(parse(n).success).toBe(false);
+  });
+
   it.each(['../etc/passwd', '/abs', 'media/../x', 'a\\b', 'media//x', './lesson.json'])(
     'rejects unsafe path %s',
     (path) => {

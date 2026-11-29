@@ -2,7 +2,7 @@
 // (spec FR-077; research A21). Reads each production profile's letters and marks as data, so
 // no language is named here (Principle I). The synthetic test language (zz-*) is never shown
 // with production fonts and is skipped.
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -96,11 +96,10 @@ const targetFonts = tokens.type.groups.flatMap((g) =>
     }),
 );
 
-const profiles = readdirSync(path.join(repoRoot, 'content/profiles'))
-  .filter((f) => f.endsWith('.json') && !f.startsWith('zz-'))
-  .map(
-    (f) => JSON.parse(readFileSync(path.join(repoRoot, 'content/profiles', f), 'utf8')) as Profile,
-  );
+const bundles = path.join(repoRoot, 'content/languages');
+const profiles = readdirSync(bundles)
+  .filter((d) => !d.startsWith('zz-') && existsSync(path.join(bundles, d, 'profile.json')))
+  .map((d) => JSON.parse(readFileSync(path.join(bundles, d, 'profile.json'), 'utf8')) as Profile);
 
 describe('target typefaces', () => {
   it('every target style is in the generated theme', () => {

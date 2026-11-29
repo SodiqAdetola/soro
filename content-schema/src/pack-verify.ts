@@ -37,7 +37,9 @@ export type PackErrorCode =
   | 'LESSON_INVALID'
   | 'COURSE_CONFIG_INVALID'
   | 'ITEM_NOT_APPROVED'
-  | 'ITEM_NOT_IN_MANIFEST';
+  | 'ITEM_NOT_IN_MANIFEST'
+  | 'APPROVAL_RECORD_MISSING'
+  | 'APPROVAL_RECORD_MISMATCH';
 
 export type PackError = { code: PackErrorCode; path?: string; itemId?: string };
 
@@ -126,6 +128,9 @@ export function verifyPack(
   // An unapproved item gets its own error code even before the schema check rejects it.
   const unapproved = findUnapprovedManifestItem(manifestJson);
   if (unapproved) return fail({ code: 'ITEM_NOT_APPROVED', itemId: unapproved });
+  // Every item names the policy it was approved under (FR-064), whoever approved it.
+  const unrecorded = findManifestItemWithoutPolicy(manifestJson);
+  if (unrecorded) return fail({ code: 'APPROVAL_RECORD_MISSING', itemId: unrecorded });
 
   const parsed = packManifestSchema.safeParse(manifestJson);
   if (!parsed.success) return fail({ code: 'MANIFEST_INVALID' });
@@ -193,13 +198,26 @@ export function verifyPack(
   }
 
   // Rule 3: every item is approved, not withdrawn, and listed in the signed manifest.
-  const manifestItems = new Map(manifest.items.map((i) => [i.itemId, i.version]));
+  // The approval record is checked for presence and agreement with the signed manifest here;
+  // its validity under the policy history is checked at build time and by `content verify`.
+  const manifestItems = new Map(manifest.items.map((i) => [i.itemId, i]));
   for (const item of lesson.items) {
-    if (item.review.status !== 'approved' || item.withdrawn) {
+    if (item.approval.status !== 'approved' || item.withdrawn) {
       return fail({ code: 'ITEM_NOT_APPROVED', itemId: item.itemId });
     }
-    if (manifestItems.get(item.itemId) !== item.version) {
+    const listed = manifestItems.get(item.itemId);
+    if (listed?.version !== item.version) {
       return fail({ code: 'ITEM_NOT_IN_MANIFEST', itemId: item.itemId });
+    }
+    const policy = item.approval.policy;
+    if (!policy || !item.approval.approver) {
+      return fail({ code: 'APPROVAL_RECORD_MISSING', itemId: item.itemId });
+    }
+    if (
+      policy.policyId !== listed.policy.policyId ||
+      policy.policyVersion !== listed.policy.policyVersion
+    ) {
+      return fail({ code: 'APPROVAL_RECORD_MISMATCH', itemId: item.itemId });
     }
   }
 
@@ -239,6 +257,19 @@ function findUnapprovedManifestItem(json: unknown): string | undefined {
   if (!Array.isArray(items)) return undefined;
   for (const i of items) {
     if (i && typeof i === 'object' && (i as { status?: unknown }).status !== 'approved') {
+      const id = (i as { itemId?: unknown }).itemId;
+      return typeof id === 'string' ? id : '(unknown)';
+    }
+  }
+  return undefined;
+}
+
+function findManifestItemWithoutPolicy(json: unknown): string | undefined {
+  if (!json || typeof json !== 'object') return undefined;
+  const items = (json as { items?: unknown }).items;
+  if (!Array.isArray(items)) return undefined;
+  for (const i of items) {
+    if (i && typeof i === 'object' && (i as { policy?: unknown }).policy === undefined) {
       const id = (i as { itemId?: unknown }).itemId;
       return typeof id === 'string' ? id : '(unknown)';
     }

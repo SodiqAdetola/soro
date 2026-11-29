@@ -17,3 +17,5 @@ frontend/src/packs/dev-seed.generated.ts
 docs/design/
 # Generated from docs/design/tokens.json (T213); `soro theme generate --check` guards it
 frontend/src/ui/theme.generated.ts
+# Generated from content/languages/ (T167); `soro language export --check` guards it
+backend/supabase/functions/_shared/languages.generated.json

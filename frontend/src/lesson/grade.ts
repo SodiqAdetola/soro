@@ -18,6 +18,7 @@ import {
   type InvalidJudgement,
   type LanguageProfile,
   type Outcome,
+  type Typo,
   type WordResult,
 } from '@soro/engine';
 import type { SpokenCheck } from '../speech/attempt.ts';
@@ -35,6 +36,8 @@ export type Graded = {
   matched: string;
   differences: Difference[];
   wordsWithDifferences: number[];
+  /** Words accepted as typos, with their correct form (typed base-language answers; T192). */
+  typos?: Typo[];
   /** The profile of the answer's language: segments `matched` and names its dimensions. */
   profile: LanguageProfile;
   /** For match pairs: each prompt with its correct answer. */
@@ -105,8 +108,10 @@ export function gradeExercise(
   const profile = answerProfile(exercise, ctx);
   if (answer.kind === 'spoken') return gradeSpoken(exercise, answer.check, profile);
   const strictness = resolveStrictness({ exercise, profile, lessonDefault: ctx.lessonDefault });
+  // The profile's typo allowance applies only to base-language answers (T192).
+  const asBaseLanguage = profile !== ctx.target;
   const validate = (input: string, accepted: string[]) =>
-    validateAnswer({ input, accepted, profile, strictness });
+    validateAnswer({ input, accepted, profile, strictness, asBaseLanguage });
 
   if (answer.kind === 'pairs') {
     let outcome: Outcome = 'correct';

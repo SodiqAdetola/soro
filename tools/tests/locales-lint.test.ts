@@ -13,8 +13,13 @@ import {
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-function locales(files: Record<string, Record<string, unknown>>): string {
+/** The locale config every locales directory has (T165): the reference locale and the RTL
+ * pseudo-locale are data. */
+const CONFIG = { reference: 'en', pseudoRtl: 'qps-rtl' };
+
+function locales(files: Record<string, Record<string, unknown>>, config: unknown = CONFIG): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'soro-locales-'));
+  if (config !== null) writeFileSync(path.join(dir, 'locales.json'), JSON.stringify(config));
   for (const [rel, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     writeFileSync(path.join(dir, rel), JSON.stringify(content, null, 2) + '\n');
@@ -30,6 +35,19 @@ const en = {
 };
 
 describe('locales lint', () => {
+  it('fails without a valid locales.json, and uses its reference locale', () => {
+    expect(codes(locales({ 'en/a.json': en }, null))).toEqual(['LOCALE_CONFIG_INVALID']);
+    expect(codes(locales({ 'en/a.json': en }, { reference: 'en' }))).toEqual([
+      'LOCALE_CONFIG_INVALID',
+    ]);
+    // With `fr` as the reference, an `en` missing a key is the problem.
+    const dir = locales(
+      { 'fr/a.json': en, 'en/a.json': { title: 'x', nested: { hi: 'Hello {name}' } } },
+      { reference: 'fr', pseudoRtl: 'qps-rtl' },
+    );
+    expect(codes(dir)).toEqual(['LOCALE_KEY_MISSING']);
+  });
+
   it('passes for valid, complete locales', () => {
     expect(
       codes(

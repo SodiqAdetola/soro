@@ -8,7 +8,7 @@
   "include": [
     "../src/**/*.ts",
     "**/*.ts",
-    "../../content/profiles/*.json",
+    "../../content/languages/*/profile.json",
     "../../content/fixtures/zz-synthetic-dev/*.json"
   ],
   "exclude": ["hermes/run.ts"],

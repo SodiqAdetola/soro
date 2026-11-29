@@ -18,6 +18,9 @@ export type Command = {
   summary: string;
   usage: string;
   options: ParseArgsOptionsConfig;
+  /** Names for positional arguments, in order; each is passed to `run` as `values[name]`.
+   * A command without this takes no positional arguments. */
+  positionals?: readonly string[];
   run(values: Values, ctx: Context): Promise<Outcome>;
 };
 

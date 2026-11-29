@@ -51,6 +51,8 @@ export type Analyzer = {
   unmarked: ReadonlySet<DimensionId>;
   dimensionOrder: readonly DimensionId[];
   equivalences: readonly Equivalence[];
+  /** Spelling-variant group by word key (`spellingVariants`; T191). */
+  variantGroup: ReadonlyMap<string, number>;
 };
 
 const CLUSTER = /\P{M}\p{M}*|\p{M}+/gu;
@@ -74,8 +76,13 @@ export function analyzer(profile: LanguageProfile, ignoreCaseAndPunctuation: boo
     dimensionOrder: profile.dimensions.map((d) => d.id),
     equivalences: [] as Equivalence[],
   };
+  const variantGroup = new Map<string, number>();
+  (profile.spellingVariants ?? []).forEach((group, g) => {
+    for (const word of group) variantGroup.set(keyOfClusters(clustersOf(word, partial)), g);
+  });
   a = {
     ...partial,
+    variantGroup,
     equivalences: profile.inputEquivalences.map((e) => ({
       typed: clustersOf(e.typed, partial),
       canonical: clustersOf(e.canonical, partial),
@@ -106,6 +113,18 @@ function clustersOf(
       marks,
     };
   });
+}
+
+/** A word's comparison key: each cluster's letter key with its declared marks. */
+function keyOfClusters(clusters: readonly Cluster[]): string {
+  return clusters.map((c) => `${c.key}${[...c.marks.values()].join('')}`).join('');
+}
+
+/** Whether two words are spellings of one word that the profile declares interchangeable. */
+export function areVariants(x: Word, y: Word, a: Analyzer): boolean {
+  if (a.variantGroup.size === 0) return false;
+  const gx = a.variantGroup.get(keyOfClusters(x.clusters));
+  return gx !== undefined && gx === a.variantGroup.get(keyOfClusters(y.clusters));
 }
 
 /** Splits `text` into words as the profile segments it. With ignoreCaseAndPunctuation,

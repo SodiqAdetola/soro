@@ -15,7 +15,7 @@ describe('exportJsonSchemas', () => {
     for (const f of files) {
       const json = JSON.parse(readFileSync(f, 'utf8'));
       expect(json.$schema).toMatch(/json-schema\.org/);
-      expect(json.type).toBe('object');
+      expect(['object', 'array']).toContain(json.type);
     }
   });
 

@@ -1,0 +1,9 @@
+{
+  "reportId": "report-below-bar",
+  "window": { "from": "2026-11-01T00:00:00Z", "to": "2026-11-28T00:00:00Z" },
+  "threshold": 0.9,
+  "sampleSize": 120,
+  "agreement": 0.91,
+  "falseApproveRate": 0.05,
+  "perCheck": {}
+}

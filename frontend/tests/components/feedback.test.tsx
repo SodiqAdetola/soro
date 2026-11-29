@@ -1,7 +1,7 @@
 // T062: the feedback panel. Outcome as text and icon (FR-015, FR-031), a heading per dimension
 // (FR-016), affected words and characters marked with a shape and an icon, the correct form
 // always shown (FR-018), and spoken-style descriptions (FR-030).
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
@@ -23,8 +23,9 @@ function graded(
   accepted: string[],
   p: LanguageProfile = yo,
   strictness: Record<string, 'strict' | 'lenient' | 'ignore'> = LENIENT,
+  asBaseLanguage = false,
 ): Graded {
-  const r = validateAnswer({ input, accepted, profile: p, strictness });
+  const r = validateAnswer({ input, accepted, profile: p, strictness, asBaseLanguage });
   if (!('outcome' in r)) throw new Error('engine unavailable');
   return { ...r, profile: p, input: { kind: 'typed', value: input } };
 }
@@ -139,6 +140,37 @@ describe('Feedback', () => {
     expect(screen.getByTestId('feedback-correct-form').props.accessibilityLanguage).toBe('en');
   });
 
+  it('a base-language typo is accepted, says to check the spelling, and shows the correct form (T192)', async () => {
+    await renderWithProviders(
+      <Feedback
+        graded={graded('the elephnt is big', ['The elephant is big.'], en, {}, true)}
+        onContinue={() => {}}
+      />,
+    );
+    expect(screen.getByText('Correct, but check the spelling')).toBeTruthy();
+    expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual([
+      'Check the spelling',
+    ]);
+    expect(screen.getByText('Word 2 is spelled elephant', { exact: false })).toBeTruthy();
+    expect(screen.getByTestId('feedback-correct-form').props.accessibilityLabel).toBe(
+      'The elephant is big.',
+    );
+    expect(screen.getByTestId('feedback-word-1')).toBeTruthy();
+  });
+
+  it('a base-language spelling variant is simply correct (T191)', async () => {
+    await renderWithProviders(
+      <Feedback
+        graded={graded('my favorite color', ['my favourite colour'], en, {}, true)}
+        onContinue={() => {}}
+      />,
+    );
+    expect(screen.getByText('Correct')).toBeTruthy();
+    expect(screen.getByTestId('feedback-correct-form').props.accessibilityLabel).toBe(
+      'my favourite colour',
+    );
+  });
+
   it('the correct form keeps every diacritic and sets the screen-reader language', async () => {
     await renderWithProviders(
       <Feedback graded={graded('omo', ['\u1ECCm\u1ECD\u0300'])} onContinue={() => {}} />,
@@ -176,11 +208,11 @@ describe('Feedback', () => {
 });
 
 describe('profile locale keys (Principle V)', () => {
-  it('every labelKey, valueLabelKey and unmarkedLabelKey in content/profiles has English copy', () => {
-    const dir = path.resolve(__dirname, '../../../content/profiles');
+  it('every labelKey, valueLabelKey and unmarkedLabelKey in content/languages/*/profile.json has English copy', () => {
+    const dir = path.resolve(__dirname, '../../../content/languages');
     const missing: string[] = [];
-    for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
-      const p = JSON.parse(readFileSync(path.join(dir, f), 'utf8')) as {
+    for (const f of readdirSync(dir).filter((x) => existsSync(path.join(dir, x, 'profile.json')))) {
+      const p = JSON.parse(readFileSync(path.join(dir, f, 'profile.json'), 'utf8')) as {
         dimensions: {
           labelKey: string;
           marks: { valueLabelKeys?: Record<string, string>; unmarkedLabelKey?: string };

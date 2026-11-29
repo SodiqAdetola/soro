@@ -21,18 +21,19 @@ import {
   demandOf,
   exerciseItemRefs,
   exerciseSchema,
+  isApprovalValid,
   isAudioDependent,
   isNfc,
-  languageProfileSchema,
+  isSyntheticLanguageCode,
   learningItemSchema,
   lessonSchema,
   modalityOf,
   packLessonSchema,
   outlineFileSchema,
   packManifestSchema,
+  policyEntryFor,
   publicKeyFor,
   signManifest,
-  speechRouteSchema,
   tipItemRefs,
   tipSchema,
   unitsInOrder,
@@ -47,13 +48,9 @@ import {
 } from '@soro/content-schema';
 import { UsageError, failed, type Command } from '../lib/command.ts';
 import type { Issue, Where } from '../lib/issues.ts';
-import {
-  contentRoot,
-  findCourseDir,
-  packsOutDir,
-  readReleaseKeys,
-  readRouting,
-} from '../lib/paths.ts';
+import { formatBundleError, loadBundle, type LoadedBundle } from '../lib/bundle.ts';
+import { defaultRegistry, type AdapterRegistry } from '../validators/registry.ts';
+import { contentRoot, findCourseDir, packsOutDir, readReleaseKeys } from '../lib/paths.ts';
 import { devSigningKey, releaseSigningKey } from '../lib/signing-key.ts';
 
 export type BuildEnv = 'dev' | 'prod';
@@ -66,9 +63,11 @@ export type BuildOptions = {
   outDir: string;
   env: BuildEnv;
   signingKey: { keyId: string; secretKey: string };
-  profilesDir: string;
-  /** The parsed `ai/config/routing.json`; only `speech` is used (research A11). */
-  routing: { speech?: Record<string, unknown> };
+  /** The content root whose `languages/` holds the language bundles (contracts/language-bundle.md).
+   * Profiles and the speech setting come from the target and base bundles, through `loadBundle`. */
+  contentRoot: string;
+  /** The validator adapter registry; tests pass their own. */
+  registry?: AdapterRegistry;
   /** Nothing under this directory may be built with `--env prod` (T036). */
   fixturesRoot: string;
   /** Required for `--env prod`: the signing key must be listed here as active. */
@@ -162,18 +161,25 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
 
   // Both profiles travel in the signed course-config.json: the target's to grade and display
   // target text, the base language's to grade typed base-language answers (decided 2026-11-28).
-  const readProfile = (code: string): LanguageProfile | undefined => {
-    try {
-      return languageProfileSchema.parse(
-        JSON.parse(readFileSync(path.join(opts.profilesDir, `${code}.json`), 'utf8')),
-      );
-    } catch {
-      errors.push({ code: 'PROFILE_INVALID', message: `no valid profile for ${code}` });
-      return undefined;
-    }
+  // Every language used is read through its bundle, once (contracts/language-bundle.md). The
+  // target and base languages also need a profile.
+  const bundles = new Map<string, LoadedBundle | undefined>();
+  const readBundle = (code: string, requireProfile = false): LoadedBundle | undefined => {
+    if (bundles.has(code)) return bundles.get(code);
+    const r = loadBundle(opts.contentRoot, code, {
+      requireProfile,
+      registry: opts.registry ?? defaultRegistry,
+    });
+    bundles.set(code, r.ok ? r.value : undefined);
+    if (r.ok) return r.value;
+    for (const e of r.error) errors.push({ code: e.code, message: formatBundleError(e) });
+    return undefined;
   };
-  const targetProfile = readProfile(targetLanguage);
-  const baseProfile = readProfile(baseLanguage);
+  const targetBundle = readBundle(targetLanguage, true);
+  const baseBundle = readBundle(baseLanguage, true);
+  const itemCheck: ItemCheck = { env: opts.env, bundleFor: (code) => readBundle(code) };
+  const targetProfile: LanguageProfile | undefined = targetBundle?.profile;
+  const baseProfile: LanguageProfile | undefined = baseBundle?.profile;
   const profileVersion = targetProfile?.version ?? '';
 
   const byId = (list: unknown, key: string) =>
@@ -187,7 +193,7 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
   const canDoItems: ContentItem[] = [];
   for (const unit of units) {
     const ctx = { unitId: unit.unitId, itemId: unit.canDoItemId };
-    const item = checkItem(unit.canDoItemId, items, opts.env, ctx, errors);
+    const item = checkItem(unit.canDoItemId, items, itemCheck, ctx, errors);
     if (!item) continue;
     if (item.kind !== 'text' || item.languageCode !== baseLanguage || !item.text) {
       errors.push({ code: 'CAN_DO_INVALID', ...ctx, message: 'must be base-language text' });
@@ -223,11 +229,13 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
   }
   checkTips(tips, items, { opts, targetLanguage, baseLanguage }, errors);
 
-  const speechRoute = speechRouteSchema.safeParse(
-    opts.routing.speech?.[targetLanguage] ?? { source: 'none' },
-  );
-  if (!speechRoute.success)
-    errors.push({ code: 'ROUTING_INVALID', message: `speech.${targetLanguage}` });
+  // The resolved speech setting from the target bundle's speech.json (default: none).
+  const speech = targetBundle?.speech;
+  const speechRoute = {
+    source: speech?.source ?? 'none',
+    ...(speech?.locale ? { locale: speech.locale } : {}),
+    ...(speech?.onDeviceOnly !== undefined ? { onDeviceOnly: speech.onDeviceOnly } : {}),
+  };
   // Without both profiles the build has already failed; the other rules still run so every
   // problem is reported at once, and nothing is written.
   const courseConfigBytes =
@@ -237,7 +245,7 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
             courseId,
             language: {
               profile: targetProfile,
-              speech: speechRoute.success ? speechRoute.data : { source: 'none' },
+              speech: speechRoute,
             },
             baseLanguage: { profile: baseProfile },
             outline,
@@ -307,7 +315,7 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
       for (const itemId of [...itemIds, ...tipItemIds.keys()].sort()) {
         const tipId = tipItemIds.get(itemId);
         const where = { ...ctx, itemId, ...(tipId ? { tipId } : {}) };
-        const item = checkItem(itemId, items, opts.env, where, errors);
+        const item = checkItem(itemId, items, itemCheck, where, errors);
         if (!item) continue;
         if (item.kind === 'text') {
           packItems.push(item);
@@ -374,6 +382,10 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
           version: i.version,
           status: 'approved' as const,
           origin: i.provenance.origin,
+          policy: {
+            policyId: i.approval.policy!.policyId,
+            policyVersion: i.approval.policy!.policyVersion,
+          },
         })),
       } satisfies PlannedPack['manifestBase'];
       planned.push({
@@ -387,6 +399,7 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     stageMixWarning(unit.unitId, unit.stage, unitTypes, warnings);
   }
 
+  if (opts.env === 'prod') prodBundleRules(bundles, opts.registry ?? defaultRegistry, errors);
   if (errors.length) return done();
   const packs = writePacks(opts, planned);
   writeOutline(opts, courseId, outline, canDoItems);
@@ -462,40 +475,98 @@ function checkExercise(
   return errors.length === before ? parsed.data : undefined;
 }
 
+type ItemCheck = { env: BuildEnv; bundleFor: (languageCode: string) => LoadedBundle | undefined };
+
+const RECORD_FIELDS = ['approver', 'policy', 'approvedAt', 'validation'] as const;
+
 function checkItem(
   itemId: string,
   items: Map<string, Raw>,
-  env: BuildEnv,
+  check: ItemCheck,
   ctx: Where,
   errors: Issue[],
 ): ContentItem | undefined {
+  const { env } = check;
   const raw = items.get(itemId);
   if (!raw) {
     errors.push({ code: 'ITEM_NOT_FOUND', ...ctx });
     return undefined;
   }
   const before = errors.length;
-  const review = (raw.review ?? {}) as Raw;
+  const approval = (raw.approval ?? {}) as Raw;
   if (!raw.provenance) errors.push({ code: 'NO_PROVENANCE', ...ctx });
-  if (raw.withdrawn === true || review.status === 'withdrawn')
+  if (raw.withdrawn === true || approval.status === 'withdrawn')
     errors.push({ code: 'ITEM_WITHDRAWN', ...ctx });
-  else if (review.status !== 'approved') {
-    errors.push({ code: 'ITEM_NOT_APPROVED', ...ctx, message: String(review.status) });
+  else if (approval.status !== 'approved') {
+    errors.push({ code: 'ITEM_NOT_APPROVED', ...ctx, message: String(approval.status) });
+  } else if (RECORD_FIELDS.some((f) => approval[f] === undefined)) {
+    // Approved, but without the record of who or what approved it, and under which policy.
+    const missing = RECORD_FIELDS.filter((f) => approval[f] === undefined);
+    errors.push({ code: 'APPROVAL_RECORD_MISSING', ...ctx, message: missing.join(', ') });
   }
   if (typeof raw.text === 'string' && !isNfc(raw.text))
     errors.push({ code: 'TEXT_NOT_NFC', ...ctx });
-  if (env === 'prod' && review.reviewerId === FIXTURE_REVIEWER) {
+  const approver = (approval.approver ?? {}) as Raw;
+  if (env === 'prod' && approver.reviewerId === FIXTURE_REVIEWER) {
     errors.push({ code: 'FIXTURE_IN_PROD', ...ctx, message: 'approved by the fixture reviewer' });
   }
 
   const parsed = contentItemSchema.safeParse(raw);
   if (!parsed.success) {
     const covered = (i: { message: string; path: PropertyKey[] }) =>
-      i.message === 'notNfc' || i.path[0] === 'provenance' || i.message === 'withdrawnFlagRequired';
+      i.message === 'notNfc' ||
+      i.path[0] === 'provenance' ||
+      i.message === 'withdrawnFlagRequired' ||
+      i.message === 'approvalIncomplete';
     for (const i of parsed.error.issues) if (!covered(i)) errors.push(schemaIssue(i, ctx));
     return undefined;
   }
-  return errors.length === before ? parsed.data : undefined;
+  if (errors.length !== before) return undefined;
+
+  // The approval must be valid under the policy in force when it was approved (FR-064). The
+  // builder checks validity only: nothing below depends on who approved.
+  const item = parsed.data;
+  const bundle = check.bundleFor(item.languageCode);
+  if (!bundle) return undefined; // the bundle's own errors are already reported
+  const entry = policyEntryFor(item, bundle.approvalPolicy);
+  if (!entry.ok) {
+    errors.push({ code: entry.code, ...ctx, message: entry.contentType });
+    return undefined;
+  }
+  const validity = isApprovalValid(item.approval, bundle.history);
+  if (!validity.valid) {
+    errors.push({ code: 'APPROVAL_INVALID', ...ctx, message: validity.reason });
+    return undefined;
+  }
+  return item;
+}
+
+/** Production builds use only real languages and real validators: no synthetic (`zz-*`)
+ * language, no `testOnly` adapter, and no validator that relies on a resource not cleared for
+ * validation (FR-068). */
+function prodBundleRules(
+  bundles: ReadonlyMap<string, LoadedBundle | undefined>,
+  registry: AdapterRegistry,
+  errors: Issue[],
+): void {
+  for (const [code, bundle] of bundles) {
+    if (isSyntheticLanguageCode(code)) {
+      errors.push({ code: 'SYNTHETIC_IN_PROD', message: `${code} is a synthetic test language` });
+    }
+    if (!bundle) continue;
+    const resources = new Map(bundle.resources.resources.map((r) => [r.id, r]));
+    for (const v of bundle.validators.validators) {
+      if (registry.lookup(v.adapter)?.testOnly) {
+        errors.push({ code: 'TEST_ONLY_VALIDATOR', message: `${code}: ${v.id} (${v.adapter})` });
+      }
+      for (const id of v.resources) {
+        const r = resources.get(id);
+        if (r?.audit.status !== 'cleared' || !r.allowedUses.includes('validation')) {
+          errors.push({ code: 'RESOURCE_NOT_CLEARED', message: `${code}: ${v.id} uses ${id}` });
+        }
+      }
+    }
+  }
 }
 
 function readMedia(
@@ -744,8 +815,7 @@ export const packBuildCommand: Command = {
       outDir: packsOutDir(values, ctx, env),
       env,
       signingKey,
-      profilesDir: path.join(root, 'profiles'),
-      routing: readRouting(ctx),
+      contentRoot: root,
       fixturesRoot: path.join(root, 'fixtures'),
       ...(env === 'prod' ? { releaseKeys: readReleaseKeys(root) } : {}),
     });

@@ -6,59 +6,13 @@
 // The account keeps its ID, so its progress stays with it. Configuration, from the environment:
 //   SORO_BACKEND_URL, SORO_BACKEND_PUBLISHABLE_KEY  the project (public values);
 //   SORO_ADMIN_ACCESS_TOKEN                         the admin's own access token (never stored).
-import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
+import { post, type FetchFn } from '../lib/backend.ts';
+import { UsageError, type Command } from '../lib/command.ts';
 
-export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
-
-/** Edge Functions run in London, next to the database (research R-03). */
-export const FUNCTION_REGION = 'eu-west-2';
+export { FUNCTION_REGION, type FetchFn } from '../lib/backend.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function backendFrom(ctx: Context) {
-  const url = ctx.env.SORO_BACKEND_URL?.replace(/\/$/, '');
-  const key = ctx.env.SORO_BACKEND_PUBLISHABLE_KEY;
-  const token = ctx.env.SORO_ADMIN_ACCESS_TOKEN;
-  if (!url || !key || !token) {
-    throw new UsageError(
-      'set SORO_BACKEND_URL, SORO_BACKEND_PUBLISHABLE_KEY and SORO_ADMIN_ACCESS_TOKEN',
-    );
-  }
-  return { url, key, token };
-}
-
-async function post(
-  fetchFn: FetchFn,
-  ctx: Context,
-  path: string,
-  body: unknown,
-): Promise<{ ok: true; data: unknown } | { ok: false; outcome: Outcome }> {
-  const b = backendFrom(ctx);
-  let res: Response;
-  try {
-    res = await fetchFn(`${b.url}${path}`, {
-      method: 'POST',
-      headers: {
-        apikey: b.key,
-        authorization: `Bearer ${b.token}`,
-        'content-type': 'application/json',
-        ...(path.startsWith('/functions/') ? { 'x-region': FUNCTION_REGION } : {}),
-      },
-      body: JSON.stringify(body),
-    });
-  } catch (e) {
-    return { ok: false, outcome: failed('NETWORK', (e as Error).message) };
-  }
-  const data = (await res.json().catch(() => null)) as {
-    error?: { code?: string };
-    message?: string;
-  } | null;
-  if (res.ok) return { ok: true, data };
-  // Edge Functions: {error: {code}}; RPCs through PostgREST: {message: <code>}.
-  const code = data?.error?.code ?? data?.message ?? `HTTP_${res.status}`;
-  return { ok: false, outcome: failed(code, `the backend refused the request (${res.status})`) };
-}
 
 const required = (values: Record<string, unknown>, name: string, test: RegExp): string => {
   const v = values[name];

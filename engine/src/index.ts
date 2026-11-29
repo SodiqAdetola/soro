@@ -22,6 +22,7 @@ export {
   type Strictness,
   type StrictnessLevel,
   type ValidateArgs,
+  type Typo,
   type ValidationResult,
 } from './validate/index.ts';
 export { resolveStrictness } from './validate/strictness.ts';

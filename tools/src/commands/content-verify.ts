@@ -3,14 +3,18 @@
 // over the curriculum the verified packs carry, per course (T198). CI runs it and blocks on
 // failure.
 //
-// The contract also lists `content_audit`; checking approval against the backend audit trail is
-// added once that function exists (T128). Until then approval is checked from the signed packs.
+// Every packed item's approval record is checked against the policy history in the repository's
+// language bundles (T173), offline. Checking it against the backend audit trail
+// (`content_audit`) is added once that function exists (T128).
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import {
   PACK_MAX_BYTES,
   PACK_WARN_BYTES,
   checkCurriculum,
+  isApprovalValid,
+  itemVersionConflicts,
+  policyEntryFor,
   trustedKeysFrom,
   verifyOutlineFile,
   verifyPack,
@@ -20,12 +24,16 @@ import {
 } from '@soro/content-schema';
 import { UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
+import { formatBundleError, loadBundle, type LoadedBundle } from '../lib/bundle.ts';
 import { readPackDir } from '../lib/pack-files.ts';
 import { contentRoot, packsOutDir, readReleaseKeys } from '../lib/paths.ts';
 import { devTrustedKey } from '../lib/signing-key.ts';
 
 export type VerifyOptions = {
   packsDir: string;
+  /** The content root whose language bundles hold the policy history every approval record is
+   * checked against (contracts/tools-cli.md; FR-064). */
+  contentRoot: string;
   trustedKeys: TrustedKey[];
   revokedKeyIds: string[];
 };
@@ -35,6 +43,15 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
   const warnings: Issue[] = [];
   const verified: { packId: string; packVersion: number; totalBytes: number }[] = [];
   const packsByCourse = new Map<string, VerifiedPack[]>();
+  const bundles = new Map<string, LoadedBundle | undefined>();
+  const bundleFor = (code: string): LoadedBundle | undefined => {
+    if (bundles.has(code)) return bundles.get(code);
+    const r = loadBundle(opts.contentRoot, code);
+    bundles.set(code, r.ok ? r.value : undefined);
+    if (!r.ok)
+      for (const e of r.error) errors.push({ code: e.code, message: formatBundleError(e) });
+    return r.ok ? r.value : undefined;
+  };
 
   const dirs = existsSync(opts.packsDir)
     ? readdirSync(opts.packsDir, { withFileTypes: true })
@@ -92,10 +109,43 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
       warnings.push({ code: 'PACK_LARGE', path: name, packId: m.packId });
     verified.push({ packId: m.packId, packVersion: m.packVersion, totalBytes: m.totalBytes });
     packsByCourse.set(m.courseId, [...(packsByCourse.get(m.courseId) ?? []), result.value]);
+    errors.push(...approvalIssues(result.value, name, bundleFor));
+  }
+  const allItems = [...packsByCourse.values()].flat().flatMap((p) => p.lesson.items);
+  for (const c of itemVersionConflicts(allItems)) {
+    errors.push({
+      code: 'ITEM_VERSION_CONFLICT',
+      itemId: c.itemId,
+      message: `version ${c.version}`,
+    });
   }
   for (const packs of packsByCourse.values()) errors.push(...curriculumIssues(packs));
   if (!dirs.some((d) => d !== OUTLINES_DIR)) errors.push({ code: 'NO_PACKS', path: opts.packsDir });
   return { ok: errors.length === 0, data: { verified }, errors, warnings };
+}
+
+/** Every packed item's approval must be valid under its language's policy history, as the
+ * repository's bundles record it (FR-064). Nothing here depends on who approved. */
+function approvalIssues(
+  pack: VerifiedPack,
+  dir: string,
+  bundleFor: (code: string) => LoadedBundle | undefined,
+): Issue[] {
+  const issues: Issue[] = [];
+  for (const item of pack.lesson.items) {
+    const bundle = bundleFor(item.languageCode);
+    if (!bundle) continue;
+    const where = { path: dir, packId: pack.manifest.packId, itemId: item.itemId };
+    const entry = policyEntryFor(item, bundle.approvalPolicy);
+    if (!entry.ok) {
+      issues.push({ code: entry.code, ...where, message: entry.contentType });
+      continue;
+    }
+    const validity = isApprovalValid(item.approval, bundle.history);
+    if (!validity.valid)
+      issues.push({ code: 'APPROVAL_INVALID', ...where, message: validity.reason });
+  }
+  return issues;
 }
 
 /** Rebuilds a course's curriculum from its verified packs (the newest outline, and every pack's
@@ -166,7 +216,12 @@ export const contentVerifyCommand: Command = {
     const { trusted, revoked } = trustedKeysForEnv(contentRoot(values, ctx), env, ctx);
     const packsDir =
       typeof values.packs === 'string' ? path.resolve(values.packs) : packsOutDir({}, ctx, env);
-    return verifyPacks({ packsDir, trustedKeys: trusted, revokedKeyIds: revoked });
+    return verifyPacks({
+      packsDir,
+      contentRoot: contentRoot(values, ctx),
+      trustedKeys: trusted,
+      revokedKeyIds: revoked,
+    });
   },
 };
 

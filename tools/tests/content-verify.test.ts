@@ -26,8 +26,7 @@ async function built() {
     outDir,
     env: 'dev',
     signingKey: { keyId: 'k1', secretKey },
-    profilesDir: path.join(repoRoot, 'content/profiles'),
-    routing: {},
+    contentRoot: path.join(repoRoot, 'content'),
     fixturesRoot: path.join(repoRoot, 'content/fixtures'),
   });
   expect(r.errors).toEqual([]);
@@ -39,19 +38,121 @@ const codes = (o: { errors: { code: string }[] }) => o.errors.map((e) => e.code)
 describe('verifyPacks', () => {
   it('verifies the course outline file, and refuses a tampered one (T190)', async () => {
     const { outDir } = await built();
-    expect(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }).errors).toEqual([]);
+    expect(
+      verifyPacks({
+        contentRoot: path.join(repoRoot, 'content'),
+        packsDir: outDir,
+        trustedKeys,
+        revokedKeyIds: [],
+      }).errors,
+    ).toEqual([]);
     const dir = path.join(outDir, 'outlines', readdirSync(path.join(outDir, 'outlines'))[0]!);
     const file = JSON.parse(readFileSync(path.join(dir, 'outline.json'), 'utf8'));
     file.builtAt = '2000-01-01T00:00:00Z';
     writeFileSync(path.join(dir, 'outline.json'), JSON.stringify(file));
-    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }))).toEqual([
-      'SIGNATURE_INVALID',
+    expect(
+      codes(
+        verifyPacks({
+          contentRoot: path.join(repoRoot, 'content'),
+          packsDir: outDir,
+          trustedKeys,
+          revokedKeyIds: [],
+        }),
+      ),
+    ).toEqual(['SIGNATURE_INVALID']);
+  });
+
+  it('re-checks every approval against the repository’s policy history (T173)', async () => {
+    // Build with a bundle whose text policy moved to auto_with_audit at v2, with an automated
+    // approval under it, then verify against the committed bundles, where v2 does not exist.
+    const root = mkdtempSync(path.join(tmpdir(), 'soro-verify-content-'));
+    cpSync(path.join(repoRoot, 'content/languages'), path.join(root, 'languages'), {
+      recursive: true,
+    });
+    const yo = (f: string) => path.join(root, 'languages/yo', f);
+    const policy = JSON.parse(readFileSync(yo('approval-policy.json'), 'utf8'));
+    const log = JSON.parse(readFileSync(yo('policy-changelog.json'), 'utf8'));
+    const auto = {
+      mode: 'auto_with_audit',
+      threshold: 0.9,
+      auditRate: 0.1,
+      bar: policy.contentTypes.text.bar,
+    };
+    log.push({
+      ...log[0],
+      changeId: 'v2',
+      at: '2026-12-01T00:00:00Z',
+      policyVersion: 2,
+      from: 'shadow',
+      to: 'auto_with_audit',
+      entry: auto,
+      reason: 'manual',
+      evidence: {
+        reportId: 'r',
+        window: { from: '2026-11-01T00:00:00Z', to: '2026-11-30T00:00:00Z' },
+        threshold: 0.9,
+        sampleSize: 400,
+        agreement: 0.99,
+        falseApproveRate: 0,
+        perCheck: {},
+      },
+    });
+    writeFileSync(
+      yo('approval-policy.json'),
+      JSON.stringify({
+        ...policy,
+        version: 2,
+        contentTypes: { ...policy.contentTypes, text: auto },
+      }),
+    );
+    writeFileSync(yo('policy-changelog.json'), JSON.stringify(log));
+    writeFileSync(
+      yo('validators.json'),
+      JSON.stringify({
+        validators: [{ id: 'v', adapter: 'stub', contentTypes: ['text'], weight: 1 }],
+      }),
+    );
+    const c = defaultCourse();
+    const item = c.items.find((i) => i.itemId === 'yo.w1')!;
+    item.approval.approver = { kind: 'automated', policyId: 'yo.approval', policyVersion: 2 };
+    item.approval.policy = { ...item.approval.policy, policyVersion: 2, mode: 'auto_with_audit' };
+    item.approval.approvedAt = '2026-12-05T00:00:00Z';
+    const outDir = mkdtempSync(path.join(tmpdir(), 'soro-verify-'));
+    const r = await buildPacks({
+      courseDir: writeCourse(c),
+      outDir,
+      env: 'dev',
+      signingKey: { keyId: 'k1', secretKey },
+      contentRoot: root,
+      fixturesRoot: path.join(repoRoot, 'content/fixtures'),
+    });
+    expect(r.errors).toEqual([]);
+    expect(
+      verifyPacks({ contentRoot: root, packsDir: outDir, trustedKeys, revokedKeyIds: [] }).errors,
+    ).toEqual([]);
+    const o = verifyPacks({
+      contentRoot: path.join(repoRoot, 'content'),
+      packsDir: outDir,
+      trustedKeys,
+      revokedKeyIds: [],
+    });
+    expect(o.errors).toEqual([
+      expect.objectContaining({
+        code: 'APPROVAL_INVALID',
+        itemId: 'yo.w1',
+        message: 'POLICY_NOT_IN_FORCE',
+      }),
     ]);
   });
 
   it('passes for freshly built packs', async () => {
     const { outDir } = await built();
-    const o = verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] });
+    const o = verifyPacks({
+      contentRoot: path.join(repoRoot, 'content'),
+      packsDir: outDir,
+      trustedKeys,
+      revokedKeyIds: [],
+    });
     expect(o.errors).toEqual([]);
     expect(o.ok).toBe(true);
     expect((o.data as { verified: unknown[] }).verified).toHaveLength(1);
@@ -61,41 +162,81 @@ describe('verifyPacks', () => {
     const { outDir, pack } = await built();
     const lesson = path.join(pack.dir, 'lesson.json');
     writeFileSync(lesson, readFileSync(lesson, 'utf8').replace('test word one', 'test word 1!!'));
-    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }))).toEqual([
-      'HASH_MISMATCH',
-    ]);
+    expect(
+      codes(
+        verifyPacks({
+          contentRoot: path.join(repoRoot, 'content'),
+          packsDir: outDir,
+          trustedKeys,
+          revokedKeyIds: [],
+        }),
+      ),
+    ).toEqual(['HASH_MISMATCH']);
   });
 
   it('fails on an untrusted or revoked key', async () => {
     const { outDir } = await built();
     // Once for the pack and once for the course outline file (T190).
-    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys: [], revokedKeyIds: [] }))).toEqual([
-      'UNKNOWN_KEY',
-      'UNKNOWN_KEY',
-    ]);
-    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: ['k1'] }))).toEqual([
-      'KEY_REVOKED',
-      'KEY_REVOKED',
-    ]);
+    expect(
+      codes(
+        verifyPacks({
+          contentRoot: path.join(repoRoot, 'content'),
+          packsDir: outDir,
+          trustedKeys: [],
+          revokedKeyIds: [],
+        }),
+      ),
+    ).toEqual(['UNKNOWN_KEY', 'UNKNOWN_KEY']);
+    expect(
+      codes(
+        verifyPacks({
+          contentRoot: path.join(repoRoot, 'content'),
+          packsDir: outDir,
+          trustedKeys,
+          revokedKeyIds: ['k1'],
+        }),
+      ),
+    ).toEqual(['KEY_REVOKED', 'KEY_REVOKED']);
   });
 
   it('fails when the directory name does not match the manifest', async () => {
     const { outDir, pack } = await built();
     cpSync(pack.dir, path.join(outDir, 'renamed@9'), { recursive: true });
-    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }))).toEqual([
-      'PACK_DIR_MISMATCH',
-    ]);
+    expect(
+      codes(
+        verifyPacks({
+          contentRoot: path.join(repoRoot, 'content'),
+          packsDir: outDir,
+          trustedKeys,
+          revokedKeyIds: [],
+        }),
+      ),
+    ).toEqual(['PACK_DIR_MISMATCH']);
   });
 
   it('fails when a pack has no manifest, and when there are no packs at all', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'soro-verify-'));
-    expect(codes(verifyPacks({ packsDir: dir, trustedKeys, revokedKeyIds: [] }))).toEqual([
-      'NO_PACKS',
-    ]);
+    expect(
+      codes(
+        verifyPacks({
+          contentRoot: path.join(repoRoot, 'content'),
+          packsDir: dir,
+          trustedKeys,
+          revokedKeyIds: [],
+        }),
+      ),
+    ).toEqual(['NO_PACKS']);
     mkdirSync(path.join(dir, 'x@1'));
-    expect(codes(verifyPacks({ packsDir: dir, trustedKeys, revokedKeyIds: [] }))).toEqual([
-      'MANIFEST_INVALID',
-    ]);
+    expect(
+      codes(
+        verifyPacks({
+          contentRoot: path.join(repoRoot, 'content'),
+          packsDir: dir,
+          trustedKeys,
+          revokedKeyIds: [],
+        }),
+      ),
+    ).toEqual(['MANIFEST_INVALID']);
   });
 });
 
@@ -125,7 +266,12 @@ describe('verifyPacks: teach before test over the signed packs (T197)', () => {
       const ids: string[] = l.lesson.exerciseIds;
       l.lesson.exerciseIds = [ids[1], ids[0], ...ids.slice(2)];
     });
-    const o = verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] });
+    const o = verifyPacks({
+      contentRoot: path.join(repoRoot, 'content'),
+      packsDir: outDir,
+      trustedKeys,
+      revokedKeyIds: [],
+    });
     expect(o.errors).toContainEqual(
       expect.objectContaining({
         code: 'USED_BEFORE_INTRODUCTION',
@@ -138,7 +284,14 @@ describe('verifyPacks: teach before test over the signed packs (T197)', () => {
 
   it('passes the curriculum check for freshly built packs', async () => {
     const { outDir } = await built();
-    expect(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }).errors).toEqual([]);
+    expect(
+      verifyPacks({
+        contentRoot: path.join(repoRoot, 'content'),
+        packsDir: outDir,
+        trustedKeys,
+        revokedKeyIds: [],
+      }).errors,
+    ).toEqual([]);
   });
 });
 
@@ -146,7 +299,7 @@ describe('pnpm soro pack build → content verify (dev)', () => {
   it('builds a course with the local dev key and verifies it, exiting 0', async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'soro-home-'));
     const content = mkdtempSync(path.join(tmpdir(), 'soro-content-'));
-    cpSync(path.join(repoRoot, 'content/profiles'), path.join(content, 'profiles'), {
+    cpSync(path.join(repoRoot, 'content/languages'), path.join(content, 'languages'), {
       recursive: true,
     });
     cpSync(path.join(repoRoot, 'content/keys'), path.join(content, 'keys'), { recursive: true });
@@ -199,7 +352,7 @@ describe('dev fixtures (T036, T037)', () => {
     '%s builds with no errors or warnings and verifies',
     async (courseId) => {
       const content = mkdtempSync(path.join(tmpdir(), 'soro-fixtures-'));
-      for (const d of ['profiles', 'keys', `fixtures/${courseId}`]) {
+      for (const d of ['languages', 'keys', `fixtures/${courseId}`]) {
         cpSync(path.join(repoRoot, 'content', d), path.join(content, d), { recursive: true });
       }
       const out = mkdtempSync(path.join(tmpdir(), 'soro-fixture-packs-'));
@@ -208,13 +361,19 @@ describe('dev fixtures (T036, T037)', () => {
         outDir: out,
         env: 'dev',
         signingKey: { keyId: 'k1', secretKey },
-        profilesDir: path.join(content, 'profiles'),
-        routing: { speech: { yo: { source: 'none' }, 'zz-synthetic': { source: 'none' } } },
+        contentRoot: content,
         fixturesRoot: path.join(content, 'fixtures'),
       });
       expect([r.errors, r.warnings]).toEqual([[], []]);
       expect(r.packs.map((p) => p.lessonId)).toEqual(['l1', 'l2', 'l3']);
-      expect(verifyPacks({ packsDir: out, trustedKeys, revokedKeyIds: [] }).errors).toEqual([]);
+      expect(
+        verifyPacks({
+          contentRoot: path.join(repoRoot, 'content'),
+          packsDir: out,
+          trustedKeys,
+          revokedKeyIds: [],
+        }).errors,
+      ).toEqual([]);
     },
   );
 
@@ -222,7 +381,7 @@ describe('dev fixtures (T036, T037)', () => {
     '%s: the build rejects a use moved ahead of its introduction (T197, SC-024)',
     async (courseId) => {
       const content = mkdtempSync(path.join(tmpdir(), 'soro-fixtures-'));
-      for (const d of ['profiles', 'keys', `fixtures/${courseId}`]) {
+      for (const d of ['languages', 'keys', `fixtures/${courseId}`]) {
         cpSync(path.join(repoRoot, 'content', d), path.join(content, d), { recursive: true });
       }
       const dir = path.join(content, 'fixtures', courseId);
@@ -238,8 +397,7 @@ describe('dev fixtures (T036, T037)', () => {
         outDir: mkdtempSync(path.join(tmpdir(), 'soro-fixture-packs-')),
         env: 'dev',
         signingKey: { keyId: 'k1', secretKey },
-        profilesDir: path.join(content, 'profiles'),
-        routing: {},
+        contentRoot: content,
         fixturesRoot: path.join(content, 'fixtures'),
       });
       expect(r.ok).toBe(false);
@@ -268,7 +426,7 @@ describe('dev fixtures (T036, T037)', () => {
         type: string;
       }[];
       const items = JSON.parse(readFileSync(path.join(dir, 'items.json'), 'utf8')) as {
-        review: { reviewerId: string };
+        approval: { approver: { reviewerId: string } };
       }[];
       expect(new Set(exercises.map((e) => e.type))).toEqual(
         new Set([
@@ -288,7 +446,9 @@ describe('dev fixtures (T036, T037)', () => {
           'readAloud',
         ]),
       );
-      expect(new Set(items.map((i) => i.review.reviewerId))).toEqual(new Set(['fixture-reviewer']));
+      expect(new Set(items.map((i) => i.approval.approver.reviewerId))).toEqual(
+        new Set(['fixture-reviewer']),
+      );
     },
   );
 });

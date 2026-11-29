@@ -1,5 +1,5 @@
 # Runs the engine test suite inside Hermes (research R-04, tasks T153), only when engine/ or what it
-# bundles (content-schema/, content/profiles/) changes.
+# bundles (content-schema/, content/languages/) changes.
 # The Hermes CLI is built from source at the tag pinned in build-hermes.sh and cached, so the
 # slow build only happens when that script (and so the tag) changes.
 # On Linux, Hermes uses its ICU Unicode backend. iOS uses CoreFoundation and Android uses Java, so
@@ -11,14 +11,14 @@ on:
     paths:
       - 'engine/**'
       - 'content-schema/**'
-      - 'content/profiles/**'
+      - 'content/languages/**'
       - '.github/workflows/hermes.yml'
   push:
     branches: [main]
     paths:
       - 'engine/**'
       - 'content-schema/**'
-      - 'content/profiles/**'
+      - 'content/languages/**'
       - '.github/workflows/hermes.yml'
 
 permissions:

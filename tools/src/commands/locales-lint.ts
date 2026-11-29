@@ -12,8 +12,30 @@ import { printAST } from '@formatjs/icu-messageformat-parser/printer.js';
 import type { Command } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 
-export const REFERENCE_LOCALE = 'en';
-export const PSEUDO_RTL_LOCALE = 'qps-rtl';
+/** `<localesDir>/locales.json` names the reference locale and the RTL pseudo-locale, so no code
+ * names a locale (T165; constitution Principle I). */
+export const LOCALE_CONFIG_FILE = 'locales.json';
+
+export type LocaleConfig = { reference: string; pseudoRtl: string };
+
+export function readLocaleConfig(localesDir: string): LocaleConfig | undefined {
+  try {
+    const c = JSON.parse(
+      readFileSync(path.join(localesDir, LOCALE_CONFIG_FILE), 'utf8'),
+    ) as Partial<LocaleConfig>;
+    return typeof c.reference === 'string' && typeof c.pseudoRtl === 'string'
+      ? { reference: c.reference, pseudoRtl: c.pseudoRtl }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function localeConfigOrThrow(localesDir: string): LocaleConfig {
+  const c = readLocaleConfig(localesDir);
+  if (!c) throw new Error(`${LOCALE_CONFIG_FILE} is missing or invalid in ${localesDir}`);
+  return c;
+}
 
 const RLO = String.fromCharCode(0x202e);
 const PDF = String.fromCharCode(0x202c);
@@ -87,6 +109,11 @@ export function lintLocales(localesDir: string): { errors: Issue[]; locales: str
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort();
+  const config = readLocaleConfig(localesDir);
+  if (!config) {
+    return { errors: [{ code: 'LOCALE_CONFIG_INVALID', path: LOCALE_CONFIG_FILE }], locales };
+  }
+  const { reference: REFERENCE_LOCALE, pseudoRtl: PSEUDO_RTL_LOCALE } = config;
   if (!locales.includes(REFERENCE_LOCALE)) {
     return { errors: [{ code: 'LOCALE_MISSING', path: REFERENCE_LOCALE }], locales };
   }
@@ -148,7 +175,7 @@ export function lintLocales(localesDir: string): { errors: Issue[]; locales: str
 
   if (locales.includes(PSEUDO_RTL_LOCALE) && !errors.length) {
     for (const file of reference.keys()) {
-      const expected = pseudoFile(localesDir, file);
+      const expected = pseudoFile(localesDir, file, REFERENCE_LOCALE);
       const actual = readFileSync(path.join(localesDir, PSEUDO_RTL_LOCALE, file), 'utf8');
       if (actual !== expected) {
         errors.push({
@@ -162,21 +189,20 @@ export function lintLocales(localesDir: string): { errors: Issue[]; locales: str
   return { errors, locales };
 }
 
-function pseudoFile(localesDir: string, file: string): string {
-  const tree = JSON.parse(
-    readFileSync(path.join(localesDir, REFERENCE_LOCALE, file), 'utf8'),
-  ) as Tree;
+function pseudoFile(localesDir: string, file: string, reference: string): string {
+  const tree = JSON.parse(readFileSync(path.join(localesDir, reference, file), 'utf8')) as Tree;
   return JSON.stringify(pseudoTree(tree), null, 2) + '\n';
 }
 
 export function writePseudoLocale(localesDir: string): string[] {
-  const out = path.join(localesDir, PSEUDO_RTL_LOCALE);
+  const { reference, pseudoRtl } = localeConfigOrThrow(localesDir);
+  const out = path.join(localesDir, pseudoRtl);
   mkdirSync(out, { recursive: true });
-  const files = readdirSync(path.join(localesDir, REFERENCE_LOCALE))
+  const files = readdirSync(path.join(localesDir, reference))
     .filter((f) => f.endsWith('.json'))
     .sort();
-  for (const f of files) writeFileSync(path.join(out, f), pseudoFile(localesDir, f));
-  return files;
+  for (const f of files) writeFileSync(path.join(out, f), pseudoFile(localesDir, f, reference));
+  return files.map((f) => `${pseudoRtl}/${f}`);
 }
 
 const localesDir = (values: Record<string, unknown>, repoRoot: string) =>
@@ -187,7 +213,7 @@ const localesDir = (values: Record<string, unknown>, repoRoot: string) =>
 export const localesLintCommand: Command = {
   name: 'locales lint',
   summary:
-    'Check locale files: same keys as en, valid ICU, matching arguments, pseudo-locale up to date.',
+    'Check locale files: same keys as the reference locale, valid ICU, matching arguments, pseudo-locale up to date.',
   usage: 'soro locales lint [--dir <locales dir>]',
   options: { dir: { type: 'string' } },
   async run(values, ctx) {
@@ -201,14 +227,14 @@ export const localesLintCommand: Command = {
 
 export const localesPseudoCommand: Command = {
   name: 'locales pseudo',
-  summary: 'Regenerate the qps-rtl pseudo-locale from en.',
+  summary: 'Regenerate the RTL pseudo-locale from the reference locale (locales.json).',
   usage: 'soro locales pseudo [--dir <locales dir>]',
   options: { dir: { type: 'string' } },
   async run(values, ctx) {
     const files = writePseudoLocale(localesDir(values, ctx.repoRoot));
     return {
       ok: true,
-      data: { written: files.map((f) => `${PSEUDO_RTL_LOCALE}/${f}`) },
+      data: { written: files },
       errors: [],
       warnings: [],
     };

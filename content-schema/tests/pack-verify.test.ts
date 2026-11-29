@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { trustedKeysFrom, verifyPack } from '../src/pack-verify.ts';
 import { buildPack, keyPair, lessonJson, sign, trusted } from './pack-helpers.ts';
 import {
+  automatedApproval,
+  humanApproval,
   validCourseConfig,
   validExercise,
   validItem,
@@ -153,6 +155,41 @@ describe('verifyPack', () => {
   });
 
   describe('rule 3: approval', () => {
+    it('rejects a manifest item without its policy (T172)', () => {
+      const { manifest, files } = buildPack(key);
+      const bad = { ...manifest, items: manifest.items.map(({ policy: _p, ...i }) => i) };
+      const r = verifyPack(bad, sign(bad, key.secretKey), files, keys, none);
+      expect(r.ok ? null : r.error).toEqual({
+        code: 'APPROVAL_RECORD_MISSING',
+        itemId: 'xx.word.one',
+      });
+    });
+
+    it('rejects a lesson item whose approval policy differs from the manifest', () => {
+      const { manifest, files } = buildPack(key);
+      const bad = {
+        ...manifest,
+        items: manifest.items.map((i, n) =>
+          n === 0 ? { ...i, policy: { ...i.policy, policyVersion: 9 } } : i,
+        ),
+      };
+      const r = verifyPack(bad, sign(bad, key.secretKey), files, keys, none);
+      expect(r.ok ? null : r.error).toEqual({
+        code: 'APPROVAL_RECORD_MISMATCH',
+        itemId: 'xx.word.one',
+      });
+    });
+
+    it('accepts human and automated approvals alike', () => {
+      for (const approval of [humanApproval(), automatedApproval()]) {
+        const lesson = lessonJson();
+        (lesson.items[0] as { approval: unknown }).approval = approval;
+        const { manifest, sig, files } = buildPack(key, lesson);
+        const r = verifyPack(manifest, sig, files, keys, none);
+        expect(r.ok ? 'ok' : r.error).toBe('ok');
+      }
+    });
+
     it('rejects a signed manifest that lists an item that is not approved', () => {
       const { manifest, files } = buildPack(key);
       const bad = {
@@ -163,12 +200,10 @@ describe('verifyPack', () => {
       expect(r.ok ? null : r.error).toEqual({ code: 'ITEM_NOT_APPROVED', itemId: 'xx.word.one' });
     });
 
-    it('rejects a lesson item whose review status is not approved, even if the manifest says so', () => {
+    it('rejects a lesson item whose approval status is not approved, even if the manifest says so', () => {
       const lesson = lessonJson();
-      (lesson.items[0] as { review: unknown }).review = {
-        status: 'in_review',
-        baseline: 'Standard Test',
-      };
+      const { approver: _a, policy: _p, approvedAt: _t, ...rest } = humanApproval();
+      (lesson.items[0] as { approval: unknown }).approval = { ...rest, status: 'in_review' };
       const { manifest, sig, files } = buildPack(key, lesson);
       const r = verifyPack(manifest, sig, files, keys, none);
       expect(r.ok ? null : r.error).toEqual({ code: 'ITEM_NOT_APPROVED', itemId: 'xx.word.one' });

@@ -41,10 +41,16 @@ describe('Edge Function region pinning', () => {
         '.github/workflows/deletion-page.yml',
       ]),
     );
+    // tools/ commands call the backend through the shared client, which pins the region.
+    const sharedClient = files.find((x) => x.f === 'tools/src/lib/backend.ts')!.text;
+    expect(/['"]x-region['"]/.test(sharedClient) && sharedClient.includes(`'${REGION}'`)).toBe(
+      true,
+    );
     for (const { f, text } of callers) {
       const pinned =
         (/['"]x-region['"]/.test(text) && text.includes(`'${REGION}'`)) ||
-        text.includes(`forceFunctionRegion=${REGION}`);
+        text.includes(`forceFunctionRegion=${REGION}`) ||
+        (f.startsWith('tools/src/') && text.includes("from '../lib/backend.ts'"));
       expect(pinned, `${f} calls an Edge Function without pinning ${REGION}`).toBe(true);
     }
   });

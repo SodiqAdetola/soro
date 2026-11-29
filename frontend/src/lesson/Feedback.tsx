@@ -126,7 +126,14 @@ export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: (
   // A spoken answer's words are described by WordResults instead.
   const groups = graded.words ? [] : describeAll(graded, graded.profile, t, tKey);
   // Screen readers hear the same verdict that is shown (docs/design/README.md voice).
-  const status = t(`feedback.verdict.${graded.outcome}`);
+  // Only typos (no mark differences): say to check the spelling, not the marks (T192).
+  const typoOnly =
+    graded.outcome === 'acceptedWithDifferences' &&
+    graded.differences.length === 0 &&
+    (graded.typos?.length ?? 0) > 0;
+  const status = t(
+    typoOnly ? 'feedback.verdict.acceptedWithTypo' : `feedback.verdict.${graded.outcome}`,
+  );
   const look = STATUS_LOOK[graded.outcome];
   const sheet = SHEET[graded.outcome];
   return (

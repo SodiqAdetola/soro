@@ -34,6 +34,7 @@ import rtlSettings from '../../locales/qps-rtl/settings.json';
 import rtlSpeaking from '../../locales/qps-rtl/speaking.json';
 import rtlTips from '../../locales/qps-rtl/tips.json';
 import rtlUi from '../../locales/qps-rtl/ui.json';
+import localeConfig from '../../locales/locales.json';
 
 const en = {
   invite: enInvite,
@@ -71,11 +72,8 @@ export function flatten(tree: object, prefix = ''): Record<string, string> {
   return out;
 }
 
-export const SUPPORTED_LOCALES = ['en', 'qps-rtl'] as const;
-export type Locale = (typeof SUPPORTED_LOCALES)[number];
-
 /** `qps-rtl` is a right-to-left pseudo-locale for tests (T041); it is never offered to learners. */
-export const MESSAGES: Record<Locale, Record<string, string>> = {
+export const MESSAGES = {
   en: flatten(en),
   'qps-rtl': flatten({
     invite: rtlInvite,
@@ -96,6 +94,14 @@ export const MESSAGES: Record<Locale, Record<string, string>> = {
     tips: rtlTips,
     ui: rtlUi,
   }),
-};
+} satisfies Record<string, Record<string, string>>;
 
-export const RTL_LOCALES: ReadonlySet<Locale> = new Set(['qps-rtl']);
+export type Locale = keyof typeof MESSAGES;
+export const SUPPORTED_LOCALES = Object.keys(MESSAGES) as readonly Locale[];
+
+/** The interface locale that every other locale is checked against, and the fallback; and the
+ * RTL pseudo-locale. Data, not code (`frontend/locales/locales.json`; T165, Principle I). */
+export const REFERENCE_LOCALE = localeConfig.reference as Locale;
+export const PSEUDO_RTL_LOCALE = localeConfig.pseudoRtl as Locale;
+
+export const RTL_LOCALES: ReadonlySet<Locale> = new Set([PSEUDO_RTL_LOCALE]);

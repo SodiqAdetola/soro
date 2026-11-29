@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # `soro policy lint` compares each change log with the merge base (append-only).
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -41,6 +44,23 @@ jobs:
         run: pnpm test
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm a11y
+      # Approval policies, from the repository alone (T175; contracts/language-bundle.md). CI is
+      # never given a backend credential, for this or any other step (contracts/backend-api.md):
+      # publishing and drift detection run in the backend, not here.
+      - name: policy lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            pnpm soro policy lint --base "$BASE_SHA"
+          else
+            pnpm soro policy lint
+          fi
+      # The backend's copy of the language bundles (T167) must match content/languages/.
+      - name: language export
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm soro language export --check
       # Blocking content gate (T034, constitution Principle IV). Builds the dev fixture packs with a
       # throwaway dev key and re-verifies every pack. Production packs are verified from the private
       # content repository once it exists (T157).

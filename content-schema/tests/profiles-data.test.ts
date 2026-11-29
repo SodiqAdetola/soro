@@ -1,15 +1,20 @@
-// T020, T021: every committed profile validates against the LanguageProfile schema (T013).
-import { readFileSync, readdirSync } from 'node:fs';
+// T020, T021: every committed bundle profile validates against the LanguageProfile schema (T013).
+// Profiles live in their language bundles (T164; contracts/language-bundle.md).
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { languageProfileSchema } from '../src/profile.ts';
 
-const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../content/profiles');
-const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
-const load = (f: string) => JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
+const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../content/languages');
+/** Bundle directories that have a profile, named like the old profile files for readability. */
+const files = readdirSync(dir)
+  .filter((d) => existsSync(path.join(dir, d, 'profile.json')))
+  .map((d) => `${d}.json`);
+const load = (f: string) =>
+  JSON.parse(readFileSync(path.join(dir, f.replace(/\.json$/, ''), 'profile.json'), 'utf8'));
 
-describe('content/profiles', () => {
+describe('content/languages/*/profile.json', () => {
   it('includes yo, zz-synthetic and the base language en', () => {
     expect(files.sort()).toEqual(
       expect.arrayContaining(['en.json', 'yo.json', 'zz-synthetic.json']),

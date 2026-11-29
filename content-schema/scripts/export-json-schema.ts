@@ -7,6 +7,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import {
+  aiRoutingSchema,
+  approvalPolicySchema,
+  policyChangelogSchema,
+  resourcesFileSchema,
+  speechConfigSchema,
+  validatorsFileSchema,
+} from '../src/bundle.ts';
 import { courseSchema, lessonSchema, sectionSchema, unitSchema } from '../src/course.ts';
 import { exerciseSchema } from '../src/exercise.ts';
 import { contentItemSchema } from '../src/item.ts';
@@ -36,6 +44,12 @@ export const SCHEMAS: Record<string, z.ZodType> = {
   'course-config': courseConfigSchema,
   'course-outline': courseOutlineSchema,
   'regional-age-policy': regionalAgePolicySchema,
+  'approval-policy': approvalPolicySchema,
+  'policy-changelog': policyChangelogSchema,
+  validators: validatorsFileSchema,
+  resources: resourcesFileSchema,
+  speech: speechConfigSchema,
+  'ai-routing': aiRoutingSchema,
 };
 
 export function exportJsonSchemas(outDir: string): string[] {

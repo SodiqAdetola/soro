@@ -23,14 +23,30 @@ const item = (itemId: string, text: string) => ({
     author: 'fixture-author',
     createdAt: '2026-11-28T12:00:00Z',
   },
-  review: {
+  approval: {
     status: 'approved',
-    reviewerId: 'fixture-reviewer',
-    reviewedAt: '2026-11-28T12:00:00Z',
     baseline: 'x',
+    validation: {
+      runId: `run.${itemId}`,
+      itemId,
+      itemVersion: 1,
+      at: '2026-11-28T12:00:00Z',
+      score: 1,
+      verdict: 'approve',
+      checks: [{ checkId: 'nfc', adapter: 'core', adapterVersion: '1', verdict: 'pass', score: 1 }],
+    },
+    approver: { kind: 'human', reviewerId: 'fixture-reviewer' },
+    policy: {
+      policyId: 'zz-synthetic.approval',
+      policyVersion: 1,
+      contentType: 'text',
+      mode: 'shadow',
+    },
+    approvedAt: '2026-11-28T12:00:00Z',
   },
   withdrawn: false,
 });
+const policy = { policyId: 'zz-synthetic.approval', policyVersion: 1 };
 const ids = Array.from({ length: 10 }, (_, i) => `ex-${i}`);
 const lesson = {
   lesson: { lessonId: 'l1', unitId: 'u1', order: 1, exerciseIds: ids },
@@ -63,8 +79,8 @@ describe('verifyPack in Hermes', () => {
       totalBytes: lessonBytes.length,
       files: [{ path: 'lesson.json', sha256: sha256Hex(lessonBytes), bytes: lessonBytes.length }],
       items: [
-        { itemId: 'zz.a', version: 1, status: 'approved', origin: 'humanAuthored' },
-        { itemId: 'en.p', version: 1, status: 'approved', origin: 'humanAuthored' },
+        { itemId: 'zz.a', version: 1, status: 'approved', origin: 'humanAuthored', policy },
+        { itemId: 'en.p', version: 1, status: 'approved', origin: 'humanAuthored', policy },
       ],
     };
     const keys = [{ keyId: 'rel-test', publicKey: publicKeyFor(seed) }];

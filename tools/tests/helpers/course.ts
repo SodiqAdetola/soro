@@ -12,12 +12,29 @@ export const sha256 = (b: Uint8Array | string) => createHash('sha256').update(b)
 /** A 1x1 lossless WebP. */
 export const TINY_WEBP = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
 
-export const approved = {
+/** A human approval under the language's v1 `shadow` policy, with core-check results (T171). */
+export const approval = (itemId: string, languageCode: string, contentType = 'text'): Json => ({
   status: 'approved',
-  reviewerId: 'test-reviewer',
-  reviewedAt: '2026-11-28T12:00:00Z',
   baseline: 'Standard Yoruba',
-};
+  validation: {
+    runId: `test.${itemId}.v1`,
+    itemId,
+    itemVersion: 1,
+    at: '2026-11-28T12:00:00Z',
+    score: 1,
+    verdict: 'approve',
+    checks: ['nfc', 'schema', 'marks', 'lexicon'].map((checkId) => ({
+      checkId,
+      adapter: 'core',
+      adapterVersion: '1',
+      verdict: 'pass',
+      score: 1,
+    })),
+  },
+  approver: { kind: 'human', reviewerId: 'test-reviewer' },
+  policy: { policyId: `${languageCode}.approval`, policyVersion: 1, contentType, mode: 'shadow' },
+  approvedAt: '2026-11-28T12:00:00Z',
+});
 const provenance = {
   origin: 'humanAuthored',
   author: 'test-author',
@@ -31,7 +48,7 @@ export const textItem = (itemId: string, text: string, languageCode = 'yo'): Jso
   kind: 'text',
   text,
   provenance,
-  review: approved,
+  approval: approval(itemId, languageCode),
   withdrawn: false,
 });
 
@@ -120,7 +137,7 @@ export function addImage(c: CourseFiles, itemId: string, bytes: Uint8Array = TIN
     sha256: sha256(bytes),
     bytes: bytes.length,
     provenance,
-    review: approved,
+    approval: approval(itemId, 'yo', 'image'),
     withdrawn: false,
   });
 }
