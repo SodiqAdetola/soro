@@ -1,0 +1,72 @@
+# T083: shared subflow. Answers dev-fixture lesson l1 correctly from its first exercise (the
+# unit-start Tip already dismissed) to the completion screen. Strings are copied from
+# us1-lesson.yaml, which documents the fixture and the exercise order.
+appId: ${APP_ID}
+---
+# l1.e10, l1.e11 match the picture (introducing A and B).
+- tapOn: 'test picture A'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'test picture B'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l1.e08, l1.e09 choose the translation (introducing C and F).
+- tapOn: 'test word C'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'cẹ̀ṣọ́'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l1.e07 (introduces E), l1.e06 select the missing word.
+- tapOn: 'qẹ́lọ̀'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'vàṣí'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l1.e12 match pairs: options in prompt order.
+- tapOn:
+    id: 'pair-option-yo.wA'
+- tapOn:
+    id: 'pair-option-yo.wB'
+- tapOn:
+    id: 'pair-option-yo.wC'
+- tapOn: 'Check'
+- assertVisible: 'Correct'
+- tapOn: 'Continue'
+
+# l1.e01 word bank, answered correctly.
+- tapOn: 'Add zọ́kẹ̀'
+- tapOn: 'Add vàṣí'
+- tapOn: 'Check'
+- assertVisible: 'Correct'
+- tapOn: 'Continue'
+
+# l1.e02 word bank: "qẹ́lọ̀ ńzà".
+- tapOn: 'Add qẹ́lọ̀'
+- tapOn: 'Add ńzà'
+- tapOn: 'Check'
+- assertVisible: 'Correct'
+- tapOn: 'Continue'
+
+# l1.e03, l1.e04, l1.e05 typed (lenient): accepted or correct.
+- tapOn:
+    id: exercise-input
+- inputText: 'zoke'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn:
+    id: exercise-input
+- inputText: 'test word B'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn:
+    id: exercise-input
+- inputText: 'vasi'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+- assertVisible: 'Lesson complete!'

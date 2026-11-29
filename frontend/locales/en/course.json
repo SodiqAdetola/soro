@@ -26,5 +26,7 @@
     "C1": "Advanced",
     "C2": "Proficient"
   },
-  "sectionA11y": "Level {level}, {name}"
+  "sectionA11y": "Level {level}, {name}",
+  "downloads": "Downloads",
+  "completedNotDownloaded": "Completed, not downloaded"
 }

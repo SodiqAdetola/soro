@@ -91,8 +91,15 @@ function LessonRow({
 }) {
   const t = useT();
   const styles = useStyles(makeStyles);
-  const open = installed && status !== 'locked';
-  const statusText = installed ? t(`ui.status.${status}`) : t('course.notDownloaded');
+  // A completed lesson whose download was deleted keeps its completed look, with a "Not
+  // downloaded" badge; it stays pressable and the runner offers the download (FR-039, T082).
+  const deletedCompleted = !installed && status === 'completed';
+  const open = (installed && status !== 'locked') || deletedCompleted;
+  const statusText = deletedCompleted
+    ? t('course.completedNotDownloaded')
+    : installed
+      ? t(`ui.status.${status}`)
+      : t('course.notDownloaded');
   const state: NodeState = !open
     ? 'locked'
     : status === 'completed'
@@ -110,6 +117,9 @@ function LessonRow({
         accessibilityLabel={t('course.lessonA11y', { order: number, status: statusText })}
         disabled={!open}
         onPress={onOpen}
+        {...(deletedCompleted
+          ? { badge: { icon: 'download' as const, label: t('course.notDownloaded') } }
+          : {})}
       />
     </View>
   );
@@ -157,6 +167,11 @@ export function CourseScreen() {
           <Text variant="displayL" accessibilityRole="header" style={styles.title}>
             {t('course.title')}
           </Text>
+          <IconButton
+            icon="download"
+            accessibilityLabel={t('course.downloads')}
+            onPress={() => router.push('/downloads')}
+          />
           <IconButton
             icon="settings"
             accessibilityLabel={t('course.settings')}

@@ -91,14 +91,38 @@ re-run the teach-before-test check; it trusts the signed build for that.
 5. Downloads use HTTP Range requests to resume. Files whose hash already matches are not fetched
    again (FR-060).
 
+## Course outline file (T190; added 2026-11-29)
+
+`soro pack build` also writes the course outline on its own, next to the packs, at
+`outlines/<courseId>@<courseVersion>/`:
+
+- `outline.json`: `{outlineFormat: 1, courseId, releaseKeyId, builtAt, outline, items}`.
+  `outline` is exactly the `outline` in the packs' `course-config.json`; `items` lists every
+  can-do item it carries as `{itemId, version, status: "approved"}`, as a manifest does.
+- `outline.sig`: the Ed25519 signature over its canonical JSON, by the same release key.
+
+`verifyOutlineFile` (`content-schema/src/pack-verify.ts`) checks it with the trusted keys and
+returns `OUTLINE_INVALID`, `UNKNOWN_KEY` or `SIGNATURE_INVALID`; every outline can-do item must be
+listed in `items` at its version. `soro content verify` checks every outline file too. When
+online the app fetches the newest outline (`latest_outline`), verifies it, stores it, and
+re-verifies it on every read; it is used when it is newer than the outline inside the installed
+packs, so newly added lessons appear before they are downloaded. Offline, or when it does not
+verify, the pack outline is used.
+
 ## Delivery endpoints
 
 Endpoints are served by `backend/` (see [backend-api.md](./backend-api.md)):
 
-- `list_packs(courseId)` returns the manifest summary for each pack, including `totalBytes`.
-  This is how download sizes are shown before download (FR-059).
-- `pack_download_url(packId, packVersion)` returns a short-lived signed URL for each file.
-- `content_updates(sinceRevision)` returns the revision feed.
+- `list_packs(courseId)` returns the latest version of each pack, with `totalBytes`: the size of
+  every file including `manifest.json` and `manifest.sig`, which is what a download fetches. This
+  is how download sizes are shown before download (FR-059).
+- `pack-download-url({packId, packVersion, paths})` returns short-lived (300 s) signed URLs for
+  the requested files. The device asks for `manifest.json` and `manifest.sig` first, then only
+  for the files it does not already have with the right hash (FR-060). Signed URLs honour HTTP
+  Range requests (research "R-06 results"), so the pack manager resumes each file from its size on
+  disk. `pack-download-url({courseId, courseVersion, paths})` does the same for an outline file.
+- `latest_outline(courseId)` returns `{courseId, courseVersion}` of the newest outline, or null.
+- `content_updates(sinceRevision)` returns the revision feed, at most 1000 entries per call.
 
 ## Build-time rules (`tools/pack build`)
 

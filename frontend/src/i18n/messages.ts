@@ -4,6 +4,7 @@ import enCommon from '../../locales/en/common.json';
 import enCourse from '../../locales/en/course.json';
 import enDimension from '../../locales/en/dimension.json';
 import enDimensionValue from '../../locales/en/dimensionValue.json';
+import enDownloads from '../../locales/en/downloads.json';
 import enExercises from '../../locales/en/exercises.json';
 import enFeedback from '../../locales/en/feedback.json';
 import enLesson from '../../locales/en/lesson.json';
@@ -15,6 +16,7 @@ import rtlCommon from '../../locales/qps-rtl/common.json';
 import rtlCourse from '../../locales/qps-rtl/course.json';
 import rtlDimension from '../../locales/qps-rtl/dimension.json';
 import rtlDimensionValue from '../../locales/qps-rtl/dimensionValue.json';
+import rtlDownloads from '../../locales/qps-rtl/downloads.json';
 import rtlExercises from '../../locales/qps-rtl/exercises.json';
 import rtlFeedback from '../../locales/qps-rtl/feedback.json';
 import rtlLesson from '../../locales/qps-rtl/lesson.json';
@@ -28,6 +30,7 @@ const en = {
   course: enCourse,
   dimension: enDimension,
   dimensionValue: enDimensionValue,
+  downloads: enDownloads,
   errors: enErrors,
   exercises: enExercises,
   feedback: enFeedback,
@@ -64,6 +67,7 @@ export const MESSAGES: Record<Locale, Record<string, string>> = {
     course: rtlCourse,
     dimension: rtlDimension,
     dimensionValue: rtlDimensionValue,
+    downloads: rtlDownloads,
     errors: rtlErrors,
     exercises: rtlExercises,
     feedback: rtlFeedback,

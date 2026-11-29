@@ -32,7 +32,28 @@ check roles explicitly) or Edge Functions (`/functions/v1/<name>`).
 | `sync_pull` | RPC | learner (owner) | `{sinceHlc}` → `{completions[], unlocks[], attempts[], settings[], itemOutcomes[], serverHlc}` |
 
 The `SyncOp` kinds are: `completeLesson`, `unlockLesson`, `putAttempt`, `putSetting` and
-`recordItemOutcomes` (added 2026-11-29, FR-073). Every op carries `{opId, hlc, deviceId}`.
+`recordItemOutcomes` (added 2026-11-29, FR-073). Every op carries `{opId, hlc, deviceId}`, where
+`opId` is a UUID and `hlc` is the engine HLC string (`<wallMs:15>.<counter:5>.<deviceId>`), whose
+last part must equal `deviceId`. Implemented in `0004_sync_rpc.sql` (T074, T209):
+
+- **Validation**: every op must have exactly the fields of its kind; IDs must match
+  `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`; at most 500 ops per call and 50 items per
+  `recordItemOutcomes`. `putAttempt.state` is null (a cleared attempt) or the engine
+  `AttemptState` fields only, never the saved answers. `putSetting.value` is a scalar. A batch
+  with any invalid op is rejected whole (`VALIDATION`) and applies nothing.
+- **Writes only through `sync_push`**: learners can read their own progress rows and cannot
+  insert, update or delete them directly, so the validation cannot be bypassed.
+- **Idempotence**: `sync_ops_applied` is keyed by (identity, `opId`); an op already applied is
+  acknowledged and skipped. `micConsent` settings are acknowledged and never stored.
+- **Cursor**: every row records the server clock (`server_hlc`, one tick per push, taken under a
+  per-identity lock). `sync_pull(sinceHlc)` returns rows changed after it and `serverHlc`, the
+  cursor for the next pull, so a row that arrives late with an old device HLC is never missed.
+- **Parity**: `backend/tests/functions/sync-parity.test.ts` pushes random multi-device op logs
+  in random batches, shuffled and repeated, and checks that `sync_pull` equals the engine's
+  `applyOps`. The one difference: two writes with the same HLC and different values (which a
+  correct device never produces) keep the stored value, where the engine picks by canonical JSON.
+- **Errors** from RPCs: the exception message is the code (`VALIDATION`, `FORBIDDEN`) and the hint
+  is its locale key.
 `recordItemOutcomes` carries `{courseId, lessonId, exerciseId, inputKind, items: [{outcomeId,
 learningItemId, outcome, dimensionIds}]}` and inserts into `learning_item_outcomes`, ignoring
 `outcomeId`s already present (a grow-only set). Its payload schema rejects any field that could
@@ -42,9 +63,10 @@ carry answer text.
 
 | Function | Kind | Role | Output |
 |---|---|---|---|
-| `list_packs` | RPC | authenticated | `[{packId, packVersion, lessonId, totalBytes}]` |
-| `pack_download_url` | Edge | authenticated | Signed URLs per file (short TTL) |
-| `content_updates` | RPC | authenticated | `[{revision, itemId, action, newVersion, affectedPacks}]` since the cursor |
+| `list_packs(courseId)` | RPC | authenticated | `[{packId, packVersion, lessonId, totalBytes}]`, latest version per pack |
+| `pack-download-url` | Edge | authenticated | `{packId, packVersion, paths[]}` or `{courseId, courseVersion, paths[]}` → `{urls: {path: url}, expiresInSeconds: 300}`. Paths are confined to the pack's directory. |
+| `latest_outline(courseId)` | RPC | authenticated | `{courseId, courseVersion}` or null (T190) |
+| `content_updates(sinceRevision)` | RPC | authenticated | `[{revision, itemId, action, newVersion, affectedPacks}]` after the cursor, oldest first, at most 1000 |
 
 ## Content review and administration
 

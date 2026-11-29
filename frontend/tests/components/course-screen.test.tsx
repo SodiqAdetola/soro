@@ -70,6 +70,23 @@ describe('CourseScreen', () => {
     expect(l2.props.accessibilityState.disabled).toBe(true);
   });
 
+  it('a completed lesson whose download was deleted stays completed, with a not-downloaded badge', async () => {
+    const c = await installedContent(['l1']);
+    await recordCompletion(c.db, outline, 'l1');
+    await recordCompletion(c.db, outline, 'l2');
+    await renderScreen(<CourseScreen />, c);
+    const l2 = await screen.findByTestId('lesson-l2');
+    expect(l2.props.accessibilityLabel).toBe('Lesson 2, Completed, not downloaded');
+    // Still pressable: the runner says it needs downloading and leads to Downloads (T082).
+    expect(l2.props.accessibilityState.disabled).toBe(false);
+    // The badge is visual; screen readers get it from the node's label above.
+    const hidden = { includeHiddenElements: true };
+    expect(screen.getByTestId('lesson-l2-badge', hidden)).toBeTruthy();
+    expect(screen.getByText('Not downloaded', hidden)).toBeTruthy();
+    expect(screen.queryByTestId('lesson-l1-badge', hidden)).toBeNull();
+    expectAccessible(screen);
+  });
+
   it('shows an empty state when no pack is installed', async () => {
     await renderScreen(<CourseScreen />, await installedContent([]));
     expect(await screen.findByText('No lessons yet')).toBeTruthy();

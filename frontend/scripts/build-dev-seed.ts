@@ -35,7 +35,8 @@ try {
       return statSync(path.join(dir, r)).isDirectory() ? walk(dir, r) : [r];
     });
   const packs = readdirSync(out)
-    .filter((d) => statSync(path.join(out, d)).isDirectory())
+    // `outlines/` holds the standalone course outline (T190), not a pack.
+    .filter((d) => d !== 'outlines' && statSync(path.join(out, d)).isDirectory())
     .sort()
     .map((d) => {
       const dir = path.join(out, d);

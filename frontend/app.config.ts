@@ -11,5 +11,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: config.name ?? 'Soro',
   slug: config.slug ?? 'soro',
-  extra: { ...config.extra, variant: appVariant(process.env) },
+  extra: {
+    ...config.extra,
+    variant: appVariant(process.env),
+    // The backend (contracts/backend-api.md). The publishable key is public by design; no
+    // secret ever goes in the app. Unset means "no backend": the app works from installed packs.
+    backendUrl: process.env.SORO_BACKEND_URL ?? '',
+    backendPublishableKey: process.env.SORO_BACKEND_PUBLISHABLE_KEY ?? '',
+  },
 });

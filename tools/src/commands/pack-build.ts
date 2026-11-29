@@ -28,6 +28,7 @@ import {
   lessonSchema,
   modalityOf,
   packLessonSchema,
+  outlineFileSchema,
   packManifestSchema,
   publicKeyFor,
   signManifest,
@@ -387,7 +388,9 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
   }
 
   if (errors.length) return done();
-  return { ok: true, packs: writePacks(opts, planned), errors, warnings };
+  const packs = writePacks(opts, planned);
+  writeOutline(opts, courseId, outline, canDoItems);
+  return { ok: true, packs, errors, warnings };
 }
 
 function checkLesson(raw: Raw, unitId: string, ctx: Where, errors: Issue[]): Lesson | undefined {
@@ -664,6 +667,37 @@ function writePacks(opts: BuildOptions, planned: PlannedPack[]): BuiltPack[] {
   });
   writeFileSync(versionsPath, JSON.stringify(versions, null, 2) + '\n');
   return built;
+}
+
+/** Writes the standalone signed outline (T190; contracts/lesson-pack.md "Course outline file") to
+ * `<outDir>/outlines/<courseId>@<courseVersion>/`: the same outline the packs carry in
+ * course-config.json, signed with the same key, published with the packs. */
+function writeOutline(
+  opts: BuildOptions,
+  courseId: string,
+  outline: ReturnType<typeof courseOutlineFrom>,
+  canDoItems: readonly ContentItem[],
+): void {
+  const builtAt = (opts.now ?? (() => new Date()))()
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z');
+  const file = outlineFileSchema.parse({
+    outlineFormat: 1,
+    courseId,
+    releaseKeyId: opts.signingKey.keyId,
+    builtAt,
+    outline,
+    items: canDoItems.map((i) => ({ itemId: i.itemId, version: i.version, status: 'approved' })),
+  });
+  const name = `${courseId}@${outline.courseVersion}`;
+  const root = path.join(opts.outDir, 'outlines');
+  const staging = path.join(root, `.staging-${name}-${randomUUID()}`);
+  mkdirSync(staging, { recursive: true });
+  writeFileSync(path.join(staging, 'outline.json'), JSON.stringify(file, null, 2) + '\n');
+  writeFileSync(path.join(staging, 'outline.sig'), signManifest(file, opts.signingKey.secretKey));
+  const dir = path.join(root, name);
+  rmSync(dir, { recursive: true, force: true });
+  renameSync(staging, dir);
 }
 
 function schemaIssue(i: { message: string; path: PropertyKey[] }, ctx: Where): Issue {

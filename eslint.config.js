@@ -69,7 +69,15 @@ export default tseslint.config(
   },
   {
     // Node-only code: repo tooling, scripts and test runners.
-    files: ['*.{js,ts}', 'tools/**', 'evals/**', '**/tests/**', 'backend/**'],
+    files: [
+      '*.{js,ts}',
+      'tools/**',
+      'evals/**',
+      '**/tests/**',
+      'backend/**',
+      'spikes/**',
+      'scripts/**',
+    ],
     languageOptions: { globals: globals.node },
   },
 

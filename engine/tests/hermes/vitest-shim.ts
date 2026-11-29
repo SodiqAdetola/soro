@@ -2,8 +2,8 @@
 // files can run inside the Hermes VM (R-04, tasks T010). `run.ts` bundles each test file with
 // `vitest` aliased to this module and appends a call to `__runHermesTests()`.
 //
-// Supported: describe, it/test (+ .each, .skip, .only), expect(...) with .not and the matchers
-// below. Anything else throws, so an unsupported matcher fails loudly instead of passing.
+// Supported: describe (+ .each), it/test (+ .each, .skip, .only), expect(...) with .not and the
+// matchers below. Anything else throws, so an unsupported matcher fails loudly instead of passing.
 
 declare const print: (...args: unknown[]) => void;
 
@@ -24,10 +24,18 @@ function fullName(name: string): string {
 
 function format(template: string, args: unknown[]): string {
   let i = 0;
-  return template.replace(/%[sdifjo]/g, () => {
-    const value = args[i++];
-    return typeof value === 'string' ? value : JSON.stringify(value);
-  });
+  const first = args[0];
+  return template
+    .replace(/%[sdifjo]/g, () => {
+      const value = args[i++];
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    })
+    .replace(/\$([A-Za-z_]\w*)/g, (m, key: string) => {
+      // Vitest's `$name` interpolation for a table of objects.
+      if (typeof first !== 'object' || first === null || !(key in first)) return m;
+      const value = (first as Record<string, unknown>)[key];
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    });
 }
 
 function eachFactory(register: (name: string, fn: TestFn) => void) {
@@ -59,7 +67,7 @@ export const it: ItFn = Object.assign(base, {
 });
 export const test = it;
 
-export function describe(name: string, fn: () => void): void {
+function describeBase(name: string, fn: () => void): void {
   suiteStack.push(name);
   try {
     fn();
@@ -67,6 +75,10 @@ export function describe(name: string, fn: () => void): void {
     suiteStack.pop();
   }
 }
+
+export const describe = Object.assign(describeBase, {
+  each: eachFactory((name, fn) => describeBase(name, fn as () => void)),
+});
 
 // ---- expect --------------------------------------------------------------------------------
 
@@ -146,6 +158,26 @@ function matchers(actual: unknown, negate: boolean) {
     toBeTruthy: () => check(Boolean(actual), 'to be truthy'),
     toBeFalsy: () => check(!actual, 'to be falsy'),
     toBeGreaterThan: (n: number) => check((actual as number) > n, `to be > ${n}`),
+    toBeGreaterThanOrEqual: (n: number) => check((actual as number) >= n, `to be >= ${n}`),
+    toBeLessThanOrEqual: (n: number) => check((actual as number) <= n, `to be <= ${n}`),
+    toBeUndefined: () => check(actual === undefined, 'to be undefined'),
+    toHaveProperty: (path: string | readonly string[]) => {
+      const keys = typeof path === 'string' ? path.split('.') : path;
+      let cur: unknown = actual;
+      let found = true;
+      for (const k of keys) {
+        if (
+          typeof cur !== 'object' ||
+          cur === null ||
+          !Object.prototype.hasOwnProperty.call(cur, k)
+        ) {
+          found = false;
+          break;
+        }
+        cur = (cur as Record<string, unknown>)[k];
+      }
+      check(found, `to have property ${show(keys.join('.'))}`);
+    },
     toBeNull: () => check(actual === null, 'to be null'),
     toMatchObject: (expected: unknown) =>
       check(matchObject(actual, expected), `to match object ${show(expected)}`),

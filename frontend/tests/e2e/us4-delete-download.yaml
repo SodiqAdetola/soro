@@ -1,0 +1,32 @@
+# T083, quickstart scenario 8 (US4-8, FR-039): delete a downloaded lesson; storage is freed and
+# completions are unchanged. Prerequisites: _prereqs.md (this flow needs only the dev seed).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 60000
+- tapOn:
+    id: lesson-l1
+- tapOn: 'Got it'
+- runFlow: _finish-l1.yaml
+- tapOn: 'Back to the course'
+- assertVisible: 'Lesson 1, Completed'
+
+# Delete lesson 1's download.
+- tapOn: 'Downloads'
+- assertVisible: 'Available offline'
+- tapOn: 'Delete download, Unit 1 · Lesson 1'
+- assertVisible:
+    id: download-l1
+- assertNotVisible: 'Delete download, Unit 1 · Lesson 1'
+- tapOn: 'Back'
+
+# The completion and the unlock are kept (FR-039): lesson 1 stays completed with a "Not
+# downloaded" badge, the unit still counts it as done, and lesson 2 stays unlocked.
+- assertVisible: 'Lesson 1, Completed, not downloaded'
+- assertVisible: 'Not downloaded'
+- assertVisible: '1 of 2 done'
+- assertVisible: 'Lesson 2, Unlocked'

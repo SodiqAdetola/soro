@@ -1,7 +1,8 @@
 // LessonNode (T222; bundle.css `.so-node`): one lesson on the course path, a `size-node` circle.
 // Completed = `celebrate` with a check; current = `primary` with a ring; available = `surface`;
 // locked = `surface-sunken` with a lock. The shape and icon carry the state as well as colour
-// (FR-031), and the label says it in words.
+// (FR-031), and the label says it in words. An optional badge under the caption (an icon beside
+// short words, e.g. "Not downloaded") marks a completed lesson whose download was deleted.
 import { Pressable, StyleSheet, View } from 'react-native';
 import { edge, NODE_EDGE } from './edge.ts';
 import { Icon, type IconName } from './Icon.tsx';
@@ -27,6 +28,7 @@ export function LessonNode({
   onPress,
   disabled,
   testID,
+  badge,
 }: {
   state: NodeState;
   /** Shown under the node, e.g. "Lesson 2". */
@@ -35,6 +37,9 @@ export function LessonNode({
   onPress: () => void;
   disabled: boolean;
   testID: string;
+  /** A small pill under the caption. Its words are in `accessibilityLabel` too, so it is hidden
+   * from screen readers. */
+  badge?: { icon: IconName; label: string };
 }) {
   const { color: c } = useTheme();
   const styles = useStyles(makeStyles);
@@ -67,6 +72,19 @@ export function LessonNode({
       >
         {caption}
       </Text>
+      {badge ? (
+        <View
+          testID={`${testID}-badge`}
+          style={styles.badge}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <Icon name={badge.icon} size={14} color="textMuted" />
+          <Text variant="label" color="textMuted">
+            {badge.label}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -80,6 +98,16 @@ const makeStyles = (t: Theme) =>
       borderRadius: t.radius.pill,
       borderWidth: 3,
       borderColor: 'transparent',
+    },
+    // bundle.css `.so-node__badge`: `surface-sunken` pill, `label` text in `text-muted`.
+    badge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: t.space[1],
+      paddingHorizontal: t.space[2],
+      paddingVertical: 2,
+      borderRadius: t.radius.pill,
+      backgroundColor: t.color.surfaceSunken,
     },
     node: {
       width: t.size.node,

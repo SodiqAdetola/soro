@@ -50,7 +50,7 @@ describe('saveAnswer', () => {
       outcome: 'acceptedWithDifferences',
       dimension_ids: '["tone"]',
       input_kind: 'typed',
-      hlc: null,
+      hlc: expect.stringMatching(/^\d{15}\.\d{5}\.[A-Za-z0-9_-]+$/), // set on write (T080)
       synced: 0,
     });
     expect(String(rows[0]!.outcome_id)).toMatch(UUIDV7);

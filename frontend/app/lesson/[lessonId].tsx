@@ -7,7 +7,12 @@
 // with its per-item outcomes (attributeItemOutcomes), appended to `item_outcomes` in the same
 // transaction. Items the session reports as new are marked, with their meaning, above the
 // exercise. Exercises skipped because their content was withdrawn are not recorded: they are
-// re-applied every time the lesson opens.
+// re-applied every time the lesson opens, including on resume (T079).
+//
+// Offline (T082; FR-035, FR-036, FR-038): a lesson with no installed pack shows "needs download"
+// (worded for offline when there is no connection) with a way to the downloads screen, never a
+// partial lesson. After a force-quit the runner resumes from `attempts.state`, which is written
+// after every answer.
 import type { ContentItem, Exercise, LearningItem, Tip } from '@soro/content-schema';
 import {
   attributeItemOutcomes,
@@ -30,7 +35,9 @@ import {
   type Graded,
 } from '../../src/lesson/grade.ts';
 import { useContentEnv } from '../../src/packs/context.tsx';
-import { loadInstalledLesson } from '../../src/packs/installed.ts';
+import { isLessonInstalled, loadInstalledLesson } from '../../src/packs/installed.ts';
+import type { NetworkState } from '../../src/packs/manager.ts';
+import { currentNetwork } from '../../src/net/network.ts';
 import { TipSheet, visibleTips } from '../../src/lesson/Tips.tsx';
 import {
   markTipSeen,
@@ -64,10 +71,17 @@ type Ready = {
 type State =
   | { kind: 'loading' }
   | { kind: 'unavailable' }
+  | { kind: 'needsDownload'; offline: boolean }
   | { kind: 'engineUnavailable' }
   | ({ kind: 'ready'; feedback?: { graded: Graded; next: Session } } & Ready);
 
-export function LessonRunner({ lessonId }: { lessonId: string }) {
+export function LessonRunner({
+  lessonId,
+  network = currentNetwork,
+}: {
+  lessonId: string;
+  network?: () => Promise<NetworkState>;
+}) {
   const t = useT();
   const db = useDb();
   const { store, trustedKeys } = useContentEnv();
@@ -86,7 +100,11 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
     let live = true;
     (async () => {
       const found = await loadInstalledLesson({ db, source: store, trustedKeys }, lessonId);
-      if (!found) return live && setState({ kind: 'unavailable' });
+      if (!found) {
+        if (await isLessonInstalled(db, lessonId)) return live && setState({ kind: 'unavailable' });
+        const offline = !(await network()).connected;
+        return live && setState({ kind: 'needsDownload', offline });
+      }
       const { lesson, exercises, items, learningItems } = found.lesson.pack.lesson;
       const ctx: GradeContext = {
         items: new Map(items.map((i) => [i.itemId, i])),
@@ -95,17 +113,19 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
         lessonDefault: lesson.defaultStrictness,
       };
       const courseId = found.course.courseId;
-      const opts = { seenLearningItemIds: await seenLearningItemIds(db, courseId) };
+      const withdrawn = new Set(found.lesson.pack.withdrawnItemIds);
+      // Exercises that depend on withdrawn items are skipped without penalty, on a fresh start
+      // and on resume (FR-013; T079).
+      const opts = {
+        seenLearningItemIds: await seenLearningItemIds(db, courseId),
+        withdrawnItemIds: withdrawn,
+      };
       const saved = await loadAttempt(db, lessonId);
       const restored = saved
         ? restoreLessonSession(lesson, exercises, saved.session, opts)
         : undefined;
-      const session = restored?.ok ? restored.value : createLessonSession(lesson, exercises, opts);
-      // Exercises that depend on withdrawn items are skipped without penalty (FR-013).
-      let s = session;
-      for (const id of found.lesson.pack.withdrawnExerciseIds) s = s.skipExercise(id, 'withdrawn');
+      const s = restored?.ok ? restored.value : createLessonSession(lesson, exercises, opts);
       const answers = restored?.ok ? (saved!.answers as SavedAnswer[]) : [];
-      const withdrawn = new Set(found.lesson.pack.withdrawnItemIds);
       const tips = visibleTips(found.lesson.pack.lesson.tips, ctx.items, withdrawn);
       // A unit-start Tip shows once, before the first exercise of the first lesson started.
       const seenTips = await seenTipIds(db);
@@ -128,7 +148,7 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
     return () => {
       live = false;
     };
-  }, [db, store, trustedKeys, lessonId, finish]);
+  }, [db, store, trustedKeys, lessonId, finish, network]);
 
   /** Saves the attempt and appends the latest answer's item outcomes, together (FR-036). */
   const save = useCallback(
@@ -224,6 +244,30 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
       <Screen testID="lesson-screen">
         <View style={styles.center}>
           <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.color.primary} />
+        </View>
+      </Screen>
+    );
+  }
+  if (state.kind === 'needsDownload') {
+    return (
+      <Screen testID="lesson-screen">
+        <View style={styles.center}>
+          <View accessible accessibilityRole="alert" style={styles.message}>
+            <Text variant="title">{t('lesson.needsDownload.title')}</Text>
+            <Text color="textMuted">
+              {state.offline ? t('lesson.needsDownload.offline') : t('lesson.needsDownload.online')}
+            </Text>
+          </View>
+          <Button
+            icon="download"
+            label={t('lesson.needsDownload.toDownloads')}
+            onPress={() => router.replace('/downloads')}
+          />
+          <Button
+            label={t('lesson.back')}
+            variant="secondary"
+            onPress={() => router.replace('/course')}
+          />
         </View>
       </Screen>
     );

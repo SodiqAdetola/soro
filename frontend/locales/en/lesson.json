@@ -21,5 +21,11 @@
     "label": "New",
     "a11y": "New: {form}, meaning {meaning}",
     "a11yMeaningOnly": "New: {meaning}"
+  },
+  "needsDownload": {
+    "title": "This lesson isn’t downloaded yet",
+    "offline": "You’re offline. Download it when you’re connected, and it will work with no connection after that.",
+    "online": "Download it first. After that it works with no connection.",
+    "toDownloads": "Go to Downloads"
   }
 }

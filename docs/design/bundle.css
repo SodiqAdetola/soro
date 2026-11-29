@@ -113,3 +113,6 @@
 
 /* Unit card action (Tips). */
 .so-unit__action { appearance: none; align-self: flex-start; min-height: var(--size-touch); padding: 0 var(--space-4); border-radius: var(--radius-m); border: 2px solid var(--on-brand-muted); background: transparent; color: var(--on-brand); display: inline-flex; align-items: center; gap: var(--space-2); font: 600 17px/24px var(--font-sans); cursor: pointer; }
+
+/* Lesson node badge (Phase 4, 2026-11-29): a completed lesson whose download was deleted. Existing tokens only. */
+.so-node__badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--surface-sunken); color: var(--text-muted); font: 600 13px/16px var(--font-sans); letter-spacing: 0.02em; }

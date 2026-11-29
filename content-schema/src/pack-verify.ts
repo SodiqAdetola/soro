@@ -11,9 +11,11 @@ import { canonicalJson } from './canonical-json.ts';
 import type { ReleaseKeys, TrustedKey } from './keys.ts';
 import {
   courseConfigSchema,
+  outlineFileSchema,
   packLessonSchema,
   packManifestSchema,
   type CourseConfig,
+  type OutlineFile,
   type PackLesson,
   type PackManifest,
 } from './pack.ts';
@@ -68,6 +70,10 @@ function curriculumRefsComplete(lesson: PackLesson): boolean {
 /** Files the manifest describes but does not list. */
 const MANIFEST_FILES = new Set(['manifest.json', 'manifest.sig']);
 
+/** The lowercase hex SHA-256 of `bytes`, as manifests record it. Pure JS, so the pack manager
+ * checks downloaded files with the same code `verifyPack` uses (T077). */
+export const sha256Hex = (bytes: Uint8Array): string => bytesToHex(sha256(bytes));
+
 /** Keys the app and `content verify` trust: every key that is not revoked. */
 export function trustedKeysFrom(releaseKeys: ReleaseKeys): TrustedKey[] {
   return releaseKeys.keys
@@ -76,6 +82,30 @@ export function trustedKeysFrom(releaseKeys: ReleaseKeys): TrustedKey[] {
 }
 
 const fail = (error: PackError): VerifyResult => ({ ok: false, error });
+
+export type OutlineError = 'OUTLINE_INVALID' | 'UNKNOWN_KEY' | 'SIGNATURE_INVALID';
+
+/** Verifies a standalone course outline file (T190) with the same keys and signature rule as a
+ * pack manifest. Every outline can-do item must be listed in `items` at the same version. */
+export function verifyOutlineFile(
+  fileJson: unknown,
+  signatureHex: string,
+  trustedKeys: readonly TrustedKey[],
+): { ok: true; value: OutlineFile } | { ok: false; error: OutlineError } {
+  const parsed = outlineFileSchema.safeParse(fileJson);
+  if (!parsed.success) return { ok: false, error: 'OUTLINE_INVALID' };
+  const key = trustedKeys.find((k) => k.keyId === parsed.data.releaseKeyId);
+  if (!key) return { ok: false, error: 'UNKNOWN_KEY' };
+  if (!signatureValid(signatureHex.trim(), canonicalJson(fileJson), key.publicKey)) {
+    return { ok: false, error: 'SIGNATURE_INVALID' };
+  }
+  const listed = new Map(parsed.data.items.map((i) => [i.itemId, i.version]));
+  const canDoListed = parsed.data.outline.sections
+    .flatMap((s) => s.units)
+    .every((u) => listed.get(u.canDo.itemId) === u.canDo.version);
+  if (!canDoListed) return { ok: false, error: 'OUTLINE_INVALID' };
+  return { ok: true, value: parsed.data };
+}
 
 /**
  * Verifies a pack.

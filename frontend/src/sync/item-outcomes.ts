@@ -2,11 +2,12 @@
 // T203). Each answer appends one row per practised learning item, in the same transaction as the
 // attempt write (FR-036), so the history and the saved attempt never disagree. Rows hold only
 // IDs, outcomes and dimension IDs: never answer text or audio. The sync client (T209) sends rows
-// not yet synced as `recordItemOutcomes` ops.
+// not yet synced as one `recordItemOutcomes` op per answer attempt (op ID = attempt ID).
 import type { ItemOutcome } from '@soro/engine';
 import type { Db } from '../db/index.ts';
 import { uuidv7 } from '../lib/uuidv7.ts';
-import type { AttemptRecord } from './local-progress.ts';
+import { writeAttempt, type AttemptRecord } from './local-progress.ts';
+import { nextHlc } from './outbox.ts';
 
 export type InputKind = 'typed' | 'tiles' | 'selected' | 'spoken';
 
@@ -29,16 +30,13 @@ export async function saveAnswer(
   newId: () => string = () => uuidv7(),
 ): Promise<void> {
   await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      'INSERT INTO attempts (lesson_id, state) VALUES (?, ?) ' +
-        'ON CONFLICT (lesson_id) DO UPDATE SET state = excluded.state',
-      lessonId,
-      JSON.stringify(record),
-    );
+    await writeAttempt(db, lessonId, record);
+    // One HLC for the attempt's item outcomes: they sync as one recordItemOutcomes op (T209).
+    const hlc = outcomes?.items.length ? await nextHlc(db) : null;
     for (const item of outcomes?.items ?? []) {
       await db.runAsync(
         'INSERT INTO item_outcomes (outcome_id, attempt_id, course_id, lesson_id, exercise_id, ' +
-          'learning_item_id, outcome, dimension_ids, input_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'learning_item_id, outcome, dimension_ids, input_kind, hlc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         newId(),
         outcomes!.attemptId,
         outcomes!.courseId,
@@ -48,6 +46,7 @@ export async function saveAnswer(
         item.outcome,
         JSON.stringify(item.dimensionIds),
         outcomes!.inputKind,
+        hlc,
       );
     }
   });

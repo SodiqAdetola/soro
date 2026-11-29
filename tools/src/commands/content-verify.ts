@@ -12,6 +12,7 @@ import {
   PACK_WARN_BYTES,
   checkCurriculum,
   trustedKeysFrom,
+  verifyOutlineFile,
   verifyPack,
   type CourseOutline,
   type TrustedKey,
@@ -42,6 +43,10 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
         .sort()
     : [];
   for (const name of dirs) {
+    if (name === OUTLINES_DIR) {
+      errors.push(...verifyOutlines(path.join(opts.packsDir, name), opts));
+      continue;
+    }
     if (name.startsWith('.staging-')) {
       warnings.push({ code: 'STAGING_LEFTOVER', path: name });
       continue;
@@ -89,7 +94,7 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
     packsByCourse.set(m.courseId, [...(packsByCourse.get(m.courseId) ?? []), result.value]);
   }
   for (const packs of packsByCourse.values()) errors.push(...curriculumIssues(packs));
-  if (!dirs.length) errors.push({ code: 'NO_PACKS', path: opts.packsDir });
+  if (!dirs.some((d) => d !== OUTLINES_DIR)) errors.push({ code: 'NO_PACKS', path: opts.packsDir });
   return { ok: errors.length === 0, data: { verified }, errors, warnings };
 }
 
@@ -164,3 +169,40 @@ export const contentVerifyCommand: Command = {
     return verifyPacks({ packsDir, trustedKeys: trusted, revokedKeyIds: revoked });
   },
 };
+
+const OUTLINES_DIR = 'outlines';
+
+/** Every standalone course outline (T190) must verify with a trusted, unrevoked key and sit in
+ * `outlines/<courseId>@<courseVersion>/`. */
+function verifyOutlines(
+  root: string,
+  opts: { trustedKeys: readonly TrustedKey[]; revokedKeyIds: readonly string[] },
+): Issue[] {
+  const issues: Issue[] = [];
+  for (const e of readdirSync(root, { withFileTypes: true })) {
+    if (!e.isDirectory() || e.name.startsWith('.staging-')) continue;
+    const at = `${OUTLINES_DIR}/${e.name}`;
+    let file: { releaseKeyId?: unknown; courseId?: unknown; outline?: { courseVersion?: unknown } };
+    let sig: string;
+    try {
+      file = JSON.parse(readFileSync(path.join(root, e.name, 'outline.json'), 'utf8'));
+      sig = readFileSync(path.join(root, e.name, 'outline.sig'), 'utf8');
+    } catch {
+      issues.push({ code: 'OUTLINE_INVALID', path: at });
+      continue;
+    }
+    if (typeof file.releaseKeyId === 'string' && opts.revokedKeyIds.includes(file.releaseKeyId)) {
+      issues.push({ code: 'KEY_REVOKED', path: at, message: file.releaseKeyId });
+      continue;
+    }
+    const r = verifyOutlineFile(file, sig, opts.trustedKeys);
+    if (!r.ok) {
+      issues.push({ code: r.error, path: at });
+      continue;
+    }
+    if (e.name !== `${r.value.courseId}@${r.value.outline.courseVersion}`) {
+      issues.push({ code: 'OUTLINE_DIR_MISMATCH', path: at });
+    }
+  }
+  return issues;
+}

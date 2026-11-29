@@ -3,6 +3,7 @@
 // leaves the database as it was.
 import init from './migrations/001_init.sql';
 import curriculum from './migrations/002_curriculum.sql';
+import sync from './migrations/003_sync.sql';
 
 export type BindValue = string | number | null | Uint8Array;
 
@@ -23,6 +24,7 @@ export type Migration = { version: number; name: string; sql: string };
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, name: '001_init', sql: init },
   { version: 2, name: '002_curriculum', sql: curriculum },
+  { version: 3, name: '003_sync', sql: sync },
 ];
 
 export const DATABASE_NAME = 'soro.db';

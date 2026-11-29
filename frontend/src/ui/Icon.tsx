@@ -4,11 +4,14 @@ import {
   Check,
   ChevronLeft,
   CircleAlert,
+  CircleCheck,
+  Download,
   Lightbulb,
   Lock,
   Play,
   Settings,
   Sparkles,
+  Trash2,
   Trophy,
   X,
   type LucideIcon,
@@ -26,6 +29,9 @@ const ICONS = {
   back: ChevronLeft,
   new: Sparkles,
   tip: Lightbulb,
+  download: Download,
+  delete: Trash2,
+  offline: CircleCheck,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

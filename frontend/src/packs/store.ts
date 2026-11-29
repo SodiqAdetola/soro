@@ -54,6 +54,29 @@ export async function installPack(
     await store.removeDir(dir);
     return result.ok ? { ok: false, error: { code: 'MANIFEST_INVALID' } } : result;
   }
+  await recordInstalledPack(db, store, {
+    packId: pack.packId,
+    packVersion: result.pack.manifest.packVersion,
+    dir,
+    bytes,
+    now,
+  });
+  return result;
+}
+
+/** Records a verified pack directory as installed, then removes the version it replaces. Used by
+ * the dev seed and by the pack manager (T077) once a staging directory is in place. */
+export async function recordInstalledPack(
+  db: Db,
+  store: Pick<PackStore, 'removeDir'>,
+  pack: {
+    packId: string;
+    packVersion: number;
+    dir: string;
+    bytes: number;
+    now?: (() => Date) | undefined;
+  },
+): Promise<void> {
   const old = await db.getFirstAsync<{ path: string }>(
     'SELECT path FROM packs WHERE pack_id = ?',
     pack.packId,
@@ -63,11 +86,10 @@ export async function installPack(
       'ON CONFLICT (pack_id) DO UPDATE SET pack_version = excluded.pack_version, ' +
       'path = excluded.path, bytes = excluded.bytes, installed_at = excluded.installed_at',
     pack.packId,
-    result.pack.manifest.packVersion,
-    dir,
-    bytes,
-    now().toISOString(),
+    pack.packVersion,
+    pack.dir,
+    pack.bytes,
+    (pack.now ?? (() => new Date()))().toISOString(),
   );
-  if (old && old.path !== dir) await store.removeDir(old.path);
-  return result;
+  if (old && old.path !== pack.dir) await store.removeDir(old.path);
 }

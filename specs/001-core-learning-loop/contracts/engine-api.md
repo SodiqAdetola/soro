@@ -214,8 +214,30 @@ applyOps(state: ProgressState, ops: SyncOp[]): ProgressState   // ignores alread
 hlcNow(prev: Hlc, wallMs: number, deviceId: string): Hlc
 ```
 
+Implemented in `engine/src/sync/hlc.ts` and `engine/src/sync/merge.ts` (T072), which import
+nothing outside `engine/src/sync/`, so the backend's Deno parity test loads them directly.
+
+- `Hlc` is the string `<wallMs:15 digits>.<counter:5 digits>.<deviceId>`; plain string order is
+  clock order (wall, counter, then device ID as the tie-break), the same in Postgres with
+  `COLLATE "C"`. `HLC_ZERO`, `compareHlc`, `hlcMax`, `parseHlc` and `isHlc` are exported.
+  `hlcNow(prev, …)` is always greater than `prev`, whatever the wall clock does.
+- `ProgressState` is `{completions, unlocks, attempts, settings, itemOutcomes}`: completions and
+  unlocks map a lesson to its earliest HLC; attempts and settings hold `{state|value, hlc}` with
+  last writer wins (`state: null` is a cleared attempt); item outcomes are keyed by `outcomeId`.
+  `EMPTY_PROGRESS` is the identity. `NEVER_SYNCED_SETTINGS` is `['micConsent']`, dropped by the
+  merge. `opToState(op)` is one op's effect, and `applyOps(s, ops) = merge(s, ⊔ opToState(op))`.
+- Every op is idempotent by construction, so "ignores already-applied opIds" holds with no
+  op-ID bookkeeping in the state; the server's `sync_ops_applied` only saves repeated work.
+
 **Laws** (proved with fast-check property tests):
 
 - The merge is commutative, associative and idempotent.
 - Completions and unlocks never decrease.
 - Applying the same ops more than once gives the same result as applying them once.
+- The result does not depend on the order ops arrive in; per lesson the latest attempt wins,
+  per key the latest setting wins, and `micConsent` never appears.
+- Item outcomes form a grow-only set by `outcomeId` (T208).
+
+`withdrawnExerciseIds(exercises, withdrawnItemIds)` lists the exercises whose `dependsOnItemIds`
+include a withdrawn item; `createLessonSession` and `restoreLessonSession` skip them as
+`withdrawn` when given `withdrawnItemIds` (T079).

@@ -773,52 +773,52 @@ changes arrive. Delete the download and check that progress is intact (quickstar
 
 ### Tests for User Story 4 (merge tests are TDD)
 
-- [ ] T067 [P] [US4] **(TDD)** Write merge-law property tests in
+- [X] T067 [P] [US4] **(TDD)** Write merge-law property tests in
   `engine/tests/property/sync-merge.test.ts`. The merge must be commutative, associative and
   idempotent. Completions and unlocks must never decrease. Applying the same ops more than once
   gives the same result as applying them once. In-progress attempts use HLC last-writer-wins
   with the `deviceId` tie-break. Settings use per-key last-writer-wins, and `micConsent` is never
   merged (contracts/engine-api.md "Sync merge"; data-model.md `lesson_attempts.hlc`,
   `learner_settings.key`).
-- [ ] T068 [P] [US4] **(TDD)** Write HLC tests in `engine/tests/unit/hlc.test.ts`: the clock is
+- [X] T068 [P] [US4] **(TDD)** Write HLC tests in `engine/tests/unit/hlc.test.ts`: the clock is
   monotonic under wall-clock skew and regression, and ordering is deterministic.
-- [ ] T069 [P] [US4] **R-06**: build a prototype in `spikes/r06-resumable-download/` that tests
+- [X] T069 [P] [US4] **R-06**: build a prototype in `spikes/r06-resumable-download/` that tests
   resumable, Range-based downloads with the current `expo-file-system` against Supabase Storage,
   including killing the app at 50%. Record the result in research.md R-06.
-- [ ] T070 [P] [US4] Write pack manager tests in `frontend/tests/packs/manager.test.ts`:
+- [X] T070 [P] [US4] Write pack manager tests in `frontend/tests/packs/manager.test.ts`:
   - staging, then verify, then rename, then install (FR-038);
   - resume without re-fetching bytes (FR-060, SC-020);
   - a storage-full failure is clean;
   - deleting a download keeps progress (FR-039);
   - Wi-Fi-only blocks mobile-data downloads (FR-059).
-- [ ] T071 [P] [US4] Write pgTAP tests in `backend/tests/pgtap/sync.test.sql` and
+- [X] T071 [P] [US4] Write pgTAP tests in `backend/tests/pgtap/sync.test.sql` and
   `backend/tests/pgtap/content-updates.test.sql`. A learner can read and write only their own
   progress rows. `sync_push` is idempotent by `op_id` (data-model.md `sync_ops_applied.op_id`).
   `content_updates` returns revisions after a given cursor.
 
 ### Implementation for User Story 4
 
-- [ ] T072 [US4] Implement `hlcNow`, `merge` and `applyOps` in `engine/src/sync/hlc.ts` and
+- [X] T072 [US4] Implement `hlcNow`, `merge` and `applyOps` in `engine/src/sync/hlc.ts` and
   `engine/src/sync/merge.ts`, so that T067 and T068 pass.
-- [ ] T073 [US4] Create the server migration `backend/supabase/migrations/0003_progress.sql`. It
+- [X] T073 [US4] Create the server migration `backend/supabase/migrations/0003_progress.sql`. It
   covers data-model.md tables `lesson_completions`, `lesson_unlocks`, `lesson_attempts`
   (including data-model.md `lesson_attempts.hlc` and `device_id` for last-writer-wins),
   `learner_settings` and `sync_ops_applied` (data-model.md `sync_ops_applied.op_id` as the
   UUIDv7 primary key that makes sync idempotent). RLS is limited to the owner, and a 30-day prune
   job runs for `sync_ops_applied` (`pg_cron`).
-- [ ] T074 [US4] Implement the `sync_push` and `sync_pull` RPCs in
+- [X] T074 [US4] Implement the `sync_push` and `sync_pull` RPCs in
   `backend/supabase/migrations/0004_sync_rpc.sql`, following contracts/backend-api.md "Sync".
   They are idempotent by `opId` and have the same semantics as the engine merge. A Deno test in
   `backend/tests/functions/sync-parity.test.ts` checks parity with the engine merge.
-- [ ] T075 [US4] Create the server migration `backend/supabase/migrations/0005_content.sql`. It
+- [X] T075 [US4] Create the server migration `backend/supabase/migrations/0005_content.sql`. It
   covers data-model.md tables `packs` (with `bytes`) and `content_revisions` (with `action` limited
   to corrected or withdrawn), plus the `list_packs` and `content_updates` RPCs from
   contracts/backend-api.md "Content delivery".
-- [ ] T076 [US4] Implement the `pack-download-url` Edge Function in
+- [X] T076 [US4] Implement the `pack-download-url` Edge Function in
   `backend/supabase/functions/pack-download-url/index.ts`. It returns short-lived signed URLs for
   each file, and Range requests must be honoured. Add a test in
   `backend/tests/functions/pack-download-url.test.ts`.
-- [ ] T077 [US4] Implement the pack manager in `frontend/src/packs/manager.ts`:
+- [X] T077 [US4] Implement the pack manager in `frontend/src/packs/manager.ts`:
   - it shows `totalBytes` before download (FR-059);
   - it downloads into `packs/.staging/` with Range resume;
   - it verifies, then installs atomically (contracts/lesson-pack.md rules 1–5);
@@ -826,13 +826,13 @@ changes arrive. Delete the download and check that progress is intact (quickstar
   - it respects the data-model.md device setting `settings.wifiOnly`.
 
   T070 must pass.
-- [ ] T078 [US4] Implement the content update client in `frontend/src/packs/updates.ts`:
+- [X] T078 [US4] Implement the content update client in `frontend/src/packs/updates.ts`:
   - on reconnect it calls `content_updates` from data-model.md `content_cursor.last_revision`;
   - it applies withdrawals to data-model.md `withdrawn_items` immediately, even on mobile data;
   - it queues corrected files for the next download under Wi-Fi-only (research A7; FR-013).
 
   Add a test in `frontend/tests/packs/updates.test.ts`.
-- [ ] T190 [US4] Fetch the latest course outline when online (decided 2026-11-28). The outline
+- [X] T190 [US4] Fetch the latest course outline when online (decided 2026-11-28). The outline
   (sections with their levels, units with their order, stage and can-do text, and lesson IDs in
   order; amended 2026-11-29 for Phase 3A) becomes its own small signed file per
   course, published with the packs and verified with the same release keys. When online, the app
@@ -842,11 +842,11 @@ changes arrive. Delete the download and check that progress is intact (quickstar
   T059). Cover it in `contracts/lesson-pack.md` and `contracts/backend-api.md`, with tests in
   `frontend/tests/packs/outline.test.ts` (a newer fetched outline wins, a tampered one is refused,
   offline falls back to the pack outline).
-- [ ] T079 [US4] Extend the engine session to exclude exercises whose `dependsOnItemIds` intersect
+- [X] T079 [US4] Extend the engine session to exclude exercises whose `dependsOnItemIds` intersect
   the withdrawn items, treating them as skipped. This is in `engine/src/session/withdrawn.ts`
   (data-model.md `Exercise.dependsOnItemIds`), with a TDD test in
   `engine/tests/unit/session-withdrawn.test.ts` written first.
-- [ ] T080 [US4] Implement the sync client in `frontend/src/sync/client.ts`:
+- [X] T080 [US4] Implement the sync client in `frontend/src/sync/client.ts`:
   - it appends ops to data-model.md `sync_outbox` (with `op_id` as UUIDv7);
   - it pushes and pulls on reconnect, on app start, on return to the foreground, and every 60
     seconds while the app is open (no Realtime), which meets SC-014;
@@ -854,25 +854,25 @@ changes arrive. Delete the download and check that progress is intact (quickstar
   - it retries until acknowledged, so nothing is lost.
 
   Add a test in `frontend/tests/sync/client.test.ts`.
-- [ ] T208 [US4] **(TDD)** Per-item history sync (FR-073), written first. Extend the merge-law
+- [X] T208 [US4] **(TDD)** Per-item history sync (FR-073), written first. Extend the merge-law
   property tests (T067) for `recordItemOutcomes`: union by `outcomeId`, idempotent, commutative,
   never decreasing. Extend the pgTAP tests (T071): owner-only RLS on `learning_item_outcomes`, no
   update or delete by the learner, a payload with any text field is rejected, duplicate
   `outcomeId`s are ignored, and `delete_identity` removes every row.
-- [ ] T209 [US4] Implement T208: add `learning_item_outcomes` (data-model.md server data) to
+- [X] T209 [US4] Implement T208: add `learning_item_outcomes` (data-model.md server data) to
   `backend/supabase/migrations/0003_progress.sql` (T073), the `recordItemOutcomes` op to
   `sync_push` and `itemOutcomes` to `sync_pull` (T074; contracts/backend-api.md "Sync"), and in
   the sync client (T080) queue one op per answer attempt from `item_outcomes` rows not yet synced,
   marking them synced on acknowledgement. Pulled rows are added to `item_outcomes`, so a second
   device sees the same history.
-- [ ] T081 [P] [US4] Create the downloads UI in `frontend/app/downloads/index.tsx`. It shows the
+- [X] T081 [P] [US4] Create the downloads UI in `frontend/app/downloads/index.tsx`. It shows the
   size before download, an "available offline" indicator, and a delete action. It also adds a
   Wi-Fi-only toggle to the settings shell (T045). Copy lives in `frontend/locales/en/downloads.json`. Add a test in
   `frontend/tests/components/downloads.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T082 [US4] Wire offline behaviour into the lesson runner (T061). Opening a lesson that is not
+- [X] T082 [US4] Wire offline behaviour into the lesson runner (T061). Opening a lesson that is not
   downloaded while offline shows a "needs download" message. Resuming after a force-quit continues
   from data-model.md `attempts.state`.
-- [ ] T083 [US4] Write the Maestro flows `frontend/tests/e2e/us4-offline.yaml`,
+- [X] T083 [US4] Write the Maestro flows `frontend/tests/e2e/us4-offline.yaml`,
   `us4-resume-download.yaml`, `us4-withdraw-correct.yaml` and `us4-delete-download.yaml`,
   following quickstart scenarios 5–8.
 
@@ -934,6 +934,12 @@ spec User Story 5.
   `reinstall_safe`), `deletion_requests` (data-model.md `deletion_requests.source`, limited to
   `app` or `web`) and `support_recovery_requests`, plus the
   `register_identity` RPC and the `delete_identity(id)` function, which is transactional (FR-049).
+  Repoint the `identity_id` foreign keys of the Phase 4 tables (`lesson_completions`,
+  `lesson_unlocks`, `lesson_attempts`, `learner_settings`, `learning_item_outcomes`,
+  `sync_ops_applied`, `sync_clocks`; 0003_progress.sql, which references `auth.users` until
+  then) to `learner_identities(id) on delete cascade`, and extend `sync.test.sql` (T208) so that
+  `delete_identity` itself removes every row. Reuse `sync_state.device_id` on the device as
+  `identity.device_id` (added 2026-11-29, Phase 4).
 - [ ] T091 [US5] **R-07**: build a prototype of reinstall survival in `spikes/r07-reinstall/`,
   covering the iOS Keychain and Android Block Store or Auto Backup. Record the behaviour matrix in
   research.md R-07.

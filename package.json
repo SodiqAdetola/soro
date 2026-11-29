@@ -9,10 +9,10 @@
     "pnpm": ">=9"
   },
   "scripts": {
-    "typecheck": "tsc -b && pnpm --filter @soro/frontend exec tsc --noEmit",
-    "lint": "eslint . && prettier --check . && pnpm -s soro locales lint && pnpm -s soro theme generate --check",
+    "typecheck": "node scripts/run-all.mjs \"tsc (workspace)=tsc -b\" \"tsc (frontend)=pnpm --filter @soro/frontend exec tsc --noEmit\"",
+    "lint": "node scripts/run-all.mjs \"eslint=eslint .\" \"prettier=prettier --check .\" \"locales=pnpm -s soro locales lint\" \"theme=pnpm -s soro theme generate --check\"",
     "format": "prettier --write .",
-    "test": "vitest run && pnpm --filter @soro/frontend test",
+    "test": "node scripts/run-all.mjs \"vitest (engine, content-schema, ai, tools)=vitest run\" \"jest (frontend)=pnpm --filter @soro/frontend test\"",
     "test:hermes": "pnpm --filter @soro/engine run test:hermes",
     "a11y": "pnpm -r --if-present run a11y",
     "soro": "pnpm --filter @soro/tools exec tsx src/cli.ts"

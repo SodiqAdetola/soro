@@ -1,0 +1,57 @@
+# T083, quickstart scenario 5 (US4, SC-005, SC-006): download → airplane mode → complete lessons →
+# force-quit mid-lesson → resume → reconnect; completions sync with nothing lost or duplicated.
+# Prerequisites: _prereqs.md (backend, session, published packs).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 60000
+
+# The dev seed installs l1 and l2; delete l2, then download it again from the backend, with its
+# size shown before download (FR-059).
+- tapOn: 'Downloads'
+- tapOn: 'Delete download, Unit 1 · Lesson 2'
+- tapOn: 'Download (.* MB)'
+- extendedWaitUntil:
+    visible: 'Delete download, Unit 1 · Lesson 2'
+    timeout: 60000
+- tapOn: 'Back'
+
+# Offline from here.
+- setAirplaneMode: enabled
+- tapOn:
+    id: lesson-l1
+- tapOn: 'Got it'
+- runFlow: _finish-l1.yaml
+- tapOn: 'Next lesson'
+
+# Lesson 2, offline: answer the first exercise, then force-quit while its feedback shows.
+- assertVisible: 'Check'
+- tapOn:
+    id: 'pair-option-yo.wA'
+- tapOn:
+    id: 'pair-option-yo.wB'
+- tapOn:
+    id: 'pair-option-yo.wD'
+- tapOn: 'Check'
+- assertVisible: 'Continue'
+- killApp
+
+# Relaunch, still offline: the lesson resumes at the next exercise (FR-036).
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: lesson-l2
+    timeout: 60000
+- tapOn:
+    id: lesson-l2
+- assertVisible: '1 of .*'
+
+# Reconnect: sync runs on reconnect. A fresh install signed in to the same identity sees the
+# completion (checked in us5 flows, Phase 5); here, completions stay as they are.
+- setAirplaneMode: disabled
+- tapOn: 'Close lesson'
+- assertVisible: 'Lesson 1, Completed'

@@ -1,9 +1,11 @@
 // Local progress (T064; data-model.md device tables `completions`, `unlocks` and `attempts`;
 // FR-005, FR-036). Completions and unlocks are grow-only sets: rows are only ever inserted, so a
-// replayed lesson never loses anything. `hlc` stays NULL until the sync client fills it (T072,
-// T080).
+// replayed lesson never loses anything. Every write appends its sync op in the same transaction
+// and stores the op's HLC on the row (T080, outbox.ts). A finished or abandoned attempt is kept as
+// a cleared attempt (`state` JSON null) with its HLC, so the clear syncs like any other write.
 import { unitsInOrder, type CourseOutline } from '@soro/content-schema';
 import type { Db } from '../db/index.ts';
+import { appendOp } from './outbox.ts';
 
 export type Progress = { completed: ReadonlySet<string>; unlocked: ReadonlySet<string> };
 
@@ -46,19 +48,45 @@ export async function recordCompletion(
 ): Promise<void> {
   const next = nextLessonId(outline, lessonId);
   await db.withTransactionAsync(async () => {
-    await db.runAsync('INSERT OR IGNORE INTO completions (lesson_id) VALUES (?)', lessonId);
-    if (next) await db.runAsync('INSERT OR IGNORE INTO unlocks (lesson_id) VALUES (?)', next);
-    await db.runAsync('DELETE FROM attempts WHERE lesson_id = ?', lessonId);
+    const done = await appendOp(db, { kind: 'completeLesson', lessonId });
+    await db.runAsync(
+      'INSERT INTO completions (lesson_id, hlc) VALUES (?, ?) ' +
+        'ON CONFLICT (lesson_id) DO UPDATE SET hlc = coalesce(completions.hlc, excluded.hlc)',
+      lessonId,
+      done,
+    );
+    if (next) {
+      const unlocked = await appendOp(db, { kind: 'unlockLesson', lessonId: next });
+      await db.runAsync(
+        'INSERT INTO unlocks (lesson_id, hlc) VALUES (?, ?) ' +
+          'ON CONFLICT (lesson_id) DO UPDATE SET hlc = coalesce(unlocks.hlc, excluded.hlc)',
+        next,
+        unlocked,
+      );
+    }
+    await writeAttempt(db, lessonId, null);
   });
 }
 
-export async function saveAttempt(db: Db, lessonId: string, record: AttemptRecord): Promise<void> {
+/** Writes `attempts` and appends its putAttempt op. Call inside a transaction. Only the engine
+ * session state is synced, never the saved answers (they may hold answer text). */
+export async function writeAttempt(db: Db, lessonId: string, record: AttemptRecord | null) {
+  const hlc = await appendOp(db, {
+    kind: 'putAttempt',
+    lessonId,
+    state: record ? record.session : null,
+  });
   await db.runAsync(
-    'INSERT INTO attempts (lesson_id, state) VALUES (?, ?) ' +
-      'ON CONFLICT (lesson_id) DO UPDATE SET state = excluded.state',
+    'INSERT INTO attempts (lesson_id, state, hlc) VALUES (?, ?, ?) ' +
+      'ON CONFLICT (lesson_id) DO UPDATE SET state = excluded.state, hlc = excluded.hlc',
     lessonId,
     JSON.stringify(record),
+    hlc,
   );
+}
+
+export async function saveAttempt(db: Db, lessonId: string, record: AttemptRecord): Promise<void> {
+  await db.withTransactionAsync(() => writeAttempt(db, lessonId, record));
 }
 
 export async function loadAttempt(db: Db, lessonId: string): Promise<AttemptRecord | null> {
@@ -83,5 +111,5 @@ export async function loadAttempt(db: Db, lessonId: string): Promise<AttemptReco
 }
 
 export async function clearAttempt(db: Db, lessonId: string): Promise<void> {
-  await db.runAsync('DELETE FROM attempts WHERE lesson_id = ?', lessonId);
+  await db.withTransactionAsync(() => writeAttempt(db, lessonId, null));
 }

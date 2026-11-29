@@ -9,10 +9,13 @@
 // The queue only shrinks or repeats exercises answered incorrectly, so a lesson always completes,
 // whatever is skipped (FR-029). Sessions are immutable: every transition returns a new session.
 // Modality skips and replacements (skipModality, speechUnavailable, the creation options) are
-// added by T106, T116 and T079; `skippedModalities` is already part of the saved state.
+// added by T106 and T116; `skippedModalities` is already part of the saved state. Withdrawn
+// content (T079) is skipped on creation and on restore, so a withdrawal that arrives while an
+// attempt is saved still applies when it resumes.
 import type { Exercise, Lesson, Modality } from '@soro/content-schema';
 import type { Result } from '../result.ts';
 import type { Outcome } from '../validate/index.ts';
+import { withdrawnExerciseIds } from './withdrawn.ts';
 
 export type SkipReason = 'mediaFailure' | 'withdrawn';
 
@@ -36,6 +39,9 @@ export type AttemptState = {
 export type SessionOptions = {
   /** Items with any non-skipped recorded outcome on this device (FR-071; T203). */
   seenLearningItemIds?: Iterable<string>;
+  /** Items withdrawn on this device (FR-013; T079). Exercises that depend on them are skipped
+   * with reason `withdrawn`. */
+  withdrawnItemIds?: Iterable<string>;
 };
 
 export type RestoreError = 'invalidState' | 'lessonMismatch';
@@ -124,6 +130,20 @@ function makeSession(
   return Object.freeze(session);
 }
 
+/** Skips every queued exercise that depends on a withdrawn item. */
+function skipWithdrawn(
+  session: Session,
+  exercises: readonly Exercise[],
+  opts: SessionOptions,
+): Session {
+  let s = session;
+  const queued = new Set(s.serialize().queue);
+  for (const id of withdrawnExerciseIds(exercises, new Set(opts.withdrawnItemIds ?? []))) {
+    if (queued.has(id)) s = s.skipExercise(id, 'withdrawn');
+  }
+  return s;
+}
+
 function catalogueOf(exercises: readonly Exercise[]): Catalogue {
   return new Map(exercises.map((e) => [e.exerciseId, e]));
 }
@@ -138,7 +158,7 @@ export function createLessonSession(
   for (const id of lesson.exerciseIds) {
     if (!catalogue.has(id)) throw new Error(`createLessonSession: exercise ${id} was not supplied`);
   }
-  return makeSession(
+  const session = makeSession(
     {
       v: 1,
       lessonId: lesson.lessonId,
@@ -152,6 +172,7 @@ export function createLessonSession(
     catalogue,
     new Set(opts.seenLearningItemIds ?? []),
   );
+  return skipWithdrawn(session, exercises, opts);
 }
 
 const SKIP_REASONS: ReadonlySet<string> = new Set<SkipReason>(['mediaFailure', 'withdrawn']);
@@ -214,8 +235,6 @@ export function restoreLessonSession(
   if (state.lessonId !== lesson.lessonId || !ids.every((id) => catalogue.has(id))) {
     return { ok: false, error: 'lessonMismatch' };
   }
-  return {
-    ok: true,
-    value: makeSession(state, catalogue, new Set(opts.seenLearningItemIds ?? [])),
-  };
+  const session = makeSession(state, catalogue, new Set(opts.seenLearningItemIds ?? []));
+  return { ok: true, value: skipWithdrawn(session, exercises, opts) };
 }

@@ -7,14 +7,14 @@ rules apply to every course.
 
 ## Files in a course directory
 
-| File | Holds |
-|---|---|
-| `course.json` | The course, with its sections and their units inline. |
-| `lessons.json` | Lessons: `lessonId`, `unitId`, `order`, 10–15 `exerciseIds` in order. |
-| `exercises.json` | Exercises, each with `practises` and, where it teaches, `introduces`. |
-| `items.json` | Content items (text, audio, images). Everything shown is an approved item. |
-| `learning-items.json` | Learning items (optional: a course without it declares none). |
-| `tips.json` | Tips (optional). |
+| File                  | Holds                                                                      |
+| --------------------- | -------------------------------------------------------------------------- |
+| `course.json`         | The course, with its sections and their units inline.                      |
+| `lessons.json`        | Lessons: `lessonId`, `unitId`, `order`, 10–15 `exerciseIds` in order.      |
+| `exercises.json`      | Exercises, each with `practises` and, where it teaches, `introduces`.      |
+| `items.json`          | Content items (text, audio, images). Everything shown is an approved item. |
+| `learning-items.json` | Learning items (optional: a course without it declares none).              |
+| `tips.json`           | Tips (optional).                                                           |
 
 ## Sections and levels
 

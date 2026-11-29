@@ -1,6 +1,8 @@
-// Reads and writes the device `settings` table (data-model.md §3). Values are JSON. The HLC is
-// filled in by the sync client (T080, T101); settings sync per key, except micConsent.
+// Reads and writes the device `settings` table (data-model.md §3). Values are JSON. Every write
+// gets an HLC and, except micConsent, a putSetting sync op in the same transaction (T080):
+// settings sync per key, last writer wins.
 import type { Db } from '../db/index.ts';
+import { appendOp } from '../sync/outbox.ts';
 
 export type SettingValue = string | number | boolean | null;
 
@@ -17,9 +19,14 @@ export async function getSetting<T extends SettingValue>(
 }
 
 export async function setSetting(db: Db, key: string, value: SettingValue): Promise<void> {
-  await db.runAsync(
-    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-    key,
-    JSON.stringify(value),
-  );
+  await db.withTransactionAsync(async () => {
+    const hlc = await appendOp(db, { kind: 'putSetting', key, value });
+    await db.runAsync(
+      'INSERT INTO settings (key, value, hlc) VALUES (?, ?, ?) ' +
+        'ON CONFLICT (key) DO UPDATE SET value = excluded.value, hlc = excluded.hlc',
+      key,
+      JSON.stringify(value),
+      hlc,
+    );
+  });
 }

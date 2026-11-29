@@ -19,7 +19,9 @@ Global rules for every screen:
 - Bottom tab bar: Learn (active: `primary-subtle` pill) and Settings. `surface` ground, hairline top border.
 - **Built**: a top bar with the screen title (`display-l`) and a Settings icon button. One unit card per unit on `brand-field`, with "Unit N" (`display-l`, `on-brand`) and "N of M done" (`body-s`, `on-brand-muted`). Lesson nodes (`size-node`, 64) zig-zag by stepping to the end, centre and start (logical margins, so the path mirrors in RTL). States: completed (`celebrate`, check), current (`primary`, ring), available (`surface`), locked or not downloaded (`surface-sunken`, lock). Each node has its caption "Lesson N" and says its state in words to screen readers.
 - **Built** (T205): sections appear in order, each under a `SectionHeader` (level chip such as "A1" and the level name, from locale keys). Unit numbers run across the course. The unit card's subtitle is the unit's can-do goal (base-language content, read in the base language; hidden if withdrawn), then "N of M done", then a Tips action (lightbulb and "Tips") when the unit has Tips. With no lesson of the unit downloaded, the action is disabled and reads "Download a lesson to read the Tips". It opens the Tip sheet (below).
-- **Not yet**: the course switcher and downloads button (US4, T081), the adire dot pattern on the unit card, the eyebrow copy, the brass progress bar, the "Start" bubble, the review trophy node and the tab bar.
+- **Built** (T081): a Downloads icon button beside Settings in the top bar opens the downloads screen.
+- **Built** (decided 2026-11-29): a completed lesson whose download was deleted keeps the completed node (`celebrate` with a check) and gets a small "Not downloaded" badge under its caption: a `surface-sunken` pill with a download icon and the words in `label`, `text-muted`. Screen readers hear "Lesson 1, Completed, not downloaded" (the badge itself is hidden from them). It stays pressable and opens the lesson's "needs download" screen, which leads to Downloads. A lesson that was never completed and is not downloaded keeps the locked look ("Lesson 2, Not downloaded").
+- **Not yet**: the course switcher, the adire dot pattern on the unit card, the eyebrow copy, the brass progress bar, the "Start" bubble, the review trophy node and the tab bar.
 
 ## 2. Exercise: word bank (base → target)
 - Title "Write this in Yorùbá" (`title`).
@@ -80,3 +82,13 @@ Same as screen 1 in the dark theme: `brand-field` becomes the deepest indigo, no
 - **Built**: shown before the first exercise the first time any lesson of a unit with a unit-start Tip is started (then recorded in `tips_seen`), from the lesson header's Tips button (lightbulb, next to the progress bar), and from the course screen's Tips action. Tips with a withdrawn item are hidden; with none left, the Tips button and action are not shown.
 - **Not yet**: the example play button, which appears once the audio service exists (US2, T107).
 
+
+## 11. Downloads (Phase 4, T081; not from a mockup)
+- Top bar: back button and "Downloads" (`display-l`), then a `text-muted` line saying downloaded lessons work offline and deleting keeps progress.
+- One card per lesson on `surface` (`radius-l`, raised shadow), in course order: "Unit N · Lesson M" (`body-strong`) and the size (`text-muted`, "1.3 MB").
+  - Downloaded: a check-circle icon and "Available offline" in `correct` (words, never colour alone), then a secondary "Delete download" button with a trash icon.
+  - Not downloaded, online: a primary "Download (1.3 MB)" button with a download icon; while it runs, a `ProgressBar`.
+  - Not downloaded, offline or no backend yet: "Connect to the internet to download this lesson." in `text-muted`.
+  - A failed or blocked download: an alert icon and the reason in words (Wi-Fi only, offline, storage, verification, stopped); announced politely.
+- **Settings**: a Downloads section with the "Download on Wi-Fi only" switch (off by default).
+- **Not yet**: downloading a whole unit at once, and storage totals.

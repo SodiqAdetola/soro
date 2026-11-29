@@ -146,6 +146,23 @@ export const courseOutlineSchema = z
   .strictObject({ courseVersion: semverSchema, sections: z.array(outlineSectionSchema).min(1) })
   .superRefine((o, ctx) => checkCourseIds(o.sections, ctx));
 export type CourseOutline = z.infer<typeof courseOutlineSchema>;
+
+/** The standalone signed outline published with the packs (T190; contracts/lesson-pack.md
+ * "Course outline file"): `outline.json`, signed in `outline.sig` like a manifest. When online the
+ * app uses it if it is newer than the outline inside its installed packs. `items` lists every
+ * can-do item the outline carries, at its version, as a manifest does. */
+export const OUTLINE_FORMAT = 1;
+export const outlineFileSchema = z.strictObject({
+  outlineFormat: z.literal(OUTLINE_FORMAT),
+  courseId: idSchema,
+  releaseKeyId: z.string().min(1),
+  builtAt: z.string(),
+  outline: courseOutlineSchema,
+  items: z.array(
+    z.strictObject({ itemId: idSchema, version: z.int().min(1), status: z.literal('approved') }),
+  ),
+});
+export type OutlineFile = z.infer<typeof outlineFileSchema>;
 export type OutlineUnit = z.infer<typeof outlineUnitSchema>;
 export type OutlineSection = z.infer<typeof outlineSectionSchema>;
 

@@ -35,6 +35,21 @@ export {
   type SessionOptions,
   type SkipReason,
 } from './session/index.ts';
+export { withdrawnExerciseIds } from './session/withdrawn.ts';
+export { compareHlc, HLC_ZERO, hlcMax, hlcNow, isHlc, parseHlc, type Hlc } from './sync/hlc.ts';
+export {
+  applyOps,
+  EMPTY_PROGRESS,
+  merge,
+  NEVER_SYNCED_SETTINGS,
+  opToState,
+  type AttemptEntry,
+  type ItemOutcomeRecord,
+  type ProgressState,
+  type SettingEntry,
+  type SyncOp,
+  type SyncOpKind,
+} from './sync/merge.ts';
 export {
   attributeItemOutcomes,
   type AttributeArgs,

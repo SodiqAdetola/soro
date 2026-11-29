@@ -28,15 +28,24 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm a11y
+      - id: install
+        run: pnpm install --frozen-lockfile
+      # Every check below runs even when an earlier one fails, so one failure never hides another
+      # (decided 2026-11-29); the job still fails if any of them does. Within each step,
+      # scripts/run-all.mjs does the same for the suites it runs.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm typecheck
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm a11y
       # Blocking content gate (T034, constitution Principle IV). Builds the dev fixture packs with a
       # throwaway dev key and re-verifies every pack. Production packs are verified from the private
       # content repository once it exists (T157).
       - name: content verify
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           SORO_DEV_KEY_FILE: ${{ runner.temp }}/soro-dev-signing-key.json
         run: |
@@ -58,11 +67,15 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.x
-      # Only Postgres is needed for pgTAP; the Deno tests need no services.
+      # Only Postgres is needed: pgTAP, and the sync parity test, which connects to it directly.
       - run: supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-      - run: supabase db reset --local
-      - run: supabase test db tests/pgtap
-      - run: deno test --config supabase/functions/deno.json --allow-env tests/functions
+      - id: reset
+        run: supabase db reset --local
+      # The Deno tests run even when pgTAP fails (and the other way round).
+      - if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
+        run: supabase test db tests/pgtap
+      - if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
+        run: deno test --config supabase/functions/deno.json --allow-env --allow-net=127.0.0.1 tests/functions
 
   secrets:
     name: secret scan (gitleaks)

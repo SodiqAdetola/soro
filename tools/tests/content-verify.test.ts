@@ -1,5 +1,5 @@
 // T034: `soro content verify` re-checks every built pack and fails on any problem.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +37,18 @@ async function built() {
 const codes = (o: { errors: { code: string }[] }) => o.errors.map((e) => e.code);
 
 describe('verifyPacks', () => {
+  it('verifies the course outline file, and refuses a tampered one (T190)', async () => {
+    const { outDir } = await built();
+    expect(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }).errors).toEqual([]);
+    const dir = path.join(outDir, 'outlines', readdirSync(path.join(outDir, 'outlines'))[0]!);
+    const file = JSON.parse(readFileSync(path.join(dir, 'outline.json'), 'utf8'));
+    file.builtAt = '2000-01-01T00:00:00Z';
+    writeFileSync(path.join(dir, 'outline.json'), JSON.stringify(file));
+    expect(codes(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }))).toEqual([
+      'SIGNATURE_INVALID',
+    ]);
+  });
+
   it('passes for freshly built packs', async () => {
     const { outDir } = await built();
     const o = verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] });
@@ -56,10 +68,13 @@ describe('verifyPacks', () => {
 
   it('fails on an untrusted or revoked key', async () => {
     const { outDir } = await built();
+    // Once for the pack and once for the course outline file (T190).
     expect(codes(verifyPacks({ packsDir: outDir, trustedKeys: [], revokedKeyIds: [] }))).toEqual([
+      'UNKNOWN_KEY',
       'UNKNOWN_KEY',
     ]);
     expect(codes(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: ['k1'] }))).toEqual([
+      'KEY_REVOKED',
       'KEY_REVOKED',
     ]);
   });

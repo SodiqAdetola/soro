@@ -1,6 +1,10 @@
 {
   "imports": {
     "zod": "npm:zod@4.6.7",
-    "@std/assert": "jsr:@std/assert@1"
+    "@std/assert": "jsr:@std/assert@1",
+    "fast-check": "npm:fast-check@4.11.0",
+    "postgres": "npm:postgres@3.4.7",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
+    "@soro/engine/sync/": "../../../engine/src/sync/"
   }
 }

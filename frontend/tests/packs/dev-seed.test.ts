@@ -118,7 +118,7 @@ describe('production configuration', () => {
     try {
       delete process.env.SORO_APP_VARIANT;
       const config = appConfig({ config: { name: 'Soro', slug: 'soro' } });
-      expect(config.extra).toEqual({ variant: 'prod' });
+      expect(config.extra).toEqual({ variant: 'prod', backendUrl: '', backendPublishableKey: '' });
       expect(JSON.stringify(config)).not.toMatch(/seed|devKey|dev-local|publicKey/i);
     } finally {
       if (prev === undefined) delete process.env.SORO_APP_VARIANT;

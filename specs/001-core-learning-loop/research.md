@@ -648,7 +648,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-03 | OPEN (SMTP and code format recorded in "R-03 notes") | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
 | R-04 | PARTIAL (2026-11-28) | Does Hermes in the current Expo SDK implement `String.prototype.normalize` fully (NFC/NFD), including for Yoruba combining sequences (e.g. ọ́ = ọ + U+0301)? | The engine test suite passes inside a Hermes test harness, not only in Node. **Done for the Apple backend** (see "R-04 results" below). **Android deferred** to the pre-release Android check (T158), because Hermes uses a different Unicode backend there. Until then, the engine start-up self-check (T154–T156) fails closed if normalisation is broken. | Engine on device |
 | R-05 | SPIKE | Speech checking for Yoruba. Candidates are evaluated **in this order**: **(R-05a)** platform recognisers: the iOS Speech framework and Android SpeechRecognizer, whether they support `yo` / `yo-NG`, on the device or off it, on the developer's iPhone 15 (Android recognisers in the pre-release Android check, T158), and which Expo module exposes them; **(R-05b)** AI speech-to-text models through the gateway: cloud services and open models with Yoruba support (Whisper variants, Meta MMS, community fine-tunes); **(R-05c)** verification mode: audio-capable models given the recording plus the expected phrases, returning per-word results. | **Same test set for every candidate**: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, with per-word labels, plus a native-speaker set of clearly different phrases and deliberately mispronounced or substituted words. **Scores for each candidate**: per-word accuracy (recognised and not-recognised rates, SC-008); overall acceptance and rejection rates; p50 and p95 latency on the developer's iPhone 15 over mobile data; cost per 1,000 checks; where audio is processed; and **whether audio is retained or used for training** (zero retention is required). Also calibrate the default threshold and `maxWordEditRatio`. **Selection rule**: per language, choose the simplest source in a→b→c order that passes SC-008 and the privacy rule. If none passes, set `source: "none"` in `content/languages/yo/speech.json`: speaking is not offered at launch, and is enabled by configuration later. **SC-008 is committed only after this.** R-05 is repeated **per language**: each new language's bundle starts with no speech source until its own R-05 passes (`docs/languages/adding-a-language.md`). Any speech corpus used for evaluation (e.g. ÌròyìnSpeech) is first cleared by R-19. | Speaking (User Story 3) |
-| R-06 | OPEN | Does the current `expo-file-system` API support resumable, Range-based downloads that survive the app being killed? Do Supabase Storage and its CDN honour Range requests? | A prototype: kill the app at 50% of a 3 MB pack; it resumes on relaunch with no re-fetched bytes (SC-020). | Offline downloads |
+| R-06 | DONE locally (2026-11-29, see "R-06 results"); hosted CDN and on-device kill UNTESTED | Does the current `expo-file-system` API support resumable, Range-based downloads that survive the app being killed? Do Supabase Storage and its CDN honour Range requests? | A prototype: kill the app at 50% of a 3 MB pack; it resumes on relaunch with no re-fetched bytes (SC-020). | Offline downloads |
 | R-07 | SPIKE | Does the anonymous identity survive reinstall? On iOS, the Keychain behaviour across uninstall on iOS 16.4–current. On Android, Google Block Store vs Auto Backup for one small credential, and behaviour on devices without Google Play services. | A behaviour matrix for each platform and OS version. Decide `reinstallSafe` detection. | FR-041 |
 | R-08 | OPEN | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on phone speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
 | R-09 | OPEN | Crash reporting: Sentry EU region, PII scrubbing, size impact of the RN SDK on the app, and confirmation that it contains no ad or tracking components. GlitchTip as a fallback. | A configuration document and an app-size delta. A DPIA input describing what a crash report contains. | Crash reporting |
@@ -679,6 +679,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   |---|---|---|
   | expo-router, expo-file-system, expo-audio, expo-image, expo-localization | Yes | "Included in Expo Go". |
   | expo-sqlite | Yes | SQLCipher is not supported in Expo Go (not planned). |
+| expo-network (added in Phase 4, T077/T080) | Yes | "Included in Expo Go" (SDK 58 reference, checked 2026-11-29). Phase 4 needs no development build: the `File.open()`/`FileHandle` API and `Paths.availableDiskSpace` are part of expo-file-system, also included. |
   | expo-secure-store | Yes | `requireAuthentication` is not supported in Expo Go (not planned). |
   | expo-apple-authentication | Yes, iOS only | Testable in Expo Go on iOS. Android uses the web flow. |
   | Google sign-in | **No** | Expo's guide says these libraries need custom native code and a development build. |
@@ -804,6 +805,34 @@ options above.
   (PR #1, `ubuntu-latest`), Hermes was built from `hermes-v260318099.0.5` with ICU. All 33 checks
   in `platform-normalize.test.ts` passed. This covers **only the Linux (ICU) backend**. The iOS
   (CoreFoundation) result stands as recorded above, and Android (Java) is still deferred to T158.
+
+### R-06 results (2026-11-29, T069)
+
+- **`expo-file-system` 58.0.15 cannot resume after the app is killed.** The SDK 58 API has
+  `File.downloadFileAsync` (no resume) and `DownloadTask` with `pauseAsync()`/`resumeAsync()` and
+  a persistable `DownloadPauseState`, but that state exists only after an explicit pause, and its
+  own documentation says the JS task "is not restored if the app is terminated or relaunched".
+  The legacy `createDownloadResumable` has the same limit (resume data comes from `pause`). A
+  force-quit or crash at 50% would therefore restart from zero (fails SC-020).
+- **Decision**: the pack manager (T077) downloads each file with its own HTTP Range requests in
+  64 KB chunks, appending each chunk to `packs/.staging/<pack>@<version>/<file>` as it arrives.
+  On relaunch it resumes each file from its size on disk. At most the one chunk in flight when the
+  app dies is lost; it never reached the disk, so no byte that has *arrived* is fetched again
+  (SC-020). A finished file whose SHA-256 does not match the manifest is deleted and fetched again
+  (contracts/lesson-pack.md rule 2). Files already present with a matching hash are never
+  fetched (FR-060). The chunk transport is plain `fetch` plus `File.open(FileMode.Append)`, so it
+  does not depend on platform resume data.
+- **Supabase Storage honours Range** (local stack, storage-api from Supabase CLI 3.4.0, through a
+  signed URL with a 300 s TTL as the `pack-download-url` function issues): a full GET returns 200
+  with `Accept-Ranges: bytes`; `bytes=0-99` returns 206 with `Content-Range: bytes 0-99/3145728`;
+  an open-ended range returns 206; a range past the end returns 416.
+- **Kill test** (`spikes/r06-resumable-download/run.mjs`): a 3 MB object; the downloader was
+  `SIGKILL`ed at 1,572,864 bytes and relaunched; the two runs received 3,145,728 bytes in total,
+  so **0 bytes were fetched twice**, and the SHA-256 matched.
+- **Still to check**: the hosted project's CDN (re-run the spike against it once it exists), and a
+  real force-quit on the iPhone 15 during a download (Maestro `us4-resume-download.yaml` and the
+  manual check in `docs/launch/device-checks.md`). Signed URLs expire after 300 s, so a resumed
+  download asks `pack-download-url` for fresh URLs; the manager does this on every resume.
 
 ### R-11 results (2026-11-28, T039)
 

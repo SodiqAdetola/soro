@@ -9,5 +9,9 @@
     "system": "‮System‬",
     "light": "‮Light‬",
     "dark": "‮Dark‬"
+  },
+  "downloads": {
+    "title": "‮Downloads‬",
+    "wifiOnly": "‮Download on Wi-Fi only‬"
   }
 }

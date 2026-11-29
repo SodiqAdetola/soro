@@ -7,9 +7,9 @@
     "db:start": "supabase db start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset --local",
-    "test": "pnpm run test:db && pnpm run test:functions",
+    "test": "node ../scripts/run-all.mjs \"pgTAP=pnpm run test:db\" \"Deno=pnpm run test:functions\"",
     "test:db": "supabase db reset --local && supabase test db tests/pgtap",
-    "test:functions": "deno test --config supabase/functions/deno.json --allow-env tests/functions",
-    "check:functions": "deno check --config supabase/functions/deno.json supabase/functions/_shared/*.ts tests/functions/*.ts"
+    "test:functions": "deno test --config supabase/functions/deno.json --allow-env --allow-net=127.0.0.1 tests/functions",
+    "check:functions": "deno check --config supabase/functions/deno.json supabase/functions/_shared/*.ts supabase/functions/*/index.ts tests/functions/*.ts"
   }
 }

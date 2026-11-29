@@ -1,0 +1,43 @@
+# T083, quickstart scenario 7 (US4-6, US4-7, SC-016; FR-013): a withdrawn item's exercise is
+# skipped without penalty, and the corrected text is shown, after the device reconnects.
+# Prerequisites: _prereqs.md. Run in two parts:
+#   1. this flow up to the `stopApp` below (it installs and opens the course once);
+#   2. on the maintainer machine, against the local stack:
+#        pnpm soro content withdraw --item en.wA     (the meaning of word A; l1.e10 depends on it)
+#        pnpm soro content correct --item en.wB      (new text: "test word B, corrected")
+#      and approve the correction, then publish the corrected pack (T133);
+#   3. `maestro test` again with `-e PART=2`.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      true: ${PART != '2'}
+    commands:
+      - launchApp:
+          clearState: true
+      - extendedWaitUntil:
+          visible:
+            id: lesson-l1
+          timeout: 60000
+      - stopApp
+
+- runFlow:
+    when:
+      true: ${PART == '2'}
+    commands:
+      # On launch the app syncs and reads the revision feed: the withdrawal applies at once (any
+      # connection), the correction downloads (Wi-Fi only is off by default).
+      - launchApp
+      - extendedWaitUntil:
+          visible:
+            id: lesson-l1
+          timeout: 60000
+      - tapOn:
+          id: lesson-l1
+      - tapOn: 'Got it'
+      # l1.e10 depended on the withdrawn item: it is skipped, so the lesson opens on l1.e11,
+      # which shows word B's corrected meaning.
+      - assertNotVisible: 'test picture A'
+      - assertVisible:
+          id: 'new-li.wB'
+      - assertVisible: 'test word B, corrected'

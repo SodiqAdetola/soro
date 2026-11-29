@@ -1,10 +1,12 @@
 // The installed course, read from verified packs (T059, T061). Every pack is read through
 // verifyPack (reader.ts), and anything that fails is left out. The course outline and the
 // profiles come from the signed course-config.json; with several packs of a course installed,
-// the outline with the newest course version wins (T190 adds a fetched outline).
+// the outline with the newest course version wins, and a verified outline fetched when online
+// (T190, outline.ts) wins when it is newer still.
 import type { CourseOutline, SpeechRoute, TrustedKey, VerifiedPack } from '@soro/content-schema';
 import { loadProfile, type LanguageProfile } from '@soro/engine';
 import type { Db } from '../db/index.ts';
+import { isNewerVersion as newer, storedOutline } from './outline.ts';
 import { readInstalledPack, type PackFileSource } from './reader.ts';
 import { appTrustedKeys } from './trusted-keys.ts';
 
@@ -29,13 +31,6 @@ export type ContentDeps = {
   source: PackFileSource;
   trustedKeys?: readonly TrustedKey[];
 };
-
-const semver = (v: string) => v.split(/[.-]/).slice(0, 3).map(Number);
-function newer(a: string, b: string): boolean {
-  const [x, y] = [semver(a), semver(b)];
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] ?? 0) > (y[i] ?? 0);
-  return false;
-}
 
 type PackRow = { pack_id: string; path: string };
 
@@ -89,6 +84,12 @@ async function coursesFrom(deps: ContentDeps, rows: PackRow[]): Promise<Installe
         baseProfile: baseProfile.value,
         speech: config.language.speech,
       });
+    }
+  }
+  for (const course of courses.values()) {
+    const fetched = await storedOutline({ db: deps.db, trustedKeys }, course.courseId);
+    if (fetched && newer(fetched.outline.courseVersion, course.outline.courseVersion)) {
+      course.outline = fetched.outline;
     }
   }
   return [...courses.values()];

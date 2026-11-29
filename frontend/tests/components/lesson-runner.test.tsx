@@ -217,10 +217,41 @@ describe('LessonRunner', () => {
     });
   });
 
-  it('refuses a lesson that is not installed', async () => {
+  it('a lesson that is not downloaded says so, worded for offline, and leads to Downloads (T082)', async () => {
     const c = await installedContent(['l1']);
-    await renderScreen(<LessonRunner lessonId="l2" />, c);
-    expect(await screen.findByText("This lesson isn't available")).toBeTruthy();
+    const offline = async () => ({ connected: false, type: 'none' as const });
+    await renderScreen(<LessonRunner lessonId="l2" network={offline} />, c);
+    expect(await screen.findByText('This lesson isn’t downloaded yet')).toBeTruthy();
+    expect(screen.getByText(/You’re offline/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Go to Downloads' }));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/downloads');
+  });
+
+  it('online, a lesson that is not downloaded asks for it to be downloaded first', async () => {
+    const c = await installedContent(['l1']);
+    const online = async () => ({ connected: true, type: 'wifi' as const });
+    await renderScreen(<LessonRunner lessonId="l2" network={online} />, c);
+    expect(
+      await screen.findByText('Download it first. After that it works with no connection.'),
+    ).toBeTruthy();
+  });
+
+  it('saves the answer before the feedback appears, so a force-quit loses nothing (T082; FR-036)', async () => {
+    const c = await installedContent(['l1']);
+    const offline = async () => ({ connected: false, type: 'none' as const });
+    await renderScreen(<LessonRunner lessonId="l1" network={offline} />, c);
+    await screen.findByRole('progressbar');
+    await answerCorrectly(byId.get(l1.exerciseIds[0]!)!);
+    // The feedback is showing; if the app were killed now, this is what it resumes from (the
+    // resume itself is covered by 'resumes from the saved state').
+    await screen.findByRole('button', { name: 'Continue' });
+    const saved = await loadAttempt(c.db, 'l1');
+    expect(saved?.session).toMatchObject({
+      lessonId: 'l1',
+      position: 1,
+      answered: [l1.exerciseIds[0]],
+    });
   });
 
   it('refuses a lesson whose pack fails verification', async () => {

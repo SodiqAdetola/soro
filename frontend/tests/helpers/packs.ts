@@ -18,6 +18,7 @@ import {
   type Tip,
   type TrustedKey,
 } from '@soro/content-schema';
+import type { PackRemote, StagingStore } from '../../src/packs/manager.ts';
 import type { PackStore } from '../../src/packs/store.ts';
 
 const repo = path.resolve(__dirname, '../../..');
@@ -169,3 +170,102 @@ export function memoryStore(): PackStore & { dirs: Map<string, Map<string, Uint8
 }
 
 export const toHex = (b: Uint8Array) => Buffer.from(b).toString('hex');
+
+/** An in-memory StagingStore (T070): staging directories, appends, an atomic move, free space,
+ * and an optional "disk full" point after which writes fail. */
+export function memoryStagingStore(
+  opts: { freeBytes?: number; failWritesAfterBytes?: number } = {},
+) {
+  const base = memoryStore();
+  let written = 0;
+  const full = () => {
+    const e = new Error('ENOSPC: no space left on device');
+    (e as Error & { code?: string }).code = 'ENOSPC';
+    return e;
+  };
+  const count = (n: number) => {
+    if (opts.failWritesAfterBytes !== undefined && written + n > opts.failWritesAfterBytes)
+      throw full();
+    written += n;
+  };
+  const store: StagingStore & { dirs: typeof base.dirs; moves: [string, string][] } = {
+    ...base,
+    moves: [],
+    stagingDir: (name) => `mem://packs/.staging/${name}`,
+    async writeFile(dir, rel, bytes) {
+      count(bytes.length);
+      await base.writeFile(dir, rel, bytes);
+    },
+    async fileSize(dir, rel) {
+      return base.dirs.get(dir)?.get(rel)?.length ?? null;
+    },
+    async appendFile(dir, rel, bytes) {
+      count(bytes.length);
+      if (!base.dirs.has(dir)) base.dirs.set(dir, new Map());
+      const d = base.dirs.get(dir)!;
+      const old = d.get(rel) ?? new Uint8Array();
+      const next = new Uint8Array(old.length + bytes.length);
+      next.set(old);
+      next.set(bytes, old.length);
+      d.set(rel, next);
+    },
+    async removeFile(dir, rel) {
+      base.dirs.get(dir)?.delete(rel);
+    },
+    async dirExists(dir) {
+      return base.dirs.has(dir);
+    },
+    async moveDir(from, to) {
+      if (base.dirs.has(to)) throw new Error(`exists: ${to}`);
+      const d = base.dirs.get(from);
+      if (!d) throw new Error(`no directory ${from}`);
+      base.dirs.delete(from);
+      base.dirs.set(to, d);
+      store.moves.push([from, to]);
+    },
+    async freeBytes() {
+      return opts.freeBytes ?? null;
+    },
+    async stagingNames() {
+      const prefix = 'mem://packs/.staging/';
+      return [...base.dirs.keys()]
+        .filter((d) => d.startsWith(prefix))
+        .map((d) => d.slice(prefix.length));
+    },
+  };
+  return store;
+}
+
+/** A fake delivery backend serving built packs over Range requests (T070). It counts every byte
+ * it serves, per path, and can drop the connection after a byte budget or serve tampered bytes. */
+export function fakeRemote(packs: BuiltPack[]) {
+  const served: { pack: string; path: string; start: number; bytes: number }[] = [];
+  const signed: { pack: string; paths: string[] }[] = [];
+  const tampered = new Map<string, Uint8Array>();
+  const state = { budget: Number.POSITIVE_INFINITY, offline: false };
+  const find = (pack: string) => packs.find((p) => `${p.packId}@${p.packVersion}` === pack);
+  const remote: PackRemote = {
+    async signUrls(target, paths) {
+      if (state.offline) throw new Error('offline');
+      const pack = `${target.packId}@${target.packVersion}`;
+      if (!find(pack)) throw new Error('NOT_FOUND');
+      signed.push({ pack, paths: [...paths] });
+      return Object.fromEntries(paths.map((p) => [p, `mem://remote/${pack}/${p}`]));
+    },
+    async fetchRange(url, start, end) {
+      if (state.offline) throw new Error('offline');
+      const m = /^mem:\/\/remote\/([^/]+)\/(.+)$/.exec(url)!;
+      const pack = m[1]!;
+      const path = m[2]!;
+      const file = tampered.get(`${pack}/${path}`) ?? find(pack)?.files.get(path);
+      if (!file) return { status: 404 };
+      if (start >= file.length) return { status: 416 };
+      const slice = file.slice(start, Math.min(end + 1, file.length));
+      if (state.budget <= 0) throw new Error('connection lost');
+      state.budget -= slice.length;
+      served.push({ pack, path, start, bytes: slice.length });
+      return { status: 206, bytes: slice, total: file.length };
+    },
+  };
+  return { remote, served, signed, tampered, state };
+}

@@ -16,6 +16,9 @@ const TABLES = [
   'content_cursor',
   'item_outcomes',
   'tips_seen',
+  'sync_state',
+  'pending_pack_updates',
+  'fetched_outlines',
 ];
 
 async function columns(db: ReturnType<typeof memoryDb>, table: string) {

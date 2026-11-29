@@ -3,7 +3,12 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generateSecretKey, publicKeyFor, verifyPack } from '@soro/content-schema';
+import {
+  generateSecretKey,
+  publicKeyFor,
+  verifyOutlineFile,
+  verifyPack,
+} from '@soro/content-schema';
 import { describe, expect, it } from 'vitest';
 import { buildPacks, type BuildOptions } from '../src/commands/pack-build.ts';
 import { readPackDir } from '../src/lib/pack-files.ts';
@@ -51,6 +56,25 @@ const readProfile = (code: string): unknown =>
 const codes = (issues: { code: string }[]) => issues.map((i) => i.code);
 
 describe('soro pack build', () => {
+  it('writes the signed course outline next to the packs (T190)', async () => {
+    const { result, outDir } = await build();
+    expect(result.ok).toBe(true);
+    const dirs = readdirSync(path.join(outDir, 'outlines'));
+    expect(dirs).toHaveLength(1);
+    const dir = path.join(outDir, 'outlines', dirs[0]!);
+    const file = JSON.parse(readFileSync(path.join(dir, 'outline.json'), 'utf8'));
+    const sig = readFileSync(path.join(dir, 'outline.sig'), 'utf8');
+    const r = verifyOutlineFile(file, sig, [
+      { keyId: key.keyId, publicKey: publicKeyFor(secretKey) },
+    ]);
+    expect(r.ok).toBe(true);
+    expect(dirs[0]).toBe(`${file.courseId}@${file.outline.courseVersion}`);
+    // The same outline the packs carry in course-config.json.
+    const pack = path.join(outDir, `${result.packs[0]!.packId}@${result.packs[0]!.packVersion}`);
+    const config = JSON.parse(readFileSync(path.join(pack, 'course-config.json'), 'utf8'));
+    expect(file.outline).toEqual(config.outline);
+  });
+
   it('builds a signed pack that verifyPack accepts', async () => {
     const { result, outDir } = await build((c) => {
       addImage(c, 'yo.pic1');
@@ -113,7 +137,7 @@ describe('soro pack build', () => {
         'yo.w1',
       ]);
     }
-    expect(readdirSync(outDir)).toEqual(['yo-from-en-test.u1.l1@1']);
+    expect(readdirSync(outDir).sort()).toEqual(['outlines', 'yo-from-en-test.u1.l1@1']);
   });
 
   it.each([

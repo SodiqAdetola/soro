@@ -1,5 +1,6 @@
 // T063: the lesson completion screen. It writes completions and unlocks (grow-only), offers the
 // next lesson, and its motion respects reduce-motion (FR-053).
+import { loadAttempt } from '../../src/sync/local-progress.ts';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated } from 'react-native';
 import { LessonComplete } from '../../app/lesson/complete.tsx';
@@ -33,7 +34,8 @@ describe('LessonComplete', () => {
     const p = await readProgress(c.db);
     expect([...p.completed]).toEqual(['l1']);
     expect([...p.unlocked]).toEqual(['l2']);
-    expect(await c.db.getFirstAsync("SELECT 1 FROM attempts WHERE lesson_id = 'l1'")).toBeNull();
+    // The finished attempt is cleared (kept as a synced tombstone, T080), so nothing resumes.
+    expect(await loadAttempt(c.db, 'l1')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Next lesson' }));
     expect(mockRouter.replace).toHaveBeenCalledWith({
       pathname: '/lesson/[lessonId]',
