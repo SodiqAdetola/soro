@@ -29,6 +29,12 @@ speakers, on iOS and Android phones.
   reject any lesson that tests an item before teaching it. Every answer records per-item
   outcomes, synced as an append-only history for future review and placement features
   (research A20).
+- **Design system** (amended 2026-11-29, constitution v2.1.0): `docs/design/tokens.json` is the
+  source of truth. A typed theme module with semantic tokens only is generated from it, provided
+  through a `ThemeProvider` and read with `useTheme()`. Light and dark themes follow the device
+  by default, with a System, Light or Dark learner setting. Fonts (Noto Serif Display, Instrument
+  Sans, Noto Sans; all OFL) are bundled, every screen respects the safe area, and a lint rule
+  bans raw colour values in UI code (research A21).
 - **Backend**: Supabase (provisional) provides anonymous-first identity, email-code, Google and
   Apple accounts, idempotent sync, deletion and a content revision feed.
 - **AI layer**: a provider-agnostic `ai/` package serves content drafting, the AI tone and
@@ -63,6 +69,10 @@ and CI. Deno for Supabase Edge Functions. Hermes in the app.
 
 - **App**: the current Expo SDK (R-01), `expo-router`, `expo-sqlite`, `expo-file-system`,
   `expo-secure-store`, `expo-audio`, `expo-image`, `expo-localization`, and an i18n library (R-11).
+  For the design system (research A21): `react-native-safe-area-context`, `expo-font` with the
+  `@expo-google-fonts/noto-serif-display`, `@expo-google-fonts/instrument-sans` and
+  `@expo-google-fonts/noto-sans` font packages, `expo-splash-screen`, and `lucide-react-native`
+  with `react-native-svg` for icons. All are free and open source.
 - **App development builds**: use Expo Go where it works. Native features the spec needs (for
   example platform speech recognition, Google and Apple sign-in, and crash reporting) use an Expo
   development build (`expo-dev-client`). Features are never restricted to what Expo Go supports
@@ -88,7 +98,11 @@ and CI. Deno for Supabase Edge Functions. Hermes in the app.
 - pgTAP and Deno tests for `backend/`.
 - `jest-expo` and React Native Testing Library for `frontend/` components.
 - Maestro for end-to-end flows (R-10).
-- Accessibility lint, RNTL accessibility assertions and a contrast-token check.
+- Accessibility lint, RNTL accessibility assertions, and a contrast check of the design
+  system's semantic pairs in every theme (SC-026).
+- Design-system conformance: `soro theme generate --check` and the `soro/no-raw-colors` lint
+  rule in `pnpm lint`; screen tests at iPhone 15 safe-area metrics, in both themes (SC-027,
+  SC-028).
 - Evals in `evals/`, run on demand.
 
 **Target Platform**:
@@ -136,9 +150,10 @@ monolith. There are no microservices.
 ## Constitution Check
 
 *GATE: must pass before Phase 0 research, and is re-checked after Phase 1 design. The result is
-recorded below for constitution **v2.0.0** (re-run 2026-11-28 after the Principle IV amendment,
-and again 2026-11-29 after adding the curriculum structure, FR-069 to FR-074; the previous result
-was for v1.1.0).*
+recorded below for constitution **v2.1.0** (re-run 2026-11-29 after the Principle X amendment and
+the design-system requirements, FR-075 to FR-078). Earlier runs: v2.0.0 on 2026-11-28 after the
+Principle IV amendment, and on 2026-11-29 after adding the curriculum structure (FR-069 to
+FR-074); v1.1.0 before that.*
 
 | # | Principle / rule | How the plan complies | Status |
 |---|---|---|---|
@@ -151,12 +166,20 @@ was for v1.1.0).*
 | VII | Test-First Core Engine | The TDD scope is profile loading (including bundle loading), validation and classification, NFC, the safety gate (pack verification, gateway task policy, `content verify`, approval-policy evaluation and automatic reversion: T168, T172, T174, T181; the teach-before-test build check: T195, T197) and the sync merge (including the per-item history op: T208). Per-item attribution (T200) is written test-first too, because it sits beside answer classification. Tests are written first, in Vitest and fast-check, and include `zz-synthetic`. Other code ships with tests. | ✅ PASS (enforced in tasks) |
 | VIII | Simplicity (YAGNI) | A modular monolith with no microservices, and a managed backend. The seven packages each serve a specific principle (see Complexity Tracking). Content types are a pattern-validated string with no enum: a bare kind, or finer types added as data only when a policy needs them. Validator adapters are built only for resources R-19 clears. There is no CRDT library and no second analytics vendor. Generality in profiles and i18n is exempt (Principles I, II and V). **Curriculum** (2026-11-29): spaced repetition, placement and checkpoints are *not* built; only the per-item history they will read is recorded, because it was specified (FR-073) and has a use in this feature (the skipped-introduction hint). Tips reuse lesson packs rather than a new download type. See Complexity Tracking. | ✅ PASS with justification |
 | IX | Security & Privacy | CI holds no production database credentials, service-role key or admin session. Policy publishing is done by the maintainer's own session, and drift detection runs in the backend with an Issues-only GitHub token. Python validators run only in `tools/`, never in the app, and with no network access in tests. Keys are never in the app: runtime AI goes through the gateway, and `tools/` secrets live on developer machines or in CI. RLS is on every table. Secure storage holds credentials, and TLS is used everywhere. Minimal permissions: the microphone only when speaking. Recordings are streamed, never stored, and processed with zero retention (a provider requirement). No date of birth is stored. Network input and pack input are validated with zod and signature checks. Secret scanning runs in CI. **Per-item history** (FR-073) is learning progress the spec now requires: item ID, outcome, dimensions, HLC and device only, never answer text or audio; owner-only RLS; deleted with the identity; not a usage event, so FR-054/FR-055 consent does not gate it (like lesson completions). | ✅ PASS |
-| X | Accessibility & UX Consistency | WCAG 2.2 AA tokens, with a contrast check in CI. Touch targets are at least 44 pt. Feedback uses text and icons, not only colour. Target text carries a Yoruba language tag for screen readers. Listening exercises have alternatives. Components come from a shared design system in `frontend/src/ui/`. The course screen's levels, can-do goals and Tips, and the Tip sheet, use shared components with screen-reader labels; target-language Tip examples use `TargetText`; Tips are dismissible in one tap and never block a lesson. | ✅ PASS |
+| X | Accessibility & UX Consistency (v2.1.0) | **Design system** (2026-11-29): tokens come from `docs/design/tokens.json` through a generated, semantic-only theme module (`soro theme generate`, drift-checked in CI); components in `frontend/src/ui/` match `docs/design/README.md` and `bundle.css`; the `soro/no-raw-colors` lint rule bans raw colours and primitive imports in UI code; layouts follow `docs/design/screens.md` as a non-binding reference that is kept current (FR-077, FR-078). Contrast is checked in CI for every semantic pair in every theme (SC-026). Light and dark themes, bundled target and interface fonts, and safe areas at the root (FR-075, FR-076). WCAG 2.2 AA, touch targets at least 48 pt (`size-touch`, above the 44 pt floor). Feedback uses text and icons, not only colour. Target text carries a Yoruba language tag for screen readers. Listening exercises have alternatives. The course screen's levels, can-do goals and Tips, and the Tip sheet, use shared components with screen-reader labels; target-language Tip examples use `TargetText`; Tips are dismissible in one tap and never block a lesson. | ✅ PASS |
 | Platform | Data packaged offline; profiles and content versioned separately from code; release tooling blocks items not approved under the policy in force | `content/languages/` bundles and course content are versioned data. `tools/pack build` and `content verify` reject missing or invalid approval records, and CI makes them blocking. | ✅ PASS |
 | Workflow | PR plus CI (tests, lint, type checks, accessibility checks) on every change; checklist item 3 (no content unapproved under the policy in force reaches learners) | GitHub Actions on every PR. Branch protection on `main` is a setup task. CI also runs `soro policy lint` and `soro language export --check`, which check the repository only. CI holds no production credentials: drift between the backend and `main` is detected by the scheduled `policy-drift` backend job, which opens a GitHub issue (T188, T189). | ✅ PASS (setup task) |
 | Devices | Expo SDK OS support (iOS 16.4+, Android 7+), ≤ 3 MB lessons | FR-057 now follows the Expo SDK's own OS support, with no hardware floor. Performance is checked on the developer's iPhone 15, and on a real Android device before any Android release (T158). Pack size limits are enforced at build. | ✅ PASS |
 | Data protection (launch markets) | UK GDPR and DPA 2018, US state privacy laws, Canada PIPEDA. Nigeria (NDPA 2023, GAID 2025) applies only to a future launch. | Data is minimised: no date of birth, no answer text in events, no stored audio. Data is held in one UK or EU region. Deletion works in the app and on the web. Soro is not offered in Nigerian storefronts, so no Nigeria cross-border transfer happens at launch. **R-14 (LEGAL)** blocks only a future Nigeria launch. | ✅ PASS for design |
 | Children's data | UK AADC, COPPA, PIPEDA | Neutral age screen with a minimum of 13 in all three launch markets. Teen defaults: no marketing, learning events off, neutral invitations. The country comes from the device region (R-15 revisits this before any market where region spoofing is common). Legal sign-off is R-15. | ⚠️ PASS for design; launch-gated on R-15 |
+
+**Re-check after the v2.1.0 amendment (Principle X, design system; 2026-11-29)**: **PASS.** The
+design system is data in `docs/design/`, so a new theme, token or component style is a data
+change. The theme module is generated and drift-checked, so code cannot use a value the design
+system does not define. Conformance is enforced by lint, the contrast check and screen tests.
+Layouts are free to evolve within it. The fonts and icons are free and bundled, so offline use
+is unaffected (Principle VI) and no paid service is added. Two judgement calls are recorded in
+Complexity Tracking: a generated module committed alongside its source, and a local lint rule.
 
 **Gate result (v2.0.0)**: **PASS.** There are no unjustified violations. One item has a condition: the
 legal sign-off for children's data (R-15). It does not block design. R-14 now blocks only a
@@ -232,6 +255,8 @@ backend/                  # Supabase project
 frontend/                 # Expo app
 ├── app/                  # expo-router screens: age-screen, course, lesson, feedback, settings, account
 ├── src/{ui,exercises,lesson,packs,sync,identity,speech,i18n,telemetry}/
+│                         #   ui/theme.generated.ts is generated from docs/design/tokens.json
+├── assets/fonts/LICENSES/ # OFL texts for the bundled fonts
 ├── locales/en/*.json
 └── tests/{components,e2e(maestro)}/
 
@@ -239,6 +264,10 @@ tools/                    # `pnpm soro …` CLI: language, draft, check, review,
 ├── src/validators/       # Validator interface, registry, aggregation, subprocess + stub adapters, core checks
 └── python/               # pinned Python tools for validators (requirements.txt); never shipped
 evals/                    # eval sets (native-verified) + scripts per language/task
+
+docs/design/              # design system (Principle X): tokens.json (source of truth), README.md
+                          #   (usage rules), bundle.css (component reference), screens.md (layouts,
+                          #   non-binding)
 
 content/
 ├── languages/            # one bundle per language (contracts/language-bundle.md)
@@ -276,6 +305,10 @@ type, so approval policies can change with no code changes.
    - **2A. Curriculum structure** (amended 2026-11-29): the schema changes, the teach-before-test
      build check, per-item recording on the device, the course screen and Tips, and updated dev
      fixtures. The server side of per-item history joins the US4 sync work.
+   - **2B. Design system** (amended 2026-11-29): the generated theme module, `ThemeProvider` and
+     the theme setting, bundled fonts, safe areas, the no-raw-colour lint rule, a restyle of the
+     existing screens and components, and contrast checks in both themes. Every later UI task
+     builds on it.
 3. **P2, User Stories 4 and 5**: packs, offline use and downloads; Supabase identity and sync;
    accounts; deletion and the web deletion page; the age screen.
 4. **P2, User Story 2**: listening, once audio is decided (R-08, R-13).
@@ -312,3 +345,5 @@ advice on specific licences) is also on that path.
 | Python subprocess adapter in `tools/` | The candidate Yoruba tools (yotext, yoruba-g2p, restoration models) are Python. They are free and open source. | Porting them to TypeScript costs more and drifts from upstream. Running them in the app breaks Principle IX and the app size budget. |
 | Per-item outcome history, synced (FR-073) | The spec requires it so that spaced repetition, placement and adaptive practice can use early learners' history without a data migration. It also drives the skipped-introduction hint (FR-071). | Recording exercise outcomes only: per-item outcomes could not be rebuilt reliably once content is corrected or withdrawn. Device-only storage: history would be lost on a new device. |
 | A teach-before-test check in the release gate (`checkCurriculum`) | FR-071 requires the pack builder to reject lessons that test before teaching. One pure function serves `pack build` and `content verify`. | Author review alone misses ordering mistakes across lessons and units. A run-time check would let the mistake reach learners. |
+| Generated theme module committed next to its source (`soro theme generate --check`) | The app needs typed, per-theme semantic values with no primitives and no runtime alias resolution (FR-077, research A21). Committing the output lets Expo Go, Jest and `tsc` run with no build step; the check makes drift a CI failure. | Importing `tokens.json` at runtime would expose primitives to screens. A Metro or Babel transform is more build machinery and does not serve Jest or `tsc`. |
+| A local ESLint rule (`soro/no-raw-colors`) | SC-027 needs "no raw colour values in UI code" checked on every pull request. No existing plugin bans colour literals and named colours while allowing the generated module. | Code review alone would miss literals; `no-restricted-syntax` selectors cannot express "any string that parses as a colour" readably. |

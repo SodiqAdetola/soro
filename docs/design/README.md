@@ -1,0 +1,87 @@
+Soro teaches Yoruba (and, later, other languages) to people who grew up hearing it. The interface borrows the proven shape of game-like language apps: tactile buttons, a word bank, a winding lesson path and a feedback sheet that rises after every answer. It dresses that shape in Soro's own identity: adire indigo, laterite clay and Ife brass on warm bone or deep night. It should feel modern, warm and quietly premium, never like a textbook or an NGO leaflet.
+
+## Principles
+
+- **The language is the hero.** Yoruba text is the largest, most carefully set thing on any screen, with every tone mark and underdot intact.
+- **Teach strictly, accept leniently.** Feedback is generous with credit and never hides the fully marked correct form.
+- **Tactile and calm.** Controls feel pressable (solid bottom edges that compress), but screens stay uncluttered: one primary action, generous space.
+- **Identity without cliché.** Draw on Yoruba craft (adire indigo dye, laterite earth, Ife bronze) through colour and simple geometry. No kente-print wallpaper, no map silhouettes, no "Africa" stock imagery.
+
+## Content and voice
+
+- Write UI copy in sentence case, in plain second person: "Tap the words in order", "You wrote 'ọmọ'".
+- Be warm and brief. Verdicts are "Correct", "Correct, but check the marks", "Not quite". No exclamation marks, no emoji, no scolding.
+- Every user-facing string comes from locale files. Never hardcode copy, including in previews.
+- Yoruba always appears fully marked and NFC-normalised: "Ẹ káàárọ̀" (good morning), "ọ̀rẹ́ mi" (my friend), "Ẹ ṣé" (thank you). These examples are placeholders until the native-speaker review of the Yoruba profile (T159).
+- Use Yoruba in interface chrome only where it is approved content (a greeting on the home screen), never for instructions.
+
+## Colour
+
+Colour comes in two layers, and components only ever use the second.
+
+1. **Primitives** (`indigo-*`, `clay-*`, `brass-*`, `teal-*`, `red-*`, and the neutrals `bone-100`, `sand-200`, `stone-*`, `umber-600`, `ink-900`, `cream-100`, `night-*`, `paper`) are fixed values that never change between themes.
+2. **Semantic tokens** (`bg`, `surface`, `text`, `primary`, `correct` and so on) point at a primitive per theme. This is the layer screens and components use.
+
+Rules:
+- Paint every screen on `bg`; cards, sheets and tiles on `surface`; inputs, tracks and empty slots on `surface-sunken`.
+- Set text in `text`; secondary text in `text-muted`. Both meet 4.5:1 on `bg`, `surface` and `surface-sunken` in both themes.
+- Use `primary` (adire indigo) for the one main action and the current lesson. Text on it is `on-primary`.
+- Use `accent` (laterite clay) sparingly: lesson progress, small brand moments. Accent-coloured text is `accent-text`.
+- Use `celebrate` (Ife brass) only for achievement: completed lessons and the lesson-complete moment. Text on it is `on-celebrate`.
+- Feedback uses `correct` (teal), `accepted` (brass) and `incorrect` (clay red), each with a `-subtle` ground. Correct leans to teal rather than green, so it is distinguishable from incorrect for red–green colour-blind learners. Every status still carries an icon and words.
+- Use `border-strong` for anything that outlines a control (it meets 3:1); `border` only for decorative hairlines.
+- Focus: a 2px solid `focus` ring, offset 2px, on every interactive element. It meets 3:1 on every surface.
+- Large brand areas (splash, unit headers, onboarding) use `brand-field` with the `brand-pattern` dot motif.
+
+## Theming: light, dark and beyond
+
+Soro ships Light and Dark, and the system is built so more can be added without touching components.
+
+- Follow the device setting by default, and let learners override it in Settings: System, Light or Dark. (This needs a small spec addition: a theme preference in learner settings, stored on the device and synced with other settings.)
+- To add a theme (for example High contrast), add its id under `color.themes` and give each semantic token a value for it. Primitives and components don't change.
+- In the app, generate a typed theme object from `tokens.json` at build time (semantic tokens only), provide it through a ThemeProvider, and read it through a `useTheme()` hook. Never import a primitive or a hex value in a screen.
+- Dark is not an inverted light theme. Surfaces step up in lightness (`night-950` → `night-900` → `night-850`) instead of using shadows, `shadow-raised` is `none`, and fills like `primary` lighten with dark text on them.
+
+## Typography
+
+Three families, all free under the Open Font License and hosted on Google Fonts:
+
+- **Noto Serif Display** (`display`): screen titles and big moments (`display-xl`, `display-l`), and the taught phrase (`target-hero`). The editorial serif is what makes Soro feel premium.
+- **Instrument Sans** (`sans`): all interface copy (`title`, `body`, `body-strong`, `body-s`, `label`, `caption`).
+- **Noto Sans** (`target`): Yoruba tiles, options, answers and passages (`target-l`, `target-tile`, `target-body`). Chosen for its reliable stacking of combining marks.
+
+Rules:
+- Set interface copy in `body`; instructions above an exercise in `title`; button labels and verdicts in `body-strong`.
+- Set every piece of target-language text in a `target-*` style, never an interface style, and tag it with its language (`lang="yo"`) so screen readers switch voice.
+- Never shrink target line heights: the tall leading keeps a tone mark and an underdot on the same letter (ọ̀, ẹ́) clear of the next line.
+- Support Dynamic Type: scale every style with the learner's text-size setting, and let layouts wrap rather than truncate.
+- Bundle the font files in the app (they're free), so offline lessons render identically. Check stacked marks on real iOS and Android devices before launch.
+
+## Spacing, layout and shape
+
+- Spacing follows a 4-point grid: `space-1` to `space-12`. Screen side margins are `space-5`; gaps between sections are `space-6`. In React Native, read px as points.
+- **Every screen respects the safe area.** Nothing may sit under the status bar, Dynamic Island or home indicator. Bottom sheets and bottom buttons extend under the home indicator but pad their content by the inset.
+- Every tappable control is at least `size-touch` (48) tall.
+- Radii: `radius-s` for chips, `radius-m` for buttons, tiles, options and inputs, `radius-l` for cards and sheet corners, `radius-pill` for progress, nodes and toggles.
+- Tactile controls (buttons, tiles, options, nodes) have a solid 3–4px bottom edge (`tile-edge`, `primary-pressed`) rather than a blurred shadow. On press they move down by the edge height.
+- Cards in the light theme may use `shadow-raised`; in dark, rely on surface steps.
+
+## Motion
+
+- Keep motion short and purposeful: 120ms for presses, 250ms for the feedback sheet and progress fill, 400ms for the lesson-complete moment.
+- Use ease-out for things arriving and ease-in for things leaving. No bouncing on errors.
+- With Reduce Motion on, replace movement with a cross-fade or an instant change.
+
+## Iconography
+
+- No icon set has been chosen yet. The previews use simple 24px line icons with a 2px stroke and rounded joins (`size-icon`). Lucide (ISC licence) matches this style and is free; adopt it and flag any substitutions.
+- Icons sit beside words, never instead of them, for status and actions.
+- No emoji in the interface.
+
+## Logo
+
+There is no logo yet. Until one is designed, set the name "Soro" in `display-l` (Noto Serif Display) in `text`, or in `paper` on `brand-field`.
+
+## Components
+
+Button, WordTile, ChoiceOption, AnswerField, FeedbackPanel, ProgressBar, LessonPath and TargetText each have a live preview and guidelines. Their styles in `components/bundle.css` use tokens only. They are a visual reference for the React Native components in `frontend/src/ui/`, which must match them and take every value from the generated theme.

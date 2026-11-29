@@ -26,6 +26,7 @@ description: "Task list for the Core Learning Loop (Yoruba for English Speakers)
 2. Foundational
 3. US1 (P1)
 3A. Curriculum structure (extends US1; FR-069 to FR-074)
+3B. Design system, themes and safe areas (FR-075 to FR-078)
 4. US4 (P2)
 5. US5 (P2)
 6. US2 (P2)
@@ -42,6 +43,17 @@ description: "Task list for the Core Learning Loop (Yoruba for English Speakers)
 - **[P]**: The task can run in parallel with others: it touches different files and has no
   dependency on unfinished tasks.
 - **[Story]**: The user story the task belongs to: US1, US2, US3, US4 or US5.
+
+## Design system (applies to every UI task)
+
+Every task that adds or changes UI builds it from the design system in `docs/design/`
+(constitution Principle X, v2.1.0; spec FR-077): semantic tokens from `useTheme()` only, never
+primitives or raw colour values; shared components from `frontend/src/ui/` matching
+`docs/design/README.md` and `bundle.css`; target-language text in `TargetText` with a `target-*`
+style; the `Screen` wrapper for safe areas (FR-076); and a render in both themes in its tests.
+Layouts follow `docs/design/screens.md` where it has one. It is a non-binding reference: if the
+built layout differs, the same task updates `screens.md` (FR-078). A token or component the
+design system lacks is added to `docs/design/` first. Phase 3B provides all of this.
 
 ## Path conventions
 
@@ -583,14 +595,14 @@ T207. The server side of the per-item history is T208 → T209 in Phase 4.
   the session, and for each `session.newItems` entry it shows a "new" marker and the item's
   meaning through a shared `NewItem` component in `frontend/src/ui/` (FR-071). The marker uses
   text or an icon, not colour alone, and has a screen-reader label (FR-031, FR-030). Copy in
-  `frontend/locales/en/lesson.json`. Extend `frontend/tests/components/lesson-runner.test.tsx`.
+  `frontend/locales/en/lesson.json`. Extend `frontend/tests/components/lesson-runner.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T205 [P] Extend the course screen (T059) in `frontend/app/course/index.tsx`: sections in
   order with their level label (locale keys such as `course.level.A1`, FR-052), units with their
   can-do goal from the outline, and a Tips action on units that have Tips (FR-074). Where no
   lesson of the unit is installed, the action says the Tips need downloading. Unlocking follows
   course order across sections (FR-005). Can-do text is base-language content, labelled with the
   base language for screen readers. Extend `frontend/tests/components/course-screen.test.tsx`,
-  including the RTL render and accessibility roles.
+  including the RTL render and accessibility roles. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T206 Create the Tip sheet in `frontend/src/lesson/Tips.tsx` (FR-072): a title, explanation
   blocks, and target-language examples in `TargetText`, with a play button when an example has
   audio (wired to the audio service once T107 exists). It is shown:
@@ -602,7 +614,7 @@ T207. The server side of the per-item history is T208 → T209 in Phase 4.
   It is dismissible in one tap, never blocks or interrupts an exercise, respects reduce-motion,
   and hides any Tip whose item is withdrawn. Copy in `frontend/locales/en/tips.json`. Add tests
   in `frontend/tests/components/tips.test.tsx` (unit-start display once, header access, withdrawn
-  Tip hidden, accessibility labels, RTL render).
+  Tip hidden, accessibility labels, RTL render). Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T207 Extend the Maestro flow `frontend/tests/e2e/us1-lesson.yaml` (T066): the course screen
   shows the A1 section and the unit's can-do goal; the unit-start Tip appears and is dismissed; the
   introducing exercise shows the "new" marker and meaning; the Tips button opens the Tip sheet
@@ -619,6 +631,132 @@ T207. The server side of the per-item history is T208 → T209 in Phase 4.
 
 **Checkpoint**: the dev course follows the curriculum structure, the pack builder enforces teach
 before test for Yoruba and `zz-synthetic`, and per-item outcomes are recorded on the device.
+
+---
+
+## Phase 3B: Design system, themes and safe areas (FR-075 to FR-078; constitution v2.1.0; added 2026-11-29)
+
+**Goal**: the design system in `docs/design/` becomes a permanent part of the app. A typed theme
+module is generated from `tokens.json` (semantic tokens only), provided by a `ThemeProvider` and
+read through `useTheme()`. Light and dark themes follow the device, with a System, Light or Dark
+setting. The fonts are bundled, every screen respects the safe area, raw colours are banned by
+lint, the existing screens and components match the design system, and contrast is checked in
+both themes (research A21).
+
+**Independent Test**: in CI, `soro theme generate --check`, the `soro/no-raw-colors` lint rule and
+`soro a11y contrast` pass, and every screen test renders in both themes at iPhone 15 safe-area
+metrics (SC-026, SC-027, SC-028). On the iPhone 15, switch between System, Light and Dark
+mid-lesson and with the device appearance, and check safe areas and stacked marks offline
+(T225; spec User Story 1 scenarios 11–14).
+
+**Order**: T212 → T213. T214 → T215, which is switched on in the same pull request as T222. T216
+→ T217 → T218. T219 and T220 after T217. T221 after T217 and T219. T222 after T218, T220 and
+T221. T223 any time after T213. T224 after T222. T225 last. Phase 3B does not depend on Phase 3A;
+Phase 3A's UI tasks (T204–T206) build on it if it lands first.
+
+### Tests and implementation (test-first where it touches logic)
+
+- [ ] T212 [P] **(test-first)** Write tests in `tools/tests/theme-generate.test.ts` for the theme
+  generator (research A21), seen to fail first:
+  - every semantic token resolves to a hex value for every theme in `color.themes`, through its
+    `{primitive}` alias;
+  - the output contains no primitive names and no token without a theme map;
+  - an alias to an unknown primitive, a semantic token missing a declared theme, and a semantic
+    token aliasing another semantic token are rejected with the token name;
+  - names become camelCase (`surface-sunken` → `surfaceSunken`, `display-xl` → `displayXl`);
+    `px` values become numbers; `letterSpacing` in `em` becomes points;
+  - each type style maps its family and weight to a registered font name, and a weight with no
+    bundled font is rejected;
+  - the output is deterministic, and `--check` fails when the file on disk differs.
+- [ ] T213 Implement `tools/src/commands/theme-generate.ts` and `pnpm soro theme generate
+  [--check]`, so that T212 passes. It writes `frontend/src/ui/theme.generated.ts` (typed
+  `themes`, `type`, `space`, `radius`, `size`, `shadow` and `motion` exports). Commit the output.
+  Add `soro theme generate --check` to `pnpm lint`, and add `prestart`, `preios`, `preandroid`
+  and `pretest` scripts in `frontend/package.json` that regenerate it.
+- [ ] T214 [P] **(test-first)** Write tests in `tools/tests/lint-no-raw-colors.test.ts` for the
+  `soro/no-raw-colors` ESLint rule: hex, `rgb()`, `rgba()`, `hsl()`, `hsla()` and named colour
+  strings in `frontend/app/**` and `frontend/src/**` are errors, in JSX props, style objects and
+  template literals; `transparent` and non-colour strings are allowed; the generated module is
+  exempt; importing `docs/design/tokens.json` or `frontend/src/ui/tokens.ts` from the frontend is
+  an error (SC-027).
+- [ ] T215 Implement the rule in `eslint-rules/no-raw-colors.js` and register it for `frontend/`
+  in `eslint.config.js`, so that T214 passes. Switch it on in the same pull request as T222, so
+  `pnpm lint` stays green.
+- [ ] T216 [P] **(test-first)** Write tests in `frontend/tests/components/theme.test.tsx`, seen to
+  fail first:
+  - `resolveScheme(preference, deviceScheme)`: `system` follows the device (and an unknown
+    device scheme reads as light), `light` and `dark` override it;
+  - `ThemeProvider` with `useTheme()` gives the generated values for the resolved scheme;
+  - changing the device scheme while on `system` restyles in place: a stateful child keeps its
+    state (SC-028);
+  - an unknown stored preference reads as `system`.
+- [ ] T217 Implement `frontend/src/ui/theme.tsx` (`ThemeProvider`, `useTheme`, `resolveScheme`)
+  so that T216 passes. Mount it in `frontend/app/_layout.tsx` and set the status bar style from
+  the resolved scheme.
+- [ ] T218 Add the theme setting (FR-075), test-first: tests in
+  `frontend/tests/components/settings-appearance.test.tsx` cover the Appearance section in the
+  settings shell (T045) with a System / Light / Dark segmented control (radio roles, selected
+  state, labels from `frontend/locales/en/settings.json`), writing `theme` to the device
+  `settings` table (data-model.md), restoring it on start, and applying it immediately. Then
+  implement `frontend/src/settings/Appearance.tsx`, a shared `SegmentedControl` in
+  `frontend/src/ui/`, and the store wiring. Syncing `theme` with the other learner settings is
+  part of T101.
+- [ ] T219 Bundle the fonts (FR-077): add `expo-font`, `expo-splash-screen` and the
+  `@expo-google-fonts/noto-serif-display`, `@expo-google-fonts/instrument-sans` and
+  `@expo-google-fonts/noto-sans` packages; register each weight the generated type styles use
+  in `frontend/src/ui/fonts.ts`; load them in `frontend/app/_layout.tsx` with the splash screen
+  held until they load (the app continues on system fonts if loading fails, so a lesson is never
+  blocked). Copy the OFL texts to `frontend/assets/fonts/LICENSES/`. Add tests in
+  `frontend/tests/components/fonts.test.tsx`: every type style's font is registered; every
+  `target-*` style uses the target or display family; every registered font is a bundled module,
+  never a URL.
+- [ ] T220 Safe areas at the root (FR-076): `SafeAreaProvider` in `frontend/app/_layout.tsx`, a
+  shared `Screen` component in `frontend/src/ui/Screen.tsx` that paints `bg` and pads the insets
+  per edge, and bottom sheets and bars (the feedback panel, the lesson bottom bar) that run their
+  background under the home indicator and pad their content by the inset. Add the test helper
+  `frontend/tests/helpers/safe-area.tsx` (iPhone 15 metrics) and tests in
+  `frontend/tests/components/safe-area.test.tsx`: `Screen` pads each edge it owns, and every
+  screen and gate in `frontend/app/` and `frontend/src/{db,lesson}` keeps its content inside the
+  insets (SC-027).
+- [ ] T221 Restyle the shared components in `frontend/src/ui/` to match `docs/design/bundle.css`,
+  reading only `useTheme()`:
+  - `Button`: primary, secondary and ghost; `size-touch` height; the solid bottom edge that
+    compresses on press; the disabled state;
+  - `Text` with the interface and display styles, and `TargetText` with the `target-*` styles;
+  - `StatusBadge` with Lucide icons beside the words (adds `lucide-react-native` and
+    `react-native-svg`);
+  - `ProgressBar` (`accent` fill on `surface-sunken`, `size-progress`, with the count label);
+  - new `WordTile`, `ChoiceOption`, `AnswerField`, `IconButton` and `Icon`, used by T222.
+
+  Delete `frontend/src/ui/tokens.ts`. Extend `frontend/tests/components/ui.test.tsx`: each
+  component renders in both themes with that theme's values, keeps its role, label and minimum
+  size, and exposes its selected and disabled states to screen readers.
+- [ ] T222 Restyle the existing screens to the design system, using `docs/design/screens.md` as
+  the starting layout: the course screen (unit card on `brand-field`, lesson nodes for
+  completed, current, unlocked and locked); the lesson runner (header with close button, progress
+  and count; bottom bar with the primary action); the seven exercise types in
+  `frontend/src/exercises/` (`WordBankBuild`, `TypeTranslation`, `TypeMissingWord`,
+  `SelectMissingWord`, `ChooseTranslation`, `MatchPicture`, `MatchPairs`) on `WordTile`,
+  `ChoiceOption` and `AnswerField`; the feedback panel as a sheet per outcome (verdict with icon,
+  label, the correct form in a `target-*` style, one line per dimension); the completion screen
+  (medallion, `display-xl`); the settings screen; and the database and engine gates. Features
+  that do not exist yet (tab bar, course switcher, downloads, stats) are not built. Every
+  existing screen test also renders in the dark theme and at iPhone 15 metrics, and RTL renders
+  still pass. Switch on T215 in the same pull request.
+- [ ] T223 [P] Contrast in every theme (SC-026), test-first: rewrite
+  `tools/tests/a11y-contrast.test.ts` (a pair failing only in dark is reported with its theme; a
+  theme added to `tokens.json` is checked with no code change; the shipped tokens pass), then
+  rewrite `tools/src/commands/a11y-contrast.ts` to read `docs/design/tokens.json` and check the
+  research A21 pair list in every theme. `pnpm a11y` runs it in CI.
+- [ ] T224 Update `docs/design/screens.md` so it describes the screens as built in T222, noting
+  what is still to come (FR-078).
+- [ ] T225 Manual check on the developer's iPhone 15: Light, Dark and System (including changing
+  the device appearance mid-lesson and with the feedback panel open); safe areas on every screen;
+  Yoruba stacked marks in the bundled fonts in airplane mode; and the largest Dynamic Type size.
+  Record the results in `docs/launch/device-checks.md`. The Android half is part of T158.
+
+**Checkpoint**: every existing screen follows the design system in both themes, inside the safe
+area, with bundled fonts; CI blocks raw colours, theme drift and contrast failures.
 
 ---
 
@@ -729,7 +867,7 @@ changes arrive. Delete the download and check that progress is intact (quickstar
 - [ ] T081 [P] [US4] Create the downloads UI in `frontend/app/downloads/index.tsx`. It shows the
   size before download, an "available offline" indicator, and a delete action. It also adds a
   Wi-Fi-only toggle to the settings shell (T045). Copy lives in `frontend/locales/en/downloads.json`. Add a test in
-  `frontend/tests/components/downloads.test.tsx`.
+  `frontend/tests/components/downloads.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T082 [US4] Wire offline behaviour into the lesson runner (T061). Opening a lesson that is not
   downloaded while offline shows a "needs download" message. Resuming after a force-quit continues
   from data-model.md `attempts.state`.
@@ -785,7 +923,7 @@ spec User Story 5.
   - the band is computed on the device, and the result is written to `age_screen`;
   - the blocked message is neutral.
 
-  Copy lives in `frontend/locales/en/age.json`. T084 must pass.
+  Copy lives in `frontend/locales/en/age.json`. T084 must pass. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T089 [US5] **R-03**: confirm the Supabase email-code length, expiry and rate limits, custom
   SMTP in the UK or EU, and `pg_cron` availability. Apply them in `backend/supabase/config.jsonc`
   (10-minute expiry, 5 attempts, 5 codes per hour, per spec Assumptions), and record the result in
@@ -827,12 +965,12 @@ spec User Story 5.
   - for 13–17s it uses neutral wording from `frontend/locales/en/invite.json`, keys `invite.teen.*`
     (FR-041, FR-042, FR-044).
 
-  Add a test in `frontend/tests/identity/invitation.test.tsx`.
+  Add a test in `frontend/tests/identity/invitation.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T097 [US5] Create the account screens in `frontend/app/account/`: sign up, sign in (email
   code, Google, Apple), sign out with a warning about progress that has not synced and an offer to
   sync first (FR-047), delete account with explicit confirmation (FR-048), and a link to contact
   support for recovery (FR-043). Add an Account section to the settings shell (T045) as the
-  entry point. Add a test in `frontend/tests/components/account.test.tsx`.
+  entry point. Add a test in `frontend/tests/components/account.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T098 [US5] Implement the `delete-identity` Edge Function in
   `backend/supabase/functions/delete-identity/index.ts`. It calls `delete_identity`, deletes the
   `auth.users` row, and records `deletion_requests`. If the learner is offline, the client shows
@@ -846,8 +984,8 @@ spec User Story 5.
   `backend/supabase/functions/support-recover/index.ts`. It records the request in
   `support_recovery_requests`. Add the `soro support recover` command in
   `tools/src/commands/support-recover.ts` (contracts/tools-cli.md).
-- [ ] T101 [US5] Extend the sync client (T080) for cross-device settings sync. Settings use
-  per-key last-writer-wins, and `micConsent` stays on the device (data-model.md
+- [ ] T101 [US5] Extend the sync client (T080) for cross-device settings sync, including `theme`
+  (T218, FR-075). Settings use per-key last-writer-wins, and `micConsent` stays on the device (data-model.md
   `learner_settings.key`; FR-046). Sign-out removes the account's data from the device.
 - [ ] T102 [US5] Write the Maestro flows `frontend/tests/e2e/us5-age-screen.yaml`,
   `us5-account.yaml` (with an email code captured from Mailpit), `us5-second-device.yaml` and
@@ -895,11 +1033,11 @@ a listening off switch, and accessible alternatives.
   the exercise is skipped without penalty. Add a test in `frontend/tests/lesson/audio.test.ts`.
 - [ ] T108 [US2] Create listening exercise components in `frontend/src/exercises/`:
   `TypeWhatYouHear`, `ChooseWhatYouHear` and `BuildWhatYouHear` (FR-007). Each has an accessible
-  alternative and passes T104.
+  alternative and passes T104. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T109 [US2] Add a "can't listen now" action to the lesson runner, and add a listening on/off
   section to the settings shell (T045), using the data-model.md device table `settings`. Copy
   lives in `frontend/locales/en/settings.json`. Extend `frontend/tests/components/settings.test.tsx`
-  and add `frontend/tests/components/cant-listen.test.tsx`.
+  and add `frontend/tests/components/cant-listen.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T110 [US2] Write the Maestro flow `frontend/tests/e2e/us2-listening.yaml`: replay, slow
   playback, "can't listen now", and listening turned off.
 
@@ -971,7 +1109,7 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
   speak-instead-of-typing option to typed exercises; it is hidden when speech checking is
   unavailable or the source is `none` (FR-009, FR-025). Build the `WordResults` view with icons,
   text and screen-reader announcements. Add the microphone consent screen, with copy in
-  `frontend/locales/en/speaking.json`, plus "can't speak now" and the speaking setting.
+  `frontend/locales/en/speaking.json`, plus "can't speak now" and the speaking setting. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T119 [US3] **SPIKE R-05** (runs alongside T111–T118): build the evaluation in
   `evals/speech/yo/`. The test set has about 150 learner-style recordings labelled per word, plus
   native-speaker recordings of clearly different phrases and mispronounced words. Evaluate in the
@@ -1456,7 +1594,7 @@ without code changes, and no item without a valid approval can ship.
 - [ ] T141 Implement the telemetry client in `frontend/src/telemetry/events.ts`. It writes to the
   data-model.md `event_outbox`. The default is off for 13–17s and on for adults, with a settings
   toggle. Turning it off purges the outbox (FR-055). Add a test in
-  `frontend/tests/telemetry/events.test.ts`.
+  `frontend/tests/telemetry/events.test.ts`. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T142 **R-09**: confirm Sentry with the EU region, PII scrubbing, no session replay, no IP
   storage, breadcrumbs limited to route names, and the app-size delta. Then integrate it in
   `frontend/src/telemetry/crash.ts`, on by default for all ages, with 90-day retention configured
@@ -1472,9 +1610,9 @@ without code changes, and no item without a valid approval can ship.
   (TalkBack is tested in the pre-release Android check, T158). Is a Yoruba voice available? What happens without one? Are tone marks read
   sensibly? Record the behaviour matrix in research.md R-18. Implement the chosen fallback (for
   example a spoken description from locale strings, plus a "play native audio" button) in
-  `frontend/src/ui/TargetText.tsx`. SC-009 depends on this.
+  `frontend/src/ui/TargetText.tsx`. SC-009 depends on this. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T144 Run the full screen-reader pass: complete one lesson with VoiceOver on the developer's
-  iPhone 15, and fix any issues. The TalkBack pass is part of T158. Record the results in
+  iPhone 15, once in each theme, and fix any issues. The TalkBack pass is part of T158. Record the results in
   `docs/launch/a11y-audit.md` (SC-009, and the quickstart manual checks).
 - [ ] T145 [P] **R-10**: get Maestro with Expo dev builds running in GitHub Actions, with airplane
   mode toggled on the Android emulator, and finalise `.github/workflows/e2e.yml`. Write the
@@ -1491,8 +1629,9 @@ without code changes, and no item without a valid approval can ship.
   - set up an Android emulator locally, matching the CI emulator (T145);
   - on a borrowed real Android device, run a short check: one full lesson, the engine self-check
     (T155), the R-04 harness bundles inside the app (the Android half of R-04), TalkBack on
-    Yoruba-tagged text (R-18), the R-05a Android recogniser if speaking is enabled, and the SC-019
-    frame-time and feedback targets;
+    Yoruba-tagged text (R-18), the R-05a Android recogniser if speaking is enabled, the SC-019
+    frame-time and feedback targets, and the T225 design-system checks (both themes, safe areas
+    with the status bar and gesture bar, and stacked marks in the bundled fonts);
   - if Android normalisation is faulty, switch to the vendored pure-JS NFC fallback (T155) and
     re-run the check;
   - record the results in `docs/launch/device-checks.md` and research.md R-04 and R-18.
@@ -1501,7 +1640,7 @@ without code changes, and no item without a valid approval can ship.
   Record the sign-off or the required changes in `docs/privacy/legal-review.md`.
 - [ ] T149 [P] Write the privacy notice, which states the retention periods, processors, regions
   and zero-retention speech processing, in `docs/privacy/privacy-notice.md`. Link it from
-  `frontend/app/settings/privacy.tsx`.
+  `frontend/app/settings/privacy.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T150 [P] Write the release checklist in `docs/launch/release-checklist.md`. It covers:
   - every CI gate;
   - `content verify`;
@@ -1537,6 +1676,8 @@ without code changes, and no item without a valid approval can ship.
 - **Phase 3A (Curriculum structure)**: depends on Phase 3. T194, T198 and T199 land together.
   T206's audio button waits for T107. T208 and T209 sit in Phase 4 because they extend the sync
   work (T067, T071, T073, T074, T080). T137 depends on T198 and T211.
+- **Phase 3B (Design system)**: depends on Phase 3 (it restyles the US1 screens). It does not
+  depend on Phase 3A. Every later UI task builds on it. T218's `theme` key is synced by T101.
 - **Phase 4 (US4)**: depends on Phase 2. It reuses the US1 lesson runner (T061) for offline
   wiring (T082), and can otherwise run in parallel with US1.
 - **Phase 5 (US5)**: depends on Phase 2 and on the US4 sync client (T080) for cross-device sync
@@ -1569,7 +1710,7 @@ without code changes, and no item without a valid approval can ship.
 ### Story completion order
 
 ```text
-Setup ─▶ Foundational ─▶ US1 (MVP) ─▶ Curriculum (3A) ─▶ US4 ─▶ US5 ─▶ US2 ─▶ US3
+Setup ─▶ Foundational ─▶ US1 (MVP) ─▶ Design system (3B) ─▶ Curriculum (3A) ─▶ US4 ─▶ US5 ─▶ US2 ─▶ US3
                       └──▶ Content pipeline (parallel) ──▶ launch content (T137)
                                           US5 ─▶ Usage data
 All in-scope stories ─▶ Polish & launch gates

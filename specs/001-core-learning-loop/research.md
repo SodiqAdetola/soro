@@ -558,6 +558,72 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   - **Duolingo's half-life regression** model, published with its code and data (reported as MIT
     licensed).
 
+### A21. Design system, themes and safe areas (FR-075 to FR-078; constitution v2.1.0; added 2026-11-29)
+
+- **Decision**:
+  - **Source of truth**: `docs/design/tokens.json`, with usage rules in `docs/design/README.md`
+    and each component's intended styling in `docs/design/bundle.css` (Principle X).
+    `docs/design/screens.md` is a non-binding layout reference, updated whenever a built layout
+    changes (FR-078).
+  - **Generated theme module**: `pnpm soro theme generate` reads `tokens.json` and writes
+    `frontend/src/ui/theme.generated.ts`. It contains **semantic tokens only**, already resolved
+    per theme (`light`, `dark`, and any theme added later under `color.themes`), plus the type
+    styles (family and weight mapped to the bundled font names), spacing, radii, sizes and the
+    `shadow-raised` value per theme. Primitives never reach the app. The file is committed, so
+    Metro, Jest and `tsc` need no extra step. The frontend's `prestart`, `preios`, `preandroid` and
+    `pretest` scripts regenerate it, and `pnpm lint` runs `soro theme generate --check`, which fails
+    CI if the file differs from what `tokens.json` produces. The generator rejects an alias to an
+    unknown primitive, a semantic token missing a value for a declared theme, and a semantic
+    token that points at another semantic token.
+  - **Runtime**: `ThemeProvider` at the root resolves the learner's preference (`system`, `light`
+    or `dark`; device `settings` key `theme`, default `system`) against React Native's
+    `useColorScheme()`, and `useTheme()` returns `{ scheme, color, type, space, radius, size,
+    shadow, motion }`. Components build styles from `useTheme()`, never from module-level
+    constants, so a theme change restyles in place without remounting and without losing lesson
+    state (FR-075, SC-028). The status bar style follows the resolved scheme.
+  - **Lint**: a local ESLint rule, `soro/no-raw-colors`, bans colour literals (hex, `rgb()`,
+    `rgba()`, `hsl()`, `hsla()` and CSS named colours) in `frontend/app/**` and `frontend/src/**`,
+    except in the generated module. It also bans importing `docs/design/tokens.json` or
+    `frontend/src/ui/tokens.ts` from the frontend. Only `transparent` is allowed (SC-027).
+  - **Contrast**: `soro a11y contrast` reads `tokens.json` directly and checks a fixed list of
+    semantic pairs, taken from the README's rules, in **every** theme the file declares: 4.5:1 for
+    `text`/`text-muted` on `bg`, `surface` and `surface-sunken`, each `on-*` on its fill, each
+    status colour on its `-subtle` ground, `accent-text` and `link` on `bg` and `surface`; 3:1 for
+    `border-strong` and `focus` on every surface (SC-026). A new theme is checked automatically.
+  - **Fonts**: Noto Serif Display (500, 600), Instrument Sans (400, 500, 600) and Noto Sans
+    (400, 500) are bundled from the `@expo-google-fonts/*` packages, which hold the static OFL
+    font files (the wrappers are MIT). They are loaded once at the root with `expo-font`'s
+    `useFonts`, with the splash screen held until they are ready. They ship inside the app
+    bundle, so nothing is fetched at runtime and offline lessons render identically (FR-077). Each
+    weight is a separate family name (React Native cannot synthesise weights reliably for custom
+    fonts on iOS), so the generator maps (family, weight) to a registered name. The OFL texts are
+    kept in `frontend/assets/fonts/LICENSES/`. Stacked marks are checked on the iPhone 15 (T225)
+    and on Android in T158.
+  - **Dynamic Type**: every text style keeps `allowFontScaling`. Target styles keep their tall line
+    heights scaled in proportion, never clamped.
+  - **Safe areas**: `react-native-safe-area-context`'s `SafeAreaProvider` at the root, and a
+    shared `Screen` component that paints `bg` and pads the insets. Bottom sheets and bottom bars
+    opt out of the bottom edge, let their background run under the home indicator, and pad their
+    content by the inset (FR-076). Tests render every screen with iPhone 15 metrics (59 pt top,
+    34 pt bottom).
+  - **Icons**: Lucide (`lucide-react-native`, ISC licence, with `react-native-svg`, MIT), 24 pt
+    with a 2 pt stroke, as the README proposes. Icons sit beside words and are hidden from screen
+    readers.
+- **Rationale**: generating the module keeps one source of truth while giving the app typed,
+  per-theme values with no JSON parsing or alias resolution at runtime. Committing it with a
+  `--check` gate is the same pattern as other generated artefacts, and works in Expo Go. A
+  per-theme semantic layer means a new theme (for example high contrast) is a data change only.
+- **Alternatives considered**:
+  - Importing `tokens.json` in the app and resolving aliases at runtime: it would ship
+    primitives that screens could reach, and adds start-up work.
+  - A Babel or Metro transform that inlines tokens at bundle time: more build machinery for one
+    developer, and it would not help Jest or `tsc`.
+  - A styling library with theming (for example Tamagui, Restyle or NativeWind): a large
+    dependency and a second styling vocabulary next to the design system's own.
+  - Loading fonts from Google Fonts at runtime: breaks offline rendering (FR-077).
+- **Cost**: none. All fonts are OFL; Lucide, `react-native-svg`, `expo-font` and the
+  `@expo-google-fonts/*` packages are free and open source.
+
 ---
 
 ## Part B — Research tasks

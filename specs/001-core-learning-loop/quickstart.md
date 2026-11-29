@@ -44,6 +44,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
 | `content-schema` curriculum suite and `tools` pack-build tests | A lesson that uses a learning item before its introduction, or introduces it before its prerequisites, is rejected for the Yoruba fixture and for `zz-synthetic`; conforming courses pass (FR-071, SC-024) |
 | `engine` per-item outcome suite | Every answer attempt carries one outcome per practised learning item, identical for NFC and NFD input (FR-073, SC-025) |
 | a11y lint + token contrast | Labels, roles, contrast, no colour-only states (SC-009, partial) |
+| `soro theme generate --check`, `soro/no-raw-colors` lint, `soro a11y contrast`, frontend screen tests | The theme module matches `docs/design/tokens.json`; no raw colours or primitives in UI code; every semantic pair passes AA in every theme; every screen renders in both themes inside iPhone 15 safe-area insets, and a theme change keeps lesson state (FR-075 to FR-077, SC-026 to SC-028) |
 
 ## End-to-end scenarios (Maestro, run nightly or on demand)
 
@@ -75,6 +76,10 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
   - lesson downloads are ≤ 3 MB.
 
   Record the results in the release checklist (SC-019).
+- **Design system on the iPhone 15** (T225; Android in T158): Light, Dark and System, including a
+  device appearance change mid-lesson and with the feedback panel open; nothing under the status
+  bar, Dynamic Island or home indicator; Yoruba stacked marks in the bundled fonts in airplane
+  mode; the largest Dynamic Type size (US1-11 to US1-14).
 - **iPad smoke test**: the app runs in iPhone compatibility mode without layout breakage (FR-001).
 
 ## Evals (on demand only)

@@ -71,6 +71,21 @@ next lesson unlocks.
    appear as text inside an exercise.
 10. **Given** the course screen, **When** the learner opens a unit's Tips, **Then** they can read
     them without starting a lesson.
+11. **Given** the device is set to dark appearance and the learner's theme setting is System (the
+    default), **When** the learner opens the app, **Then** every screen uses the dark theme.
+    **When** the device switches to light appearance while the app is open, **Then** the app
+    switches to the light theme without a restart.
+12. **Given** a lesson in progress on a device set to light appearance, **When** the learner
+    chooses Dark in settings and returns to the lesson, **Then** the lesson is shown in the dark
+    theme at the same exercise with their answer so far intact. The choice still applies after the
+    app restarts, and on the learner's other signed-in devices once they sync.
+13. **Given** an iPhone 15 (Dynamic Island and home indicator), **When** any screen is shown,
+    including the feedback panel, **Then** no text or control sits under the status bar, the
+    Dynamic Island or the home indicator. The feedback panel's background reaches the bottom edge
+    of the screen, and its Continue button sits above the home indicator.
+14. **Given** a downloaded lesson and no connectivity, **When** the lesson's exercises are shown,
+    **Then** target-language text is set in the design system's bundled target typeface, with every
+    tone mark and underdot stacked exactly as when online, in both themes.
 
 ---
 
@@ -332,6 +347,11 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - The learner answers an exercise that practises several learning items, and the only difference
   is in one item's word. Only that item is recorded with the difference; the others are recorded
   as correct (FR-073).
+- The device's appearance changes (for example, automatic dark mode at sunset) while the feedback
+  panel is open, with the theme setting on System. The panel restyles in place; the verdict, the
+  correct form and the learner's answer are unchanged.
+- The learner chooses a very large text size. Every screen wraps rather than truncates, target
+  line heights still leave room for stacked marks, and nothing grows into the safe-area insets.
 - The learner goes offline before entering an emailed code. Learning continues anonymously, and
   sign-in can be completed later with a fresh code.
 - A code is entered after it expires, entered a second time, or guessed repeatedly. It is rejected.
@@ -718,6 +738,27 @@ Tips are course content data, validated by content-schema and checked by the pac
   smooth transitions between exercises, celebratory but brief lesson completion, consistent design
   components, and no dense instructional text blocks during exercises.
 
+**Appearance and design system (Constitution Principle X, v2.1.0)**
+
+- **FR-075**: The app MUST support a light and a dark theme. By default it follows the device's
+  appearance setting, including changes made while the app is open. Learners MUST be able to
+  choose System, Light or Dark in settings. The choice MUST be stored on the device, MUST apply
+  immediately without a restart and without losing the state of a lesson in progress, and MUST sync
+  like other learner settings (FR-046).
+- **FR-076**: Every screen MUST respect the device's safe area. No content or control may sit under
+  the status bar, the Dynamic Island or notch, or the home indicator. Bottom sheets and bottom bars
+  MAY extend their background under the home indicator, but MUST pad their content by the inset.
+- **FR-077**: All screens and components MUST follow the design system in `docs/design/`
+  (Constitution Principle X): `tokens.json` is the source of truth for colour, type, spacing,
+  radii, sizes and shadows; `README.md` sets the usage rules; components match their styles in
+  `bundle.css`. UI code MUST use semantic tokens only, never primitive tokens or raw colour values.
+  Target-language text MUST use the design system's target typefaces (its `target-*` styles), and
+  interface text its interface typefaces. Every typeface MUST be bundled with the app, so offline
+  lessons render identically to online ones and no font is fetched at runtime.
+- **FR-078**: `docs/design/screens.md` is a non-binding layout reference. Changing a screen's
+  layout needs no spec amendment, but the layout MUST stay within the design system (FR-077), and
+  the same change MUST update `screens.md` so that it describes the screens as built.
+
 **Usage data**
 
 - **FR-054**: Soro MUST collect only first-party usage data:
@@ -796,8 +837,8 @@ Tips are course content data, validated by content-schema and checked by the pac
 - **Learner Progress**: For each lesson: completion and unlock state, the in-progress attempt, and a
   sync state. It is merged deterministically on sync, and does not depend on whether the lesson is
   downloaded.
-- **Learner Settings**: Interface language, listening on/off, speaking on/off, learning-events
-  on/off and Wi-Fi-only downloads, which sync across devices; microphone consent, which is kept per device.
+- **Learner Settings**: Interface language, theme (System, Light or Dark), listening on/off,
+  speaking on/off, learning-events on/off and Wi-Fi-only downloads, which sync across devices; microphone consent, which is kept per device.
 - **Usage Event**: A first-party learning event or crash report, tied to the anonymous learner
   identity. It never contains answer text, recordings, names, email addresses or precise
   location. It is kept for a stated period and is deleted with its identity.
@@ -884,6 +925,18 @@ Tips are course content data, validated by content-schema and checked by the pac
   before its prerequisites, are rejected, and 0 conforming lessons are rejected.
 - **SC-025**: 100% of recorded answer attempts carry a per-item outcome for every learning item
   their exercise practises, across online, offline and sync test scenarios.
+- **SC-026**: In automated contrast checks, run for every theme the design system defines (Light
+  and Dark at launch), 100% of the colour pairs it uses meet WCAG 2.2 AA: 4.5:1 for text (`text`
+  and `text-muted` on `bg`, `surface` and `surface-sunken`; each `on-*` token on its fill; each
+  status colour on its `-subtle` ground) and 3:1 for control outlines (`border-strong`) and the
+  `focus` ring on every surface.
+- **SC-027**: 0 raw colour values or primitive-token references in UI code, as measured by the
+  lint rule in CI, and 0 typefaces fetched at runtime. In tests at iPhone 15 safe-area metrics,
+  0 screens place text or controls inside the status-bar, Dynamic Island or home-indicator insets,
+  in both themes.
+- **SC-028**: In theme tests covering every screen, 100% of theme changes (a learner choosing
+  System, Light or Dark, and the device appearance changing while the theme is System) restyle the
+  visible screen without a restart and leave an in-progress lesson's position and answer unchanged.
 
 ## Assumptions
 
@@ -1060,3 +1113,12 @@ Tips are course content data, validated by content-schema and checked by the pac
   - Teach before test is enforced by the pack builder (FR-071, SC-024).
   - Answer attempts record per-item outcomes as a synced, append-only history (FR-073, SC-025).
   - Spaced-repetition review, placement and unit checkpoints are recorded as future specs.
+- Revision 2026-11-29, following constitution v2.1.0 (Principle X: the design system in
+  `docs/design/`):
+  - Added light and dark themes with a System, Light or Dark learner setting, stored on the device
+    and synced (FR-075, Learner Settings).
+  - Added safe-area handling for every screen (FR-076).
+  - All screens and components follow the design system, with bundled typefaces and the target
+    typeface for target-language text (FR-077). `docs/design/screens.md` is a non-binding layout
+    reference kept current with the screens (FR-078).
+  - User Story 1 gains scenarios 11–14; added SC-026 to SC-028 and two edge cases.

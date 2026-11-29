@@ -266,7 +266,7 @@ All tables have RLS enabled. Roles come from `auth.jwt()->app_metadata.role`, wh
 | `lesson_completions` | (`identity_id`, `lesson_id`), `first_completed_hlc` | Owner | A grow-only set. Rows are never deleted except when the account is deleted. |
 | `lesson_unlocks` | (`identity_id`, `lesson_id`) | Owner | A grow-only set. |
 | `lesson_attempts` | (`identity_id`, `lesson_id`), `state jsonb`, `hlc`, `device_id` | Owner | Last-writer-wins by (`hlc`, `device_id`). |
-| `learner_settings` | (`identity_id`, `key`), `value jsonb`, `hlc`, `device_id` | Owner | Per-key last-writer-wins. `micConsent` is never stored here. |
+| `learner_settings` | (`identity_id`, `key`), `value jsonb`, `hlc`, `device_id` | Owner | Per-key last-writer-wins. Keys include `theme` (FR-075). `micConsent` is never stored here. |
 | `learning_item_outcomes` | `outcome_id` (UUIDv7) PK, `identity_id`, `course_id`, `lesson_id`, `exercise_id`, `learning_item_id`, `outcome` (`correct`\|`acceptedWithDifferences`\|`incorrect`\|`skipped`), `dimension_ids text[]`, `input_kind`, `hlc`, `device_id` | Owner (insert and read). No update or delete except by `delete_identity`. | Per-item history (FR-073). Append-only; merged by union on `outcome_id`. No answer text. Indexed on (`identity_id`, `learning_item_id`, `hlc`) for future review and placement features. |
 | `sync_ops_applied` | `op_id` (UUIDv7) PK, `identity_id`, `applied_at` | Function only | Makes sync idempotent (no duplication). Pruned after 30 days. |
 | `content_items` | `item_id`, `version`, `language_code`, `kind`, `content_type` (text, not an enum), `text`, `media_path`, `provenance jsonb`, `approval_status`, `approval jsonb`, `withdrawn` | Read: reviewer, admin. Write: through functions only. | Mirrors the content files for review and audit. `approval` holds the ApprovalRecord. |
@@ -301,7 +301,7 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 | `age_screen` | `admitted`, `band`, `policy_version`, `country`, `at` | Kept even when the learner is blocked (Assumptions). |
 | `completions`, `unlocks` | `lesson_id`, `hlc` | Local copies of the server's grow-only sets. |
 | `attempts` | `lesson_id`, `state` (JSON: queue, answered, skipped modalities, position), `hlc` | Written after every answer (FR-036). |
-| `settings` | `key`, `value`, `hlc` | Includes `micConsent`, which is never synced, and `wifiOnly`. |
+| `settings` | `key`, `value`, `hlc` | Includes `micConsent`, which is never synced, `wifiOnly`, and `theme` (`system` \| `light` \| `dark`, default `system`; synced, FR-075). An unknown stored `theme` value reads as `system`. |
 | `sync_outbox` | `op_id`, `op` (JSON), `created_hlc`, `sent_at?` | Retried until the server acknowledges. Never lost. |
 | `event_outbox` | `id`, `name`, `props`, `client_at` | Purged when learning events are turned off (FR-055). |
 | `packs` | `pack_id`, `pack_version`, `path`, `bytes`, `installed_at` | Deleting a download removes the row and the directory, but not progress (FR-039). |

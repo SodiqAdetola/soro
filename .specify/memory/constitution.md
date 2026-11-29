@@ -1,71 +1,45 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.1.0 → 2.0.0
-Bump rationale: MAJOR. Principle IV is redefined. Approval no longer always means a
-native-speaker reviewer; it means approval under a versioned, configurable approval policy.
-Rules that depended on "reviewed" now read "approved under the policy in force".
+Version change: 2.0.0 → 2.1.0
+Bump rationale: MINOR. Principle X's guidance is materially expanded: the shared design tokens
+and components it requires are now named (docs/design/), and every UI change must conform to
+them. No principle is removed or redefined incompatibly.
 
 Modified principles:
-  IV. AI Safety Gate (title unchanged)
-    - Replaced "approved once, before release, by a native-speaker reviewer" with approval
-      under the policy in force for the item's language and content type.
-    - Added: each approval records who or what approved it (human reviewer ID, or automated
-      policy ID and version) and the evidence (validation scores).
-    - Added: three approval policies as versioned configuration data: human, shadow,
-      auto_with_audit. No fully automatic policy is allowed: automated approval always
-      comes with ongoing sampled human audit, so automatic reversion can always fire.
-    - Added: shadow is the default and launch policy for every language and content type.
-    - Added: moving to auto_with_audit needs recorded Shadow Mode evidence that meets
-      the bar in the policy file, logged with date and rationale in the policy change log.
-      Policy reverts to shadow automatically if audited agreement falls below the bar.
-    - Redefined: "unreviewed" means unapproved under the policy in force.
-    - Added: items already approved stay approved when a policy changes.
-    - Unchanged: dynamic composition from approved components, provenance, the
-      standard-variety baseline, withdrawal and correction.
-    - Rationale rewritten.
-  VII. Test-First Core Engine: the TDD scope "the AI safety and review gate" now reads
-    "the AI safety gate, including approval-policy evaluation and automatic reversion".
-
-Modified sections:
-  Product & Platform Constraints: release tooling blocks any item not approved under the
-    approval policy in force (was: "whose review status is not approved").
-  Development Workflow & Quality Gates: checklist item 3 now reads "No target-language
-    content unapproved under the approval policy in force can reach learners".
+  X. Accessibility & UX Consistency (title unchanged)
+    - "A shared set of design tokens and components" is now the design system in docs/design/:
+      tokens.json (source of truth) and README.md (components and usage rules), with
+      bundle.css as the visual reference components must match.
+    - Added: every UI change MUST conform to the design system; values come from its tokens,
+      and a missing token or component is added to docs/design/ before code uses it.
+    - Added: screen layouts (docs/design/screens.md) are a non-binding reference; a layout
+      may change without a spec or constitution amendment but must stay within the system.
+    - Unchanged: WCAG 2.2 AA, 44×44 pt targets, no single-sense exercises, one-off styling
+      justified in the plan, RTL and non-Latin rendering.
+    - Rationale extended.
 
 Added sections: none
 Removed sections: none
 
 Templates reviewed (not modified; they read the constitution at runtime):
-  ✅ .specify/templates/plan-template.md: the Constitution Check picks up the new
-     Principle IV as written
+  ✅ .specify/templates/plan-template.md: the Constitution Check picks up Principle X as written
   ✅ .specify/templates/spec-template.md: no conflict
   ✅ .specify/templates/tasks-template.md: no conflict
   ✅ .specify/templates/checklist-template.md: no conflict
 
-Downstream artifacts affected (not modified by this command):
-  ⚠ specs/001-core-learning-loop/spec.md: FR-010 and FR-012 say "review status".
-    Nothing is defined for approval policies, the policy file, the policy change log,
-    Shadow Mode agreement recording or automatic reversion.
-  ⚠ specs/001-core-learning-loop/data-model.md, plan.md, research.md, contracts/
-    (lesson-pack.md, backend-api.md, tools-cli.md), tasks.md: these model approval as a
-    human-reviewer step only.
-  ⚠ content-schema/src/item.ts: the review schema says only a reviewer moves an item to
-    `approved` and requires `reviewerId` for approval. That is still compliant under the
-    launch policy (shadow). It does not yet record the approver kind, the policy
-    ID/version or the validation scores that Principle IV now requires for every approval,
-    including shadow approvals.
-
-Resolved during drafting:
-  AUTO_POLICY_MONITORING: An `auto` policy (automated approval only) was drafted but has
-    been removed. With no human audit there would be no audited agreement figure, so
-    automatic reversion could never fire for it. Fully automatic approval would need a
-    future amendment that defines how it is monitored.
+Downstream artifacts affected (brought into compliance in the same change):
+  ⚠ specs/001-core-learning-loop/spec.md: needs FRs for themes, safe areas, design-system
+    conformance, bundled target fonts and screens.md as a non-binding reference.
+  ⚠ specs/001-core-learning-loop/plan.md, research.md, tasks.md: need the generated theme
+    module, ThemeProvider/useTheme(), the no-raw-colour lint rule, bundled OFL fonts,
+    safe-area handling and a restyle of the existing screens.
+  ⚠ frontend/src/ui/tokens.ts: hand-written single-theme tokens that do not match
+    tokens.json. To be replaced by the generated theme module.
 
 Deferred TODOs:
-  TODO(POLICY_FILE_LOCATION): Where the policy file and change log live, and their format.
-    To be resolved in the next amendment: policies live in each language's bundle under
-    content/languages/<code>/.
+  TODO(POLICY_FILE_LOCATION) from 2.0.0: resolved by the language-bundle change (policies
+  live in content/languages/<code>/); carried here only as a pointer.
 -->
 
 # Soro Constitution
@@ -233,13 +207,22 @@ it is public. Learners trust Soro with personal progress and possibly their voic
   sufficient contrast, dynamic text sizing and touch targets of at least 44×44 pt.
 - Exercises MUST NOT rely on a single sense alone. Audio-dependent items MUST offer a
   text or visual alternative, or a skip that is not penalised.
-- UI MUST be built from a shared set of design tokens and components. One-off styling
-  MUST be justified in the feature plan.
+- UI MUST be built from the project design system: the design tokens defined in
+  `docs/design/tokens.json` (the source of truth) and the components and usage rules defined
+  in `docs/design/README.md`. `docs/design/bundle.css` is the visual reference each
+  component MUST match.
+- Every UI change MUST conform to the design system. Values MUST come from its tokens, and
+  a token or component that does not yet exist MUST be added to `docs/design/` before code
+  uses it. One-off styling MUST be justified in the feature plan.
+- Screen layouts (`docs/design/screens.md`) are a non-binding reference. A layout MAY change
+  without amending a spec or this constitution, but MUST stay within the design system.
 - Layouts MUST render correctly in right-to-left and in non-Latin scripts (aligned with
   Principles II and V).
 
 **Rationale**: Language learning should be open to everyone. A consistent UI lowers
-cognitive load while the learner is concentrating on a new language.
+cognitive load while the learner is concentrating on a new language. Naming one source of
+truth for tokens and components makes conformance something a review or a lint rule can
+check, while leaving screen layouts free to evolve.
 
 ## Product & Platform Constraints
 
@@ -289,4 +272,4 @@ cognitive load while the learner is concentrating on a new language.
   self-review MUST verify compliance. The full constitution SHOULD be reviewed for
   relevance whenever a new language is onboarded, or at least once per quarter.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+**Version**: 2.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29

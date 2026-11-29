@@ -12,3 +12,6 @@ frontend/locales/qps-rtl/
 
 # dev pack seed (T065), generated and gitignored
 frontend/src/packs/dev-seed.generated.ts
+
+# Design system (Principle X): kept byte-identical to the approved export
+docs/design/
