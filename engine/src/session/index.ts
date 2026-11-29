@@ -8,16 +8,25 @@
 //
 // The queue only shrinks or repeats exercises answered incorrectly, so a lesson always completes,
 // whatever is skipped (FR-029). Sessions are immutable: every transition returns a new session.
-// Modality skips and replacements (skipModality, speechUnavailable, the creation options) are
-// added by T106 and T116; `skippedModalities` is already part of the saved state. Withdrawn
-// content (T079) is skipped on creation and on restore, so a withdrawal that arrives while an
-// attempt is saved still applies when it resumes.
+// Modality skips (T106; FR-027, FR-028, FR-032): `skipModality('listening')` ("can't listen
+// now") and `listeningEnabled: false` remove listening exercises and present audio-dependent
+// speaking exercises as their declared replacements (modality.ts). Skipped modalities are saved
+// in the state and re-applied on restore. Speech availability (speechUnavailable,
+// speakingEnabled, speechSource) is added by T116. Withdrawn content (T079) is skipped on
+// creation, on restore and after a replacement, so a withdrawal that arrives while an attempt is
+// saved still applies when it resumes.
 import type { Exercise, Lesson, Modality } from '@soro/content-schema';
 import type { Result } from '../result.ts';
 import type { Outcome } from '../validate/index.ts';
+import { applyModalitySkips } from './modality.ts';
 import { withdrawnExerciseIds } from './withdrawn.ts';
 
-export type SkipReason = 'mediaFailure' | 'withdrawn';
+/** Why the runner skips one exercise: its media failed to load, its content was withdrawn, or
+ * the learner took the exercise's accessible "skip" alternative (FR-032). */
+export type ExerciseSkipReason = 'mediaFailure' | 'withdrawn' | 'alternative';
+/** Every reason recorded in `skipped`. `modality`: removed by a modality skip; `replaced`:
+ * presented as its replacement exercise instead (FR-027, FR-028, FR-032). */
+export type SkipReason = ExerciseSkipReason | 'modality' | 'replaced';
 
 /** The saved state of a lesson attempt, persisted after every answer (FR-036). Plain JSON. */
 export type AttemptState = {
@@ -42,6 +51,9 @@ export type SessionOptions = {
   /** Items withdrawn on this device (FR-013; T079). Exercises that depend on them are skipped
    * with reason `withdrawn`. */
   withdrawnItemIds?: Iterable<string>;
+  /** The listening setting (FR-028). False skips listening as "can't listen now" does, from the
+   * start of the attempt. Defaults to true. */
+  listeningEnabled?: boolean;
 };
 
 export type RestoreError = 'invalidState' | 'lessonMismatch';
@@ -56,7 +68,10 @@ export interface Session {
   /** Records the outcome for the current exercise. Throws if `exerciseId` is not current. */
   submit(exerciseId: string, outcome: Outcome): Session;
   /** Removes every queued copy of the exercise, without penalty. */
-  skipExercise(exerciseId: string, reason: SkipReason): Session;
+  skipExercise(exerciseId: string, reason: ExerciseSkipReason): Session;
+  /** Skips the rest of a modality for this attempt, without penalty (FR-027). With listening
+   * skipped, audio-dependent speaking exercises are presented as their replacements (FR-032). */
+  skipModality(modality: Modality): Session;
   isComplete(): boolean;
   /** done: exercises answered correctly; total: done plus the distinct exercises still queued. */
   progress(): { done: number; total: number };
@@ -64,6 +79,14 @@ export interface Session {
 }
 
 type Catalogue = ReadonlyMap<string, Exercise>;
+
+type Env = {
+  catalogue: Catalogue;
+  /** Items with a recorded outcome on this device (FR-071). */
+  seenOnDevice: ReadonlySet<string>;
+  /** Exercises that depend on a withdrawn item (FR-013). */
+  withdrawn: ReadonlySet<string>;
+};
 
 function cloneState(s: AttemptState): AttemptState {
   return {
@@ -78,14 +101,31 @@ function cloneState(s: AttemptState): AttemptState {
   };
 }
 
-function makeSession(
-  state: AttemptState,
-  catalogue: Catalogue,
-  seenOnDevice: ReadonlySet<string>,
-): Session {
+/** Applies the skipped modalities, then skips withdrawn exercises (including a withdrawn
+ * replacement). Idempotent, so it runs on every creation, restore and modality skip. */
+function normalise(state: AttemptState, env: Env): AttemptState {
+  const s = cloneState(state);
+  const { queue, skips } = applyModalitySkips(
+    s.queue,
+    s.answered,
+    env.catalogue,
+    s.skippedModalities,
+  );
+  s.queue = queue;
+  s.skipped.push(...skips);
+  for (const id of new Set(s.queue)) {
+    if (!env.withdrawn.has(id)) continue;
+    s.queue = s.queue.filter((q) => q !== id);
+    s.skipped.push({ exerciseId: id, reason: 'withdrawn' });
+  }
+  return s;
+}
+
+function makeSession(state: AttemptState, env: Env): Session {
+  const { catalogue, seenOnDevice } = env;
   const frozen = cloneState(state);
   const head = () => frozen.queue[0];
-  const make = (s: AttemptState) => makeSession(s, catalogue, seenOnDevice);
+  const make = (s: AttemptState) => makeSession(s, env);
   const session: Session = {
     next: () => {
       const id = head();
@@ -120,6 +160,12 @@ function makeSession(
       s.skipped.push({ exerciseId, reason });
       return make(s);
     },
+    skipModality: (modality) => {
+      if (frozen.skippedModalities.includes(modality)) return session;
+      const s = cloneState(frozen);
+      s.skippedModalities.push(modality);
+      return make(normalise(s, env));
+    },
     isComplete: () => frozen.queue.length === 0,
     progress: () => ({
       done: frozen.answered.length,
@@ -130,22 +176,24 @@ function makeSession(
   return Object.freeze(session);
 }
 
-/** Skips every queued exercise that depends on a withdrawn item. */
-function skipWithdrawn(
-  session: Session,
-  exercises: readonly Exercise[],
-  opts: SessionOptions,
-): Session {
-  let s = session;
-  const queued = new Set(s.serialize().queue);
-  for (const id of withdrawnExerciseIds(exercises, new Set(opts.withdrawnItemIds ?? []))) {
-    if (queued.has(id)) s = s.skipExercise(id, 'withdrawn');
-  }
-  return s;
-}
-
 function catalogueOf(exercises: readonly Exercise[]): Catalogue {
   return new Map(exercises.map((e) => [e.exerciseId, e]));
+}
+
+function envOf(catalogue: Catalogue, exercises: readonly Exercise[], opts: SessionOptions): Env {
+  return {
+    catalogue,
+    seenOnDevice: new Set(opts.seenLearningItemIds ?? []),
+    withdrawn: withdrawnExerciseIds(exercises, new Set(opts.withdrawnItemIds ?? [])),
+  };
+}
+
+/** The saved modalities plus any the options turn off. */
+function withSettings(state: AttemptState, opts: SessionOptions): AttemptState {
+  if (opts.listeningEnabled !== false || state.skippedModalities.includes('listening')) {
+    return state;
+  }
+  return { ...state, skippedModalities: [...state.skippedModalities, 'listening'] };
 }
 
 /** Starts a new attempt at `lesson`. `exercises` must include every exercise the lesson names. */
@@ -158,24 +206,27 @@ export function createLessonSession(
   for (const id of lesson.exerciseIds) {
     if (!catalogue.has(id)) throw new Error(`createLessonSession: exercise ${id} was not supplied`);
   }
-  const session = makeSession(
-    {
-      v: 1,
-      lessonId: lesson.lessonId,
-      queue: [...lesson.exerciseIds],
-      answered: [],
-      skipped: [],
-      skippedModalities: [],
-      position: 0,
-      seenItems: [],
-    },
-    catalogue,
-    new Set(opts.seenLearningItemIds ?? []),
-  );
-  return skipWithdrawn(session, exercises, opts);
+  const env = envOf(catalogue, exercises, opts);
+  const state: AttemptState = {
+    v: 1,
+    lessonId: lesson.lessonId,
+    queue: [...lesson.exerciseIds],
+    answered: [],
+    skipped: [],
+    skippedModalities: [],
+    position: 0,
+    seenItems: [],
+  };
+  return makeSession(normalise(withSettings(state, opts), env), env);
 }
 
-const SKIP_REASONS: ReadonlySet<string> = new Set<SkipReason>(['mediaFailure', 'withdrawn']);
+const SKIP_REASONS: ReadonlySet<string> = new Set<SkipReason>([
+  'mediaFailure',
+  'withdrawn',
+  'alternative',
+  'modality',
+  'replaced',
+]);
 const MODALITIES: ReadonlySet<string> = new Set<Modality>(['readWrite', 'listening', 'speaking']);
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -235,6 +286,6 @@ export function restoreLessonSession(
   if (state.lessonId !== lesson.lessonId || !ids.every((id) => catalogue.has(id))) {
     return { ok: false, error: 'lessonMismatch' };
   }
-  const session = makeSession(state, catalogue, new Set(opts.seenLearningItemIds ?? []));
-  return { ok: true, value: skipWithdrawn(session, exercises, opts) };
+  const env = envOf(catalogue, exercises, opts);
+  return { ok: true, value: makeSession(normalise(withSettings(state, opts), env), env) };
 }

@@ -77,7 +77,8 @@ Global rules for every screen:
   - Account, anonymous: a call to action on `surface` with the invitation wording (`invite.teen.*` for 13–17s), a `primary` "Create an account" button and an "I already have an account" ghost button. Below all the groups, "Delete my data" as a destructive text button (`incorrect`, transparent).
   - Account, signed in: a row "Signed in as …" with a chevron that pushes the Account screen: a `ScreenHeader` titled "Account", a group with the email and a Sign out row (chevron, pushes the confirmation), then "Delete account" as a destructive text button. Settings shows a signed-in learner no "Delete my data" (decided 2026-11-29): "Delete account" on the Account screen is the only deletion action they see.
   - The account sub-screens (`app/account/`: methods, email code, sign out, delete) have a `ScreenHeader` with Back and keep the age screen's page layout: a `display-l` title, `text-muted` body, `TextField`s and full-width buttons. Finishing sign-up or sign-in returns to Settings; signing out returns to the course.
-- **Not yet**: the Listening and Speaking switches in the Lessons group (T109, T118).
+- **Built** (T109): the "Listening exercises" switch ("Type or tap what you hear", on by default) in the Lessons group, between Downloads and "Download on Wi-Fi only".
+- **Not yet**: the Speaking switch in the Lessons group (T118).
 
 ## 8. Course path (dark)
 Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo cast (`night-900`), `brand-field` becomes the deepest indigo, nodes and surfaces step up from `night-900`, locked nodes use a visible `night-800` fill, and the current node's fill lightens with dark text on it.
@@ -100,3 +101,10 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
   - A failed or blocked download: an alert icon and the reason in words (Wi-Fi only, offline, storage, verification, stopped); announced politely.
 - **Settings**: the "Download on Wi-Fi only" switch is in the Lessons group (off by default).
 - **Not yet**: downloading a whole unit at once, and storage totals.
+
+## 12. Listening exercises (Phase 6, T108; not from a mockup)
+- Type, choose and build what you hear share one layout: the instruction in `title` ("Type what you hear", "Choose what you hear", "Build what you hear from the words below"), the listen card (screens.md 4's play and slow-play buttons, "0.7×", on a `surface` card), then the answer: an `AnswerField`, `ChoiceOption`s, or the word bank's answer line and tiles.
+- Below the answer, the accessible alternative as a ghost button: "Show as text" reveals a `surface-sunken` "Text version" card; "Skip this exercise" skips it without penalty (FR-032).
+- Bottom bar: "Can't listen now" (full-width ghost, `link`) above Check. It skips the rest of the lesson's listening (FR-027).
+- There is no autoplay: the learner presses play, so a screen reader is never talked over.
+

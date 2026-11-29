@@ -213,7 +213,7 @@ describe('dev fixtures (T036, T037)', () => {
         fixturesRoot: path.join(content, 'fixtures'),
       });
       expect([r.errors, r.warnings]).toEqual([[], []]);
-      expect(r.packs.map((p) => p.lessonId)).toEqual(['l1', 'l2']);
+      expect(r.packs.map((p) => p.lessonId)).toEqual(['l1', 'l2', 'l3']);
       expect(verifyPacks({ packsDir: out, trustedKeys, revokedKeyIds: [] }).errors).toEqual([]);
     },
   );
@@ -261,7 +261,7 @@ describe('dev fixtures (T036, T037)', () => {
   );
 
   it.each(['yo-from-en-dev', 'zz-synthetic-dev'])(
-    '%s covers every reading/writing type and is approved by the fixture reviewer',
+    '%s covers every reading/writing and listening type and is approved by the fixture reviewer',
     (courseId) => {
       const dir = path.join(repoRoot, 'content/fixtures', courseId);
       const exercises = JSON.parse(readFileSync(path.join(dir, 'exercises.json'), 'utf8')) as {
@@ -279,6 +279,10 @@ describe('dev fixtures (T036, T037)', () => {
           'chooseTranslation',
           'matchPicture',
           'matchPairs',
+          // Lesson l3 (Phase 6, FR-007).
+          'typeWhatYouHear',
+          'chooseWhatYouHear',
+          'buildWhatYouHear',
         ]),
       );
       expect(new Set(items.map((i) => i.review.reviewerId))).toEqual(new Set(['fixture-reviewer']));

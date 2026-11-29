@@ -306,7 +306,7 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 | `age_screen` | `admitted`, `band`, `policy_version`, `country`, `at` | Kept even when the learner is blocked (Assumptions). |
 | `completions`, `unlocks` | `lesson_id`, `hlc` | Local copies of the server's grow-only sets. |
 | `attempts` | `lesson_id`, `state` (JSON: queue, answered, skipped modalities, position), `hlc` | Written after every answer (FR-036). A finished or abandoned attempt is kept as `state` JSON null with its HLC, so the clear syncs (T080). |
-| `settings` | `key`, `value`, `hlc` | Includes `micConsent`, which is never synced, `wifiOnly`, and `theme` (`system` \| `light` \| `dark`, default `system`; synced, FR-075). An unknown stored `theme` value reads as `system`. |
+| `settings` | `key`, `value`, `hlc` | Includes `micConsent`, which is never synced, `wifiOnly`, `listening` (boolean, default true; synced, FR-028), and `theme` (`system` \| `light` \| `dark`, default `system`; synced, FR-075). An unknown stored `theme` value reads as `system`. |
 | `sync_outbox` | `op_id`, `op` (JSON), `created_hlc`, `sent_at?` | Appended in the same transaction as each progress write. Retried until the server acknowledges. Never lost. An unsent putAttempt or putSetting is replaced by a newer one for the same key. Acknowledged rows are pruned after 7 days. |
 | `sync_state` | `device_id`, `last_hlc`, `pull_cursor` | One row (003_sync, T080). The device ID used in every HLC (the identity row reuses it), the highest HLC made or seen, and the `serverHlc` of the last pull. |
 | `pending_pack_updates` | `pack_id`, `revision` | Corrections from the revision feed waiting for a download the connection allows (T078). |
@@ -354,7 +354,8 @@ Each attempt is also appended to `item_outcomes` (one row per item) and queued a
 notStarted → inProgress(queue)
 inProgress: answer correct|acceptedWithDifferences → remove from queue
             answer incorrect → re-append to queue end
-            skip modality / withdrawn / media failure → remove (skipped)
+            skip modality / withdrawn / media failure / accessible skip → remove (skipped)
+            skip listening → audio-dependent speaking exercise → its replacement, in place
             queue empty → completed  (appends to completions + unlocks next)
 ```
 

@@ -30,6 +30,7 @@ export {
   createLessonSession,
   restoreLessonSession,
   type AttemptState,
+  type ExerciseSkipReason,
   type RestoreError,
   type Session,
   type SessionOptions,

@@ -27,5 +27,6 @@
     "offline": "You’re offline. Download it when you’re connected, and it will work with no connection after that.",
     "online": "Download it first. After that it works with no connection.",
     "toDownloads": "Go to Downloads"
-  }
+  },
+  "cantListen": "Can’t listen now"
 }

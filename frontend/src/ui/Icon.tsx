@@ -16,6 +16,7 @@ import {
   Sparkles,
   Trash2,
   Trophy,
+  Volume2,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -37,6 +38,7 @@ const ICONS = {
   download: Download,
   delete: Trash2,
   offline: CircleCheck,
+  audio: Volume2,
 } satisfies Record<string, LucideIcon>;
 
 /** Icons that point along the reading direction, so they mirror in a right-to-left layout. */

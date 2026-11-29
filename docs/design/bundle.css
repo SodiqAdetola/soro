@@ -149,3 +149,7 @@
 .so-input-label { font: 600 15px/20px var(--font-sans); color: var(--text); }
 .so-input-error { font: 400 15px/20px var(--font-sans); color: var(--incorrect); }
 .so-card { background: var(--surface); border-radius: var(--radius-l); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); box-shadow: var(--shadow-raised); }
+
+/* Added for listening (Phase 6, 2026-11-29). Existing tokens only. The speaker buttons are the exported `.so-speaker`. */
+.so-listen { background: var(--surface); border-radius: var(--radius-l); padding: var(--space-4); display: flex; gap: var(--space-3); box-shadow: var(--shadow-raised); }
+.so-alt { background: var(--surface-sunken); border-radius: var(--radius-m); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); }

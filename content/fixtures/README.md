@@ -7,10 +7,23 @@ T037). **They are never released to learners.**
 - `zz-synthetic-dev/`: the same course built on the synthetic test language
   (`content/profiles/zz-synthetic.json`), used by the engine and e2e synthetic tests.
 
-Each has one `A1` section (`a1`) with one unit (stage `recognition`) of two lessons of 12
-exercises, which together cover every reading/writing exercise type (FR-006): `wordBankBuild`,
+Each has one `A1` section (`a1`) with one unit (stage `recognition`) of three lessons. `l1` and
+`l2` (12 exercises each) cover every reading/writing exercise type (FR-006): `wordBankBuild`,
 `typeTranslation` (both directions), `typeMissingWord`, `selectMissingWord`,
-`chooseTranslation`, `matchPicture` and `matchPairs`.
+`chooseTranslation`, `matchPicture` and `matchPairs`. `l3` (10 exercises, Phase 6) mixes
+reading/writing with every listening type (FR-007): `chooseWhatYouHear` (`e01`, `e07`),
+`typeWhatYouHear` (`e03`, `e10`) and `buildWhatYouHear` (`e05`). It introduces nothing: it
+practises words introduced in `l1` and `l2`.
+
+## Audio (Phase 6)
+
+- `media/clipA.m4a`, `clipC`, `clipD`, `clipE` and `clipP1` are the audio items `yo.aA` … `yo.aP1`
+  (`zz.aA` … in the synthetic course, the same files). Each is an English voice saying a label
+  ("test clip A", "test clip, phrase A B"), generated with macOS `say -v Samantha` and encoded with
+  `afconvert -f m4af -d aac -b 48000 -c 1` (AAC-LC, 48 kbps, mono; research R-08). They are
+  obviously not Yoruba. The words they stand for are in the exercise's `accepted` answer.
+- Accessible alternatives (FR-032): `e01`, `e03` and `e07` offer the base-language meaning as a
+  text version; `e05` and `e10` offer a skip.
 
 ## Curriculum structure (T199; FR-069 to FR-072)
 

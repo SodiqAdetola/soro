@@ -44,8 +44,9 @@ describe('LessonComplete', () => {
   });
 
   it('after the last lesson, says the course is finished and offers no next lesson', async () => {
-    const c = await installedContent();
-    await renderScreen(<LessonComplete lessonId="l2" />, c);
+    // l3, the listening lesson (Phase 6), is the fixture course's last lesson.
+    const c = await installedContent(['l1', 'l2', 'l3']);
+    await renderScreen(<LessonComplete lessonId="l3" />, c);
     expect(await screen.findByText("You've finished every lesson in this course.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Next lesson' })).toBeNull();
   });

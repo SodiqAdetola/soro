@@ -1,11 +1,13 @@
 // T045, T230: the settings screen shell: sections render in order as SettingsGroups, footers
-// sit below all the groups, values persist, RTL and a11y.
+// sit below all the groups, values persist, RTL and a11y. T109: the Lessons group's listening
+// switch (FR-028).
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { SettingsScreen } from '../../app/(tabs)/settings.tsx';
 import { migrate, type Db } from '../../src/db/index.ts';
 import { DbProvider } from '../../src/db/context.tsx';
 import { I18nProvider } from '../../src/i18n/index.ts';
+import { LESSONS_SECTION, LISTENING_SETTING_KEY } from '../../src/settings/Lessons.tsx';
 import type { SettingsSection } from '../../src/settings/registry.ts';
 import { SettingsToggle } from '../../src/settings/SettingsToggle.tsx';
 import { Button } from '../../src/ui/Button.tsx';
@@ -45,9 +47,13 @@ const sections: SettingsSection[] = [
   },
 ];
 
-async function setup(db: Db, ui = <SettingsScreen sections={sections} />) {
+async function setup(
+  db: Db,
+  ui = <SettingsScreen sections={sections} />,
+  scheme: 'light' | 'dark' = 'light',
+) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <TestShell>
+    <TestShell scheme={scheme}>
       <DbProvider db={db}>
         <I18nProvider locale="en">{children}</I18nProvider>
       </DbProvider>
@@ -128,5 +134,66 @@ describe('SettingsScreen', () => {
     );
     expect(screen.getByText(pseudo('Settings'))).toBeTruthy();
     expect(screen.getByText(pseudo('There are no settings yet.'))).toBeTruthy();
+  });
+});
+
+describe('Lessons group: listening switch (T109; FR-028)', () => {
+  const lessons = <SettingsScreen sections={[LESSONS_SECTION]} />;
+
+  it('is on by default, with its description, in the Lessons group', async () => {
+    await setup(await freshDb(), lessons);
+    const group = screen.getByTestId('settings-section-lessons');
+    const sw = await within(group).findByRole('switch', {
+      name: 'Listening exercises, Type or tap what you hear',
+    });
+    await waitFor(() => expect(sw.props.value).toBe(true));
+    // The row's text is hidden from screen readers: the switch carries the label.
+    expect(
+      within(group).getByText('Listening exercises', { includeHiddenElements: true }),
+    ).toBeTruthy();
+  });
+
+  it('turns listening off and on, persisted as the `listening` setting with a sync op', async () => {
+    const db = await freshDb();
+    await setup(db, lessons);
+    const sw = await screen.findByRole('switch', { name: /^Listening exercises/ });
+    await waitFor(() => expect(sw.props.value).toBe(true));
+    await fireEvent(sw, 'valueChange', false);
+    expect(await getSetting(db, LISTENING_SETTING_KEY, true)).toBe(false);
+    const ops = await db.getAllAsync<{ op: string }>('SELECT op FROM sync_outbox');
+    expect(ops.map((o) => JSON.parse(o.op))).toContainEqual(
+      expect.objectContaining({ kind: 'putSetting', key: 'listening', value: false }),
+    );
+    await fireEvent(sw, 'valueChange', true);
+    expect(await getSetting(db, LISTENING_SETTING_KEY, false)).toBe(true);
+  });
+
+  it('shows listening turned off after re-opening the screen', async () => {
+    const db = await freshDb();
+    await db.runAsync("INSERT INTO settings (key, value) VALUES ('listening', 'false')");
+    await setup(db, lessons);
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: /^Listening exercises/ }).props.value).toBe(false),
+    );
+  });
+
+  it('passes the accessibility check, in both themes', async () => {
+    await setup(await freshDb(), lessons);
+    await screen.findByRole('switch', { name: /^Listening exercises/ });
+    expectAccessible(screen);
+  });
+
+  it('renders in the dark theme', async () => {
+    await setup(await freshDb(), lessons, 'dark');
+    await screen.findByRole('switch', { name: /^Listening exercises/ });
+    expectAccessible(screen);
+  });
+
+  it('renders in the RTL pseudo-locale', async () => {
+    const db = await freshDb();
+    await renderRtl(<DbProvider db={db}>{lessons}</DbProvider>);
+    expect(
+      await screen.findByText(pseudo('Listening exercises'), { includeHiddenElements: true }),
+    ).toBeTruthy();
   });
 });

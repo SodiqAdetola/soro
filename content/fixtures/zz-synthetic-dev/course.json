@@ -2,7 +2,7 @@
   "courseId": "zz-synthetic-dev",
   "targetLanguage": "zz-synthetic",
   "baseLanguage": "en",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "sections": [
     {
       "sectionId": "a1",
@@ -15,7 +15,7 @@
           "stage": "recognition",
           "canDoItemId": "en.cando.u1",
           "tipIds": ["tip.u1.start", "tip.u1.marks"],
-          "lessons": ["l1", "l2"]
+          "lessons": ["l1", "l2", "l3"]
         }
       ]
     }

@@ -273,9 +273,9 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 - **Decision (provisional, R-08)**:
   - **Audio**: AAC-LC, mono, 48 kbps, 24 kHz, in `.m4a`. Hardware decoding on both platforms is
     reliable.
-  - **Slow playback**: playback rate 0.7 with pitch correction (R-08 confirms that `expo-audio`
-    supports it). The fallback is a separate pre-rendered slow file, which costs about 1.4× the
-    audio size.
+  - **Slow playback**: playback rate 0.7 with pitch correction. `expo-audio` supports it on both
+    platforms (R-08 results, 2026-11-29); the native-speaker listening test is pending. The
+    fallback is a separate pre-rendered slow file, which costs about 1.4× the audio size.
   - **Images**: WebP at quality 75, at most 512 px on the longest side, displayed with
     `expo-image`.
 
@@ -650,7 +650,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-05 | SPIKE | Speech checking for Yoruba. Candidates are evaluated **in this order**: **(R-05a)** platform recognisers: the iOS Speech framework and Android SpeechRecognizer, whether they support `yo` / `yo-NG`, on the device or off it, on the developer's iPhone 15 (Android recognisers in the pre-release Android check, T158), and which Expo module exposes them; **(R-05b)** AI speech-to-text models through the gateway: cloud services and open models with Yoruba support (Whisper variants, Meta MMS, community fine-tunes); **(R-05c)** verification mode: audio-capable models given the recording plus the expected phrases, returning per-word results. | **Same test set for every candidate**: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, with per-word labels, plus a native-speaker set of clearly different phrases and deliberately mispronounced or substituted words. **Scores for each candidate**: per-word accuracy (recognised and not-recognised rates, SC-008); overall acceptance and rejection rates; p50 and p95 latency on the developer's iPhone 15 over mobile data; cost per 1,000 checks; where audio is processed; and **whether audio is retained or used for training** (zero retention is required). Also calibrate the default threshold and `maxWordEditRatio`. **Selection rule**: per language, choose the simplest source in a→b→c order that passes SC-008 and the privacy rule. If none passes, set `source: "none"` in `content/languages/yo/speech.json`: speaking is not offered at launch, and is enabled by configuration later. **SC-008 is committed only after this.** R-05 is repeated **per language**: each new language's bundle starts with no speech source until its own R-05 passes (`docs/languages/adding-a-language.md`). Any speech corpus used for evaluation (e.g. ÌròyìnSpeech) is first cleared by R-19. | Speaking (User Story 3) |
 | R-06 | DONE locally (2026-11-29, see "R-06 results"); hosted CDN and on-device kill UNTESTED | Does the current `expo-file-system` API support resumable, Range-based downloads that survive the app being killed? Do Supabase Storage and its CDN honour Range requests? | A prototype: kill the app at 50% of a 3 MB pack; it resumes on relaunch with no re-fetched bytes (SC-020). | Offline downloads |
 | R-07 | DONE from documentation (2026-11-29, see "R-07 results"); on-device runs pending | Does the anonymous identity survive reinstall? On iOS, the Keychain behaviour across uninstall on iOS 16.4–current. On Android, Google Block Store vs Auto Backup for one small credential, and behaviour on devices without Google Play services. | A behaviour matrix for each platform and OS version. Decide `reinstallSafe` detection. | FR-041 |
-| R-08 | OPEN | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on phone speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
+| R-08 | PARTIAL (2026-11-29, see "R-08 results"; native-speaker listening test and a real lesson's size pending) | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on phone speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
 | R-09 | OPEN | Crash reporting: Sentry EU region, PII scrubbing, size impact of the RN SDK on the app, and confirmation that it contains no ad or tracking components. GlitchTip as a fallback. | A configuration document and an app-size delta. A DPIA input describing what a crash report contains. | Crash reporting |
 | R-10 | OPEN | E2E and accessibility tooling: Maestro with Expo dev builds in GitHub Actions, airplane-mode toggling on Android emulators, iOS simulator network conditioning; what automated RN accessibility checks can and cannot catch. | A working CI job running one flow, plus a written list of the accessibility checks that stay manual. | CI |
 | R-11 | DONE (2026-11-28, see "R-11 results"; on-device confirmation pending) | i18n library: i18next + ICU plugin vs FormatJS on Hermes. Does Hermes support `Intl.PluralRules`, or is a polyfill needed? What is the bundle cost? | A plural and interpolation demo running in Hermes, and a bundle-size delta. | Frontend copy |
@@ -927,6 +927,40 @@ membership exists.
   real force-quit on the iPhone 15 during a download (Maestro `us4-resume-download.yaml` and the
   manual check in `docs/launch/device-checks.md`). Signed URLs expire after 300 s, so a resumed
   download asks `pack-download-url` for fresh URLs; the manager does this on every resume.
+
+### R-08 results (2026-11-29, T105; from the module source, listening test pending)
+
+- **Pitch correction: supported on both platforms by `expo-audio` 58.0.12** (read from the
+  installed module's native source).
+  - **iOS**: `setPlaybackRate(rate, quality)` sets the player item's `audioTimePitchAlgorithm`.
+    `shouldCorrectPitch` defaults to true, and the algorithm defaults to `.timeDomain`; passing
+    `'high'` selects `.spectral`, Apple's highest-quality setting for speech. With pitch
+    correction off it falls back to `.varispeed` (pitch drops with the rate). The rate range is
+    0 to 2.
+  - **Android**: `setPlaybackRate` sets ExoPlayer `PlaybackParameters(rate, pitch)` with pitch
+    1.0 while `preservesPitch` is true, which is the default. The rate range is 0.1 to 2. There is
+    no quality setting.
+  - **Decision**: slow playback is rate **0.7** with `shouldCorrectPitch = true` and quality
+    `'high'` (`frontend/src/lesson/audio.ts`). **No pre-rendered slow files**:
+    `tools/src/commands/pack-build.ts` is unchanged, so packs carry one file per clip.
+- **Size (measured locally)**: a 2.32 s speech clip (macOS `say`) encoded with `afconvert` as
+  AAC-LC, mono, 48 kbps, `.m4a`, is 19,123 bytes, about **8.2 KB/s** including the container
+  (`afconvert` kept the source's 22.05 kHz rate rather than the planned 24 kHz). That is above the
+  6 KB/s audio-only figure in A12, because a short clip carries a fixed `.m4a` header. Reworked
+  budget: about 25 clips × 2.5 s × 8.2 KB/s ≈ **510 KB** of audio, so about 0.8 MB per lesson with
+  images and JSON, still well under the 3 MB limit (and the 2.5 MB warning).
+- **Pending** (needs people or content that does not exist yet):
+  - **Native-speaker listening test**: slow mode at 0.7× on the iPhone 15's speaker and
+    headphones, rated for intelligibility and naturalness, including tone. It needs approved
+    Yoruba audio, which waits on R-13 (TTS or native recordings).
+  - **A real lesson's size**: measured on the first real 15-exercise lesson pack once its audio
+    is approved.
+  - **Android**: playback at 0.7× on an emulator in CI is checked by the US2 Maestro flow
+    (`frontend/tests/e2e/us2-listening.yaml`); a real Android device is heard at T158.
+  - The recording format for speech checking belongs to US3 (T111 onwards).
+- If the listening test finds `.timeDomain`/`.spectral` or ExoPlayer's time-stretch unnatural
+  for tone, the fallback stays as A12 describes: pre-rendered slow files (about 1.4× the audio
+  size) built by `soro pack build`.
 
 ### R-11 results (2026-11-28, T039)
 

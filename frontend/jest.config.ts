@@ -10,8 +10,10 @@ const config: Config = {
     '\\.sql$': '<rootDir>/tests/helpers/sql-jest-transform.js',
   },
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'sql'],
-  // lucide-react-native's React Native entry is ES modules (.mjs); tests use its CommonJS build.
   moduleNameMapper: {
+    // expo-audio's native module does not load in Node; tests use a recording fake (T107).
+    '^expo-audio$': '<rootDir>/tests/helpers/expo-audio.ts',
+    // lucide-react-native's React Native entry is ES modules (.mjs); tests use its CommonJS build.
     '^lucide-react-native$':
       '<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js',
   },

@@ -125,7 +125,8 @@ describe('CourseScreen', () => {
             stage: 'mixed',
             canDoItemId: 'en.cando.u1',
             tipIds: ['tip.u2'],
-            lessons: ['l3'],
+            // l1 to l3 are unit u1's lessons; l4 is a lesson of this made-up section.
+            lessons: ['l4'],
           },
         ],
       });
@@ -183,13 +184,14 @@ describe('CourseScreen', () => {
       const outline = fixtureOutline(twoSections());
       await recordCompletion(c.db, outline, 'l1');
       await recordCompletion(c.db, outline, 'l2');
+      await recordCompletion(c.db, outline, 'l3');
       await renderScreen(<CourseScreen />, c);
-      // l3 (section A2) is unlocked, though it is not downloaded.
-      expect((await screen.findByTestId('lesson-l3')).props.accessibilityLabel).toBe(
-        'Lesson 3, Not downloaded',
+      // l4 (section A2) is unlocked, though it is not downloaded.
+      expect((await screen.findByTestId('lesson-l4')).props.accessibilityLabel).toBe(
+        'Lesson 4, Not downloaded',
       );
       const progress = await c.db.getAllAsync('SELECT lesson_id FROM unlocks ORDER BY lesson_id');
-      expect(progress).toEqual([{ lesson_id: 'l2' }, { lesson_id: 'l3' }]);
+      expect(progress).toEqual([{ lesson_id: 'l2' }, { lesson_id: 'l3' }, { lesson_id: 'l4' }]);
     });
 
     it('renders sections and Tips accessibly in RTL', async () => {

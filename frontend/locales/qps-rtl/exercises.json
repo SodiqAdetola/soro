@@ -22,6 +22,15 @@
     "pairA11y": "{prompt}‮, matched with ‬{answer}",
     "unmatched": "‮Not matched yet‬"
   },
+  "typeWhatYouHear": {
+    "instruction": "‮Type what you hear‬"
+  },
+  "chooseWhatYouHear": {
+    "instruction": "‮Choose what you hear‬"
+  },
+  "buildWhatYouHear": {
+    "instruction": "‮Build what you hear from the words below‬"
+  },
   "answerInput": "‮Your answer‬",
   "answerBuilt": "‮Your answer: ‬{answer}",
   "answerEmpty": "‮Your answer is empty‬",
@@ -29,5 +38,15 @@
   "addTile": "‮Add ‬{word}",
   "blank": "‮blank‬",
   "selected": "‮Selected‬",
-  "pictureFailed": "‮This picture couldn''t load‬"
+  "pictureFailed": "‮This picture couldn''t load‬",
+  "audio": {
+    "play": "‮Play‬",
+    "playSlow": "‮Play slowly‬",
+    "slowFace": "{rate}‮×‬"
+  },
+  "alternative": {
+    "showText": "‮Show as text‬",
+    "textLabel": "‮Text version‬",
+    "skip": "‮Skip this exercise‬"
+  }
 }

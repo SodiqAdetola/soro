@@ -1082,13 +1082,13 @@ a listening off switch, and accessible alternatives.
 
 ### Tests for User Story 2
 
-- [ ] T103 [P] [US2] **(TDD)** Write session tests for listening in
+- [X] T103 [P] [US2] **(TDD)** Write session tests for listening in
   `engine/tests/unit/session-listening.test.ts`. `skipModality('listening')` removes the remaining
   listening exercises without recording errors. Listening turned off excludes them.
   Audio-dependent speaking exercises (`listenRepeat`, `dialogueRespond`) are presented as their
   replacement in both cases (data-model.md `Exercise.replacementExerciseId`; FR-032). Completion is
   unaffected (FR-027, FR-028, FR-029).
-- [ ] T104 [P] [US2] Write component tests in
+- [X] T104 [P] [US2] Write component tests in
   `frontend/tests/components/exercises/listening.test.tsx`. Replay is unlimited. Slow playback is
   available. The screen-reader alternative is offered (data-model.md
   `Exercise.accessibleAlternative`; FR-032).
@@ -1099,20 +1099,20 @@ a listening off switch, and accessible alternatives.
   on both platforms. Run a native-speaker listening test of AAC-LC 48 kbps mono at 0.7×, and
   measure a real lesson's size. Record the results in research.md R-08. If pitch correction is
   unavailable, add pre-rendered slow files to `tools/src/commands/pack-build.ts`.
-- [ ] T106 [US2] Implement `skipModality`, including replacing audio-dependent speaking exercises,
+- [X] T106 [US2] Implement `skipModality`, including replacing audio-dependent speaking exercises,
   in `engine/src/session/index.ts`, so that T103 passes.
-- [ ] T107 [P] [US2] Create an audio player service in `frontend/src/lesson/audio.ts`. It plays
+- [X] T107 [P] [US2] Create an audio player service in `frontend/src/lesson/audio.ts`. It plays
   normal and slow audio with unlimited replay, and treats a load failure as a media failure, so
   the exercise is skipped without penalty. Add a test in `frontend/tests/lesson/audio.test.ts`.
-- [ ] T108 [US2] Create listening exercise components in `frontend/src/exercises/`:
+- [X] T108 [US2] Create listening exercise components in `frontend/src/exercises/`:
   `TypeWhatYouHear`, `ChooseWhatYouHear` and `BuildWhatYouHear` (FR-007). Each has an accessible
   alternative and passes T104. Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T109 [US2] Add a "can't listen now" action to the lesson runner, and add a listening on/off
+- [X] T109 [US2] Add a "can't listen now" action to the lesson runner, and add a listening on/off
   switch to the Lessons group of the settings screen (`frontend/src/settings/Lessons.tsx`,
   T230), using the data-model.md device table `settings`. Copy
   lives in `frontend/locales/en/settings.json`. Extend `frontend/tests/components/settings.test.tsx`
   and add `frontend/tests/components/cant-listen.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T110 [US2] Write the Maestro flow `frontend/tests/e2e/us2-listening.yaml`: replay, slow
+- [X] T110 [US2] Write the Maestro flow `frontend/tests/e2e/us2-listening.yaml`: replay, slow
   playback, "can't listen now", and listening turned off.
 
 **Checkpoint**: listening works. Lessons still complete when listening is skipped or turned off.

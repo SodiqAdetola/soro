@@ -69,3 +69,37 @@ describe('newItems over the zz-synthetic fixture course (T201)', () => {
     }
   });
 });
+
+describe('listening skips over the zz-synthetic fixture course (T103, T106)', () => {
+  const withListening = lessons.filter((l) =>
+    l.exerciseIds.some(
+      (id) => exercises.find((e) => e.exerciseId === id)!.modality === 'listening',
+    ),
+  );
+
+  it('has a lesson with listening exercises', () => {
+    expect(withListening.map((l) => l.lessonId)).toEqual(['l3']);
+  });
+
+  it.each(withListening.map((l) => [l.lessonId, l] as const))(
+    "lesson %s: can't listen now, or listening off, leaves only the other exercises and completes",
+    (_id, lesson) => {
+      const others = lesson.exerciseIds.filter(
+        (id) => exercises.find((e) => e.exerciseId === id)!.modality !== 'listening',
+      );
+      for (let s of [
+        createLessonSession(lesson, exercises).skipModality('listening'),
+        createLessonSession(lesson, exercises, { listeningEnabled: false }),
+      ]) {
+        const presented: string[] = [];
+        while (!s.isComplete()) {
+          const id = s.next()!.exerciseId;
+          presented.push(id);
+          s = s.submit(id, 'correct');
+        }
+        expect(presented).toEqual(others);
+        expect(s.serialize().position).toBe(others.length);
+      }
+    },
+  );
+});

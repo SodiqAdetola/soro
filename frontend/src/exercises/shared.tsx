@@ -1,6 +1,7 @@
 // Shared pieces for exercise components (T060, T222; FR-006, FR-011, FR-030, Principle X).
 // Layout follows docs/design/screens.md "Exercise screens": the instruction in `title`, the
-// exercise body, and a bottom bar holding Check.
+// exercise body, and a bottom bar holding Check (and, for audio-dependent exercises, "Can't
+// listen now" above it; T109, FR-027).
 import type { ContentItem, Exercise, LanguageProfile } from '@soro/content-schema';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -23,6 +24,12 @@ export type ExerciseProps = {
   onAnswer: (answer: AnswerInput) => void;
   /** An image or audio file failed to load; the runner skips the exercise (Assumptions). */
   onMediaFailure: () => void;
+  /** The learner took the exercise's accessible "skip" alternative; the runner skips it without
+   * penalty (FR-032). */
+  onAlternativeSkip?: () => void;
+  /** "Can't listen now": the runner skips listening for the rest of the lesson (FR-027). Given
+   * only for audio-dependent exercises. */
+  onCantListen?: () => void;
 };
 
 export const profileOf = (ctx: GradeContext, itemId: string): LanguageProfile =>
@@ -76,12 +83,14 @@ export function ExerciseFrame({
   canCheck,
   disabled,
   onCheck,
+  onCantListen,
 }: {
   instructionKey: MessageKey;
   children: ReactNode;
   canCheck: boolean;
   disabled: boolean;
   onCheck: () => void;
+  onCantListen?: (() => void) | undefined;
 }) {
   const t = useT();
   const styles = useStyles(makeStyles);
@@ -95,6 +104,15 @@ export function ExerciseFrame({
       </ScrollView>
       {!disabled && (
         <BottomBar>
+          {onCantListen && (
+            <Button
+              label={t('lesson.cantListen')}
+              variant="ghost"
+              onPress={onCantListen}
+              testID="cant-listen"
+              block
+            />
+          )}
           <Button
             label={t('lesson.check')}
             disabled={!canCheck}

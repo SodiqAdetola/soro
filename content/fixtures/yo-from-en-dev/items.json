@@ -612,5 +612,110 @@
       "baseline": "Standard Yoruba"
     },
     "withdrawn": false
+  },
+  {
+    "itemId": "yo.aA",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "mediaPath": "media/clipA.m4a",
+    "sha256": "998b6400c1f6bcf3270c84a93879587cf770abf9927832d4e514a4da0baa4536",
+    "bytes": 10178,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.aC",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "mediaPath": "media/clipC.m4a",
+    "sha256": "93dae5b9db8977b29dc6e7445b0819692c1845910fba9e856b91798f71274319",
+    "bytes": 10568,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.aD",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "mediaPath": "media/clipD.m4a",
+    "sha256": "3865a99bb88b8da63b4a126c5e0984bdc1d83c2f3200c046779ac1105843b2a3",
+    "bytes": 10236,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.aE",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "mediaPath": "media/clipE.m4a",
+    "sha256": "67c8ada519b1984ed09ed795d7febc327c32ed1d0bedd63d0afc0f687de59f14",
+    "bytes": 9965,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.aP1",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "mediaPath": "media/clipP1.m4a",
+    "sha256": "f56c5bfd8c480d05c6689cdba6cd14e3f54b329e4acafec64decbad3b6d97eec",
+    "bytes": 15736,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Standard Yoruba"
+    },
+    "withdrawn": false
   }
 ]

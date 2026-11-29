@@ -32,3 +32,12 @@ emulator's **region must be GB, US or CA** (Settings → System → Languages �
 4. `us5-second-device.yaml` runs on a second emulator after `us5-account.yaml` on the first.
 5. For the FR (non-launch-market) case of scenario 2: set the emulator region to France and run
    `us5-age-screen.yaml` part 2's steps; the block must look the same.
+
+# Prerequisites for the US2 flow (T110)
+
+`us2-listening.yaml` needs only what `us1-lesson.yaml` needs: a dev build with the dev seed, which
+now includes the listening lesson `l3` and its five fixture clips. It finishes `l1` and `l2`
+(`_finish-l1.yaml`, `_finish-l2.yaml`) to unlock `l3`. `_finish-l2.yaml` pastes the strict-tone
+answer "ńzà" from the clipboard, because Maestro's `inputText` is ASCII-only on Android; confirm
+`setClipboard` and `pasteText` on the first CI run (R-10, T145). Maestro cannot hear audio, so
+whether slow playback keeps its pitch is checked by ear (research R-08).

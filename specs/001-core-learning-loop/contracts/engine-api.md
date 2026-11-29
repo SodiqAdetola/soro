@@ -184,7 +184,7 @@ type ItemOutcome = { learningItemId: string; outcome: Outcome | 'skipped'; dimen
 createLessonSession(lesson, exercises, opts: { listeningEnabled, speakingEnabled, speechSource, withdrawnItemIds, seenLearningItemIds }): Session
 // T058 implements createLessonSession(lesson, exercises); the opts are added by T079, T106, T116
 // and T201 (seenLearningItemIds: items with any non-skipped recorded outcome on this device).
-restoreLessonSession(lesson, exercises, state: unknown): Result<Session, 'invalidState' | 'lessonMismatch'>
+restoreLessonSession(lesson, exercises, state: unknown, opts?): Result<Session, 'invalidState' | 'lessonMismatch'>
 // speechSource 'none' or speakingEnabled false: speaking exercises are replaced by replacementExerciseId, or skipped
 session.speechUnavailable(): Session  // same effect as skipModality('speaking') for the rest of the lesson
 session.next(): Exercise | null
@@ -194,12 +194,17 @@ session.newItems(exerciseId): string[]   // learning items to mark as new and sh
   // introduction fallback, FR-071)
 session.submit(exerciseId, outcome): Session
 session.skipModality('listening' | 'speaking'): Session
-session.skipExercise(exerciseId, reason: 'mediaFailure' | 'withdrawn'): Session
+  // listening (T106): listening exercises leave the queue (reason 'modality'); audio-dependent
+  // speaking exercises are replaced in place by a presentable replacementExerciseId (reason
+  // 'replaced'), or removed. Saved in skippedModalities and re-applied on restore.
+session.skipExercise(exerciseId, reason: 'mediaFailure' | 'withdrawn' | 'alternative'): Session
+  // 'alternative': the learner took the exercise's accessible "skip" alternative (FR-032)
 session.isComplete(): boolean
 session.progress(): { done: number; total: number }  // answered correctly; plus distinct queued
 session.serialize(): AttemptState     // persisted after every answer
 type AttemptState = { v: 1; lessonId; queue: string[]; answered: string[];
-  skipped: { exerciseId; reason }[]; skippedModalities: Modality[]; position: number };
+  skipped: { exerciseId; reason: 'mediaFailure' | 'withdrawn' | 'alternative' | 'modality' | 'replaced' }[];
+  skippedModalities: Modality[]; position: number };
 ```
 
 Sessions are immutable: every method that changes state returns a new session. `submit` throws

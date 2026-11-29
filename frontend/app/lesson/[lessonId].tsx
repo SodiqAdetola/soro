@@ -9,15 +9,24 @@
 // exercise. Exercises skipped because their content was withdrawn are not recorded: they are
 // re-applied every time the lesson opens, including on resume (T079).
 //
+// Listening (T109; FR-027, FR-028, FR-032): with the listening setting off, the session starts
+// with listening skipped. "Can't listen now", offered on audio-dependent exercises, skips
+// listening for the rest of the attempt: listening exercises leave the queue and audio-dependent
+// speaking exercises become their replacements. Neither is an answer, so no outcome is recorded;
+// the attempt state is saved straight away, so a resumed attempt keeps the skip. An exercise's
+// accessible "skip" alternative is skipped like a media failure, without penalty.
+//
 // Offline (T082; FR-035, FR-036, FR-038): a lesson with no installed pack shows "needs download"
 // (worded for offline when there is no connection) with a way to the downloads screen, never a
 // partial lesson. After a force-quit the runner resumes from `attempts.state`, which is written
 // after every answer.
 import type { ContentItem, Exercise, LearningItem, Tip } from '@soro/content-schema';
+import { isAudioDependent } from '@soro/content-schema';
 import {
   attributeItemOutcomes,
   createLessonSession,
   restoreLessonSession,
+  type ExerciseSkipReason,
   type Session,
 } from '@soro/engine';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -45,7 +54,9 @@ import {
   seenLearningItemIds,
   seenTipIds,
 } from '../../src/sync/item-outcomes.ts';
-import { loadAttempt } from '../../src/sync/local-progress.ts';
+import { LISTENING_SETTING_KEY } from '../../src/settings/Lessons.tsx';
+import { getSetting } from '../../src/settings/store.ts';
+import { loadAttempt, saveAttempt } from '../../src/sync/local-progress.ts';
 import { Button } from '../../src/ui/Button.tsx';
 import { IconButton } from '../../src/ui/IconButton.tsx';
 import { NewItem } from '../../src/ui/NewItem.tsx';
@@ -119,6 +130,7 @@ export function LessonRunner({
       const opts = {
         seenLearningItemIds: await seenLearningItemIds(db, courseId),
         withdrawnItemIds: withdrawn,
+        listeningEnabled: await getSetting(db, LISTENING_SETTING_KEY, true),
       };
       const saved = await loadAttempt(db, lessonId);
       const restored = saved
@@ -212,22 +224,41 @@ export function LessonRunner({
     setState({ ...state, session: next, feedback: undefined });
   }, [state, finish]);
 
-  const onMediaFailure = useCallback(async () => {
-    if (state.kind !== 'ready' || !exercise || state.feedback || busy.current) return;
+  /** Skips the current exercise without penalty, recording it as skipped. */
+  const skipCurrent = useCallback(
+    async (reason: ExerciseSkipReason) => {
+      if (state.kind !== 'ready' || !exercise || state.feedback || busy.current) return;
+      busy.current = true;
+      try {
+        const next = state.session.skipExercise(exercise.exerciseId, reason);
+        const answers = [...state.answers, skipped(exercise)];
+        await save(next, answers, state.courseId);
+        if (next.isComplete()) return finish();
+        setState({ ...state, session: next, answers });
+      } finally {
+        busy.current = false;
+      }
+    },
+    [state, exercise, save, finish],
+  );
+  const onMediaFailure = useCallback(() => skipCurrent('mediaFailure'), [skipCurrent]);
+  const onAlternativeSkip = useCallback(() => skipCurrent('alternative'), [skipCurrent]);
+
+  const onCantListen = useCallback(async () => {
+    if (state.kind !== 'ready' || state.feedback || busy.current) return;
     busy.current = true;
     try {
-      const next = state.session.skipExercise(exercise.exerciseId, 'mediaFailure');
-      const answers = [...state.answers, skipped(exercise)];
-      await save(next, answers, state.courseId);
+      const next = state.session.skipModality('listening');
+      await saveAttempt(db, lessonId, { session: next.serialize(), answers: state.answers });
       if (next.isComplete()) return finish();
-      setState({ ...state, session: next, answers });
+      setState({ ...state, session: next });
     } finally {
       busy.current = false;
     }
-  }, [state, exercise, save, finish]);
+  }, [state, db, lessonId, finish]);
 
-  // Listening and speaking components arrive with US2 (T107) and US3 (T117). Until then an
-  // exercise with no component is skipped without penalty rather than blocking the lesson.
+  // Speaking components arrive with US3 (T117). Until then an exercise with no component is
+  // skipped without penalty rather than blocking the lesson.
   const unsupported = !!exercise && !EXERCISE_COMPONENTS[exercise.type];
   useEffect(() => {
     if (unsupported) void onMediaFailure();
@@ -348,6 +379,8 @@ export function LessonRunner({
             disabled={!!state.feedback}
             onAnswer={onAnswer}
             onMediaFailure={onMediaFailure}
+            onAlternativeSkip={onAlternativeSkip}
+            {...(isAudioDependent(exercise.type) ? { onCantListen } : {})}
           />
         ) : null}
       </View>

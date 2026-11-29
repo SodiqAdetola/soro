@@ -16,6 +16,7 @@ export { ALL_EDGES, Screen, TAB_EDGES, useBottomInset, type Edge } from './Scree
 export { ScreenHeader } from './ScreenHeader.tsx';
 export { SegmentedControl, type Segment } from './SegmentedControl.tsx';
 export { SettingsCallout, SettingsContent, SettingsGroup, SettingsRow } from './SettingsGroup.tsx';
+export { SpeakerButton } from './SpeakerButton.tsx';
 export { StatusBadge, type Status } from './StatusBadge.tsx';
 export { TabBar, type Tab } from './TabBar.tsx';
 export { TargetText, type TargetStyle, type TargetTextProps } from './TargetText.tsx';
