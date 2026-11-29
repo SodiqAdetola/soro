@@ -58,6 +58,27 @@ async function answerCorrectly(e: Exercise) {
   await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
 }
 
+/** Gives a wrong answer through the exercise's real component, then presses Check. */
+async function answerWrongly(e: Exercise) {
+  switch (e.type) {
+    case 'typeTranslation':
+    case 'typeMissingWord':
+      await fireEvent.changeText(screen.getByLabelText('Your answer'), 'zzz');
+      break;
+    case 'selectMissingWord':
+    case 'chooseTranslation':
+      await fireEvent.press(
+        screen.getByTestId(
+          `option-${e.optionItemIds!.find((o) => !e.accepted.some((a) => a.text === text(o)))}`,
+        ),
+      );
+      break;
+    default:
+      throw new Error(`no wrong-answer driver for ${e.type}`);
+  }
+  await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
+}
+
 const continueOn = async () =>
   fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
 
@@ -401,6 +422,62 @@ describe('LessonRunner', () => {
       const s = await renderScreen(<LessonRunner lessonId="l1" />, { ...c, locale: 'qps-rtl' });
       expect(await screen.findByTestId('new-li.wA')).toBeTruthy();
       expect(screen.getByText(pseudo('New'))).toBeTruthy();
+      expectAccessible(s);
+    });
+  });
+
+  describe('the "Missed earlier" marker (T235; FR-021, FR-031)', () => {
+    /** Saves an attempt whose current exercise is l1.e01, coming back after an incorrect answer. */
+    async function retrying(db: Parameters<typeof resumeAt>[0]) {
+      let s = createLessonSession(l1, fixture.exercises);
+      for (const id of l1.exerciseIds) s = s.submit(id, id === 'l1.e01' ? 'incorrect' : 'correct');
+      expect(s.next()?.exerciseId).toBe('l1.e01');
+      await db.runAsync(
+        'INSERT INTO attempts (lesson_id, state) VALUES (?, ?)',
+        'l1',
+        JSON.stringify({ session: s.serialize(), answers: [] }),
+      );
+    }
+
+    it('is not shown on a first showing', async () => {
+      const c = await installedContent();
+      await resumeAt(c.db, 'l1', 'l1.e01');
+      await renderScreen(<LessonRunner lessonId="l1" />, c);
+      await screen.findByRole('button', { name: 'Check' });
+      expect(screen.queryByTestId('missed-earlier')).toBeNull();
+    });
+
+    it.each(['light', 'dark'] as const)(
+      'marks a retried exercise in words, announced by screen readers (%s theme)',
+      async (scheme) => {
+        const c = await installedContent();
+        await retrying(c.db);
+        await renderScreen(<LessonRunner lessonId="l1" />, { ...c, scheme });
+        const marker = await screen.findByTestId('missed-earlier');
+        expect(marker.props.accessibilityLabel).toBe('Missed earlier');
+        expect(screen.getByText('Missed earlier')).toBeTruthy();
+      },
+    );
+
+    it('appears after an incorrect answer comes back in the same run', async () => {
+      const c = await installedContent();
+      await resumeAt(c.db, 'l1', l1.exerciseIds.at(-1)!);
+      await renderScreen(<LessonRunner lessonId="l1" />, c);
+      await screen.findByRole('button', { name: 'Check' });
+      const last = byId.get(l1.exerciseIds.at(-1)!)!;
+      expect(screen.queryByTestId('missed-earlier')).toBeNull();
+      // A wrong answer, then it is the only exercise left, so it comes straight back.
+      await answerWrongly(last);
+      expect(await screen.findByText('Not quite')).toBeTruthy();
+      await continueOn();
+      expect(await screen.findByTestId('missed-earlier')).toBeTruthy();
+    });
+
+    it('renders accessibly in RTL', async () => {
+      const c = await installedContent();
+      await retrying(c.db);
+      const s = await renderScreen(<LessonRunner lessonId="l1" />, { ...c, locale: 'qps-rtl' });
+      expect(await screen.findByText(pseudo('Missed earlier'))).toBeTruthy();
       expectAccessible(s);
     });
   });

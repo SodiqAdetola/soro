@@ -10,6 +10,7 @@ export { IconButton } from './IconButton.tsx';
 export { InfoCard } from './InfoCard.tsx';
 export { LessonNode, type NodeState } from './LessonNode.tsx';
 export { NewItem, type NewItemProps } from './NewItem.tsx';
+export { RetryMarker } from './RetryMarker.tsx';
 export { ProgressBar } from './ProgressBar.tsx';
 export { SectionHeader } from './SectionHeader.tsx';
 export { ALL_EDGES, Screen, TAB_EDGES, useBottomInset, type Edge } from './Screen.tsx';

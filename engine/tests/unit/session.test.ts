@@ -268,3 +268,43 @@ describe('newItems and seenLearningItemIds (T201; FR-071)', () => {
     expect(createLessonSession(base.lesson, base.exercises).newItems(e0)).toEqual([]);
   });
 });
+
+describe('missedEarlier (T235; FR-021)', () => {
+  it('is false on a first showing, and true when an exercise comes back after an incorrect answer', () => {
+    let s = createLessonSession(lesson, exercises);
+    expect(s.missedEarlier(ids[0]!)).toBe(false);
+    s = s.submit(ids[0]!, 'incorrect');
+    for (const id of ids.slice(1)) {
+      expect(s.missedEarlier(id)).toBe(false);
+      s = s.submit(id, 'correct');
+    }
+    expect(s.next()?.exerciseId).toBe(ids[0]);
+    expect(s.missedEarlier(ids[0]!)).toBe(true);
+  });
+
+  it('stays true on later retries, and an unknown exercise is false', () => {
+    const s = createLessonSession(lesson, exercises)
+      .submit(ids[0]!, 'incorrect')
+      .submit(ids[1]!, 'acceptedWithDifferences');
+    expect(s.missedEarlier(ids[0]!)).toBe(true);
+    expect(s.missedEarlier(ids[1]!)).toBe(false);
+    expect(s.missedEarlier('nope')).toBe(false);
+  });
+
+  it('survives serialize and restore, and an older saved state reads as nothing missed', () => {
+    const s = createLessonSession(lesson, exercises).submit(ids[0]!, 'incorrect');
+    const restored = restoreLessonSession(lesson, exercises, s.serialize());
+    expect(restored.ok && restored.value.missedEarlier(ids[0]!)).toBe(true);
+    const { missed: _m, ...old } = s.serialize();
+    const fromOld = restoreLessonSession(lesson, exercises, old);
+    expect(fromOld.ok && fromOld.value.missedEarlier(ids[0]!)).toBe(false);
+  });
+
+  it('a malformed missed list is invalidState', () => {
+    const bad = { ...createLessonSession(lesson, exercises).serialize(), missed: [1] };
+    expect(restoreLessonSession(lesson, exercises, bad)).toEqual({
+      ok: false,
+      error: 'invalidState',
+    });
+  });
+});

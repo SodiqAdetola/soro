@@ -43,6 +43,9 @@ export type AttemptState = {
   /** Learning items this attempt has shown: everything practised by an answered exercise,
    * correct or not (FR-071). Absent in states saved before T202, which read as empty. */
   seenItems?: string[];
+  /** Exercise IDs answered incorrectly at least once in this attempt, so a retry can be marked
+   * "Missed earlier" (FR-021; T235). Absent in older states, which read as empty. */
+  missed?: string[];
 };
 
 export type SessionOptions = {
@@ -65,6 +68,9 @@ export interface Session {
    * `introduces`, plus any item it practises that is neither seen on this device nor shown
    * earlier in this attempt (the fallback when an introduction was skipped). */
   newItems(exerciseId: string): string[];
+  /** True when the exercise was answered incorrectly earlier in this attempt, so it is being
+   * retried (FR-021; T235). */
+  missedEarlier(exerciseId: string): boolean;
   /** Records the outcome for the current exercise. Throws if `exerciseId` is not current. */
   submit(exerciseId: string, outcome: Outcome): Session;
   /** Removes every queued copy of the exercise, without penalty. */
@@ -98,6 +104,7 @@ function cloneState(s: AttemptState): AttemptState {
     skippedModalities: [...s.skippedModalities],
     position: s.position,
     seenItems: [...(s.seenItems ?? [])],
+    missed: [...(s.missed ?? [])],
   };
 }
 
@@ -140,6 +147,7 @@ function makeSession(state: AttemptState, env: Env): Session {
       );
       return [...new Set([...e.introduces, ...fallback])];
     },
+    missedEarlier: (exerciseId) => frozen.missed!.includes(exerciseId),
     submit: (exerciseId, outcome) => {
       if (head() !== exerciseId) {
         throw new Error(`submit: ${exerciseId} is not the current exercise (${head() ?? 'none'})`);
@@ -147,8 +155,10 @@ function makeSession(state: AttemptState, env: Env): Session {
       const s = cloneState(frozen);
       s.queue.shift();
       s.position += 1;
-      if (outcome === 'incorrect') s.queue.push(exerciseId);
-      else if (!s.answered.includes(exerciseId)) s.answered.push(exerciseId);
+      if (outcome === 'incorrect') {
+        s.queue.push(exerciseId);
+        if (!s.missed!.includes(exerciseId)) s.missed!.push(exerciseId);
+      } else if (!s.answered.includes(exerciseId)) s.answered.push(exerciseId);
       const practised = catalogue.get(exerciseId)!.practises;
       s.seenItems = [...new Set([...s.seenItems!, ...practised])];
       return make(s);
@@ -216,6 +226,7 @@ export function createLessonSession(
     skippedModalities: [],
     position: 0,
     seenItems: [],
+    missed: [],
   };
   return makeSession(normalise(withSettings(state, opts), env), env);
 }
@@ -236,9 +247,10 @@ const isStringArray = (v: unknown): v is string[] =>
 
 function parseState(raw: unknown): AttemptState | undefined {
   if (!isObject(raw) || raw.v !== 1 || typeof raw.lessonId !== 'string') return undefined;
-  const { queue, answered, skipped, skippedModalities, position, seenItems } = raw;
+  const { queue, answered, skipped, skippedModalities, position, seenItems, missed } = raw;
   if (!isStringArray(queue) || !isStringArray(answered)) return undefined;
   if (seenItems !== undefined && !isStringArray(seenItems)) return undefined;
+  if (missed !== undefined && !isStringArray(missed)) return undefined;
   if (!isStringArray(skippedModalities) || !skippedModalities.every((m) => MODALITIES.has(m))) {
     return undefined;
   }
@@ -267,6 +279,7 @@ function parseState(raw: unknown): AttemptState | undefined {
     skippedModalities: skippedModalities as Modality[],
     position,
     seenItems: seenItems ? [...seenItems] : [],
+    missed: missed ? [...missed] : [],
   };
 }
 

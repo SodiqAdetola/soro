@@ -28,5 +28,6 @@
     "online": "Download it first. After that it works with no connection.",
     "toDownloads": "Go to Downloads"
   },
-  "cantListen": "Can’t listen now"
+  "cantListen": "Can’t listen now",
+  "missedEarlier": "Missed earlier"
 }

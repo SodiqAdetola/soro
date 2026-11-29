@@ -12,6 +12,7 @@ import {
   Lightbulb,
   Lock,
   Play,
+  RotateCcw,
   Settings,
   Sparkles,
   Trash2,
@@ -39,6 +40,7 @@ const ICONS = {
   delete: Trash2,
   offline: CircleCheck,
   audio: Volume2,
+  retry: RotateCcw,
 } satisfies Record<string, LucideIcon>;
 
 /** Icons that point along the reading direction, so they mirror in a right-to-left layout. */

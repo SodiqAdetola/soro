@@ -50,7 +50,8 @@ assumed. The largest are:
 - speech-checking feasibility (R-05). Platform recognisers are tried first, then AI speech
   models, then verification mode. Speaking ships only if a source passes, and the source is
   chosen per language in configuration;
-- Yoruba text-to-speech quality (R-13);
+- Yoruba text-to-speech provider choice (R-13; AI-generated audio only, no native-speaker
+  recordings, decided 2026-11-29);
 - the Supabase anonymous-to-email-code link (R-02);
 - VoiceOver and TalkBack behaviour for Yoruba text (R-18);
 - the licence audit of every external Yoruba resource (R-19), which blocks every validator and
@@ -311,7 +312,11 @@ type, so approval policies can change with no code changes.
      builds on it.
 3. **P2, User Stories 4 and 5**: packs, offline use and downloads; Supabase identity and sync;
    accounts; deletion and the web deletion page; the age screen.
-4. **P2, User Story 2**: listening, once audio is decided (R-08, R-13).
+4. **P2, User Story 2**: listening, once audio is decided (R-08, R-13). All target-language
+   audio is AI-generated text-to-speech, approved clip by clip under the policy in force; there
+   are no native-speaker recordings (decided 2026-11-29). If no provider passes R-13 for a
+   language, it ships with audio-dependent exercises turned off, through the existing modality and
+   replacement rules.
 5. **P3, User Story 3**: speaking. The per-word scorer in `engine/speech/`, the `SpeechSource`
    interface, skipping or replacing exercises, and the configuration switch all ship regardless.
    Each source adapter (platform, gateway transcribe, gateway verify) is built only once R-05

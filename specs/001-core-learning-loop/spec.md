@@ -92,7 +92,7 @@ next lesson unlocks.
 ### User Story 2 - Learn by listening (Priority: P2)
 
 Within lessons, the learner meets listening exercises: typing what they hear, choosing what they
-hear, and building what they hear from word tiles. They can replay the native audio as many times
+hear, and building what they hear from word tiles. They can replay the audio as many times
 as they like, at normal or slow speed. If they cannot listen right now, they can choose "can't
 listen now" to skip listening exercises for the rest of the lesson without penalty. They can also
 turn listening off in settings.
@@ -402,7 +402,14 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **FR-010**: All target-language text shown and all audio played MUST come from content items that
   are approved under the approval policy in force for their language and content type (FR-061).
   That includes prompts, word tiles, options, correct-form feedback and dialogue lines. Items that
-  are not approved MUST NOT be presented.
+  are not approved MUST NOT be presented. All target-language audio is AI-generated
+  text-to-speech; Soro does not use native-speaker recordings (decided 2026-11-29). Each generated
+  clip is a content item approved under the policy in force, like text, and its provenance records
+  the provider, voice and generation settings. A rejected clip is regenerated (with adjusted text,
+  settings or voice), never recorded. If no text-to-speech provider passes research task R-13 for
+  a language, that language ships with audio-dependent exercises turned off: listening exercises
+  are excluded and audio-dependent speaking exercises are presented as their replacements, under
+  the same rules as listening turned off (FR-028, FR-032), until a provider passes.
 - **FR-011**: Target-language text MUST always be shown with complete and correct tone marks and
   underdots. The system MUST NOT strip or simplify diacritics for display.
 - **FR-012**: Every content item MUST carry its provenance and its approval record (FR-064), and the
@@ -452,7 +459,9 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **FR-021**: An exercise answered incorrectly MUST reappear later in the same lesson until it is
   answered correctly. For lesson completion and reappearance, "accepted with differences" counts
   as answered correctly. A lesson is complete when every exercise that has not been skipped has
-  been answered correctly once.
+  been answered correctly once. An exercise shown again after an incorrect answer MUST carry a
+  small "Missed earlier" marker (an icon and words from locale files, announced by screen readers;
+  FR-031), so the learner knows why it has come back.
 
 **Speaking**
 
@@ -947,6 +956,9 @@ Tips are course content data, validated by content-schema and checked by the pac
   approves every item) and is delivered with its approval record. This feature includes the
   command-line content pipeline (drafting, validation, review, audit, approval policies,
   corrections and withdrawals). A web-based review tool is out of scope (spec 002).
+- **Audio source**: All target-language audio is AI-generated text-to-speech, chosen per language
+  by R-13. Native-speaker recordings are not used. Native speakers rate and approve the generated
+  clips; they do not record them.
 - **Approval policies**: `auto_with_audit` is not expected at launch. It needs Shadow Mode evidence
   first, starting with a baseline over the first 100 drafts once a reviewer is available.
 - **Drafting quality**: Drafting may use example sentences retrieved from licence-cleared corpora as
@@ -1122,3 +1134,14 @@ Tips are course content data, validated by content-schema and checked by the pac
     typeface for target-language text (FR-077). `docs/design/screens.md` is a non-binding layout
     reference kept current with the screens (FR-078).
   - User Story 1 gains scenarios 11–14; added SC-026 to SC-028 and two edge cases.
+- Revision 2026-11-29 (audio source):
+  - Soro does not use native-speaker recordings. All target-language audio is AI-generated
+    text-to-speech (FR-010, the Audio source assumption). R-13 compares text-to-speech providers
+    only, with a blind native-speaker rating.
+  - Generated clips are content items approved under the policy in force (`shadow` at launch). A
+    rejected clip is regenerated, never recorded. Provenance records the provider, voice and
+    settings.
+  - A language with no provider that passes R-13 ships with audio-dependent exercises turned off,
+    using the existing modality and replacement rules.
+- Revision 2026-11-29 (retry marker):
+  - An exercise shown again after an incorrect answer carries a "Missed earlier" marker (FR-021).

@@ -474,6 +474,14 @@ answers, check that missed exercises reappear, and check that the next lesson un
   the production configuration contains neither the seed nor the dev key.
 - [X] T066 [US1] Write the Maestro flow `frontend/tests/e2e/us1-lesson.yaml`, following quickstart
   scenarios 3–4 against the dev fixture course installed by the dev seed (T065).
+- [X] T235 [US1] *(added 2026-11-29)* "Missed earlier" marker (FR-021, FR-031). The session reports
+  whether the current exercise is being retried after an incorrect answer
+  (`Session.missedEarlier(exerciseId)`, saved in the attempt state; test-first in
+  `engine/tests/unit/session.test.ts`). The lesson runner shows a small marker above it: an icon
+  and "Missed earlier" from `frontend/locales/en/lesson.json`, announced by screen readers. Add the
+  `RetryMarker` component to `docs/design/` first, build it with the design system, record it in
+  `docs/design/screens.md`, and test it in both themes in
+  `frontend/tests/components/lesson-runner.test.tsx`.
 
 **Checkpoint**: User Story 1 works end to end on the device with local progress. This is the MVP
 demo.
@@ -1101,7 +1109,8 @@ a listening off switch, and accessible alternatives.
   unavailable, add pre-rendered slow files to `tools/src/commands/pack-build.ts`.
   *(2026-11-29: pitch correction is confirmed from the module source on both platforms, and a
   local clip has been measured (research.md "R-08 results"). Kept open until approved Yoruba
-  audio exists (R-13), for the native-speaker listening test and a real lesson's size.)*
+  audio exists (R-13; AI-generated only), for the native-speaker listening test and a real
+  lesson's size.)*
 - [X] T106 [US2] Implement `skipModality`, including replacing audio-dependent speaking exercises,
   in `engine/src/session/index.ts`, so that T103 passes.
 - [X] T107 [P] [US2] Create an audio player service in `frontend/src/lesson/audio.ts`. It plays
@@ -1503,12 +1512,39 @@ without recorded evidence.
   `content/languages/yo/ai-routing.json`, or in `ai/config/routing.json` if it is the default for
   every language. Then implement the chosen text adapter in
   `ai/src/providers/<name>/text.ts`, with fixture tests.
-- [ ] T135 **SPIKE R-13**: build the Yoruba text-to-speech eval in `evals/tts/yo/`. About 100 clips
-  per candidate get a blind review by at least 2 native speakers for tone, naturalness and
-  slow-speed intelligibility, compared with native-speaker recordings. Record the decision (AI
-  audio, native recordings, or a mix) in research.md R-13. If AI audio is chosen, implement the
-  TTS adapter in `ai/src/providers/<name>/tts.ts`. Otherwise document the native recording
-  workflow in `docs/content/audio-recording.md`.
+- [ ] T135 **SPIKE R-13**: build the Yoruba text-to-speech eval in `evals/tts/yo/`. Soro does not
+  use native-speaker recordings (decided 2026-11-29), so this compares **AI text-to-speech
+  providers only**: for example ElevenLabs, 9jaLingo, and any others that support Yoruba and permit
+  commercial use. Before generating eval clips with a candidate, clear its licence and commercial
+  terms through R-19 (T179), and **flag any paid provider, with its cost, and ask the maintainer
+  before adopting it** (CLAUDE.md "Budget"). About 100 clips per candidate, with provider and voice
+  hidden, get a blind rating by at least 2 native speakers for tone accuracy, naturalness and
+  slow-speed clarity (0.7×). Set the pass bar in `evals/tts/yo/README.md` before rating starts.
+  Record the ratings, costs and the selection in research.md R-13, and implement the selected
+  provider's adapter in `ai/src/providers/<name>/tts.ts`, with fixture tests. If no candidate
+  passes, set `provider: "none"` in `content/languages/yo/tts.json` (T234): Yoruba then ships with
+  audio-dependent exercises turned off until a provider passes.
+- [ ] T233 **(TDD)** Audio provenance (data-model.md `ContentItem.provenance`; FR-010, FR-012).
+  Add the `aiSynthesized` origin to `provenanceSchema` in `content-schema/src/item.ts`, with
+  `provider`, `model`, `voiceId`, `settings` and the source text item and version. An `audio` item
+  must have `origin: aiSynthesized`; `humanAuthored` audio is rejected. Generated clips go through
+  the same validation, review and approval as text, under the policy in force (`shadow` at
+  launch). Add `soro content synthesize` in `tools/src/commands/synthesize.ts`: it generates a clip
+  from an approved text item through `TextToSpeech.synthesize`, records the provenance, and
+  queues the clip for review. A rejected clip is regenerated as a new version with adjusted text,
+  settings or voice; there is no command or workflow for recording audio. Tests in
+  `content-schema/tests/provenance.test.ts` and `tools/tests/synthesize.test.ts`. Depends on T125
+  and T135.
+- [ ] T234 **(TDD)** A language with no text-to-speech provider (FR-010, FR-028, FR-032). Add
+  `content/languages/<code>/tts.json` (`provider`, or `"none"`) to the bundle contract
+  (contracts/language-bundle.md) and to `soro language add`, which scaffolds `"none"`. With
+  `"none"`, the pack builder refuses listening exercises and audio items, and requires every
+  audio-dependent speaking exercise to have a replacement; the signed `course-config.json` carries
+  the flag, and the lesson runner starts every session with listening skipped
+  (`listeningEnabled: false`), so audio-dependent speaking exercises are presented as their
+  replacements by the existing modality rules, and the listening setting is hidden. Tests in
+  `tools/tests/pack-build.test.ts`, `frontend/tests/components/lesson-runner.test.tsx` and the
+  synthetic language.
 - [ ] T136 Implement `soro eval run <suite>` in `tools/src/commands/eval.ts`. It requires
   `AI_LIVE=1`, runs only on demand, and is wired into `.github/workflows/evals.yml`.
 - [ ] T157 Before any approved course content is committed, move approved course content into a
@@ -1790,7 +1826,8 @@ without code changes, and no item without a valid approval can ship.
   - CI never holds backend credentials. Backend drift is found by the `policy-drift` job
     (T188, T189), not by CI.
   - **R-19 (T179)** blocks T178, T180 for Yoruba data, and T186. T186 also needs T009 and T159.
-  - T137 (launch content) depends on T009, T134, T135, T159, T173 and T182.
+  - T137 (launch content) depends on T009, T134, T135, T159, T173, T182 and T233 (its audio is
+    AI-generated and approved clip by clip; T234 applies if no provider passes R-13).
   - The engine work in Phases 3–7 reads profiles through the test helpers that T164 updates. Do
     T164 before starting new engine suites, so that paths change once.
 - **T159** (native-speaker review of `yo.json`) blocks every approval of a real content item and

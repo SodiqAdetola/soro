@@ -143,6 +143,9 @@
 /* Lesson node badge (Phase 4, 2026-11-29): a completed lesson whose download was deleted. Existing tokens only. */
 .so-node__badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--surface-sunken); color: var(--text-muted); font: 600 13px/16px var(--font-sans); letter-spacing: 0.02em; }
 
+/* RetryMarker (T235, 2026-11-29): an exercise shown again after an incorrect answer. Existing tokens only. */
+.so-retry { display: inline-flex; align-self: flex-start; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--surface-sunken); color: var(--text-muted); font: 600 13px/16px var(--font-sans); letter-spacing: 0.02em; }
+
 /* Phase 5 (2026-11-29): interface text field and info card. Existing tokens only. */
 .so-input { width: 100%; box-sizing: border-box; min-height: var(--size-touch); padding: var(--space-2) var(--space-4); border-radius: var(--radius-m); background: var(--surface-sunken); color: var(--text); border: 2px solid var(--border-strong); font: 400 17px/24px var(--font-sans); }
 .so-input:focus-visible, .so-input.is-focused { outline: 2px solid var(--focus); outline-offset: 2px; border-color: var(--focus); }

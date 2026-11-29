@@ -4,9 +4,12 @@
 reach learners (constitution Principle IV, plan.md Phasing). They are on the critical path for:
 
 - **R-12**: verifying the ~300-item eval set for AI text providers;
-- **R-13**: blind review of ~100 TTS clips per candidate (at least 2 reviewers);
+- **R-13**: blind rating of ~100 AI text-to-speech clips per candidate provider, for tone accuracy,
+  naturalness and slow-speed clarity (at least 2 reviewers). Soro does not use native-speaker
+  recordings, so reviewers rate and approve audio; they are never asked to record it;
 - **R-05**: labelling the speech-checking test set per word;
-- **approval of all launch content**, text and audio, whether AI-drafted or human-authored.
+- **approval of all launch content**: text, whether AI-drafted or human-authored, and every
+  AI-generated audio clip.
 
 > **This repository is public.** Record only the pseudonymous reviewer IDs and status here. Keep
 > names, contact details, rates and signed contracts outside the repository.

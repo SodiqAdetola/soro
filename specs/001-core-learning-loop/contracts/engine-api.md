@@ -192,6 +192,9 @@ session.newItems(exerciseId): string[]   // learning items to mark as new and sh
   // the exercise's `introduces`, plus any item it practises that is neither in
   // seenLearningItemIds nor introduced or practised earlier in this session (the skipped-
   // introduction fallback, FR-071)
+session.missedEarlier(exerciseId): boolean  // answered incorrectly earlier in this attempt, so
+  // it is being retried: the runner shows the "Missed earlier" marker (FR-021; T235). Saved in
+  // the attempt state as `missed`; older states read as empty.
 session.submit(exerciseId, outcome): Session
 session.skipModality('listening' | 'speaking'): Session
   // listening (T106): listening exercises leave the queue (reason 'modality'); audio-dependent

@@ -108,3 +108,7 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 - Bottom bar: "Can't listen now" (full-width ghost, `link`) above Check. It skips the rest of the lesson's listening (FR-027).
 - There is no autoplay: the learner presses play, so a screen reader is never talked over.
 
+
+## 13. "Missed earlier" marker (T235; not from a mockup)
+- An exercise shown again after an incorrect answer (FR-021) carries a `RetryMarker` at the top of the lesson body, above any NewItem cards and the exercise: a `surface-sunken` pill with a rotate-back icon and "Missed earlier" in `label`, `text-muted`, inset `space-5` like the exercise.
+- It is neutral rather than `incorrect` red, and is read by screen readers before the exercise. A first showing has no marker.

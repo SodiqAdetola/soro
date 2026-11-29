@@ -17,6 +17,9 @@
 // accessible "skip" alternative is skipped like a media failure, without penalty; its text version
 // is offered only with a screen reader running or "I can't use audio" on (decided 2026-11-29).
 //
+// Retries (T235; FR-021): an exercise shown again after an incorrect answer carries the "Missed
+// earlier" marker above it.
+//
 // Offline (T082; FR-035, FR-036, FR-038): a lesson with no installed pack shows "needs download"
 // (worded for offline when there is no connection) with a way to the downloads screen, never a
 // partial lesson. After a force-quit the runner resumes from `attempts.state`, which is written
@@ -62,6 +65,7 @@ import { Button } from '../../src/ui/Button.tsx';
 import { IconButton } from '../../src/ui/IconButton.tsx';
 import { NewItem } from '../../src/ui/NewItem.tsx';
 import { ProgressBar } from '../../src/ui/ProgressBar.tsx';
+import { RetryMarker } from '../../src/ui/RetryMarker.tsx';
 import { Screen } from '../../src/ui/Screen.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { useStyles, useTheme, type Theme } from '../../src/ui/theme.tsx';
@@ -366,6 +370,11 @@ export function LessonRunner({
         )}
       </View>
       <View style={styles.body}>
+        {exercise && state.session.missedEarlier(exercise.exerciseId) ? (
+          <View style={styles.retry}>
+            <RetryMarker testID="missed-earlier" />
+          </View>
+        ) : null}
         {newItems.length > 0 && (
           <View style={styles.newItems}>
             {newItems.map((n) => (
@@ -455,6 +464,7 @@ const makeStyles = (t: Theme) =>
     },
     progress: { flex: 1 },
     body: { flex: 1 },
+    retry: { paddingHorizontal: t.space[5], paddingTop: t.space[2] },
     newItems: { gap: t.space[2], paddingHorizontal: t.space[5], paddingTop: t.space[2] },
     center: { flex: 1, justifyContent: 'center', padding: t.space[5], gap: t.space[6] },
     message: { gap: t.space[3] },
