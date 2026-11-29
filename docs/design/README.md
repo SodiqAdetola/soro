@@ -31,7 +31,8 @@ Rules:
 - Feedback uses `correct` (teal), `accepted` (brass) and `incorrect` (clay red), each with a `-subtle` ground. Correct leans to teal rather than green, so it is distinguishable from incorrect for red–green colour-blind learners. Every status still carries an icon and words.
 - Use `border-strong` for anything that outlines a control (it meets 3:1); `border` only for decorative hairlines.
 - Focus: a 2px solid `focus` ring, offset 2px, on every interactive element. It meets 3:1 on every surface.
-- Large brand areas use `brand-field` with the `brand-pattern` dot motif: unit cards on the course path, the splash screen, onboarding and the lesson-complete medallion. Never use `brand-field` inside settings, lists or forms; there, calls to action sit on `surface` like everything else, with a `primary` button.
+- Large brand areas use `brand-field` with the `brand-pattern` dot motif: unit cards on the course path, the splash screen, onboarding and the lesson-complete medallion. Never use `brand-field` inside settings, lists or forms.
+- Calls to action never use `brand-field`, on any screen: they sit on `surface` like everything else, with a `primary` button (the account invitation in Settings and on the lesson-complete screen alike).
 - Text on `brand-field` is `on-brand`; eyebrows and subtitles there are `on-brand-muted`. The solid edge under a `celebrate` fill (completed lesson nodes) is `celebrate-edge`.
 
 ## Navigation
@@ -104,7 +105,7 @@ These were added in the repository from existing tokens only (no new colours or 
 - **Unit card can-do line and Tips action** (Phase 3A): the unit card's subtitle (`.so-unit__sub`, `body-s`, `on-brand-muted`) carries the unit's can-do goal. A Tips action (`.so-unit__action`: lightbulb icon and label in `on-brand`, a 2px `on-brand-muted` border, `radius-m`, at least `size-touch` tall) opens the unit's Tips; when none of the unit's lessons is downloaded it says the Tips need downloading.
 - **Lesson node badge** (`.so-node__badge`, Phase 4): a completed lesson whose download was deleted: a `surface-sunken` pill with a download icon and "Not downloaded" in `label`, `text-muted`.
 - **TextField** (`.so-input`, Phase 5): a single-line interface-language field (email address, a code, a date part), unlike AnswerField, which takes target-language answers. At least `size-touch` tall, `body` text on `surface-sunken`, a 2px `border-strong` outline that turns `focus` while editing, `radius-m`. Its visible label (`.so-input-label`, `label` style) sits above it and is also its accessibility label. An error (`.so-input-error`) is `body-s` in `incorrect`, below the field, said in words, and announced.
-- **InfoCard** (`.so-card`, Phase 5): a `surface` card (`radius-l`, padding `space-4`, `shadow-raised` in light) holding a title (`title`), body text and actions. The `brand` variant (`.so-card--brand`) is on `brand-field` with `on-brand` and `on-brand-muted` text; it is used only for the account invitation on the lesson-complete screen, a brand moment. In Settings the invitation is a `SettingsGroup` call to action on `surface` instead (see "Colour"). It is never a modal and always has a way to dismiss or move on.
+- **InfoCard** (`.so-card`, Phase 5): a `surface` card (`radius-l`, padding `space-4`, `shadow-raised` in light) holding a title (`title`), body text (`text-muted`) and actions, the main one a `primary` button. It holds the account invitation on the lesson-complete screen; in Settings the invitation is a `SettingsGroup` call to action. It has no `brand-field` variant: calls to action never use `brand-field` (see "Colour"). It is never a modal and always has a way to dismiss or move on.
 
 ### Notes on the navigation components in the app (2026-11-29)
 

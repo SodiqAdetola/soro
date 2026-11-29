@@ -149,5 +149,3 @@
 .so-input-label { font: 600 15px/20px var(--font-sans); color: var(--text); }
 .so-input-error { font: 400 15px/20px var(--font-sans); color: var(--incorrect); }
 .so-card { background: var(--surface); border-radius: var(--radius-l); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); box-shadow: var(--shadow-raised); }
-.so-card--brand { background: var(--brand-field); color: var(--on-brand); box-shadow: none; }
-.so-card--brand .so-card__body { color: var(--on-brand-muted); }

@@ -762,7 +762,7 @@ The design system in `docs/design/` was updated after testing on the iPhone 15. 
 neutrals are now a cool slate with a faint indigo cast; the light-theme control border is darker;
 README "Navigation" adds `TabBar`, `ScreenHeader` and `SettingsGroup`; calls to action in settings
 sit on `surface`, never `brand-field`; and destructive actions are text buttons. This block brings
-the app in line before Phase 6. **Order**: T227 → T228 → T229 → T230 → T231; T225 (the manual
+the app in line before Phase 6. **Order**: T227 → T228 → T229 → T230 → T231 → T232; T225 (the manual
 check) runs after them.
 
 - [X] T227 Regenerate `frontend/src/ui/theme.generated.ts` from `docs/design/tokens.json`
@@ -803,6 +803,15 @@ check) runs after them.
   (README "Added in the repository": NewItem, TipSheet, SectionHeader, the unit card's Tips
   action, the lesson node badge, TextField and InfoCard; `bundle.css` styles; screens.md sections
   10 and 11), and record where the app deviates from `bundle.css` because no token matches.
+- [X] T232 **(test-first)** Decisions after review (2026-11-29). Signed-in learners delete only
+  through "Delete account" on the Account screen; Settings never shows them "Delete my data"
+  (`docs/design/screens.md` 7 says so explicitly). The lesson-complete account invitation
+  (`frontend/src/identity/Invitation.tsx`) moves onto `surface` with a `primary` button and a
+  "Not now" text button, like the settings call to action, so the medallion is the only
+  `brand-field` element on that screen. InfoCard loses its `brand` variant. README "Colour" now
+  says calls to action never use `brand-field` on any screen. Tests in
+  `frontend/tests/identity/invitation.test.tsx`: the card's colours in both themes, and the
+  medallion as the only `brand-field` element on the completion screen.
 
 **Checkpoint**: every existing screen follows the design system in both themes, inside the safe
 area, with bundled fonts; CI blocks raw colours, theme drift and contrast failures.

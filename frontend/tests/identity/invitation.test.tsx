@@ -3,7 +3,7 @@
 // lesson-complete screen (never mid-lesson); always dismissible; with the at-risk notice where
 // progress cannot survive a reinstall; and with neutral wording for 13-17s.
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import teen from '../../locales/en/invite.json';
 import { LessonComplete } from '../../app/lesson/complete.tsx';
 import { LessonRunner } from '../../app/lesson/[lessonId].tsx';
@@ -14,6 +14,8 @@ import { expectAccessible } from '../helpers/a11y.ts';
 import { renderWithProviders } from '../helpers/render.tsx';
 import { fixtureOutline } from '../helpers/packs.ts';
 import { fixture, installedContent, renderScreen } from '../helpers/screen.tsx';
+import { colors } from '../../src/ui/theme.generated.ts';
+import type { HostNode } from '../helpers/a11y.ts';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -117,6 +119,47 @@ describe('on the lesson-complete screen', () => {
     await renderScreen(<LessonRunner lessonId="l2" />, c);
     await screen.findByTestId('lesson-screen');
     expect(screen.queryByTestId('invitation')).toBeNull();
+  });
+});
+
+const flatten = (style: unknown) =>
+  (StyleSheet.flatten(style as never) ?? {}) as Record<string, unknown>;
+
+describe('Invitation card on surface (calls to action never use brand-field; README "Colour")', () => {
+  it.each(['light', 'dark'] as const)(
+    'is a surface card with text, muted body and a primary Create button (%s)',
+    async (scheme) => {
+      const c = colors[scheme];
+      await renderWithProviders(
+        <Invitation
+          ageBand="adult"
+          reinstallSafe={false}
+          onCreate={() => {}}
+          onDismiss={() => {}}
+        />,
+        { scheme },
+      );
+      const card = flatten(screen.getByTestId('invitation').props.style);
+      expect(card.backgroundColor).toBe(c.surface);
+      expect(flatten(screen.getByText(teen.adult.title).props.style).color).toBe(c.text);
+      expect(flatten(screen.getByText(teen.adult.body).props.style).color).toBe(c.textMuted);
+      expect(flatten(screen.getByTestId('invitation-at-risk').props.style).color).toBe(c.text);
+      const create = screen.getByRole('button', { name: teen.create });
+      expect(flatten(create.props.style).backgroundColor).toBe(c.primary);
+      const notNow = screen.getByRole('button', { name: teen.notNow });
+      expect(flatten(notNow.props.style).backgroundColor).toBe('transparent');
+    },
+  );
+
+  it('leaves the medallion as the only brand-field element on the lesson-complete screen', async () => {
+    const c = await installedContent();
+    await identity(c.db);
+    await complete(c, 'l1');
+    await screen.findByTestId('invitation');
+    const brand = (screen as unknown as { container: HostNode }).container.queryAll(
+      (n) => flatten(n.props.style).backgroundColor === colors.light.brandField,
+    );
+    expect(brand.map((n) => n.props.testID)).toEqual(['celebration']);
   });
 });
 

@@ -1,5 +1,7 @@
-// The account invitation (T096; FR-041, FR-042, FR-044; docs/design/screens.md 6 and 7). A brand
-// InfoCard, never a modal, with "Create an account" and "Not now". On a platform where anonymous
+// The account invitation (T096, T232; FR-041, FR-042, FR-044; docs/design/screens.md 6). An
+// InfoCard on `surface`, never a modal and never on `brand-field` (README "Colour": calls to
+// action never use it), with a `primary` "Create an account" button and a "Not now" text button,
+// like the settings call to action. On a platform where anonymous
 // progress cannot survive a reinstall it adds the "at risk" notice. Learners aged 13-17 get the
 // `invite.teen.*` wording: neutral information, with no urgency or fear of loss.
 import { StyleSheet, View } from 'react-native';
@@ -28,22 +30,17 @@ export function Invitation({
   return (
     <InfoCard
       testID="invitation"
-      variant="brand"
       title={t(key('title'))}
       body={
         <View style={styles.body}>
-          <Text color="onBrandMuted">{t(key('body'))}</Text>
-          {!reinstallSafe && (
-            <Text testID="invitation-at-risk" color="onBrand">
-              {t(key('atRisk'))}
-            </Text>
-          )}
+          <Text color="textMuted">{t(key('body'))}</Text>
+          {!reinstallSafe && <Text testID="invitation-at-risk">{t(key('atRisk'))}</Text>}
         </View>
       }
     >
       <View style={styles.actions}>
         <Button label={t('invite.create')} onPress={onCreate} />
-        <Button label={t('invite.notNow')} variant="secondary" onPress={onDismiss} />
+        <Button label={t('invite.notNow')} variant="ghost" onPress={onDismiss} />
       </View>
     </InfoCard>
   );
