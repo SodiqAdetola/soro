@@ -31,6 +31,7 @@ description: "Task list for the Core Learning Loop (Yoruba for English Speakers)
 5. US5 (P2)
 6. US2 (P2)
 7. US3 (P3)
+7A. Audio for all target-language text (follow-up to Phases 6 and 7; FR-079 to FR-084)
 8. Content pipeline and AI layer (cross-story; can run in parallel from Phase 3)
 9. Usage data and crash reporting (cross-cutting)
 10. Polish and launch gates
@@ -1220,7 +1221,8 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
   `defaultAcceptThreshold` and `maxWordEditRatio` in `content/languages/yo/profile.json`. Record
   the selection in research.md R-05, and set the source in `content/languages/yo/speech.json`
   (T164). Any speech corpus used for the evaluation (for example ÌròyìnSpeech) must first be
-  cleared by R-19 (T179). The recordings of learners and native speakers are test data, never
+  cleared by R-19 (T179). **Blocked by T148** for the consent terms: no one is recorded until the
+  legal review signs them off. The recordings of learners and native speakers are test data, never
   shipped (decided 2026-11-29): store them outside this public repository (private content
   repository, T157, or private storage), get written consent from each speaker first, and
   follow `evals/speech/README.md` for the consent terms, storage and manifest.
@@ -1252,6 +1254,88 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
 
 **Checkpoint**: speaking works with the selected source, or is cleanly turned off. The rest of the
 loop never depends on speaking.
+
+---
+
+## Phase 7A: Audio for all target-language text (FR-079 to FR-084; added 2026-11-29)
+
+**Goal**: every target-language word and sentence the learner sees can be heard. The prompt
+autoplays (never over a screen reader), tiles and target-language options play when tapped, and
+a tapped word in a sentence shows its meaning and plays. One approved clip per learning-item form,
+reused, and one per sentence. Autoplay respects "Autoplay audio", "I can't use audio", listening
+off and "can't listen now".
+
+**Independent Test**: on the dev course, a word-bank exercise autoplays its prompt, a tile plays
+when tapped and is still placed, a tapped sentence word shows its meaning; with VoiceOver on there
+is no autoplay; with "Autoplay audio" off, listening off or after "can't listen now" there is no
+autoplay but tap-to-hear works; with "I can't use audio" on, nothing plays and nothing offers to.
+
+**Order**: T236 → T237 → T238 → (T239, T240, T241 in parallel) → T242. T243 belongs to the content
+pipeline and depends on T233. Live clips for Yoruba wait on R-13 (T135); until then the dev
+fixture's placeholder clips are used.
+
+- [ ] T236 **(TDD)** Audio coverage in content-schema and the pack builder (FR-082;
+  data-model.md `ContentItem.audioItemId`). Add `audioItemId` to text content items; the referenced
+  item must be an approved `audio` item whose `text` equals the text item's. The pack build fails
+  (`AUDIO_MISSING`) when a learning-item form, or a target-language sentence shown as a prompt,
+  option, tile or Tip example, has no approved clip, and fails (`AUDIO_DUPLICATE`) when one form
+  has two different clips; it does not apply to a language whose `tts.json` has
+  `provider: "none"` (T234). Pack verification on the device applies the same rule. Tests in
+  `content-schema/tests/audio-coverage.test.ts`, `tools/tests/pack-build.test.ts` and the synthetic
+  language. Update both dev fixtures with placeholder clips (as in `content/fixtures/README.md`
+  "Audio") for every form and sentence, and update `content/fixtures/README.md`.
+- [ ] T237 Add the "Autoplay audio" switch (`autoplayAudio`, on by default, synced) to the Lessons
+  group in `frontend/src/settings/Lessons.tsx`, with copy in `frontend/locales/en/settings.json`.
+  Extend `frontend/tests/components/settings.test.tsx`. Built with the design system (see "Design
+  system" above; FR-077, FR-078).
+- [ ] T238 Prompt autoplay (FR-079, FR-083) in `frontend/src/lesson/audio.ts` and the exercise
+  frame. When an exercise appears, its prompt's clip plays once, unless a screen reader is running,
+  "Autoplay audio" is off, "I can't use audio" is on, listening is turned off, or listening was
+  skipped in this attempt ("can't listen now"); it stops when the exercise changes or the lesson
+  closes. Every exercise with a target-language prompt gets a play control (the existing
+  SpeakerButton), which works in all those cases except "I can't use audio". A clip that fails to
+  load does not skip a reading/writing exercise (only an audio-only exercise is skipped, as now).
+  Tests in `frontend/tests/lesson/autoplay.test.tsx`, covering every suppression case, and in both
+  themes.
+- [ ] T239 [P] Tap-to-hear on word-bank tiles and target-language options (FR-080, FR-083). First
+  add the affordance to `docs/design/` (README "WordTile" and "ChoiceOption": a small speaker icon
+  on target-language tiles and options; the tap that selects also plays). Then update
+  `frontend/src/ui/WordTile.tsx` and `frontend/src/ui/ChoiceOption.tsx`: a tap plays the item's
+  clip and selects, places or removes it as before; nothing plays with "I can't use audio" on.
+  Screen readers hear the label and the action as now, and the clip plays on activation. Tests in
+  `frontend/tests/components/ui.test.tsx` and the exercise tests, both themes and RTL.
+- [ ] T240 [P] Word hints in sentences (FR-081). Add a `WordHint` component to `docs/design/`
+  first (a small `surface` popover under the word with its meaning in `body`, pointing at the
+  word; dismissed by tapping elsewhere or the close control), then build it in
+  `frontend/src/ui/WordHint.tsx`. Target-language prompt sentences (`ItemText`, `BlankSentence`,
+  the listening text version) make each word that is a learning-item form tappable, matched with
+  the profile's tokenizer (never spaces); a tap shows the meaning from the learning item and plays
+  the form's clip. No hint for a word that is the tested answer. Screen readers get each word as a
+  button "word, meaning". Record it in `docs/design/screens.md`. Tests in
+  `frontend/tests/components/word-hint.test.tsx`, both themes and RTL, plus the synthetic language
+  (`segmentation: none`).
+- [ ] T241 [P] Pass the audio settings into the runner: autoplay is suppressed while
+  `skippedModalities` includes `listening`, and tap-to-hear is hidden only by "I can't use audio"
+  (FR-083). Extend `frontend/tests/components/cant-listen.test.tsx` and
+  `frontend/tests/components/lesson-runner.test.tsx`.
+- [ ] T242 Write the Maestro flow `frontend/tests/e2e/us2-audio-everywhere.yaml` for the
+  Independent Test above, and update `docs/design/screens.md` for every exercise screen's play
+  control.
+- [ ] T243 **(TDD)** Pronunciation input for text-to-speech (FR-084). Add an optional `g2p` entry
+  (`{ adapter, format }`) to the bundle's `tts.json` (contracts/language-bundle.md; T234), resolved
+  as a registered adapter like validators, never by language name. `soro content synthesize`
+  (T233) generates from the marked text by default; `--input phonemes` regenerates a rejected clip
+  from the adapter's tone-marked transcription (IPA or the provider's phoneme format, as R-13
+  found the provider accepts). The clip's provenance records `speechInput`
+  (data-model.md `ContentItem.provenance`); its displayed text never changes, and the pack builder
+  leaves `speechInput.value` out of packs. A provider that does not accept phoneme input refuses
+  `--input phonemes` with a clear error. Implement the yoruba-g2p adapter in
+  `tools/src/adapters/g2p/yoruba-g2p.ts` **only once R-19 (T179) clears yoruba-g2p**. Tests in
+  `tools/tests/synthesize.test.ts` and `tools/tests/g2p.test.ts`, with a synthetic-language test
+  adapter. Depends on T233, T234 and T135.
+
+**Checkpoint**: every target-language text the learner sees can be heard, autoplay never talks
+over a screen reader and respects every audio setting, and packs stay under 3 MB.
 
 ---
 
@@ -1542,12 +1626,17 @@ without recorded evidence.
   hidden, get a blind rating by at least 2 native speakers for tone accuracy, naturalness and
   slow-speed clarity (0.7×). Set the pass bar in `evals/tts/yo/README.md` before rating starts.
   Record the ratings, costs and the selection in research.md R-13, and implement the selected
-  provider's adapter in `ai/src/providers/<name>/tts.ts`, with fixture tests. If no candidate
+  provider's adapter in `ai/src/providers/<name>/tts.ts`, with fixture tests. The set includes
+  isolated words as well as sentences (FR-082). Record which candidates accept phoneme or IPA
+  input and in which format; for those, rate the same items generated from the marked text and
+  from the g2p adapter's tone-marked transcription, and compare tone accuracy with and without it
+  (FR-084; the g2p adapter only once R-19 clears it, T179). If no candidate
   passes, set `provider: "none"` in `content/languages/yo/tts.json` (T234): Yoruba then ships with
   audio-dependent exercises turned off until a provider passes.
 - [ ] T233 **(TDD)** Audio provenance (data-model.md `ContentItem.provenance`; FR-010, FR-012).
   Add the `aiSynthesized` origin to `provenanceSchema` in `content-schema/src/item.ts`, with
-  `provider`, `model`, `voiceId`, `settings` and the source text item and version. An `audio` item
+  `provider`, `model`, `voiceId`, `settings`, `speechInput` (`{ kind: "text" }` by default;
+  phoneme input is added by T243) and the source text item and version. An `audio` item
   must have `origin: aiSynthesized`; `humanAuthored` audio is rejected. Generated clips go through
   the same validation, review and approval as text, under the policy in force (`shadow` at
   launch). Add `soro content synthesize` in `tools/src/commands/synthesize.ts`: it generates a clip
@@ -1777,7 +1866,12 @@ without code changes, and no item without a valid approval can ship.
   - record the results in `docs/launch/device-checks.md` and research.md R-04 and R-18.
 - [ ] T148 [P] **R-15 (LEGAL)**: get a legal check of the age screen, the teen defaults, the
   invitation wording, and country determination from the device region (UK AADC, COPPA, PIPEDA).
-  Record the sign-off or the required changes in `docs/privacy/legal-review.md`.
+  Also review the R-05 speaker consent terms in `evals/speech/README.md` (accepted by the
+  maintainer 2026-11-29: written consent before recording, test data only, maintainer-only
+  access, at most two years' retention, deletion within 30 days of withdrawal, 18 or over, never
+  used for training) and the consent form built from them, under UK GDPR and the laws of each
+  speaker's country. **No one is recorded for R-05 (T119) before this sign-off.** Record the
+  sign-off or the required changes in `docs/privacy/legal-review.md`.
 - [ ] T149 [P] Write the privacy notice, which states the retention periods, processors, regions
   and zero-retention speech processing, in `docs/privacy/privacy-notice.md`. Link it from
   `frontend/app/settings/privacy.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
@@ -1846,7 +1940,8 @@ without code changes, and no item without a valid approval can ship.
     T167, T173 and T177.
   - CI never holds backend credentials. Backend drift is found by the `policy-drift` job
     (T188, T189), not by CI.
-  - **R-19 (T179)** blocks T178, T180 for Yoruba data, and T186. T186 also needs T009 and T159.
+  - **R-19 (T179)** blocks T178, T180 for Yoruba data, T186, and the yoruba-g2p adapter in T243.
+  - **T148** (the legal review of the R-05 consent terms) blocks any recording for T119. T186 also needs T009 and T159.
   - T137 (launch content) depends on T009, T134, T135, T159, T173, T182 and T233 (its audio is
     AI-generated and approved clip by clip; T234 applies if no provider passes R-13).
   - The engine work in Phases 3–7 reads profiles through the test helpers that T164 updates. Do

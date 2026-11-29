@@ -317,6 +317,12 @@ type, so approval policies can change with no code changes.
    are no native-speaker recordings (decided 2026-11-29). If no provider passes R-13 for a
    language, it ships with audio-dependent exercises turned off, through the existing modality and
    replacement rules.
+   **Audio for all target-language text** (amended 2026-11-29; FR-079 to FR-084): a follow-up
+   block after US3 (tasks.md Phase 7A). Prompts autoplay (not with a screen reader), tiles and
+   options play on tap, tapped words show a meaning hint; one approved clip per learning-item
+   form and per sentence, required by the pack builder; an "Autoplay audio" setting. Clips may be
+   generated from a hidden tone-marked phonetic input from the bundle's g2p adapter. The lesson
+   budget is about 1.2 MB, under the 3 MB limit (research A12).
 5. **P3, User Story 3**: speaking. The per-word scorer in `engine/speech/`, the `SpeechSource`
    interface, skipping or replacing exercises, and the configuration switch all ship regardless.
    Each source adapter (platform, gateway transcribe, gateway verify) is built only once R-05

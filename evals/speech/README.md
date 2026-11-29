@@ -29,6 +29,9 @@ data. They are never packed, shipped to learners or used to generate content.
 
 ## Consent: written, per speaker, before recording
 
+These terms were accepted by the maintainer on 2026-11-29 and go to the legal review (T148). **No
+one is recorded until T148 signs them off.**
+
 Every speaker gives **written consent before any recording is made**. The consent form states:
 
 1. what is recorded (the phrases they will read or say) and why (to test how well apps check

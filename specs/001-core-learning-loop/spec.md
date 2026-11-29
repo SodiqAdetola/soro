@@ -768,6 +768,35 @@ Tips are course content data, validated by content-schema and checked by the pac
   layout needs no spec amendment, but the layout MUST stay within the design system (FR-077), and
   the same change MUST update `screens.md` so that it describes the screens as built.
 
+**Audio for target-language text (decided 2026-11-29)**
+
+- **FR-079**: Every exercise that shows target-language text MUST be able to play its audio. The
+  prompt sentence MUST play automatically when the exercise appears, unless a screen reader is
+  running, in which case it plays only on request, so the screen reader is never talked over. An
+  "Autoplay audio" setting in Settings → Lessons (on by default, synced) MUST turn automatic
+  playback off.
+- **FR-080**: Word-bank tiles and target-language answer options MUST play their own audio when
+  tapped. Tapping still selects, places or removes them exactly as before: hearing a tile never
+  needs a separate control and never changes the answer.
+- **FR-081**: Tapping a target-language word in a sentence MUST show a small hint with its meaning,
+  taken from the word's learning item, and play the word's audio. The hint MUST NOT appear for a
+  word that is the answer being tested (it would give the answer away), and it MUST be dismissible
+  and readable by screen readers.
+- **FR-082**: Every learning item's target form MUST have exactly one audio clip, reused wherever
+  that word or phrase appears; every target-language sentence shown MUST have its own clip. Every
+  clip is an audio content item approved under the policy in force (FR-010, FR-061). An item or
+  sentence without an approved clip MUST block the pack build, except in a language with no
+  text-to-speech provider (FR-010), which has no audio at all.
+- **FR-083**: Automatic playback MUST NOT happen while "I can't use audio" is on, while listening is
+  turned off, or after "can't listen now" in the current lesson. Tap-to-hear (FR-080, FR-081) stays
+  available in all of these cases except "I can't use audio".
+- **FR-084**: Each audio clip MAY be generated from a hidden pronunciation input instead of its
+  displayed text: by default the fully marked text; when a clip is rejected for wrong tones, a
+  phonetic transcription with tones (IPA or the provider's phoneme format) produced by the
+  language's grapheme-to-phoneme adapter, configured in its bundle. The displayed text and the
+  approved transcript never change, the pronunciation input is never shown to learners, and the
+  clip's provenance records which input was used. No code path names a language.
+
 **Usage data**
 
 - **FR-054**: Soro MUST collect only first-party usage data:
@@ -847,7 +876,7 @@ Tips are course content data, validated by content-schema and checked by the pac
   sync state. It is merged deterministically on sync, and does not depend on whether the lesson is
   downloaded.
 - **Learner Settings**: Interface language, theme (System, Light or Dark), listening on/off,
-  speaking on/off, learning-events on/off and Wi-Fi-only downloads, which sync across devices; microphone consent, which is kept per device.
+  speaking on/off, autoplay audio on/off (FR-079), learning-events on/off and Wi-Fi-only downloads, which sync across devices; microphone consent, which is kept per device.
 - **Usage Event**: A first-party learning event or crash report, tied to the anonymous learner
   identity. It never contains answer text, recordings, names, email addresses or precise
   location. It is kept for a stated period and is deleted with its identity.
@@ -1143,5 +1172,16 @@ Tips are course content data, validated by content-schema and checked by the pac
     settings.
   - A language with no provider that passes R-13 ships with audio-dependent exercises turned off,
     using the existing modality and replacement rules.
+- Revision 2026-11-29 (audio for all target-language text):
+  - Every exercise that shows target-language text plays its audio: the prompt autoplays (not
+    while a screen reader runs), with an "Autoplay audio" setting; tiles and target-language
+    options play when tapped; tapping a word in a sentence shows its meaning and plays it
+    (FR-079 to FR-081).
+  - One approved clip per learning item form, reused everywhere, and one per sentence (FR-082).
+  - "I can't use audio", listening off and "can't listen now" stop autoplay; tap-to-hear stays
+    except with "I can't use audio" (FR-083).
+  - Clips may be generated from a hidden pronunciation input (marked text, or a tone-marked
+    phonetic transcription from the bundle's grapheme-to-phoneme adapter), recorded in
+    provenance (FR-084).
 - Revision 2026-11-29 (retry marker):
   - An exercise shown again after an incorrect answer carries a "Missed earlier" marker (FR-021).
