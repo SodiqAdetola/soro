@@ -154,15 +154,44 @@ scoreVerifiedWords(args: {
 - The scorer has no knowledge of the source. It is tested against fixtures for every source, and
   against `zz-synthetic`.
 
-## Lesson runner (FR-021, FR-027 to FR-029)
+## Per-item outcomes (FR-073; added 2026-11-29)
 
 ```ts
-createLessonSession(lesson, exercises, opts: { listeningEnabled, speakingEnabled, speechSource, withdrawnItemIds }): Session
-// T058 implements createLessonSession(lesson, exercises); the opts are added by T079, T106, T116.
+attributeItemOutcomes(args: {
+  exercise: Pick<Exercise, 'practises'>;
+  learningItems: LearningItem[];            // from lesson.json
+  formTexts: Record<ItemId, string>;        // text of each formItemId
+  result: { outcome: Outcome | 'skipped'; matched?: string;
+            differences?: Difference[]; words?: WordResult[] };
+  profile: LanguageProfile;                 // the profile that graded the answer
+}): ItemOutcome[]
+type ItemOutcome = { learningItemId: string; outcome: Outcome | 'skipped'; dimensionIds: DimensionId[] };
+```
+
+**Guarantees** (TDD, including `zz-synthetic` and a profile with `segmentation: none`):
+
+- Exactly one entry per `practises` entry, in the same order.
+- Form matches use `tokenize(…, profile)` on NFC text, never spaces, so attribution is identical
+  for NFC and NFD input.
+- A difference or not-recognised word inside an item's form is attributed only to that item; an
+  item with none is `correct`. If any difference falls outside every form, every item gets the
+  exercise outcome (data-model.md "Answer attempt").
+- `skipped` gives `skipped` for every item. No answer text appears in the result.
+
+## Lesson runner (FR-021, FR-027 to FR-029, FR-071)
+
+```ts
+createLessonSession(lesson, exercises, opts: { listeningEnabled, speakingEnabled, speechSource, withdrawnItemIds, seenLearningItemIds }): Session
+// T058 implements createLessonSession(lesson, exercises); the opts are added by T079, T106, T116
+// and T201 (seenLearningItemIds: items with any non-skipped recorded outcome on this device).
 restoreLessonSession(lesson, exercises, state: unknown): Result<Session, 'invalidState' | 'lessonMismatch'>
 // speechSource 'none' or speakingEnabled false: speaking exercises are replaced by replacementExerciseId, or skipped
 session.speechUnavailable(): Session  // same effect as skipModality('speaking') for the rest of the lesson
 session.next(): Exercise | null
+session.newItems(exerciseId): string[]   // learning items to mark as new and show the meaning of:
+  // the exercise's `introduces`, plus any item it practises that is neither in
+  // seenLearningItemIds nor introduced or practised earlier in this session (the skipped-
+  // introduction fallback, FR-071)
 session.submit(exerciseId, outcome): Session
 session.skipModality('listening' | 'speaking'): Session
 session.skipExercise(exerciseId, reason: 'mediaFailure' | 'withdrawn'): Session

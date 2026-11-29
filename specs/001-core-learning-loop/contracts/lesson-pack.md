@@ -9,10 +9,11 @@
 <packId>@<packVersion>/
 ├── manifest.json
 ├── manifest.sig          # hex Ed25519 signature over canonical JSON (RFC 8785) of manifest.json
-├── lesson.json           # { lesson, exercises, items }: the lesson, its exercises (plus their
-│                         #   replacement exercises) and every item they use (NFC)
+├── lesson.json           # { lesson, exercises, items, learningItems, tips }: the lesson, its
+│                         #   exercises (plus their replacement exercises), the learning items
+│                         #   they practise, its unit's Tips, and every item all of these use (NFC)
 ├── course-config.json    # { courseId, language: { profile, speech }, baseLanguage: { profile },
-│                         #   outline: { courseVersion, units[] } },
+│                         #   outline: { courseVersion, sections[] } },
 │                         #   from the target and base languages' bundles (contracts/language-bundle.md)
 └── media/
     ├── <sha256>.m4a      # AAC-LC mono 48 kbps (research A12)
@@ -49,10 +50,16 @@
   profile, used to grade typed base-language answers. `verifyPack` rejects it
   (`COURSE_CONFIG_INVALID`) unless `language.profile` has the `languageCode` and `version` that
   `manifest.profile` names, and unless `outline` places the pack's lesson in its unit. `outline` is
-  the whole course (units with `order`, `stage` and lesson IDs in order, from `course.json`), so
-  the course screen works offline (FR-005). When online, a newer standalone outline may replace it
+  the whole course (sections with `order` and `cefrLevel`; units with `order`, `stage`, `canDo`
+  and lesson IDs in order, from `course.json`), so the course screen works offline (FR-005,
+  FR-074). Each unit's `canDo` is `{itemId, version, text}`, copied from its approved can-do item,
+  and those items are listed in `items[]` so the one signature covers them (amended 2026-11-29). When online, a newer standalone outline may replace it
   (T190). Until T164 the build reads profiles from `content/profiles/<code>.json`
   (decided 2026-11-28; the profile part of T172/T173 brought forward for US1).
+- `lesson.json` `learningItems` holds every learning item the lesson's exercises practise, so
+  the runner can show meanings and record per-item outcomes offline (FR-071, FR-073). `tips`
+  holds every Tip of the lesson's unit, so Tips are available offline from any lesson of the unit
+  (FR-072). Their items are in `items` and in the manifest like any other.
 - Pack format 1 is amended in place, because no pack has been released yet.
 - Signing keys and rotation: [docs/dev/content-signing.md](../../../docs/dev/content-signing.md)
   (R-16).
@@ -72,7 +79,10 @@
 `verifyPack` (`content-schema/src/pack-verify.ts`) implements rules 1–3 and returns one of these
 error codes: `MANIFEST_INVALID`, `UNKNOWN_KEY`, `SIGNATURE_INVALID`, `FILE_MISSING`,
 `UNLISTED_FILE`, `SIZE_MISMATCH`, `HASH_MISMATCH`, `LESSON_INVALID`, `COURSE_CONFIG_INVALID`,
-`ITEM_NOT_APPROVED`, `ITEM_NOT_IN_MANIFEST`, `APPROVAL_RECORD_MISSING`.
+`ITEM_NOT_APPROVED`, `ITEM_NOT_IN_MANIFEST`, `APPROVAL_RECORD_MISSING`. `LESSON_INVALID` also
+covers a `lesson.json` whose exercises reference a learning item or Tip it does not carry, and
+`COURSE_CONFIG_INVALID` an outline `canDo` item missing from the manifest. The device does not
+re-run the teach-before-test check; it trusts the signed build for that.
 4. A pack is moved from `.staging/` into place with a single directory rename. It is never
    partly installed (FR-038).
 5. Downloads use HTTP Range requests to resume. Files whose hash already matches are not fetched
@@ -104,6 +114,10 @@ The build fails if any of these hold:
   `replacementExerciseId`, or its replacement depends on hearing audio;
 - the pack's `totalBytes` is over 3 MB (a warning above 2.5 MB);
 - an item has no provenance;
+- the course breaks the curriculum structure or teach before test: any violation returned by
+  `checkCurriculum` (data-model.md "Teach-before-test check"; FR-069 to FR-072). Each is reported
+  with its code, lesson, exercise and learning item. A unit with no `canDoItemId`, or whose
+  can-do item is not approved, also fails;
 - with `--env prod`: the course is under `content/fixtures/`, an item was approved by
   `fixture-reviewer`, the language is a `zz-*` synthetic language, the bundle uses a `testOnly`
   validator adapter, a validator references a resource whose licence audit is not `cleared`
@@ -111,4 +125,5 @@ The build fails if any of these hold:
 
 The build **warns**, without failing, when a unit's exercise mix doesn't follow its stage
 (FR-004): a `recognition` unit where most exercises are recall or production, or a `production`
-unit where most are recognition.
+unit where most are recognition. Recognition and recall use the exercise demand in data-model.md
+"Exercise demand", the same mapping the teach-before-test check uses.

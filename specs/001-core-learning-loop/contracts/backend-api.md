@@ -29,10 +29,14 @@ check roles explicitly) or Edge Functions (`/functions/v1/<name>`).
 | Function | Kind | Role | Input → Output |
 |---|---|---|---|
 | `sync_push` | RPC | learner (owner) | `{ops: SyncOp[]}` → `{appliedOpIds[], serverHlc}`. Idempotent by `opId`. Uses the engine merge semantics. |
-| `sync_pull` | RPC | learner (owner) | `{sinceHlc}` → `{completions[], unlocks[], attempts[], settings[], serverHlc}` |
+| `sync_pull` | RPC | learner (owner) | `{sinceHlc}` → `{completions[], unlocks[], attempts[], settings[], itemOutcomes[], serverHlc}` |
 
-The `SyncOp` kinds are: `completeLesson`, `unlockLesson`, `putAttempt`, `putSetting`. Every op
-carries `{opId, hlc, deviceId}`.
+The `SyncOp` kinds are: `completeLesson`, `unlockLesson`, `putAttempt`, `putSetting` and
+`recordItemOutcomes` (added 2026-11-29, FR-073). Every op carries `{opId, hlc, deviceId}`.
+`recordItemOutcomes` carries `{courseId, lessonId, exerciseId, inputKind, items: [{outcomeId,
+learningItemId, outcome, dimensionIds}]}` and inserts into `learning_item_outcomes`, ignoring
+`outcomeId`s already present (a grow-only set). Its payload schema rejects any field that could
+carry answer text.
 
 ## Content delivery and updates
 

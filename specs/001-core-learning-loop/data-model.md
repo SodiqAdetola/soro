@@ -46,13 +46,57 @@ One directory per language holds everything language-specific (FR-065): `profile
 The profile is validated by a zod schema, which is also exported as JSON Schema. The engine
 refuses a profile that fails validation.
 
-### Course, Unit and Lesson
+### Course, Section, Unit and Lesson (FR-003, FR-069; amended 2026-11-29)
 
-- **Course** `{courseId, targetLanguage, baseLanguage, version, units: UnitRef[]}`. `courseId` is
-  unique. For launch: `yo-from-en`.
-- **Unit** `{unitId, order, stage: recognition|mixed|production, lessons: LessonRef[]}`.
+A course directory holds `course.json` (the Course, with sections and units inline),
+`lessons.json`, `exercises.json`, `items.json`, `learning-items.json` and `tips.json`. Nothing in
+these shapes names a language.
+
+- **Course** `{courseId, targetLanguage, baseLanguage, version, sections: Section[]}`. `courseId`
+  is unique. For launch: `yo-from-en`.
+- **Section** `{sectionId, order, cefrLevel: A1|A2|B1|B2|C1|C2, units: Unit[]}`. Section `order`
+  is unique. Sorted by `order`, `cefrLevel` never decreases. Several sections may share a level.
+  The level label shown to learners is a locale key (`course.level.A1`), not content.
+- **Unit** `{unitId, order, stage: recognition|mixed|production, canDoItemId, cefrRef?, tipIds[], lessons: LessonRef[]}`.
+  - `order` is unique within its section; `unitId` is unique within the course.
+  - `canDoItemId` references an approved base-language ContentItem holding the unit's can-do
+    statement (FR-069). It is written by Soro in the CEFR style.
+  - `cefrRef` is optional free text naming the Companion Volume scale the goal was adapted from
+    (for example `"CV2020 Overall spoken interaction A1"`), for authors and reviewers only. It is
+    never shown to learners and never contains descriptor text (R-19).
+  - `tipIds[]` lists the unit's Tips in display order (may be empty).
 - **Lesson** `{lessonId, unitId, order, exerciseIds[10..15], defaultStrictness}`. The rule that
   a lesson has 10–15 exercises is enforced at build time (FR-003).
+- **Course order** is section `order`, then unit `order`, then lesson `order`, then the position
+  in `exerciseIds`. Unlocking (FR-005) and the teach-before-test check (FR-071) both use it.
+
+### LearningItem — `learning-items.json` (FR-070)
+
+| Field | Type | Rules |
+|---|---|---|
+| `learningItemId` | string | Unique within the course. Stable: it keys per-item history (FR-073), so it is never reused for a different item. |
+| `kind` | `word` \| `phrase` \| `grammar` | Informational; no rule branches on it. |
+| `unitId` | UnitRef | The unit that introduces the item. |
+| `formItemIds[]` | ContentItem refs | Target-language items that realise the item (for example the word itself). May be empty for a grammar point. Used to attribute differences to the item (FR-073). |
+| `meaningItemId` | ContentItem ref | An approved base-language item shown when the item is introduced. Required. |
+| `prerequisites[]` | LearningItem refs | Each must be introduced in the same unit or an earlier one (course order). No cycles. |
+
+Learning items are course data: they hold only references, so they need no approval of their
+own. Everything they cause to be shown (forms, meanings) is an approved ContentItem.
+
+### Tip — `tips.json` (FR-072)
+
+| Field | Type | Rules |
+|---|---|---|
+| `tipId` | string | Unique within the course. |
+| `unitId` | UnitRef | Must list this Tip in its `tipIds`. |
+| `showAtUnitStart` | boolean | If true, shown before the first exercise the first time the learner starts any lesson of the unit. |
+| `titleItemId` | ContentItem ref | Base-language text. |
+| `blocks[]` | `{ kind: explanation\|example, itemId, audioItemId? }` | 1–6 blocks. `explanation` is base-language text of at most 400 grapheme clusters; `example` is target-language text, with optional audio. |
+| `explainsLearningItemIds[]` | LearningItem refs | Optional. Links the Tip to what it explains, for authors and future features. |
+
+Every item a Tip references must be approved and is listed in the pack manifest. A Tip whose item
+is withdrawn is hidden until it is corrected (FR-013).
 
 ### Exercise
 
@@ -69,7 +113,43 @@ refuses a profile that fails validation.
 | `accessibleAlternative` | `{ kind: text\|skip, itemId? }` | Required when `modality = listening` (FR-032). |
 | `speech` | `{ acceptThreshold?: number }` | Speaking exercises only. Falls back to the profile's `defaultAcceptThreshold` (FR-022). |
 | `replacementExerciseId` | ExerciseRef | Speaking exercises only. **Required** for audio-dependent speaking types (`listenRepeat`, `dialogueRespond`), and optional for the others. The referenced exercise MUST NOT depend on hearing audio (for example `readAloud` or a text-based exercise for the same item) (FR-032). It is used when the learner cannot listen ("can't listen now" or listening turned off). When speech is unavailable, a non-speaking replacement is used; a speaking replacement, or a missing one, means the exercise is skipped (FR-025). |
-| `dependsOnItemIds[]` | derived | The union of all item references. Used for withdrawals (FR-013). |
+| `practises[]` | LearningItem refs | The learning items this exercise practises (FR-070). At least one for every exercise in a course that declares learning items. |
+| `introduces[]` | LearningItem refs | A subset of `practises`. Allowed only on a recognition-demand, `readWrite` exercise in the learning item's introducing unit (FR-071). The runner marks these items as new and shows their `meaningItemId`. |
+| `dependsOnItemIds[]` | derived | The union of all item references, including the `meaningItemId` of every introduced learning item. Used for withdrawals (FR-013). |
+
+**Exercise demand** (FR-004, FR-071). Each exercise type has a fixed demand, defined once in
+`content-schema/src/exercise.ts` and used by the stage-mix warning and the teach-before-test
+check:
+
+- **recognition**: `chooseTranslation`, `selectMissingWord`, `matchPicture`, `matchPairs`,
+  `chooseWhatYouHear`;
+- **recall/production**: every other type (type, build and speak).
+
+Only `readWrite` recognition types can introduce an item, because listening and speaking
+exercises can be turned off or skipped (FR-027, FR-028).
+
+### Teach-before-test check (FR-071; `content-schema/src/curriculum.ts`)
+
+`checkCurriculum(course, lessons, exercises, learningItems, tips)` is a pure function used by
+`soro pack build` and `soro content verify`. It walks the course order and returns every
+violation, each `{code, lessonId, exerciseId?, learningItemId?, tipId?}`:
+
+| Code | Rule |
+|---|---|
+| `LEARNING_ITEM_UNKNOWN` | An exercise, prerequisite or Tip references a learning item that does not exist. |
+| `PREREQUISITE_CYCLE` | Prerequisites form a cycle. |
+| `PREREQUISITE_LATER_UNIT` | A prerequisite's introducing unit comes after the item's unit. |
+| `NOT_INTRODUCED` | An item is practised but never introduced. |
+| `USED_BEFORE_INTRODUCTION` | An exercise practises an item before (or without) the exercise that introduces it. |
+| `PREREQUISITE_NOT_TAUGHT` | An item is introduced before one of its prerequisites is introduced. |
+| `INTRODUCED_TWICE` | More than one exercise introduces the same item. |
+| `INTRODUCTION_NOT_RECOGNITION` | An introducing exercise is not a `readWrite` recognition type. |
+| `INTRODUCTION_OUTSIDE_UNIT` | An item is introduced outside its introducing unit. |
+| `CEFR_ORDER` | A section's `cefrLevel` is lower than an earlier section's. |
+| `TIP_INVALID` | A Tip's unit does not list it, or it breaks the block limits. |
+
+A replacement exercise is checked at the position of the exercise it replaces. The check never
+reads a language code or a profile.
 
 ### ContentItem
 
@@ -144,6 +224,10 @@ The manifest has this shape:
 
 - `files[]` entries are `{path, sha256, bytes}`.
 - `items[]` entries are `{itemId, version, status:"approved", origin, policy: {policyId, policyVersion}}`.
+- `lesson.json` also carries the lesson's `learningItems` (every one its exercises practise, with
+  their meanings) and its unit's `tips`; `course-config.json`'s outline carries the sections and
+  each unit's can-do text (contracts/lesson-pack.md). Every item those reference is listed in
+  `items[]`.
 
 `manifest.sig` is an Ed25519 signature over the canonical JSON.
 
@@ -183,6 +267,7 @@ All tables have RLS enabled. Roles come from `auth.jwt()->app_metadata.role`, wh
 | `lesson_unlocks` | (`identity_id`, `lesson_id`) | Owner | A grow-only set. |
 | `lesson_attempts` | (`identity_id`, `lesson_id`), `state jsonb`, `hlc`, `device_id` | Owner | Last-writer-wins by (`hlc`, `device_id`). |
 | `learner_settings` | (`identity_id`, `key`), `value jsonb`, `hlc`, `device_id` | Owner | Per-key last-writer-wins. `micConsent` is never stored here. |
+| `learning_item_outcomes` | `outcome_id` (UUIDv7) PK, `identity_id`, `course_id`, `lesson_id`, `exercise_id`, `learning_item_id`, `outcome` (`correct`\|`acceptedWithDifferences`\|`incorrect`\|`skipped`), `dimension_ids text[]`, `input_kind`, `hlc`, `device_id` | Owner (insert and read). No update or delete except by `delete_identity`. | Per-item history (FR-073). Append-only; merged by union on `outcome_id`. No answer text. Indexed on (`identity_id`, `learning_item_id`, `hlc`) for future review and placement features. |
 | `sync_ops_applied` | `op_id` (UUIDv7) PK, `identity_id`, `applied_at` | Function only | Makes sync idempotent (no duplication). Pruned after 30 days. |
 | `content_items` | `item_id`, `version`, `language_code`, `kind`, `content_type` (text, not an enum), `text`, `media_path`, `provenance jsonb`, `approval_status`, `approval jsonb`, `withdrawn` | Read: reviewer, admin. Write: through functions only. | Mirrors the content files for review and audit. `approval` holds the ApprovalRecord. |
 | `content_review_events` | `id`, `item_id`, `version`, `from_status`, `to_status`, `actor_kind` (`human`\|`automated`), `actor_id` (reviewer ID, or policy ID and version), `actor_role`, `policy_id`, `policy_version`, `policy_mode`, `validation jsonb` (score, verdict and per-check results), `automated_verdict`, `human_decision`, `agreed`, `content_type`, `event_kind` (`transition`\|`validation`\|`audit`), `note`, `at` | Append-only. Insert through functions. Read: reviewer, admin. | Audit trail for Principle IV, and the source of agreement reports (FR-062). |
@@ -220,6 +305,8 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 | `sync_outbox` | `op_id`, `op` (JSON), `created_hlc`, `sent_at?` | Retried until the server acknowledges. Never lost. |
 | `event_outbox` | `id`, `name`, `props`, `client_at` | Purged when learning events are turned off (FR-055). |
 | `packs` | `pack_id`, `pack_version`, `path`, `bytes`, `installed_at` | Deleting a download removes the row and the directory, but not progress (FR-039). |
+| `item_outcomes` | `outcome_id`, `lesson_id`, `exercise_id`, `learning_item_id`, `outcome`, `dimension_ids`, `input_kind`, `hlc`, `synced` | Append-only per-item history (FR-073). Written in the same transaction as `attempts`. Also feeds `seenLearningItemIds` for the "new" hint (FR-071). |
+| `tips_seen` | `tip_id`, `at` | Device-only. Stops a unit-start Tip reappearing. Not synced: being shown a Tip again is harmless. |
 | `withdrawn_items` | `item_id`, `revision` | Applied from the revision feed. |
 | `content_cursor` | `last_revision` | |
 | Files `packs/<packId>/` | manifest, sig, lesson.json, media | Installed only after verification. |
@@ -230,12 +317,28 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 The shape is:
 
 ```text
-{exerciseId, input: {kind: typed|tiles|selected|spoken, value?}, outcome: correct|acceptedWithDifferences|incorrect|skipped,
+{attemptId (UUIDv7), exerciseId, input: {kind: typed|tiles|selected|spoken, value?}, outcome: correct|acceptedWithDifferences|incorrect|skipped,
  differences: [{dimensionId, wordIndex, positions[], expected, actual}],
- words?: [{index, expected, status: recognised|notRecognised}], recognisedShare?}
+ words?: [{index, expected, status: recognised|notRecognised}], recognisedShare?,
+ items: [{learningItemId, outcome, dimensionIds[]}]}
 ```
 
-Spoken audio is never saved. Only the outcome is kept (FR-026).
+Spoken audio is never saved. Only the outcome is kept (FR-026). `input.value` stays on the
+device inside `attempts.state` and is never part of `items` or of the synced history.
+
+`items` has one entry per learning item in the exercise's `practises` (FR-073), computed by the
+engine's `attributeItemOutcomes`:
+
+- a `skipped` exercise gives `skipped` for every item;
+- otherwise, each difference (or not-recognised word) whose word index falls inside a match of
+  one of an item's `formItemIds` texts in the matched answer, tokenised by the profile, is
+  attributed to that item. An item with attributed differences gets the exercise's outcome and
+  those dimensions; an item with none gets `correct`;
+- if any difference cannot be attributed to an item, every practised item gets the exercise's
+  outcome.
+
+Each attempt is also appended to `item_outcomes` (one row per item) and queued as a
+`recordItemOutcomes` sync op.
 
 ### Lesson attempt state machine (FR-021, FR-027, FR-029)
 

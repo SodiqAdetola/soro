@@ -20,7 +20,7 @@ the command line with an admin web app, without changing the backend.
 | `soro review assign --items … --reviewer <id>` | Puts items in a reviewer's queue. | `content_assign_review` |
 | `soro review decide --item <id> --approve\|--request-changes --note …` | Records a reviewer's decision (needs the reviewer role), with the policy in force. The backend records agreement with the automated verdict. | `content_review_decision` |
 | `soro content correct --item <id>` / `withdraw --item <id> --reason …` | Corrects or withdraws an item after release. | `content_correct`, `content_withdraw` |
-| `soro pack build --course <id>` | Builds signed packs from approved items only. Applies the build rules in [lesson-pack.md](./lesson-pack.md). | – |
+| `soro pack build --course <id>` | Builds signed packs from approved items only. Applies the build rules in [lesson-pack.md](./lesson-pack.md), including the curriculum and teach-before-test check (`checkCurriculum`, FR-071). | – |
 | `soro content verify` | Re-checks every pack: signature, hashes, approval status and approval-record validity under the policy history (from the bundles in the repository), and size. It runs offline. CI runs this and blocks the release on failure. | – |
 | `soro pack publish` | Uploads packs and updates `packs`. Requires `content verify` to pass. | Storage, RPC |
 | `soro support recover --request <id> …` | Support-led account recovery. | `support_recover_account` |

@@ -23,6 +23,12 @@ speakers, on iOS and Android phones.
   resources, speech source, AI routing overrides, approval policy and change log) lives in
   `content/languages/<code>/`. Adding a language is a data, licence and review exercise, and
   needs no code changes (research A17).
+- **Curriculum structure** (amended 2026-11-29): courses are Course → Section (a CEFR level) →
+  Unit (one can-do goal) → Lesson → Exercise, with learning items, prerequisites and Tips, all as
+  content data. A pure `checkCurriculum` function in `content-schema` makes the pack builder
+  reject any lesson that tests an item before teaching it. Every answer records per-item
+  outcomes, synced as an append-only history for future review and placement features
+  (research A20).
 - **Backend**: Supabase (provisional) provides anonymous-first identity, email-code, Google and
   Apple accounts, idempotent sync, deletion and a content revision feed.
 - **AI layer**: a provider-agnostic `ai/` package serves content drafting, the AI tone and
@@ -120,8 +126,8 @@ monolith. There are no microservices.
 
 **Scale/Scope**:
 
-- Launch: one course (`yo-from-en`), at least one unit of about 5–8 lessons with 10–15 exercises
-  each, and 14 exercise types.
+- Launch: one course (`yo-from-en`), one A1 section with at least one unit of about 5–8 lessons
+  with 10–15 exercises each, and 14 exercise types.
 - About 25 screens.
 - 3 launch countries (UK, US and Canada).
 - Scale is early-stage: thousands, not millions, of learners. The hosted Supabase tiers are
@@ -130,21 +136,22 @@ monolith. There are no microservices.
 ## Constitution Check
 
 *GATE: must pass before Phase 0 research, and is re-checked after Phase 1 design. The result is
-recorded below for constitution **v2.0.0** (re-run 2026-11-28 after the Principle IV amendment;
-the previous result was for v1.1.0).*
+recorded below for constitution **v2.0.0** (re-run 2026-11-28 after the Principle IV amendment,
+and again 2026-11-29 after adding the curriculum structure, FR-069 to FR-074; the previous result
+was for v1.1.0).*
 
 | # | Principle / rule | How the plan complies | Status |
 |---|---|---|---|
-| I | Language-Agnostic Core | `engine/` has no language literals, and the lint extends to every package (T165). Everything is keyed by `languageCode` and loaded from the language bundle (research A17). Courses are a target taught from a base (`yo-from-en`). Adding a language means `soro language add`, then data, licence audit and review, with no code changes (SC-023). Validators are adapters registered by name, not by language. | ✅ PASS |
-| II | Data-Driven Language Profiles | The profile lives in the bundle (`content/languages/<code>/profile.json`) and declares script, direction, segmentation, `dimensions[].marks`, `toneBearing` (including syllabic nasals), `unmarkedValue`, input equivalences and `reviewBaseline` ([data-model](./data-model.md)). All comparison uses NFC. `zz-synthetic` runs every engine suite. New capabilities are added as generic profile fields (e.g. `segmentation: custom` names a strategy, never a language). | ✅ PASS |
+| I | Language-Agnostic Core | `engine/` has no language literals, and the lint extends to every package (T165). Everything is keyed by `languageCode` and loaded from the language bundle (research A17). Courses are a target taught from a base (`yo-from-en`). Adding a language means `soro language add`, then data, licence audit and review, with no code changes (SC-023). Validators are adapters registered by name, not by language. **Curriculum** (2026-11-29): sections, CEFR levels, units, learning items, prerequisites and Tips are course data. `checkCurriculum` and `attributeItemOutcomes` take no language code; the exercise-demand mapping is over exercise types only; the language-literal lint (T165) covers `content-schema/src/curriculum.ts`; both run against `zz-synthetic`. | ✅ PASS |
+| II | Data-Driven Language Profiles | The profile lives in the bundle (`content/languages/<code>/profile.json`) and declares script, direction, segmentation, `dimensions[].marks`, `toneBearing` (including syllabic nasals), `unmarkedValue`, input equivalences and `reviewBaseline` ([data-model](./data-model.md)). All comparison uses NFC. `zz-synthetic` runs every engine suite. New capabilities are added as generic profile fields (e.g. `segmentation: custom` names a strategy, never a language). Per-item attribution matches forms with the profile's tokenizer, never spaces. | ✅ PASS |
 | III | Teach Strictly, Accept Leniently | Strictness is set per exercise and per dimension. `acceptedWithDifferences` always carries `differences` and the correct form ([engine contract](./contracts/engine-api.md)). Pack build rejects text that is not NFC. | ✅ PASS |
-| IV | AI Safety Gate (v2.0.0) | **Policy in force**: every item, AI-drafted or human-authored, is approved under the versioned approval policy for its language and content type (`human`, `shadow` or `auto_with_audit`; there is no unaudited automatic mode). The policy lives in the bundle, with an append-only change log. **Launch**: `shadow` for every language and content type (`yo`, `en`), and `soro language add` scaffolds `shadow`. **Approval record**: each approval records the approver (reviewer ID, or policy ID and version), the policy version in force, and the evidence (validation score with per-check results) (data-model.md ApprovalRecord). **Moving to `auto_with_audit`**: `soro policy set` and `policy_publish` refuse it without recorded Shadow Mode evidence meeting the policy's bar (agreement, sample size, false-approve rate), and log it with date and rationale. **Reversion**: audited disagreement below the bar reverts the effective policy to `shadow` in the same transaction, and logs it (research A18). **Approved items** stay approved across policy changes. **Packs and device**: pack build and `content verify` accept only items whose approval is valid under the policy in force at the time of approval, and never branch on approver type. Packs are signed, and the device verifies them offline. **Free-form AI target-language content**: it never reaches a learner without passing the policy. The gateway refuses learner-facing target-language tasks (below). Corrections and withdrawals use a revision feed that reaches downloaded lessons (FR-013). Provenance is stored on every item and every AI call. The gateway refuses learner-facing tasks that generate target-language output. Speech checking returns only per-word recognised or not-recognised results and an outcome. It never returns generated target-language content, and the text shown is always the approved expected phrase. | ✅ PASS |
+| IV | AI Safety Gate (v2.0.0) | **Policy in force**: every item, AI-drafted or human-authored, is approved under the versioned approval policy for its language and content type (`human`, `shadow` or `auto_with_audit`; there is no unaudited automatic mode). The policy lives in the bundle, with an append-only change log. **Launch**: `shadow` for every language and content type (`yo`, `en`), and `soro language add` scaffolds `shadow`. **Approval record**: each approval records the approver (reviewer ID, or policy ID and version), the policy version in force, and the evidence (validation score with per-check results) (data-model.md ApprovalRecord). **Moving to `auto_with_audit`**: `soro policy set` and `policy_publish` refuse it without recorded Shadow Mode evidence meeting the policy's bar (agreement, sample size, false-approve rate), and log it with date and rationale. **Reversion**: audited disagreement below the bar reverts the effective policy to `shadow` in the same transaction, and logs it (research A18). **Approved items** stay approved across policy changes. **Packs and device**: pack build and `content verify` accept only items whose approval is valid under the policy in force at the time of approval, and never branch on approver type. Packs are signed, and the device verifies them offline. **Free-form AI target-language content**: it never reaches a learner without passing the policy. The gateway refuses learner-facing target-language tasks (below). Corrections and withdrawals use a revision feed that reaches downloaded lessons (FR-013). Provenance is stored on every item and every AI call. The gateway refuses learner-facing tasks that generate target-language output. Speech checking returns only per-word recognised or not-recognised results and an outcome. It never returns generated target-language content, and the text shown is always the approved expected phrase. **Curriculum** (2026-11-29): can-do statements, learning-item meanings and every Tip block are content items approved under the policy in force, listed in the signed manifest, and subject to correction and withdrawal. Learning items and Tips hold only references, so no unapproved text can enter through them. | ✅ PASS |
 | V | Structural i18n | ICU locale files and lint against hardcoded strings. Interface, base and target language are separate fields. Layout uses logical properties, with an RTL pseudo-locale test. Backend errors return `messageKey`s, never English. | ✅ PASS |
 | VI | Offline-First | Packs install atomically and resume. Progress is written after each answer. The sync outbox is idempotent. The merge is deterministic (grow-only sets plus HLC last-writer-wins), and it is documented and property-tested. | ✅ PASS |
-| VII | Test-First Core Engine | The TDD scope is profile loading (including bundle loading), validation and classification, NFC, the safety gate (pack verification, gateway task policy, `content verify`, approval-policy evaluation and automatic reversion: T168, T172, T174, T181) and the sync merge. Tests are written first, in Vitest and fast-check, and include `zz-synthetic`. Other code ships with tests. | ✅ PASS (enforced in tasks) |
-| VIII | Simplicity (YAGNI) | A modular monolith with no microservices, and a managed backend. The seven packages each serve a specific principle (see Complexity Tracking). Content types are a pattern-validated string with no enum: a bare kind, or finer types added as data only when a policy needs them. Validator adapters are built only for resources R-19 clears. There is no CRDT library and no second analytics vendor. Generality in profiles and i18n is exempt (Principles I, II and V). | ✅ PASS with justification |
-| IX | Security & Privacy | CI holds no production database credentials, service-role key or admin session. Policy publishing is done by the maintainer's own session, and drift detection runs in the backend with an Issues-only GitHub token. Python validators run only in `tools/`, never in the app, and with no network access in tests. Keys are never in the app: runtime AI goes through the gateway, and `tools/` secrets live on developer machines or in CI. RLS is on every table. Secure storage holds credentials, and TLS is used everywhere. Minimal permissions: the microphone only when speaking. Recordings are streamed, never stored, and processed with zero retention (a provider requirement). No date of birth is stored. Network input and pack input are validated with zod and signature checks. Secret scanning runs in CI. | ✅ PASS |
-| X | Accessibility & UX Consistency | WCAG 2.2 AA tokens, with a contrast check in CI. Touch targets are at least 44 pt. Feedback uses text and icons, not only colour. Target text carries a Yoruba language tag for screen readers. Listening exercises have alternatives. Components come from a shared design system in `frontend/src/ui/`. | ✅ PASS |
+| VII | Test-First Core Engine | The TDD scope is profile loading (including bundle loading), validation and classification, NFC, the safety gate (pack verification, gateway task policy, `content verify`, approval-policy evaluation and automatic reversion: T168, T172, T174, T181; the teach-before-test build check: T195, T197) and the sync merge (including the per-item history op: T208). Per-item attribution (T200) is written test-first too, because it sits beside answer classification. Tests are written first, in Vitest and fast-check, and include `zz-synthetic`. Other code ships with tests. | ✅ PASS (enforced in tasks) |
+| VIII | Simplicity (YAGNI) | A modular monolith with no microservices, and a managed backend. The seven packages each serve a specific principle (see Complexity Tracking). Content types are a pattern-validated string with no enum: a bare kind, or finer types added as data only when a policy needs them. Validator adapters are built only for resources R-19 clears. There is no CRDT library and no second analytics vendor. Generality in profiles and i18n is exempt (Principles I, II and V). **Curriculum** (2026-11-29): spaced repetition, placement and checkpoints are *not* built; only the per-item history they will read is recorded, because it was specified (FR-073) and has a use in this feature (the skipped-introduction hint). Tips reuse lesson packs rather than a new download type. See Complexity Tracking. | ✅ PASS with justification |
+| IX | Security & Privacy | CI holds no production database credentials, service-role key or admin session. Policy publishing is done by the maintainer's own session, and drift detection runs in the backend with an Issues-only GitHub token. Python validators run only in `tools/`, never in the app, and with no network access in tests. Keys are never in the app: runtime AI goes through the gateway, and `tools/` secrets live on developer machines or in CI. RLS is on every table. Secure storage holds credentials, and TLS is used everywhere. Minimal permissions: the microphone only when speaking. Recordings are streamed, never stored, and processed with zero retention (a provider requirement). No date of birth is stored. Network input and pack input are validated with zod and signature checks. Secret scanning runs in CI. **Per-item history** (FR-073) is learning progress the spec now requires: item ID, outcome, dimensions, HLC and device only, never answer text or audio; owner-only RLS; deleted with the identity; not a usage event, so FR-054/FR-055 consent does not gate it (like lesson completions). | ✅ PASS |
+| X | Accessibility & UX Consistency | WCAG 2.2 AA tokens, with a contrast check in CI. Touch targets are at least 44 pt. Feedback uses text and icons, not only colour. Target text carries a Yoruba language tag for screen readers. Listening exercises have alternatives. Components come from a shared design system in `frontend/src/ui/`. The course screen's levels, can-do goals and Tips, and the Tip sheet, use shared components with screen-reader labels; target-language Tip examples use `TargetText`; Tips are dismissible in one tap and never block a lesson. | ✅ PASS |
 | Platform | Data packaged offline; profiles and content versioned separately from code; release tooling blocks items not approved under the policy in force | `content/languages/` bundles and course content are versioned data. `tools/pack build` and `content verify` reject missing or invalid approval records, and CI makes them blocking. | ✅ PASS |
 | Workflow | PR plus CI (tests, lint, type checks, accessibility checks) on every change; checklist item 3 (no content unapproved under the policy in force reaches learners) | GitHub Actions on every PR. Branch protection on `main` is a setup task. CI also runs `soro policy lint` and `soro language export --check`, which check the repository only. CI holds no production credentials: drift between the backend and `main` is detected by the scheduled `policy-drift` backend job, which opens a GitHub issue (T188, T189). | ✅ PASS (setup task) |
 | Devices | Expo SDK OS support (iOS 16.4+, Android 7+), ≤ 3 MB lessons | FR-057 now follows the Expo SDK's own OS support, with no hardware floor. Performance is checked on the developer's iPhone 15, and on a real Android device before any Android release (T158). Pack size limits are enforced at build. | ✅ PASS |
@@ -154,6 +161,13 @@ the previous result was for v1.1.0).*
 **Gate result (v2.0.0)**: **PASS.** There are no unjustified violations. One item has a condition: the
 legal sign-off for children's data (R-15). It does not block design. R-14 now blocks only a
 future Nigeria launch.
+
+**Re-check after the curriculum amendment (2026-11-29)**: **PASS.** No principle is violated.
+Every new rule is over generic structure (levels, units, learning items, exercise types), and
+none names a language. All learner-facing text added (can-do statements, meanings, Tips) is
+approved content in the signed pack. The teach-before-test check is a pure function under TDD
+in the release gate. One judgement call is recorded in Complexity Tracking: per-item history
+is stored and synced now, before the features that will mainly use it.
 
 **Post-design re-check (after the v2.0.0 amendment, 2026-11-28)**: **PASS.** Approval is
 evaluated by pure, TDD-covered functions in `content-schema`. The backend owns the effective
@@ -200,7 +214,7 @@ engine/                   # pure TS, no platform deps
 └── tests/{unit,property,synthetic}/
 
 content-schema/           # zod schemas + JSON Schema export, shared types
-└── src/{profile,course,exercise,item,pack,policy,events,bundle,approval-policy}.ts
+└── src/{profile,course,exercise,item,pack,policy,events,bundle,approval-policy,learning-item,tip,curriculum}.ts
 
 ai/                       # provider-agnostic AI layer
 ├── src/{interfaces,router,budget,provenance,tasks}.ts
@@ -232,6 +246,8 @@ content/
 │   ├── en/{approval-policy,policy-changelog}.json      # base-language copy
 │   └── zz-synthetic/     # complete synthetic bundle, with the stub validator
 ├── courses/yo-from-en/    # approved content: lives in a private repository, pulled in by CI (T157)
+│                         #   course.json (sections → units), lessons, exercises, items,
+│                         #   learning-items.json, tips.json (data-model.md)
 ├── policy/regional-age-policy.json
 ├── fixtures/             # dev and test fixtures; never shipped
 └── drafts/               # pre-approval; never packed
@@ -257,6 +273,9 @@ type, so approval policies can change with no code changes.
    the `zz-synthetic` profile and the Yoruba profile.
 2. **P1, User Story 1**: reading/writing exercises, the lesson runner and feedback UI, with local
    progress only.
+   - **2A. Curriculum structure** (amended 2026-11-29): the schema changes, the teach-before-test
+     build check, per-item recording on the device, the course screen and Tips, and updated dev
+     fixtures. The server side of per-item history joins the US4 sync work.
 3. **P2, User Stories 4 and 5**: packs, offline use and downloads; Supabase identity and sync;
    accounts; deletion and the web deletion page; the age screen.
 4. **P2, User Story 2**: listening, once audio is decided (R-08, R-13).
@@ -291,3 +310,5 @@ advice on specific licences) is also on that path.
 | Language bundles with a loader and scaffold command | Adding a language should need no code changes (Principle I). Without one directory, a language's parts are spread over four locations and easy to miss. | Leaving files where they were: no single place to check, scaffold or test that a language is complete. |
 | Declared policy in the bundle plus effective policy in the backend | Reversion must take effect immediately (v2.0.0), but policies must also be versioned, reviewed data. | Git only: reversion would wait for a commit. Database only: policy would not be reviewable or versioned. |
 | Python subprocess adapter in `tools/` | The candidate Yoruba tools (yotext, yoruba-g2p, restoration models) are Python. They are free and open source. | Porting them to TypeScript costs more and drifts from upstream. Running them in the app breaks Principle IX and the app size budget. |
+| Per-item outcome history, synced (FR-073) | The spec requires it so that spaced repetition, placement and adaptive practice can use early learners' history without a data migration. It also drives the skipped-introduction hint (FR-071). | Recording exercise outcomes only: per-item outcomes could not be rebuilt reliably once content is corrected or withdrawn. Device-only storage: history would be lost on a new device. |
+| A teach-before-test check in the release gate (`checkCurriculum`) | FR-071 requires the pack builder to reject lessons that test before teaching. One pure function serves `pack build` and `content verify`. | Author review alone misses ordering mistakes across lessons and units. A run-time check would let the mistake reach learners. |

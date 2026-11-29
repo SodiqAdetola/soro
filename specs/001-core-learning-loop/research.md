@@ -510,6 +510,54 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   They give independent automated signals whose agreement with native reviewers Shadow Mode can
   measure before any of them is trusted.
 
+### A20. Curriculum structure (FR-069 to FR-074; added 2026-11-29)
+
+- **Decision**:
+  - **Reference**: the Council of Europe's *Common European Framework of Reference for Languages:
+    Learning, teaching, assessment — Companion Volume* (2020) is the reference for section levels
+    (A1–C2) and for the style of each unit's can-do statement. It is language-independent, which
+    fits Principle I. Soro writes its own can-do statements; a unit may cite the Companion Volume
+    scale it adapted (`Unit.cefrRef`), but no descriptor text is copied until R-19 confirms the
+    Companion Volume's terms of use.
+  - **Hierarchy as data**: Course → Section (one CEFR level) → Unit (one can-do goal) → Lesson →
+    Exercise, stored in the course files (data-model.md). Order is authored, never computed.
+  - **Learning items** (words, phrases, grammar points) with an introducing unit, a meaning and
+    prerequisites. Exercises declare `practises` and `introduces`.
+  - **Teach before test** is a pure, language-agnostic function, `checkCurriculum`, in
+    `content-schema/src/curriculum.ts`, run by `soro pack build` and `soro content verify`. It
+    uses one exercise-demand mapping (recognition vs recall/production) shared with the FR-004
+    stage-mix warning. It is tested against a Yoruba fixture and the synthetic language. It is
+    part of the content gate, so its tests are written first.
+  - **Tips** are approved content items grouped per unit, shown at unit start or on demand,
+    never inside an exercise. They are packed with every lesson of their unit, so they work
+    offline without a new download type.
+  - **Per-item history**: the engine attributes each answer's outcome to the learning items the
+    exercise practises (`attributeItemOutcomes`). The device appends one row per item, and sync
+    adds them to a grow-only server table (`learning_item_outcomes`). The shape (item, outcome,
+    dimensions, HLC, device) is what spaced repetition, placement and adaptive practice need, so
+    those future specs read it without a data migration. In this feature it also drives the
+    "new" hint when an introduction was skipped.
+- **Rationale**: a coherent path from essential to advanced language needs explicit structure and
+  an automated check, not author discipline alone. Keeping every rule over generic structure
+  (levels, units, items, exercise types) keeps the engine and pack builder language-agnostic.
+  Recording per-item outcomes from the first release avoids losing early learners' history.
+- **Alternatives rejected**:
+  - inferring learning items from tokenised content: grammar points and multi-word phrases cannot
+    be inferred reliably, and inference would differ by language;
+  - checking teach before test only at run time: an author's mistake would reach learners;
+  - storing only exercise outcomes and deriving item outcomes later: that needs every past
+    exercise definition, and breaks when content is corrected or withdrawn;
+  - Tips as a separate download: one more pack type and offline state for little gain;
+  - building spaced repetition now: out of scope (YAGNI). It is a future spec.
+- **Future specs (recorded, not built here)**: spaced-repetition review sessions tailored to
+  each learner; a placement test and jump-ahead for heritage learners; unit checkpoints.
+  Candidate schedulers, both to be licence-audited under R-19 before use:
+  - **FSRS** (Free Spaced Repetition Scheduler, from the open-spaced-repetition project), which
+    has TypeScript implementations (for example `ts-fsrs`). Its cost does not grow with usage
+    and it can run on the device;
+  - **Duolingo's half-life regression** model, published with its code and data (reported as MIT
+    licensed).
+
 ---
 
 ## Part B — Research tasks
@@ -533,7 +581,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-15 | LEGAL | UK Age Appropriate Design Code, plus US COPPA and Canadian PIPEDA, as they apply to a 13+ service with a neutral age screen. Check: the age-screen design; teen defaults; the wording of account invitations for teens; and that using the device region to determine the country is acceptable in the launch markets. **Country determination must be revisited before launching in any market where region spoofing is common.** | A sign-off from the legal check, or a list of changes needed. | Launch |
 | R-16 | OPEN | Content signing key management: where the Ed25519 release key lives (a GitHub Actions secret or a KMS), how it is rotated, and how the app handles more than one trusted public key. | A key-rotation runbook. The app accepts a list of public keys. | Pack building |
 | R-17 | OPEN | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
-| R-19 | LEGAL / OPEN | **Licence audit, per language.** Before integrating any corpus, dictionary, model or tool, confirm its licence and commercial-use terms (and share-alike and attribution duties). For Yoruba this includes: the Yankari corpus; each ÌròyìnSpeech release (the text corpus release is reported as CC BY-NC 4.0, and the audio as distributed by ELRA under its own licence); yotext; yoruba-g2p (reported as MIT); any diacritic-restoration model **and its training data**; and Wiktionary (CC BY-SA). | `resources.json` in the language's bundle records, for each resource: the licence ID and source, `commercialUse`, `shareAlike`, attribution duties, `audit.status` (`cleared` or `excluded`), the auditor and date, and `allowedUses`. The evidence is in `docs/languages/<code>/licence-audit.md`. **Anything non-commercial or share-alike is excluded from content generation** (no `draftingContext` use). Lookup-only use is allowed only where the terms permit it. | **All integration tasks for that language**: validator adapters, drafting retrieval and the agreement baseline (for Yoruba: T178, T180 on real data, T186) |
+| R-19 | LEGAL / OPEN | **Licence audit, per language, plus language-independent references.** Before integrating any corpus, dictionary, model or tool, confirm its licence and commercial-use terms (and share-alike and attribution duties). For Yoruba this includes: the Yankari corpus; each ÌròyìnSpeech release (the text corpus release is reported as CC BY-NC 4.0, and the audio as distributed by ELRA under its own licence); yotext; yoruba-g2p (reported as MIT); any diacritic-restoration model **and its training data**; and Wiktionary (CC BY-SA). **Language-independent (added 2026-11-29)**: the CEFR Companion Volume's terms of use (whether its level names and can-do descriptors may be quoted or adapted in a commercial app, and the attribution required; research A20); and, before any future spaced-repetition spec, FSRS and its TypeScript implementation, and Duolingo's half-life regression code and data (reported as MIT). These are recorded in `docs/curriculum/licence-audit.md`, not in a language bundle. | `resources.json` in the language's bundle records, for each resource: the licence ID and source, `commercialUse`, `shareAlike`, attribution duties, `audit.status` (`cleared` or `excluded`), the auditor and date, and `allowedUses`. The evidence is in `docs/languages/<code>/licence-audit.md`. **Anything non-commercial or share-alike is excluded from content generation** (no `draftingContext` use). Lookup-only use is allowed only where the terms permit it. | **All integration tasks for that language**: validator adapters, drafting retrieval and the agreement baseline (for Yoruba: T178, T180 on real data, T186) |
 | R-18 | SPIKE | How do VoiceOver (on the developer's iPhone 15) and TalkBack (in the pre-release Android check, T158) read text tagged as Yoruba? Is a Yoruba voice available, and what happens without one: is the text read with an English voice, spelled out, or skipped? Are tone marks and underdots read sensibly? | A behaviour matrix (platform × OS version × voice available or not) covering words, tone-marked words and feedback strings. A chosen fallback for when no Yoruba voice exists, for example a spoken description from locale strings ("ọkọ̀, with a low tone on the last vowel") alongside a button to play the native audio. **SC-009 depends on this.** | SC-009, the screen-reader release check |
 
 ### R-01 results (2026-11-28, T012)
@@ -727,6 +775,11 @@ options above.
   [DLA Piper](https://privacymatters.dlapiper.com/2025/06/nigeria-ndpc-issues-gaid-key-compliance-insights/),
   and the [NDPC GAID PDF](https://ndpc.gov.ng/wp-content/uploads/2025/07/NDP-ACT-GAID-2025-MARCH-20TH.pdf).
   These are secondary summaries. R-14 requires reading the primary text and getting legal advice.
+- Curriculum (research A20): the Council of Europe's CEFR Companion Volume (2020), on the
+  Council of Europe's CEFR pages ([coe.int/lang-cefr](https://www.coe.int/en/web/common-european-framework-reference-languages));
+  the open-spaced-repetition FSRS project ([github.com/open-spaced-repetition](https://github.com/open-spaced-repetition));
+  Duolingo's half-life regression code ([github.com/duolingo/halflife-regression](https://github.com/duolingo/halflife-regression)).
+  Their terms are as reported (2026-11-29) and have **not** been verified here; R-19 confirms them.
 - Yoruba resources (research A19, R-19): the licence statements recorded for Yankari,
   ÌròyìnSpeech, yoruba-g2p and Wiktionary are as reported to the project (2026-11-28). They have
   **not** been verified here. R-19 must confirm each one from its primary source before use.

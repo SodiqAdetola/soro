@@ -37,8 +37,10 @@ next lesson unlocks.
 **Acceptance Scenarios**:
 
 1. **Given** a new learner on the course list, **When** they choose "Yoruba (for English
-   speakers)", **Then** they see the course's units in order, with only the first lesson of the
-   first unit unlocked.
+   speakers)", **Then** they see the course's sections in order, each labelled with its level
+   (for example A1), and within each section its units in order, each with its can-do goal
+   (for example "Can greet people and introduce yourself"). Only the first lesson of the first
+   unit is unlocked.
 2. **Given** a type-a-translation exercise whose expected answer is "Ọmọ" and whose strictness
    accepts unmarked keyboard input for underdots, **When** the learner types "omo", **Then** the
    answer is accepted, the feedback notes an underdot difference, and "Ọmọ" is shown as the
@@ -59,6 +61,16 @@ next lesson unlocks.
 7. **Given** a word-bank sentence-building exercise, **When** the learner arranges tiles,
    **Then** every tile shows text that is correct in every dimension, and tiles are never shown
    with tone marks or underdots removed.
+8. **Given** a lesson that introduces a new word, **When** the learner reaches the exercise that
+   introduces it, **Then** that exercise is a recognition exercise (choose, select or match), the
+   word is marked as new, and its meaning is shown. No exercise asks the learner to type, build or
+   say the word before this.
+9. **Given** a unit with Tips, **When** the learner starts the unit's first lesson for the first
+   time, **Then** any Tip marked for the unit start is shown before the first exercise and can be
+   dismissed in one tap. During any lesson of the unit, the unit's Tips are one tap away and never
+   appear as text inside an exercise.
+10. **Given** the course screen, **When** the learner opens a unit's Tips, **Then** they can read
+    them without starting a lesson.
 
 ---
 
@@ -311,6 +323,15 @@ rate-limited. Then delete the account and confirm that its data is gone.
   device, so changing the date of birth does not get them in.
 - A learner's device country is not one of the launch countries. They are not admitted (see
   Assumptions).
+- The exercise that introduces a learning item is skipped (its image fails to load, or it is
+  withdrawn). The next exercise that practises the item shows the item's meaning as a "new" hint,
+  so the learner is never tested on something they have not been shown (FR-071).
+- A unit's Tips have not been downloaded and the device is offline. The course screen says the
+  Tips need downloading. Lessons still work, because a unit's Tips travel in each of its lesson
+  packs (FR-072).
+- The learner answers an exercise that practises several learning items, and the only difference
+  is in one item's word. Only that item is recorded with the difference; the others are recorded
+  as correct (FR-073).
 - The learner goes offline before entering an emailed code. Learning continues anonymously, and
   sign-in can be completed later with a fresh code.
 - A code is entered after it expires, entered a second time, or guessed repeatedly. It is rejected.
@@ -332,13 +353,15 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **FR-002**: The system MUST present courses as a target language taught from a base language. For
   this feature, the only available course MUST be Yoruba taught from English, with an English
   interface.
-- **FR-003**: A course MUST be organised into ordered units, and each unit into ordered lessons. Each
-  lesson MUST contain 10–15 exercises.
+- **FR-003**: A course MUST be organised into ordered sections, each section into ordered units,
+  and each unit into ordered lessons (FR-069). Each lesson MUST contain 10–15 exercises.
 - **FR-004**: Within a unit, earlier lessons MUST weight toward recognition exercises (choose,
   select, match) and later lessons toward recall and production exercises (type, build, speak), as
   set out in the course content.
 - **FR-005**: Only the first lesson MUST be unlocked for a new learner. Completing a lesson MUST
-  unlock the next lesson in sequence. A learner MUST be able to replay completed lessons.
+  unlock the next lesson in sequence. The sequence runs through sections, then units, then lessons,
+  in their declared order, so finishing a section's last lesson unlocks the next section's first
+  lesson. A learner MUST be able to replay completed lessons.
 
 **Exercise types**
 
@@ -631,6 +654,64 @@ rate-limited. Then delete the account and confirm that its data is gone.
   recorded in the bundle. A resource whose terms are non-commercial or share-alike MUST NOT be used
   to generate content. It may be used only for uses its audit explicitly permits, such as lookup.
 
+**Curriculum structure (language-agnostic; all structure is content data)**
+
+No rule in this group may name a language. Sections, units, learning items, prerequisites and
+Tips are course content data, validated by content-schema and checked by the pack builder.
+
+- **FR-069**: A course MUST follow the hierarchy Course → Section → Unit → Lesson → Exercise.
+  - Each **section** is mapped to one CEFR level (`A1`, `A2`, `B1`, `B2`, `C1` or `C2`). Sections
+    are ordered, and a later section's level MUST NOT be lower than an earlier one's.
+  - Each **unit** has one communicative goal, written as a CEFR-style can-do statement (for
+    example "Can greet people and introduce yourself"). The statement is base-language content,
+    approved like any other item (FR-010).
+  - Sections and units are ordered by design, from essential communicative language to more
+    advanced. The order is set by the course author in the course data; the system does not
+    reorder them.
+- **FR-070**: Every word, phrase and grammar point the course teaches MUST be a **learning item**,
+  with a stable ID, its kind (word, phrase or grammar point), the unit that introduces it, its
+  meaning (an approved base-language content item), and its prerequisites (other learning items).
+  Every exercise MUST declare the learning items it practises, and which of them, if any, it
+  introduces. A prerequisite MUST be introduced in the same unit or an earlier one, and
+  prerequisites MUST NOT form a cycle.
+- **FR-071**: **Teach before test.** A learning item MUST be introduced before any exercise uses
+  it for recall or production.
+  - An introduction is a recognition exercise (choose, select or match; FR-004) in the item's
+    introducing unit that shows the item's meaning and marks it as new. It MUST be a
+    reading/writing exercise, so that turning listening or speaking off never removes it.
+  - In course order (section, unit, lesson, exercise), no exercise may practise an item before
+    the exercise that introduces it, and no item may be introduced before all of its
+    prerequisites have been introduced.
+  - The pack builder MUST reject any lesson that breaks these rules, naming the exercise, the
+    learning item and the rule. A replacement exercise counts at the position of the exercise it
+    replaces.
+  - If an introduction is skipped at run time (media failure or withdrawal), the next exercise
+    that practises the item MUST show its meaning as a "new" hint.
+- **FR-072**: **Implicit by default, explicit when needed.** Learners learn mainly from exposure
+  in exercises. A unit MAY include short **Tips**: explanations of rules a learner would not notice
+  from exposure alone (for example, that tone changes a word's meaning).
+  - Tips appear outside exercises: at the start of a unit (when the author marks a Tip for it), or
+    one tap away from any lesson in the unit. They MUST NOT appear as text inside an exercise
+    (FR-053).
+  - A Tip is short: a title and a few blocks of base-language explanation and target-language
+    examples (with optional audio). Every part of a Tip is a content item approved under the
+    policy in force (FR-010, FR-061), and Tips follow the same correction and withdrawal rules
+    (FR-013).
+  - A unit's Tips are included in each of its lesson packs, so they are available offline.
+- **FR-073**: Every answer attempt MUST record the learning items the exercise practised and an
+  outcome for each item (correct, accepted with differences, incorrect or skipped), with the
+  dimensions of any differences attributed to it. A difference is attributed to an item when it
+  falls in that item's words, as segmented by the profile; if it cannot be attributed, every
+  practised item gets the exercise's outcome. These records:
+  - are kept on the device and synced to the learner's identity as an append-only history,
+    merged by union (FR-037), and deleted with the identity (FR-048);
+  - never contain answer text or recordings (FR-026, FR-054);
+  - are shaped so that future features (spaced-repetition review, placement, adaptive practice)
+    can read the history without a data migration.
+- **FR-074**: The course screen MUST show each section with its level, and each unit with its
+  can-do goal. It MUST offer the unit's Tips (FR-072) where the unit has any. Level labels come
+  from locale files (FR-052); can-do statements and Tips come from approved content.
+
 **Experience**
 
 - **FR-053**: The experience MUST feel modern and premium rather than textbook-like. That means
@@ -678,13 +759,20 @@ rate-limited. Then delete the account and confirm that its data is gone.
   word segmentation, orthographic marks, feature dimensions (such as tone and underdot/spelling),
   which tone (if any) is unmarked, keyboard input equivalences and the review-baseline variety. It
   is identified by a `language_code`.
-- **Course**: Pairs a target language with a base language. It contains ordered units.
-- **Unit**: An ordered group of lessons within a course. It progresses from recognition to
-  production.
+- **Course**: Pairs a target language with a base language. It contains ordered sections.
+- **Section**: An ordered group of units mapped to one CEFR level (FR-069).
+- **Unit**: An ordered group of lessons within a section, with one can-do goal (an approved
+  base-language item), optional Tips, and a stage that progresses from recognition to production.
+- **Learning Item**: A word, phrase or grammar point taught by the course. It has an ID, its
+  introducing unit, its meaning (an approved item) and its prerequisites (FR-070). It is course
+  data, not learner-facing text in itself.
+- **Tip**: A short explanation attached to a unit, made of approved content items, shown at unit
+  start or on demand, never inside an exercise (FR-072).
 - **Lesson**: An ordered set of 10–15 exercises. It has a lock state, offline availability (which can
   be downloaded and deleted) and a completion state for each learner.
 - **Exercise**: A single task of one exercise type. It references content items and expected
-  answers (including alternatives), and sets a strictness level for each dimension.
+  answers (including alternatives), sets a strictness level for each dimension, and declares the
+  learning items it practises and introduces (FR-070).
 - **Content Item**: A piece of text, audio or an image used in exercises. It is keyed by
   `language_code`, and carries its provenance (AI-drafted or human-authored), its approval record
   (FR-064), the variety it was reviewed against, a version, and its status (active, corrected or
@@ -703,7 +791,8 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **Answer Attempt**: A learner's response to an exercise: typed, tiled, selected or spoken. It
   records the outcome (correct, accepted with differences, incorrect, skipped), the differences
   classified by dimension and by word, and, for spoken answers, each expected word's status
-  (recognised or not recognised). It never includes the recording.
+  (recognised or not recognised). It also records each practised learning item with its own
+  outcome (FR-073). It never includes the recording or, in synced history, the answer text.
 - **Learner Progress**: For each lesson: completion and unlock state, the in-progress attempt, and a
   sync state. It is merged deterministically on sync, and does not depend on whether the lesson is
   downloaded.
@@ -790,6 +879,11 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **SC-023**: A new language bundle (the synthetic test language, and a second one scaffolded by the
   language-add command) supports a full lesson, a validation run and a pack build with 0 code
   changes.
+- **SC-024**: In pack-build tests, for both a Yoruba fixture course and the synthetic test
+  language, 100% of lessons that use a learning item before its introduction, or introduce it
+  before its prerequisites, are rejected, and 0 conforming lessons are rejected.
+- **SC-025**: 100% of recorded answer attempts carry a per-item outcome for every learning item
+  their exercise practises, across online, offline and sync test scenarios.
 
 ## Assumptions
 
@@ -848,10 +942,19 @@ rate-limited. Then delete the account and confirm that its data is gone.
 - **Future age work**: Admitting younger learners is a future feature. So is a Nigeria launch,
   which would need a minimum age of 18, or verified parental consent for under-18s, under the
   Nigeria Data Protection Act.
+- **Curriculum levels**: Levels and can-do statements follow the Council of Europe's CEFR
+  Companion Volume (research A20). Soro writes its own CEFR-style can-do statements for each unit;
+  it does not copy descriptors verbatim until R-19 confirms the Companion Volume's terms of use.
+  Launch content covers part of A1.
+- **Future specs (recorded, out of scope here)**: spaced-repetition review sessions tailored to
+  each learner; a placement test and jump-ahead for heritage learners; unit checkpoints. Each will
+  read the per-item history from FR-073. Candidate approaches for review scheduling are noted in
+  research A20 (FSRS; Duolingo's half-life regression model), both subject to R-19.
 - **Excluded**: Tablet layouts and a web learning app (future features), the character and
   tone-mark helper bar (future feature), a Nigeria launch (future decision), gamification
   (streaks, XP, gems), leaderboards, Stories, Radio, video calls, roleplay, scoring the tone accuracy of speech, a web-based content-review tool, keeping voice recordings,
-  fully automatic approval without audit (not permitted by the constitution), and any language
+  fully automatic approval without audit (not permitted by the constitution), spaced-repetition
+  review, placement tests and unit checkpoints (future specs), and any language
   other than Yoruba (apart from the synthetic test language and a scaffolded second test bundle).
 
 ## Clarifications
@@ -950,3 +1053,10 @@ rate-limited. Then delete the account and confirm that its data is gone.
     are matched exactly, with no inheritance (FR-061).
   - Policy drift between the backend and the repository is detected by a scheduled backend job
     that opens an issue. CI checks only what the repository alone can verify (FR-063).
+- Revision 2026-11-29 (curriculum structure):
+  - Added a language-agnostic curriculum hierarchy: sections mapped to CEFR levels, units with
+    can-do goals, learning items with prerequisites, and Tips (FR-069 to FR-072, FR-074).
+    FR-003 and FR-005 now run through sections. User Story 1 gains scenarios 8–10.
+  - Teach before test is enforced by the pack builder (FR-071, SC-024).
+  - Answer attempts record per-item outcomes as a synced, append-only history (FR-073, SC-025).
+  - Spaced-repetition review, placement and unit checkpoints are recorded as future specs.

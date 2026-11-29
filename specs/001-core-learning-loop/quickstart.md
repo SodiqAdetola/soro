@@ -41,6 +41,8 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
 | `content-schema` approval-policy suite and `backend` pgTAP approval tests | `auto_with_audit` cannot be enabled without evidence; audited disagreement reverts to `shadow`; approved items stay approved (SC-022) |
 | `tools` synthetic-bundle e2e | The `zz-synthetic` bundle and a freshly scaffolded bundle each run a lesson, a validation run and a pack build with no code changes (SC-023) |
 | `soro policy lint`, `soro language export --check` | Bundles are valid, change logs are append-only, every `auto_with_audit` entry carries evidence meeting its bar, every content type in use is declared, and the backend's language export is current. These checks use the repository only; backend drift is reported by the `policy-drift` job as a GitHub issue. |
+| `content-schema` curriculum suite and `tools` pack-build tests | A lesson that uses a learning item before its introduction, or introduces it before its prerequisites, is rejected for the Yoruba fixture and for `zz-synthetic`; conforming courses pass (FR-071, SC-024) |
+| `engine` per-item outcome suite | Every answer attempt carries one outcome per practised learning item, identical for NFC and NFD input (FR-073, SC-025) |
 | a11y lint + token contrast | Labels, roles, contrast, no colour-only states (SC-009, partial) |
 
 ## End-to-end scenarios (Maestro, run nightly or on demand)
@@ -60,6 +62,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
 | 11 | Speaking with the microphone permission denied, and with airplane mode on (gateway source) | Speaking exercises are skipped or replaced, with no penalty; no self-assessment or replay is offered; the lesson completes | US3-5, SC-007 |
 | 12 | Delete the account in the app; separately, request deletion through the web page | All of the learner's rows are gone, including usage events | US5-12, SC-015, SC-018 |
 | 13 | Age band 13–17 → check the settings and the event outbox | Learning events are off by default; no events reach ingest | FR-055 |
+| 14 | Open the course → start the first lesson → reach the introducing exercise → open Tips mid-lesson | The A1 section and the unit's can-do goal are shown; the unit-start Tip appears once and dismisses in one tap; the new item is marked and its meaning shown; Tips open from the lesson header | US1-1, US1-8 to US1-10, FR-074 |
 
 ## Manual and release checks
 

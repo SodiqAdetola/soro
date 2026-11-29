@@ -25,6 +25,7 @@ description: "Task list for the Core Learning Loop (Yoruba for English Speakers)
 1. Setup and first spikes
 2. Foundational
 3. US1 (P1)
+3A. Curriculum structure (extends US1; FR-069 to FR-074)
 4. US4 (P2)
 5. US5 (P2)
 6. US2 (P2)
@@ -467,6 +468,160 @@ demo.
 
 ---
 
+## Phase 3A: Curriculum structure (extends US1; FR-069 to FR-074; added 2026-11-29)
+
+**Goal**: courses follow a coherent path from essential to advanced. Course → Section (CEFR
+level) → Unit (can-do goal) → Lesson → Exercise, with learning items, prerequisites and Tips, all
+as content data. The pack builder rejects any lesson that tests an item before teaching it, every
+answer records per-item outcomes, and the course screen shows levels, can-do goals and Tips.
+Nothing here may name a language (Principle I).
+
+**Independent Test**: build the updated dev fixtures (T199) and confirm that a fixture lesson
+that uses an item before its introduction is rejected, for the Yoruba fixture and for
+`zz-synthetic` (SC-024). Then, on the device, see the A1 section and can-do goal on the course
+screen, see the unit-start Tip, see the "new" marker and meaning on the introducing exercise, and
+check that each saved answer carries per-item outcomes (SC-025).
+
+**Order**: T193 → T194, T195 → T196, T197 → T198 and T199 land in one pull request, because the
+stricter schema rejects the old fixtures. T200 and T201 → T202. Then T203 → T204, T205, T206 →
+T207. The server side of the per-item history is T208 → T209 in Phase 4.
+
+### Tests for the curriculum structure (TDD: content gate and engine, Principle VII)
+
+- [ ] T193 [P] **(TDD)** Write schema tests, seen to fail first:
+  - `content-schema/tests/course.test.ts`: `Course.sections` (data-model.md "Course, Section,
+    Unit and Lesson"): `cefrLevel` limited to A1–C2; unique section `order`; unit `order` unique
+    within its section; `unitId` and lesson IDs unique across the course; `canDoItemId`
+    required; `tipIds` defaults to empty; `cefrRef` optional.
+  - `content-schema/tests/learning-item.test.ts`: data-model.md `LearningItem` (`kind`,
+    `unitId`, `formItemIds`, required `meaningItemId`, `prerequisites`; no self-prerequisite).
+  - `content-schema/tests/tip.test.ts`: data-model.md `Tip` (1–6 blocks; `explanation` and
+    `example` kinds; optional `audioItemId` on examples only).
+  - `content-schema/tests/exercise.test.ts`: `practises` and `introduces` (`introduces` ⊆
+    `practises`); `demandOf(type)` returns the data-model.md "Exercise demand" for all 14 types.
+  - `content-schema/tests/pack.test.ts`: the outline carries sections and each unit's `canDo`;
+    `lesson.json` carries `learningItems` and `tips` (contracts/lesson-pack.md).
+- [ ] T195 [P] **(TDD)** Write tests in `content-schema/tests/curriculum.test.ts` for
+  `checkCurriculum` (data-model.md "Teach-before-test check"), seen to fail first:
+  - one failing case per violation code, each reporting the lesson, exercise and learning item;
+  - a conforming course passes with no violations (SC-024: no false rejections);
+  - a replacement exercise is checked at the position of the exercise it replaces;
+  - an introduction in a listening, speaking or recall exercise is rejected;
+  - prerequisites across units (allowed when earlier, rejected when later) and cycles;
+  - the same cases run over a Yoruba-shaped fixture and over `zz-synthetic` data, with identical
+    results (FR-051);
+  - a fast-check property: for any generated conforming course, moving any exercise that
+    practises an item ahead of that item's introduction yields `USED_BEFORE_INTRODUCTION`.
+- [ ] T197 **(TDD)** Extend `tools/tests/pack-build.test.ts`, `tools/tests/content-verify.test.ts`
+  and `content-schema/tests/pack-verify.test.ts`, seen to fail first
+  (contracts/lesson-pack.md "Build-time rules" and "Rules the device enforces"):
+  - the build fails on every `checkCurriculum` violation, naming the code, lesson, exercise and
+    learning item, for the Yoruba fixture and for `zz-synthetic`;
+  - the build fails when a unit's can-do item, a learning item's meaning, or any Tip item is
+    missing, unapproved or withdrawn, and when a Tip breaks the block limits (400 grapheme
+    clusters per explanation);
+  - a built pack's outline carries sections and `canDo` text, `lesson.json` carries the
+    lesson's learning items and its unit's Tips, and every item they reference is in the manifest;
+  - the FR-004 stage-mix warning uses `demandOf`;
+  - `verifyPack` returns `LESSON_INVALID` when an exercise references a learning item or Tip that
+    `lesson.json` lacks, and `COURSE_CONFIG_INVALID` when a `canDo` item is not in the manifest.
+- [ ] T200 [P] **(TDD)** Write tests in `engine/tests/unit/item-outcomes.test.ts`,
+  `engine/tests/property/item-outcomes.test.ts` and `engine/tests/synthetic/item-outcomes.test.ts`
+  for `attributeItemOutcomes`, covering every guarantee in contracts/engine-api.md "Per-item
+  outcomes": one entry per practised item; attribution to the item whose form holds the
+  difference; the fall-back to the exercise outcome; `skipped`; identical results for NFC and NFD
+  input; a `segmentation: none` profile; not-recognised speech words; and no answer text in the
+  result.
+- [ ] T201 [P] **(TDD)** Extend `engine/tests/unit/session.test.ts` and
+  `engine/tests/synthetic/session.test.ts` for `session.newItems` and the `seenLearningItemIds`
+  option (contracts/engine-api.md "Lesson runner"): an introducing exercise reports its
+  `introduces`; when the introduction was skipped (media failure or withdrawal), the next exercise
+  that practises the item reports it as new; items already seen report nothing; `serialize` and
+  restore keep this.
+
+### Implementation for the curriculum structure
+
+- [ ] T194 Implement the schemas so that T193 passes: sections, units with `canDoItemId`,
+  `cefrRef` and `tipIds` in `content-schema/src/course.ts`; `content-schema/src/learning-item.ts`;
+  `content-schema/src/tip.ts`; `practises`, `introduces` and `demandOf` in
+  `content-schema/src/exercise.ts`; the outline and `lesson.json` shapes in
+  `content-schema/src/pack.ts`. Add the new schemas to the JSON Schema export (T019). Lands with
+  T198 and T199.
+- [ ] T196 Implement `checkCurriculum` in `content-schema/src/curriculum.ts`, so that T195 passes.
+  It is pure and reads no language code or profile.
+- [ ] T198 Implement T197 in `tools/src/commands/pack-build.ts`, `tools/src/commands/content-verify.ts`
+  and `content-schema/src/pack-verify.ts`. The build reads `learning-items.json` and `tips.json`,
+  runs `checkCurriculum`, copies can-do text into the outline, and adds learning items and Tips
+  to `lesson.json`. Grapheme limits are counted with `Intl.Segmenter` in `tools/` only, never on
+  the device. Replace `isRecognition` in the stage-mix warning with `demandOf`.
+- [ ] T199 Update the dev fixtures to the new structure, in the same pull request as T194 and
+  T198, so CI stays green:
+  - `content/fixtures/yo-from-en-dev/`: one `A1` section; its unit gets a can-do item (made-up
+    fixture text, approved by `fixture-reviewer`), `learning-items.json` covering every word the
+    exercises use (with meanings, and at least one item with a prerequisite), `practises` on
+    every exercise and `introduces` on recognition exercises placed before any recall use, and
+    `tips.json` with one unit-start Tip and one on-demand Tip (an explanation block and a
+    target-language example);
+  - `content/fixtures/zz-synthetic-dev/`: the same structure over synthetic text;
+  - update `content/fixtures/README.md`, rebuild the dev seed (T065), and keep `pack-versions.json`
+    consistent.
+
+  Fixtures still use made-up or test sentences, never real launch content (T036).
+- [ ] T202 Implement `attributeItemOutcomes` in `engine/src/session/item-outcomes.ts`, and
+  `newItems` with the `seenLearningItemIds` option in `engine/src/session/index.ts`, so that T200
+  and T201 pass. Export them from the engine entry point, and update every consumer in the same
+  pull request (contracts/engine-api.md stability rule).
+- [ ] T203 Add device tables `item_outcomes` and `tips_seen` (data-model.md device data) as a new
+  migration in `frontend/src/db/`, and a repository in `frontend/src/sync/item-outcomes.ts`. It
+  appends item outcomes in the same transaction as the `attempts` write (FR-036), never stores
+  answer text, and returns `seenLearningItemIds` for a course. Add tests in
+  `frontend/tests/sync/item-outcomes.test.ts` (atomic with the attempt, append-only, no text
+  columns, the seen-items query).
+- [ ] T204 Extend the lesson runner (T061) in `frontend/app/lesson/[lessonId].tsx`. On every
+  submit and skip it computes `items` with `attributeItemOutcomes` and saves the full data-model.md
+  "Answer attempt" shape, with a UUIDv7 `attemptId` (FR-073). It passes `seenLearningItemIds` to
+  the session, and for each `session.newItems` entry it shows a "new" marker and the item's
+  meaning through a shared `NewItem` component in `frontend/src/ui/` (FR-071). The marker uses
+  text or an icon, not colour alone, and has a screen-reader label (FR-031, FR-030). Copy in
+  `frontend/locales/en/lesson.json`. Extend `frontend/tests/components/lesson-runner.test.tsx`.
+- [ ] T205 [P] Extend the course screen (T059) in `frontend/app/course/index.tsx`: sections in
+  order with their level label (locale keys such as `course.level.A1`, FR-052), units with their
+  can-do goal from the outline, and a Tips action on units that have Tips (FR-074). Where no
+  lesson of the unit is installed, the action says the Tips need downloading. Unlocking follows
+  course order across sections (FR-005). Can-do text is base-language content, labelled with the
+  base language for screen readers. Extend `frontend/tests/components/course-screen.test.tsx`,
+  including the RTL render and accessibility roles.
+- [ ] T206 Create the Tip sheet in `frontend/src/lesson/Tips.tsx` (FR-072): a title, explanation
+  blocks, and target-language examples in `TargetText`, with a play button when an example has
+  audio (wired to the audio service once T107 exists). It is shown:
+  - before the first exercise, the first time the learner starts any lesson of a unit with a
+    `showAtUnitStart` Tip not in `tips_seen`;
+  - from a Tips button in the lesson runner header (one tap away), and from the course screen
+    (T205).
+
+  It is dismissible in one tap, never blocks or interrupts an exercise, respects reduce-motion,
+  and hides any Tip whose item is withdrawn. Copy in `frontend/locales/en/tips.json`. Add tests
+  in `frontend/tests/components/tips.test.tsx` (unit-start display once, header access, withdrawn
+  Tip hidden, accessibility labels, RTL render).
+- [ ] T207 Extend the Maestro flow `frontend/tests/e2e/us1-lesson.yaml` (T066): the course screen
+  shows the A1 section and the unit's can-do goal; the unit-start Tip appears and is dismissed; the
+  introducing exercise shows the "new" marker and meaning; the Tips button opens the Tip sheet
+  mid-lesson.
+- [ ] T210 [P] **R-19, language-independent part**: confirm the CEFR Companion Volume's terms of
+  use (quoting or adapting level names and can-do descriptors in a commercial app, and the
+  attribution required) from the Council of Europe's own pages, and record the result in
+  `docs/curriculum/licence-audit.md` (research A20). Until it is cleared, `Unit.cefrRef` may name
+  a scale but no descriptor text is copied. FSRS and Duolingo's half-life regression are audited
+  by the future spaced-repetition spec, not here.
+- [ ] T211 [P] Write `docs/curriculum/authoring.md`: how to author sections, units and can-do
+  statements, learning items and prerequisites, introductions and Tips, with the teach-before-test
+  rules and each `checkCurriculum` code. Link it from `docs/languages/adding-a-language.md` (T167).
+
+**Checkpoint**: the dev course follows the curriculum structure, the pack builder enforces teach
+before test for Yoruba and `zz-synthetic`, and per-item outcomes are recorded on the device.
+
+---
+
 ## Phase 4: User Story 4 — learn fully offline without losing progress (Priority: P2)
 
 **Goal**: download lessons atomically and resumably, complete them offline, and never lose
@@ -539,7 +694,8 @@ changes arrive. Delete the download and check that progress is intact (quickstar
 
   Add a test in `frontend/tests/packs/updates.test.ts`.
 - [ ] T190 [US4] Fetch the latest course outline when online (decided 2026-11-28). The outline
-  (units, their order and stage, and lesson IDs in order) becomes its own small signed file per
+  (sections with their levels, units with their order, stage and can-do text, and lesson IDs in
+  order; amended 2026-11-29 for Phase 3A) becomes its own small signed file per
   course, published with the packs and verified with the same release keys. When online, the app
   fetches it and uses the newest version available, either that file or the `outline` inside any
   installed pack's `course-config.json`, so learners see newly added lessons without first
@@ -559,6 +715,17 @@ changes arrive. Delete the download and check that progress is intact (quickstar
   - it retries until acknowledged, so nothing is lost.
 
   Add a test in `frontend/tests/sync/client.test.ts`.
+- [ ] T208 [US4] **(TDD)** Per-item history sync (FR-073), written first. Extend the merge-law
+  property tests (T067) for `recordItemOutcomes`: union by `outcomeId`, idempotent, commutative,
+  never decreasing. Extend the pgTAP tests (T071): owner-only RLS on `learning_item_outcomes`, no
+  update or delete by the learner, a payload with any text field is rejected, duplicate
+  `outcomeId`s are ignored, and `delete_identity` removes every row.
+- [ ] T209 [US4] Implement T208: add `learning_item_outcomes` (data-model.md server data) to
+  `backend/supabase/migrations/0003_progress.sql` (T073), the `recordItemOutcomes` op to
+  `sync_push` and `itemOutcomes` to `sync_pull` (T074; contracts/backend-api.md "Sync"), and in
+  the sync client (T080) queue one op per answer attempt from `item_outcomes` rows not yet synced,
+  marking them synced on acknowledgement. Pulled rows are added to `item_outcomes`, so a second
+  device sees the same history.
 - [ ] T081 [P] [US4] Create the downloads UI in `frontend/app/downloads/index.tsx`. It shows the
   size before download, an "available offline" indicator, and a delete action. It also adds a
   Wi-Fi-only toggle to the settings shell (T045). Copy lives in `frontend/locales/en/downloads.json`. Add a test in
@@ -1147,7 +1314,10 @@ without recorded evidence.
   (validation), then native-speaker review and approval under the `shadow` policy. Then build
   packs with `soro pack build --env prod` and `soro content verify`. This depends on T009, T134,
   T135, T157, T173 and T182. If drafting uses any corpus, it also depends on T179 (R-19). The
-  first 100 drafts produced here may double as the T186 baseline.
+  first 100 drafts produced here may double as the T186 baseline. The content follows the
+  curriculum structure (Phase 3A): an A1 section, a can-do goal per unit, learning items with
+  meanings and prerequisites, introductions before recall, and Tips only where exposure alone
+  would not teach the rule (FR-069 to FR-072). It also depends on T198 and T211.
 
 ### 8c. Validators, Shadow Mode, audit and the synthetic-language proof
 
@@ -1219,7 +1389,8 @@ without recorded evidence.
      fixtures.
   3. Record fixture-reviewer approvals under `shadow`, with agreement.
   4. `soro pack build --env local`, then `verifyPack`.
-  5. Run an engine session over the built pack until the lesson completes.
+  5. Run an engine session over the built pack until the lesson completes, checking that every
+     answer carries per-item outcomes (FR-073) and that the build ran `checkCurriculum`.
   6. In a temporary content root, run `soro language add zz-second --synthetic`, fill the profile
      from a fixture, copy the fixture course, and repeat steps 2–5.
   7. **Finer content types as data**, in `zz-second`:
@@ -1363,6 +1534,9 @@ without code changes, and no item without a valid approval can ship.
   order: 0001 roles, 0002 AI usage (T051), 0003–0005 (US4), 0006 (US5), 0007 (review), 0008
   (usage events).
 - **Phase 3 (US1, MVP)**: depends on Phase 2 only.
+- **Phase 3A (Curriculum structure)**: depends on Phase 3. T194, T198 and T199 land together.
+  T206's audio button waits for T107. T208 and T209 sit in Phase 4 because they extend the sync
+  work (T067, T071, T073, T074, T080). T137 depends on T198 and T211.
 - **Phase 4 (US4)**: depends on Phase 2. It reuses the US1 lesson runner (T061) for offline
   wiring (T082), and can otherwise run in parallel with US1.
 - **Phase 5 (US5)**: depends on Phase 2 and on the US4 sync client (T080) for cross-device sync
@@ -1395,7 +1569,7 @@ without code changes, and no item without a valid approval can ship.
 ### Story completion order
 
 ```text
-Setup ─▶ Foundational ─▶ US1 (MVP) ─▶ US4 ─▶ US5 ─▶ US2 ─▶ US3
+Setup ─▶ Foundational ─▶ US1 (MVP) ─▶ Curriculum (3A) ─▶ US4 ─▶ US5 ─▶ US2 ─▶ US3
                       └──▶ Content pipeline (parallel) ──▶ launch content (T137)
                                           US5 ─▶ Usage data
 All in-scope stories ─▶ Polish & launch gates
@@ -1418,6 +1592,9 @@ T039 T040 T041 T042 T043 T044   # frontend i18n, a11y, design system
 T052 T053 T054 T055             # engine TDD tests
 T059 T060 T064                  # course screen, exercise components, local progress
 ```
+
+**Phase 3A**: `T193 T195 T197 T200 T201` (tests, written together and failing); then `T205 T210
+T211` alongside the implementation.
 
 **US4**: `T067 T068 T069 T070 T071` (merge and HLC tests, download spike, pack manager tests,
 pgTAP tests).
@@ -1453,7 +1630,8 @@ pgTAP tests).
 
 R-01 is T012. R-02 is T011. R-03 is T089. R-04 is T010 (iOS backend) and T158 (Android). R-05 is T119. R-06 is T069. R-07 is T091.
 R-08 is T105. R-09 is T142. R-10 is T145. R-11 is T039. R-12 is T134. R-13 is T135. R-15 is T148.
-R-16 is T029. R-17 is T099. R-18 is T143. R-19 (Yoruba) is T179; for each later language it is a
+R-16 is T029. R-17 is T099. R-18 is T143. R-19 (language-independent: the CEFR Companion
+Volume) is T210. R-19 (Yoruba) is T179; for each later language it is a
 checklist step in `docs/languages/adding-a-language.md` (T167).
 
 **Devices** (2026-11-28): all manual testing uses the developer's iPhone 15 (Expo Go first, then a
