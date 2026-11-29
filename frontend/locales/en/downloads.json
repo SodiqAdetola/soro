@@ -1,6 +1,5 @@
 {
   "title": "Downloads",
-  "back": "Back",
   "intro": "Downloaded lessons work with no connection. Deleting a download frees space and keeps your progress.",
   "lesson": "Unit {unit} · Lesson {order}",
   "size": "{mb, number, ::.0} MB",

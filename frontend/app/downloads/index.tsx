@@ -5,8 +5,8 @@
 // unlocks and the in-progress attempt stay (pack manager, deleteDownload). Why a download could
 // not start or stopped is said in words (Wi-Fi only, offline, storage, verification).
 // Courses appear here once one of their lessons is installed; the course catalogue and first
-// download come with onboarding (Phase 5). Built with the design system (FR-077, FR-078).
-import { useRouter } from 'expo-router';
+// download come with onboarding (Phase 5). Built with the design system (FR-077, FR-078). It is
+// pushed (from the course and from Settings), so it has a ScreenHeader with Back (T229).
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { backend } from '../../src/api/client.ts';
@@ -25,11 +25,12 @@ import {
   type PackTarget,
 } from '../../src/packs/manager.ts';
 import { backendPackRemote } from '../../src/packs/remote.ts';
+import { useBack } from '../../src/navigation/useBack.ts';
 import { unitsInOrder } from '@soro/content-schema';
 import { Button } from '../../src/ui/Button.tsx';
 import { Icon } from '../../src/ui/Icon.tsx';
-import { IconButton } from '../../src/ui/IconButton.tsx';
 import { ProgressBar } from '../../src/ui/ProgressBar.tsx';
+import { ScreenHeader } from '../../src/ui/ScreenHeader.tsx';
 import { Screen } from '../../src/ui/Screen.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { useStyles, useTheme, type Theme } from '../../src/ui/theme.tsx';
@@ -128,7 +129,7 @@ export function DownloadsScreen({ source }: { source?: DownloadsSource }) {
   const t = useT();
   const db = useDb();
   const env = useContentEnv();
-  const router = useRouter();
+  const back = useBack();
   const theme = useTheme();
   const styles = useStyles(makeStyles);
   const [src] = useState(() => source ?? appDownloadsSource(db, env));
@@ -163,17 +164,8 @@ export function DownloadsScreen({ source }: { source?: DownloadsSource }) {
 
   return (
     <Screen testID="downloads-screen">
+      <ScreenHeader title={t('downloads.title')} onBack={back} />
       <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.header}>
-          <IconButton
-            icon="back"
-            accessibilityLabel={t('downloads.back')}
-            onPress={() => router.back()}
-          />
-          <Text variant="displayL" accessibilityRole="header" style={styles.title}>
-            {t('downloads.title')}
-          </Text>
-        </View>
         <Text color="textMuted">{t('downloads.intro')}</Text>
         {rows === null ? (
           <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.color.primary} />
@@ -258,8 +250,6 @@ const makeStyles = (t: Theme) =>
       gap: t.space[4],
       flexGrow: 1,
     },
-    header: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
-    title: { flexShrink: 1 },
     card: {
       gap: t.space[3],
       padding: t.space[4],

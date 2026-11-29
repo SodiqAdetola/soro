@@ -3,7 +3,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Text } from 'react-native';
-import { SettingsScreen } from '../../app/settings/index.tsx';
+import { SettingsScreen } from '../../app/(tabs)/settings.tsx';
 import { DbProvider } from '../../src/db/context.tsx';
 import { migrate, type Db } from '../../src/db/index.ts';
 import { I18nProvider } from '../../src/i18n/index.ts';

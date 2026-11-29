@@ -37,9 +37,11 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { fg: 'correct', bg: 'correct-subtle', use: 'text' },
   { fg: 'accepted', bg: 'accepted-subtle', use: 'text' },
   { fg: 'incorrect', bg: 'incorrect-subtle', use: 'text' },
+  // Destructive text buttons and field errors, on the page and on cards.
+  ...on(['incorrect'], ['bg', 'surface'], 'text'),
   ...on(['text'], ['correct-subtle', 'accepted-subtle', 'incorrect-subtle'], 'text'),
   // Control outlines and the focus ring.
-  ...on(['border-strong'], ['bg', 'surface'], 'ui'),
+  ...on(['border-strong'], SURFACES, 'ui'),
   ...on(['focus'], SURFACES, 'ui'),
   // The current lesson node and the progress fill against what surrounds them.
   { fg: 'primary', bg: 'bg', use: 'ui' },

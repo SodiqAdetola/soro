@@ -10,7 +10,9 @@ import { useIdentity } from '../../src/identity/IdentityProvider.tsx';
 import { accountErrorMessage, type Shown } from '../../src/identity/messages.ts';
 import type { OAuthProvider } from '../../src/identity/session.ts';
 import { Button } from '../../src/ui/Button.tsx';
+import { useBack } from '../../src/navigation/useBack.ts';
 import { Screen } from '../../src/ui/Screen.tsx';
+import { ScreenHeader } from '../../src/ui/ScreenHeader.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { useStyles, type Theme } from '../../src/ui/theme.tsx';
 import type { AccountMode } from './email.tsx';
@@ -32,6 +34,7 @@ export function AccountMethodsScreen({
   const [support, setSupport] = useState(false);
   const [busy, setBusy] = useState(false);
   const providers = services?.oauthProviders ?? [];
+  const back = useBack('/settings');
 
   const provider = async (p: OAuthProvider) => {
     if (busy) return;
@@ -57,6 +60,7 @@ export function AccountMethodsScreen({
 
   return (
     <Screen testID="account-screen">
+      <ScreenHeader onBack={back} />
       <ScrollView contentContainerStyle={styles.page}>
         <Text variant="displayL" accessibilityRole="header">
           {t(mode === 'create' ? 'account.email.createTitle' : 'account.email.signInTitle')}
@@ -130,13 +134,13 @@ export default function AccountRoute() {
     <AccountMethodsScreen
       mode={mode === 'signIn' ? 'signIn' : 'create'}
       onEmail={(m) => router.push({ pathname: '/account/email', params: { mode: m } })}
-      onDone={() => router.replace('/settings')}
+      onDone={() => router.dismissTo('/settings')}
     />
   );
 }
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    page: { paddingHorizontal: t.space[5], paddingVertical: t.space[6], gap: t.space[5] },
+    page: { paddingHorizontal: t.space[5], paddingVertical: t.space[4], gap: t.space[5] },
     actions: { gap: t.space[3] },
   });

@@ -11,6 +11,7 @@ import enDownloads from '../../locales/en/downloads.json';
 import enExercises from '../../locales/en/exercises.json';
 import enFeedback from '../../locales/en/feedback.json';
 import enLesson from '../../locales/en/lesson.json';
+import enNav from '../../locales/en/nav.json';
 import enErrors from '../../locales/en/errors.json';
 import enSettings from '../../locales/en/settings.json';
 import enTips from '../../locales/en/tips.json';
@@ -26,6 +27,7 @@ import rtlDownloads from '../../locales/qps-rtl/downloads.json';
 import rtlExercises from '../../locales/qps-rtl/exercises.json';
 import rtlFeedback from '../../locales/qps-rtl/feedback.json';
 import rtlLesson from '../../locales/qps-rtl/lesson.json';
+import rtlNav from '../../locales/qps-rtl/nav.json';
 import rtlErrors from '../../locales/qps-rtl/errors.json';
 import rtlSettings from '../../locales/qps-rtl/settings.json';
 import rtlTips from '../../locales/qps-rtl/tips.json';
@@ -44,6 +46,7 @@ const en = {
   exercises: enExercises,
   feedback: enFeedback,
   lesson: enLesson,
+  nav: enNav,
   settings: enSettings,
   tips: enTips,
   ui: enUi,
@@ -84,6 +87,7 @@ export const MESSAGES: Record<Locale, Record<string, string>> = {
     exercises: rtlExercises,
     feedback: rtlFeedback,
     lesson: rtlLesson,
+    nav: rtlNav,
     settings: rtlSettings,
     tips: rtlTips,
     ui: rtlUi,

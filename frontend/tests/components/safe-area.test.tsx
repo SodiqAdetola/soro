@@ -1,13 +1,15 @@
-// T220, T222: every screen respects the safe area (FR-076, SC-027) and renders in both themes;
+// T220, T222, T229: every screen respects the safe area (FR-076, SC-027) and renders in both
+// themes; the tab screens leave the bottom inset to the TabBar, which pads it (navigation-ui);
 // a theme change restyles a lesson in place, keeping its state (FR-075, SC-028). Metrics are an
 // iPhone 15's: 59 pt top (Dynamic Island), 34 pt bottom (home indicator).
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { CourseScreen } from '../../app/course/index.tsx';
+import { CourseScreen } from '../../app/(tabs)/course.tsx';
 import { LessonComplete } from '../../app/lesson/complete.tsx';
+import { DownloadsScreen } from '../../app/downloads/index.tsx';
 import { LessonRunner } from '../../app/lesson/[lessonId].tsx';
-import { SettingsScreen } from '../../app/settings/index.tsx';
+import { SettingsScreen } from '../../app/(tabs)/settings.tsx';
 import { DbGate } from '../../src/db/DbGate.tsx';
 import { EngineUnavailable } from '../../src/lesson/EngineGate.tsx';
 import { Screen } from '../../src/ui/Screen.tsx';
@@ -17,7 +19,7 @@ import { renderWithProviders } from '../helpers/render.tsx';
 import { IPHONE_15, TestShell } from '../helpers/safe-area.tsx';
 import { installedContent, renderScreen, resumeAt } from '../helpers/screen.tsx';
 
-const mockRouter = { push: jest.fn(), replace: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require('react') as typeof import('react');
@@ -79,10 +81,35 @@ describe('Screen', () => {
   });
 });
 
-type Case = { name: string; testID: string; ui: () => ReactElement; withContent: boolean };
+type Case = {
+  name: string;
+  testID: string;
+  ui: () => ReactElement;
+  withContent: boolean;
+  /** A tab screen: the TabBar below it owns the bottom edge. */
+  tab?: boolean;
+};
 const CASES: Case[] = [
-  { name: 'course', testID: 'course-screen', ui: () => <CourseScreen />, withContent: true },
-  { name: 'settings', testID: 'settings-screen', ui: () => <SettingsScreen />, withContent: true },
+  {
+    name: 'course',
+    testID: 'course-screen',
+    ui: () => <CourseScreen />,
+    withContent: true,
+    tab: true,
+  },
+  {
+    name: 'settings',
+    testID: 'settings-screen',
+    ui: () => <SettingsScreen />,
+    withContent: true,
+    tab: true,
+  },
+  {
+    name: 'downloads',
+    testID: 'downloads-screen',
+    ui: () => <DownloadsScreen />,
+    withContent: true,
+  },
   {
     name: 'lesson complete',
     testID: 'complete-screen',
@@ -108,16 +135,19 @@ const CASES: Case[] = [
 ];
 
 describe.each(THEMES)('every screen in the %s theme', (scheme) => {
-  it.each(CASES)('$name stays inside the safe area, on bg', async ({ testID, ui, withContent }) => {
-    if (withContent) await renderScreen(ui(), { ...(await installedContent()), scheme });
-    else await renderWithProviders(ui(), { scheme });
-    const root = await screen.findByTestId(testID);
-    expect(flat(root.props.style)).toMatchObject({
-      paddingTop: top,
-      paddingBottom: bottom,
-      backgroundColor: colors[scheme].bg,
-    });
-  });
+  it.each(CASES)(
+    '$name stays inside the safe area, on bg',
+    async ({ testID, ui, withContent, tab }) => {
+      if (withContent) await renderScreen(ui(), { ...(await installedContent()), scheme });
+      else await renderWithProviders(ui(), { scheme });
+      const root = await screen.findByTestId(testID);
+      expect(flat(root.props.style)).toMatchObject({
+        paddingTop: top,
+        paddingBottom: tab ? 0 : bottom,
+        backgroundColor: colors[scheme].bg,
+      });
+    },
+  );
 
   it('the lesson runner keeps content clear of both insets, with the bottom bar padding the home indicator', async () => {
     await renderScreen(<LessonRunner lessonId="l1" />, { ...(await installedContent()), scheme });

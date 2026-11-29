@@ -11,6 +11,8 @@ import { useTheme } from './theme.tsx';
 
 export type Edge = 'top' | 'bottom' | 'left' | 'right';
 export const ALL_EDGES: readonly Edge[] = ['top', 'bottom', 'left', 'right'];
+/** A top-level screen above the TabBar, which owns the bottom edge and pads the home indicator. */
+export const TAB_EDGES: readonly Edge[] = ['top', 'left', 'right'];
 
 export function Screen({
   children,

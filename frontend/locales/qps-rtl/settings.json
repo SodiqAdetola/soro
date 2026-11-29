@@ -10,9 +10,12 @@
     "light": "‮Light‬",
     "dark": "‮Dark‬"
   },
-  "downloads": {
-    "title": "‮Downloads‬",
-    "wifiOnly": "‮Download on Wi-Fi only‬"
+  "lessons": {
+    "title": "‮Lessons‬",
+    "downloads": "‮Downloads‬",
+    "downloadsSub": "‮Lessons saved on this phone‬",
+    "wifiOnly": "‮Download on Wi-Fi only‬",
+    "wifiOnlySub": "‮Saves your mobile data‬"
   },
   "account": {
     "title": "‮Account‬"

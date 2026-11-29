@@ -5,8 +5,9 @@
 // lessons can be replayed. The outline comes from the signed course-config.json of the
 // installed packs; lessons that are not on the device yet are shown as not downloaded.
 // Layout follows docs/design/screens.md 1 (course path): a unit card on `brand-field`, then the
-// lessons as nodes on a winding path. The tab bar, course switcher and downloads button come
-// with the features that need them.
+// lessons as nodes on a winding path. It is the Learn tab (T229): the TabBar below it leads to
+// Settings, and the Downloads button pushes the downloads screen. The course switcher comes with
+// the feature that needs it.
 import type { OutlineUnit, Tip } from '@soro/content-schema';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -20,7 +21,7 @@ import { isUnlocked, readProgress, type Progress } from '../../src/sync/local-pr
 import { Icon } from '../../src/ui/Icon.tsx';
 import { IconButton } from '../../src/ui/IconButton.tsx';
 import { LessonNode, type NodeState } from '../../src/ui/LessonNode.tsx';
-import { Screen } from '../../src/ui/Screen.tsx';
+import { Screen, TAB_EDGES } from '../../src/ui/Screen.tsx';
 import { SectionHeader } from '../../src/ui/SectionHeader.tsx';
 import type { Status } from '../../src/ui/StatusBadge.tsx';
 import { Text } from '../../src/ui/Text.tsx';
@@ -161,7 +162,7 @@ export function CourseScreen() {
   );
 
   return (
-    <Screen testID="course-screen">
+    <Screen testID="course-screen" edges={TAB_EDGES}>
       <ScrollView contentContainerStyle={styles.page}>
         <View style={styles.header}>
           <Text variant="displayL" accessibilityRole="header" style={styles.title}>
@@ -171,11 +172,6 @@ export function CourseScreen() {
             icon="download"
             accessibilityLabel={t('course.downloads')}
             onPress={() => router.push('/downloads')}
-          />
-          <IconButton
-            icon="settings"
-            accessibilityLabel={t('course.settings')}
-            onPress={() => router.push('/settings')}
           />
         </View>
         {!loaded ? (

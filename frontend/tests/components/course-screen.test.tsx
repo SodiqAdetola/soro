@@ -2,7 +2,8 @@
 // and Tips; only the first lesson unlocked for a new learner; completing a lesson unlocks the
 // next, across sections; completed lessons can be replayed (FR-005, FR-069, FR-074).
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import { CourseScreen } from '../../app/course/index.tsx';
+import { StyleSheet } from 'react-native';
+import { CourseScreen } from '../../app/(tabs)/course.tsx';
 import { recordCompletion } from '../../src/sync/local-progress.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { pseudo } from '../helpers/render-rtl.tsx';
@@ -22,6 +23,7 @@ jest.mock('expo-router', () => {
 beforeEach(() => jest.clearAllMocks());
 
 const outline = fixtureOutline(fixture);
+const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
 
 describe('CourseScreen', () => {
   it('runs content preparation (the dev seed) before reading packs', async () => {
@@ -92,10 +94,12 @@ describe('CourseScreen', () => {
     expect(await screen.findByText('No lessons yet')).toBeTruthy();
   });
 
-  it('opens settings', async () => {
+  it('is the Learn tab: Settings is reached by the tab bar, Downloads is pushed (T229)', async () => {
     await renderScreen(<CourseScreen />, await installedContent());
-    await fireEvent.press(await screen.findByRole('button', { name: 'Settings' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/settings');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Downloads' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/downloads');
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+    expect(flat(screen.getByTestId('course-screen').props.style).paddingBottom).toBe(0);
   });
 
   it('is accessible and renders in RTL', async () => {

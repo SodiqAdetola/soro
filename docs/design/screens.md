@@ -9,6 +9,8 @@ Global rules for every screen:
 - Side margins `space-5`. One primary action per screen, full width at the bottom.
 - Exercise screens share a lesson header: close button (48×48, `text-muted` X), progress track (flex 1, `size-progress`, `accent` fill on `surface-sunken`), and a text count ("3 of 12").
 - Exercise screens share a bottom bar: hairline `border` on top, padding `space-4` sides, primary button 52 tall.
+- Navigation (README "Navigation"): top-level screens (Course, Settings) show the `TabBar`; every pushed screen (Account and its sub-screens, Downloads, settings sub-pages) has a `ScreenHeader` with a back button; lessons are modal with only the close button.
+- **Built** (T229, 2026-11-29): the Learn (course) and Settings tabs sit in a `(tabs)` group with the `TabBar` (Lucide book-open and settings icons with their labels; the active tab a `primary-subtle` pill), which pads the home-indicator inset, so tab screens leave their bottom edge to it. Downloads and the account screens are pushed over the tabs on the native stack, so the tab bar is hidden there, the iOS swipe-back gesture and the Android back button work, and each has a `ScreenHeader` with Back ("Back", `link`, chevron). The header shows the screen title (Downloads, Account) unless the page opens with its own `display-l` heading (the account method, email-code, sign-out and delete screens), so there are never two headings. A pushed screen opened with nothing beneath it goes back to the course. Lessons and the completion screen open as full-screen modals with no swipe gesture; closing returns to the course beneath (progress is saved after every answer, so nothing is lost). Every route file is classified in `src/navigation/routes.ts`, and a test checks that every pushed route renders a back control.
 - **Built** (T204): an exercise that introduces a learning item, or the first one that practises an item the learner has not met, shows a `NewItem` card per item (the "New" chip, the form and its meaning) between the lesson header and the exercise.
 - **Built**: every screen sits in `Screen`, which pads the safe-area insets. The lesson header and the bottom bar (`BottomBar`, primary button at `size-touch`, 48) are shared. The bottom bar and the feedback sheet run their ground under the home indicator and pad their content by the inset. Both themes are supported throughout.
 
@@ -17,11 +19,11 @@ Global rules for every screen:
 - Unit card: `brand-field` ground, `radius-l`, padding `space-5`. Adire dot pattern (`brand-pattern` discs) bleeding off the top-right corner. Eyebrow "Unit 1 · Lesson 2 of 6" (`label`, `on-brand-muted`), title "Greetings" (`display-l`, light text), subtitle (`body-s`, `on-brand-muted`), then a thin progress bar (brass fill) with "1 of 6 done".
 - Path: lesson nodes centred, zig-zagging (offsets up to ±110). Completed = `celebrate` with check; current = `primary`, 72px, double ring, with a "Start" speech bubble above it (`surface`, `border-strong`, `link` text); locked = `surface-sunken` with lock icon; the unit's last node is a review trophy (locked until the unit is done).
 - Bottom tab bar: Learn (active: `primary-subtle` pill) and Settings. `surface` ground, hairline top border.
-- **Built**: a top bar with the screen title (`display-l`) and a Settings icon button. One unit card per unit on `brand-field`, with "Unit N" (`display-l`, `on-brand`) and "N of M done" (`body-s`, `on-brand-muted`). Lesson nodes (`size-node`, 64) zig-zag by stepping to the end, centre and start (logical margins, so the path mirrors in RTL). States: completed (`celebrate`, check), current (`primary`, ring), available (`surface`), locked or not downloaded (`surface-sunken`, lock). Each node has its caption "Lesson N" and says its state in words to screen readers.
-- **Built** (T205): sections appear in order, each under a `SectionHeader` (level chip such as "A1" and the level name, from locale keys). Unit numbers run across the course. The unit card's subtitle is the unit's can-do goal (base-language content, read in the base language; hidden if withdrawn), then "N of M done", then a Tips action (lightbulb and "Tips") when the unit has Tips. With no lesson of the unit downloaded, the action is disabled and reads "Download a lesson to read the Tips". It opens the Tip sheet (below).
-- **Built** (T081): a Downloads icon button beside Settings in the top bar opens the downloads screen.
+- **Built**: a top bar with the screen title (`display-l`) and a Downloads icon button (T081) that pushes the downloads screen; Settings is the second tab (T229). One unit card per unit on `brand-field`, with "Unit N" (`display-l`, `on-brand`) and "N of M done" (`body-s`, `on-brand-muted`). Lesson nodes (`size-node`, 64) zig-zag by stepping to the end, centre and start (logical margins, so the path mirrors in RTL). States: completed (`celebrate`, check), current (`primary`, ring), available (`surface`), locked or not downloaded (`surface-sunken`, lock). Each node has its caption "Lesson N" and says its state in words to screen readers.
+- **Built** (T205): sections appear in order, each under a `SectionHeader` (level chip such as "A1" and the level name, from locale keys). Unit numbers run across the course. The unit card's subtitle is the unit's can-do goal (base-language content, read in the base language; hidden if withdrawn), then "N of M done", then a Tips action (lightbulb and "Tips") when the unit has Tips. With no lesson of the unit downloaded, the action is disabled and reads "Download a lesson to read the Tips". It opens the Tip sheet (screen 10).
 - **Built** (decided 2026-11-29): a completed lesson whose download was deleted keeps the completed node (`celebrate` with a check) and gets a small "Not downloaded" badge under its caption: a `surface-sunken` pill with a download icon and the words in `label`, `text-muted`. Screen readers hear "Lesson 1, Completed, not downloaded" (the badge itself is hidden from them). It stays pressable and opens the lesson's "needs download" screen, which leads to Downloads. A lesson that was never completed and is not downloaded keeps the locked look ("Lesson 2, Not downloaded").
-- **Not yet**: the course switcher, the adire dot pattern on the unit card, the eyebrow copy, the brass progress bar, the "Start" bubble, the review trophy node and the tab bar.
+- **Built** (T229): the bottom tab bar, with Learn active.
+- **Not yet**: the course switcher, the adire dot pattern on the unit card, the eyebrow copy, the brass progress bar, the "Start" bubble and the review trophy node.
 
 ## 2. Exercise: word bank (base → target)
 - Title "Write this in Yorùbá" (`title`).
@@ -37,7 +39,7 @@ Global rules for every screen:
 - Three stacked options, 72 tall, each with a number key box, target text in `target-tile` (20px). The chosen one shows the selected state before Check.
 - Bottom bar: Check.
 - **Built**: options are `ChoiceOption`s (64 tall, number key, `target-tile` text at 18; base-language options in `body`). Choose translation, select the missing word, match a picture (the picture replaces the text) and match pairs all use them.
-- **Not yet**: the "New word" chip (Phase 3A, T204).
+- **Built** (T204): items met for the first time are marked by a `NewItem` card above the exercise (global rules), in place of the "New word" chip.
 
 ## 4. Exercise: listen and repeat (speaking)
 - Title "Say this phrase".
@@ -65,14 +67,19 @@ Global rules for every screen:
 - Title "Settings" (`display-l`).
 - Appearance: a segmented control System / Light / Dark (`surface-sunken` track, selected segment `surface` with a light shadow).
 - Lessons: one grouped card with switches for Listening exercises ("Type or tap what you hear"), Speaking exercises ("Uses your microphone") and Download on Wi-Fi only ("Saves your mobile data").
-- Account: for anonymous learners, a `brand-field` card "Keep your progress safe" / "Create an account to learn on any device." with a Create account button; below it a destructive text button "Delete my data" in `incorrect`. (Signed-in learners see their email, Sign out and Delete account instead.)
+- Account: a `SettingsGroup` on `surface` (not `brand-field`). For anonymous learners it holds the call to action "Keep your progress safe" / "Create an account to learn on any device." with a `primary` Create account button; for signed-in learners, a row with their email that opens the Account screen (Sign out, Delete account). Below the groups, a destructive text button "Delete my data" in `incorrect`.
+- Lessons group: rows with chevrons for Downloads, and switches for Listening, Speaking and Download on Wi-Fi only. Each pushed screen has a `ScreenHeader` with Back.
 - Bottom tab bar with Settings active.
-- **Built**: the title in `display-l`, and each section as a `title` heading over a `surface` card (`radius-l`, `shadow-raised` in light). Appearance (System / Light / Dark, `SegmentedControl`) is the first section.
-- **Built** (T097, 2026-11-29): the Account section, after Downloads. Anonymous: the `brand-field` InfoCard with the invitation wording (`invite.teen.*` for 13–17s), Create an account and "I already have an account" buttons, then "Delete my data" as a ghost button in `incorrect`. Signed in: "Signed in as …", a secondary Sign out button and "Delete account" in `incorrect`. The account screens (`app/account/`: methods, email code, sign out, delete) use the same page layout as the age screen: a `display-l` title, `text-muted` body, `TextField`s and full-width buttons.
-- **Not yet**: the Lessons switches (T081, T109, T118) and the tab bar.
+- **Built** (T230, 2026-11-29): the Settings tab. The title in `display-l`, then one `SettingsGroup` per section, `space-6` apart: a `label` title in `text-muted` over a `surface` card (`radius-l`, `border` hairline) with hairlines between rows. Rows are at least 64 tall, with the label in `body` and a subtitle in `body-s` `text-muted`; a row that pushes a screen is one button ending in a chevron, and a switch row lets the switch carry the label for screen readers.
+  - Appearance: the System / Light / Dark `SegmentedControl`.
+  - Lessons: a Downloads row ("Lessons saved on this phone", chevron) that pushes the downloads screen, and the "Download on Wi-Fi only" switch ("Saves your mobile data", off by default).
+  - Account, anonymous: a call to action on `surface` with the invitation wording (`invite.teen.*` for 13–17s), a `primary` "Create an account" button and an "I already have an account" ghost button. Below all the groups, "Delete my data" as a destructive text button (`incorrect`, transparent).
+  - Account, signed in: a row "Signed in as …" with a chevron that pushes the Account screen: a `ScreenHeader` titled "Account", a group with the email and a Sign out row (chevron, pushes the confirmation), then "Delete account" as a destructive text button. "Delete my data" is not shown to a signed-in learner; deleting the account is on the Account screen.
+  - The account sub-screens (`app/account/`: methods, email code, sign out, delete) have a `ScreenHeader` with Back and keep the age screen's page layout: a `display-l` title, `text-muted` body, `TextField`s and full-width buttons. Finishing sign-up or sign-in returns to Settings; signing out returns to the course.
+- **Not yet**: the Listening and Speaking switches in the Lessons group (T109, T118).
 
 ## 8. Course path (dark)
-Same as screen 1 in the dark theme: `brand-field` becomes the deepest indigo, nodes and surfaces step up from `night-900`, locked nodes use a visible `night-800` fill, and the current node's fill lightens with dark text on it.
+Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo cast (`night-900`), `brand-field` becomes the deepest indigo, nodes and surfaces step up from `night-900`, locked nodes use a visible `night-800` fill, and the current node's fill lightens with dark text on it.
 
 ## 9. Feedback: not quite (dark, word bank)
 - Above: the prompt and the learner's tiles; the wrong tile is outlined in `incorrect`.
@@ -80,16 +87,15 @@ Same as screen 1 in the dark theme: `brand-field` becomes the deepest indigo, no
 
 ## 10. Tip sheet (Phase 3A, T206; not from a mockup)
 - A bottom sheet (`TipSheet`) on `surface` with `radius-l` top corners, rising like the feedback sheet (cross-fade with Reduce Motion). Header: "Tips" (`title`) and a close button at the end. Each Tip: its title (`body-strong`), explanation paragraphs (`body`), and examples in `surface-sunken` cards in `target-body`. "Got it" (primary, full width) at the bottom; its ground runs under the home indicator.
-- **Built**: shown before the first exercise the first time any lesson of a unit with a unit-start Tip is started (then recorded in `tips_seen`), from the lesson header's Tips button (lightbulb, next to the progress bar), and from the course screen's Tips action. Tips with a withdrawn item are hidden; with none left, the Tips button and action are not shown.
+- **Built**: shown before the first exercise the first time any lesson of a unit with a unit-start Tip is started (then recorded in `tips_seen`), from the lesson header's Tips button (lightbulb, next to the progress bar), and from the course screen's Tips action. Tips with a withdrawn item are hidden; with none left, the Tips button and action are not shown. It is dismissed in place, never pushed.
 - **Not yet**: the example play button, which appears once the audio service exists (US2, T107).
 
-
 ## 11. Downloads (Phase 4, T081; not from a mockup)
-- Top bar: back button and "Downloads" (`display-l`), then a `text-muted` line saying downloaded lessons work offline and deleting keeps progress.
+- A pushed screen: a `ScreenHeader` with Back and the title "Downloads" (T229), then a `text-muted` line saying downloaded lessons work offline and deleting keeps progress. Reached from the course's Downloads button and from the Downloads row in Settings.
 - One card per lesson on `surface` (`radius-l`, raised shadow), in course order: "Unit N · Lesson M" (`body-strong`) and the size (`text-muted`, "1.3 MB").
   - Downloaded: a check-circle icon and "Available offline" in `correct` (words, never colour alone), then a secondary "Delete download" button with a trash icon.
   - Not downloaded, online: a primary "Download (1.3 MB)" button with a download icon; while it runs, a `ProgressBar`.
   - Not downloaded, offline or no backend yet: "Connect to the internet to download this lesson." in `text-muted`.
   - A failed or blocked download: an alert icon and the reason in words (Wi-Fi only, offline, storage, verification, stopped); announced politely.
-- **Settings**: a Downloads section with the "Download on Wi-Fi only" switch (off by default).
+- **Settings**: the "Download on Wi-Fi only" switch is in the Lessons group (off by default).
 - **Not yet**: downloading a whole unit at once, and storage totals.

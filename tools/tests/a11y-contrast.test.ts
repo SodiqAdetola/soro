@@ -111,7 +111,12 @@ describe('checkContrast', () => {
       expect(CONTRAST_PAIRS.some((p) => p.fg === `on-${fill}` && p.bg === fill)).toBe(true);
     for (const s of ['correct', 'accepted', 'incorrect'])
       expect(has(s, `${s}-subtle`, 'text')).toBe(true);
-    expect(has('border-strong', 'bg', 'ui') && has('border-strong', 'surface', 'ui')).toBe(true);
+    // Control outlines meet 3:1 on every surface, including the sunken ground of text fields.
+    for (const bg of ['bg', 'surface', 'surface-sunken'])
+      expect(has('border-strong', bg, 'ui')).toBe(true);
+    // Destructive text buttons ("Delete my data") and field errors: `incorrect` text on the page
+    // and on cards (README "Navigation", bundle.css `.so-btn--destructive`).
+    expect(has('incorrect', 'bg', 'text') && has('incorrect', 'surface', 'text')).toBe(true);
   });
 
   it('every pair passes AA in every shipped theme', () => {

@@ -12,7 +12,7 @@ import { expectAccessible } from '../helpers/a11y.ts';
 import { pseudo } from '../helpers/render-rtl.tsx';
 import { fixture, installedContent, renderScreen, resumeAt } from '../helpers/screen.tsx';
 
-const mockRouter = { push: jest.fn(), replace: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => ({}) }));
 
 beforeEach(() => jest.clearAllMocks());
@@ -62,6 +62,16 @@ const continueOn = async () =>
   fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
 
 describe('LessonRunner', () => {
+  it('is modal: a close button and no Back; closing returns to the course beneath (T229)', async () => {
+    await renderScreen(<LessonRunner lessonId="l1" />, await installedContent());
+    const close = await screen.findByRole('button', { name: 'Close lesson' });
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await fireEvent.press(close);
+    // Back to the tabs already under the modal, never a second copy of them.
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/course');
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
   it('starts at the first exercise with progress 0 of 12', async () => {
     const c = await installedContent();
     await renderScreen(<LessonRunner lessonId="l1" />, c);

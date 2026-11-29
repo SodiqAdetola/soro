@@ -2,13 +2,16 @@
 // the size before download, marks downloaded lessons "Available offline" in words and an icon,
 // deletes a download without touching progress, and explains why a download could not start.
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { SettingsScreen } from '../../app/(tabs)/settings.tsx';
 import { DownloadsScreen, type DownloadsSource } from '../../app/downloads/index.tsx';
+import { LESSONS_SECTION } from '../../src/settings/Lessons.tsx';
 import { SETTINGS_SECTIONS } from '../../src/settings/registry.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { pseudo } from '../helpers/render-rtl.tsx';
 import { installedContent, renderScreen } from '../helpers/screen.tsx';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+const mockRouter = { back: jest.fn(), push: jest.fn(), canGoBack: () => true };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
 const target = { packId: 'c.u1.l2', packVersion: 1, totalBytes: 1_260_000 };
 
@@ -105,7 +108,25 @@ it('renders in the dark theme and right to left', async () => {
   expect(screen.getByText(pseudo('Available offline'))).toBeTruthy();
 });
 
-it('adds a Wi-Fi only setting to the settings screen', () => {
-  const ids = SETTINGS_SECTIONS.map((s) => s.id);
-  expect(ids).toContain('downloads');
+it('is reached from the Lessons group in Settings, beside the Wi-Fi only switch (T229)', async () => {
+  expect(SETTINGS_SECTIONS).toContain(LESSONS_SECTION);
+  await renderScreen(<SettingsScreen sections={[LESSONS_SECTION]} />, await installedContent());
+  expect(screen.getByRole('header', { name: 'Lessons' })).toBeTruthy();
+  expect(
+    await screen.findByRole('switch', { name: 'Download on Wi-Fi only, Saves your mobile data' }),
+  ).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Downloads, Lessons saved on this phone' }),
+  );
+  expect(mockRouter.push).toHaveBeenCalledWith('/downloads');
+  expect(
+    screen.getAllByTestId('settings-row-chevron', { includeHiddenElements: true }),
+  ).toHaveLength(1);
+});
+
+it('has a header with Back and the title, and no second heading', async () => {
+  await show(fakeSource());
+  expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual(['Downloads']);
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(mockRouter.back).toHaveBeenCalled();
 });

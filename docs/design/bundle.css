@@ -91,6 +91,32 @@
 .so-speaker { appearance: none; width: var(--size-touch); height: var(--size-touch); border-radius: var(--radius-m); background: var(--primary); color: var(--on-primary); border: 0; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 var(--primary-pressed); cursor: pointer; }
 .so-speaker--slow { background: var(--surface); color: var(--link); border: 2px solid var(--border-strong); box-shadow: 0 3px 0 var(--tile-edge); }
 
+/* Navigation: screen header (pushed screens) and tab bar (top-level screens). */
+.so-header { display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-touch); padding: 0 var(--space-2); }
+.so-header__back { appearance: none; background: transparent; border: 0; min-height: var(--size-touch); padding: 0 var(--space-3) 0 var(--space-1); display: inline-flex; align-items: center; gap: var(--space-1); color: var(--link); font: 600 17px/24px var(--font-sans); border-radius: var(--radius-m); cursor: pointer; }
+.so-header__title { flex: 1; font: 600 22px/28px var(--font-sans); color: var(--text); text-align: center; }
+.so-header__spacer { width: 88px; }
+.so-tabbar { display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-6); background: var(--surface); border-top: 1px solid var(--border); }
+.so-tab { flex: 1; min-height: var(--size-touch); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: var(--radius-m); color: var(--text-muted); font: 600 12px/16px var(--font-sans); text-decoration: none; }
+.so-tab.is-active { background: var(--primary-subtle); color: var(--on-primary-subtle); }
+
+/* Settings groups: titled sections of rows on surface. */
+.so-group { display: flex; flex-direction: column; gap: var(--space-2); }
+.so-group__title { font: 600 13px/16px var(--font-sans); letter-spacing: 0.02em; color: var(--text-muted); padding: 0 var(--space-1); }
+.so-group__card { background: var(--surface); border-radius: var(--radius-l); border: 1px solid var(--border); overflow: hidden; }
+.so-row-item { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.so-row-item:last-child { border-bottom: 0; }
+.so-row-item__main { flex: 1; display: flex; flex-direction: column; }
+.so-row-item__label { font: 400 17px/24px var(--font-sans); }
+.so-row-item__sub { font: 400 13px/16px var(--font-sans); color: var(--text-muted); }
+.so-row-item__chev { color: var(--text-muted); }
+.so-callout { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.so-callout__title { font: 600 17px/24px var(--font-sans); color: var(--text); }
+.so-callout__body { font: 400 15px/20px var(--font-sans); color: var(--text-muted); }
+.so-btn--destructive { background: transparent; color: var(--incorrect); min-height: var(--size-touch); }
+
+/* Added in the repository (README "Added in the repository"), restored after the 2026-11-29 re-export. Existing tokens only. */
+
 /* Added for the curriculum structure (Phase 3A, 2026-11-29). Existing tokens only. */
 
 /* New item marker: shown above an exercise that introduces an item. Words, never colour alone. */

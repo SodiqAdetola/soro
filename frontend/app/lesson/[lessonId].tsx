@@ -266,7 +266,7 @@ export function LessonRunner({
           <Button
             label={t('lesson.back')}
             variant="secondary"
-            onPress={() => router.replace('/course')}
+            onPress={() => router.dismissTo('/course')}
           />
         </View>
       </Screen>
@@ -291,7 +291,7 @@ export function LessonRunner({
           <Button
             label={t('lesson.back')}
             variant="secondary"
-            onPress={() => router.replace('/course')}
+            onPress={() => router.dismissTo('/course')}
           />
         </View>
       </Screen>
@@ -310,7 +310,7 @@ export function LessonRunner({
         <IconButton
           icon="close"
           accessibilityLabel={t('lesson.close')}
-          onPress={() => router.replace('/course')}
+          onPress={() => router.dismissTo('/course')}
           testID="lesson-close"
         />
         <View style={styles.progress}>

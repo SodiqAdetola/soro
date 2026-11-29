@@ -10,7 +10,9 @@ import { signOut, syncNow } from '../../src/identity/account.ts';
 import { useIdentity } from '../../src/identity/IdentityProvider.tsx';
 import { unsyncedCount } from '../../src/sync/client.ts';
 import { Button } from '../../src/ui/Button.tsx';
+import { useBack } from '../../src/navigation/useBack.ts';
 import { Screen } from '../../src/ui/Screen.tsx';
+import { ScreenHeader } from '../../src/ui/ScreenHeader.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { useStyles, type Theme } from '../../src/ui/theme.tsx';
 
@@ -18,6 +20,7 @@ export function SignOutScreen({ onDone, onCancel }: { onDone: () => void; onCanc
   const t = useT();
   const db = useDb();
   const styles = useStyles(makeStyles);
+  const back = useBack('/settings');
   const { deps, restart } = useIdentity();
   const [unsynced, setUnsynced] = useState<number>();
   const [failed, setFailed] = useState<'offline' | 'error'>();
@@ -53,9 +56,15 @@ export function SignOutScreen({ onDone, onCancel }: { onDone: () => void; onCanc
     }
   };
 
-  if (unsynced === undefined) return <Screen testID="sign-out-screen">{null}</Screen>;
+  if (unsynced === undefined)
+    return (
+      <Screen testID="sign-out-screen">
+        <ScreenHeader onBack={back} />
+      </Screen>
+    );
   return (
     <Screen testID="sign-out-screen">
+      <ScreenHeader onBack={back} />
       <ScrollView contentContainerStyle={styles.page}>
         <Text variant="displayL" accessibilityRole="header">
           {t('account.signOutConfirm.title')}
@@ -102,11 +111,13 @@ export function SignOutScreen({ onDone, onCancel }: { onDone: () => void; onCanc
 
 export default function SignOutRoute() {
   const router = useRouter();
-  return <SignOutScreen onDone={() => router.replace('/')} onCancel={() => router.back()} />;
+  return (
+    <SignOutScreen onDone={() => router.dismissTo('/course')} onCancel={() => router.back()} />
+  );
 }
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    page: { paddingHorizontal: t.space[5], paddingVertical: t.space[6], gap: t.space[5] },
+    page: { paddingHorizontal: t.space[5], paddingVertical: t.space[4], gap: t.space[5] },
     actions: { gap: t.space[3] },
   });

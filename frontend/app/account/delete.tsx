@@ -9,13 +9,16 @@ import { useT } from '../../src/i18n/index.ts';
 import { deleteIdentity } from '../../src/identity/account.ts';
 import { useIdentity } from '../../src/identity/IdentityProvider.tsx';
 import { Button } from '../../src/ui/Button.tsx';
+import { useBack } from '../../src/navigation/useBack.ts';
 import { Screen } from '../../src/ui/Screen.tsx';
+import { ScreenHeader } from '../../src/ui/ScreenHeader.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { useStyles, type Theme } from '../../src/ui/theme.tsx';
 
 export function DeleteAccountScreen({ onCancel }: { onCancel: () => void }) {
   const t = useT();
   const styles = useStyles(makeStyles);
+  const back = useBack('/settings');
   const { deps, identity, reset } = useIdentity();
   const [failed, setFailed] = useState<'offline' | 'error'>();
   const [busy, setBusy] = useState(false);
@@ -34,6 +37,7 @@ export function DeleteAccountScreen({ onCancel }: { onCancel: () => void }) {
 
   return (
     <Screen testID="delete-account-screen">
+      <ScreenHeader onBack={back} />
       <ScrollView contentContainerStyle={styles.page}>
         <Text variant="displayL" accessibilityRole="header">
           {t(anonymous ? 'account.delete.titleAnonymous' : 'account.delete.title')}
@@ -72,6 +76,6 @@ export default function DeleteAccountRoute() {
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    page: { paddingHorizontal: t.space[5], paddingVertical: t.space[6], gap: t.space[5] },
+    page: { paddingHorizontal: t.space[5], paddingVertical: t.space[4], gap: t.space[5] },
     actions: { gap: t.space[3] },
   });

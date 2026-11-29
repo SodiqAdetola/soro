@@ -6,12 +6,13 @@
 // FR-049); support is reachable for recovery (FR-043).
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { AccountMethodsScreen } from '../../app/account/index.tsx';
 import { DeleteAccountScreen } from '../../app/account/delete.tsx';
+import { AccountManageScreen } from '../../app/account/manage.tsx';
 import { EmailCodeScreen } from '../../app/account/email.tsx';
 import { SignOutScreen } from '../../app/account/sign-out.tsx';
-import { SettingsScreen } from '../../app/settings/index.tsx';
+import { SettingsScreen } from '../../app/(tabs)/settings.tsx';
 import { BackendError, type Backend } from '../../src/api/client.ts';
 import { DbProvider } from '../../src/db/context.tsx';
 import { migrate } from '../../src/db/index.ts';
@@ -23,6 +24,7 @@ import type { OAuthProvider } from '../../src/identity/session.ts';
 import { ACCOUNT_SECTION } from '../../src/settings/Account.tsx';
 import { SETTINGS_SECTIONS } from '../../src/settings/registry.ts';
 import { appendOp } from '../../src/sync/outbox.ts';
+import { colors } from '../../src/ui/theme.generated.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { memoryDb } from '../helpers/node-sqlite.ts';
 import { TestShell } from '../helpers/safe-area.tsx';
@@ -157,7 +159,7 @@ describe('at app start (T088, T092)', () => {
 });
 
 describe('the Account settings section', () => {
-  it('is registered after Downloads', () => {
+  it('is registered last, after Lessons', () => {
     expect(SETTINGS_SECTIONS.at(-1)).toBe(ACCOUNT_SECTION);
   });
 
@@ -166,6 +168,12 @@ describe('the Account settings section', () => {
     await show(c, <SettingsScreen sections={[ACCOUNT_SECTION]} />);
     expect(await screen.findByText('Keep your progress safe')).toBeTruthy();
     expectAccessible(screen as never);
+    // On surface like every settings group, never brand-field (README "Colour", T230).
+    const card = StyleSheet.flatten(screen.getByTestId('settings-group-card').props.style);
+    expect(card.backgroundColor).toBe(colors.light.surface);
+    expect(card.backgroundColor).not.toBe(colors.light.brandField);
+    const create = screen.getByRole('button', { name: 'Create an account' });
+    expect(StyleSheet.flatten(create.props.style).backgroundColor).toBe(colors.light.primary);
     await press('Create an account');
     expect(mockRouter.push).toHaveBeenLastCalledWith({
       pathname: '/account',
@@ -187,14 +195,33 @@ describe('the Account settings section', () => {
     expect(screen.queryByText('Keep your progress safe')).toBeNull();
   });
 
-  it('signed in: shows the email, Sign out and Delete account', async () => {
+  it('signed in: a row with the email pushes the Account screen; no "Delete my data"', async () => {
     const c = await setup({ stored: session({ isAnonymous: false, email: 'ada@example.com' }) });
     await show(c, <SettingsScreen sections={[ACCOUNT_SECTION]} />);
-    expect(await screen.findByText('Signed in as ada@example.com')).toBeTruthy();
+    await press('Signed in as ada@example.com');
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/account/manage');
+    expect(screen.queryByRole('button', { name: 'Delete my data' })).toBeNull();
+  });
+
+  it('the Account screen: the email, Sign out (pushed), and Delete account as a destructive button', async () => {
+    const c = await setup({ stored: session({ isAnonymous: false, email: 'ada@example.com' }) });
+    const onSignOut = jest.fn();
+    const onDelete = jest.fn();
+    await show(c, <AccountManageScreen onSignOut={onSignOut} onDelete={onDelete} />);
+    expect(await screen.findByText('ada@example.com')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Account' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expectAccessible(screen as never);
     await press('Sign out');
-    expect(mockRouter.push).toHaveBeenLastCalledWith('/account/sign-out');
-    await press('Delete account');
-    expect(mockRouter.push).toHaveBeenLastCalledWith('/account/delete');
+    expect(onSignOut).toHaveBeenCalled();
+    const del = screen.getByRole('button', { name: 'Delete account' });
+    const look = StyleSheet.flatten(del.props.style);
+    expect(look.backgroundColor).toBe('transparent');
+    expect(StyleSheet.flatten(screen.getByText('Delete account').props.style).color).toBe(
+      colors.light.incorrect,
+    );
+    await fireEvent.press(del);
+    expect(onDelete).toHaveBeenCalled();
   });
 });
 

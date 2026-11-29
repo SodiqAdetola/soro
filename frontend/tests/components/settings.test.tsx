@@ -1,14 +1,17 @@
-// T045: the settings screen shell: sections render in order, values persist, RTL and a11y.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+// T045, T230: the settings screen shell: sections render in order as SettingsGroups, footers
+// sit below all the groups, values persist, RTL and a11y.
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { SettingsScreen } from '../../app/settings/index.tsx';
+import { SettingsScreen } from '../../app/(tabs)/settings.tsx';
 import { migrate, type Db } from '../../src/db/index.ts';
 import { DbProvider } from '../../src/db/context.tsx';
 import { I18nProvider } from '../../src/i18n/index.ts';
 import type { SettingsSection } from '../../src/settings/registry.ts';
 import { SettingsToggle } from '../../src/settings/SettingsToggle.tsx';
+import { Button } from '../../src/ui/Button.tsx';
+import { SettingsGroup } from '../../src/ui/SettingsGroup.tsx';
 import { getSetting } from '../../src/settings/store.ts';
-import { expectAccessible } from '../helpers/a11y.ts';
+import { expectAccessible, type HostNode } from '../helpers/a11y.ts';
 import { memoryDb } from '../helpers/node-sqlite.ts';
 import { TestShell } from '../helpers/safe-area.tsx';
 import { pseudo, renderRtl } from '../helpers/render-rtl.tsx';
@@ -23,13 +26,22 @@ const sections: SettingsSection[] = [
     id: 'second',
     order: 20,
     titleKey: 'common.home.title',
-    Component: () => <SettingsToggle settingKey="test.b" label="Option B" defaultValue={true} />,
+    Component: ({ title, testID }) => (
+      <SettingsGroup title={title} testID={testID}>
+        <SettingsToggle settingKey="test.b" label="Option B" defaultValue={true} />
+      </SettingsGroup>
+    ),
+    Footer: () => <Button label="Footer action" variant="destructive" onPress={() => {}} />,
   },
   {
     id: 'first',
     order: 10,
     titleKey: 'common.appName',
-    Component: () => <SettingsToggle settingKey="test.a" label="Option A" defaultValue={false} />,
+    Component: ({ title, testID }) => (
+      <SettingsGroup title={title} testID={testID}>
+        <SettingsToggle settingKey="test.a" label="Option A" defaultValue={false} />
+      </SettingsGroup>
+    ),
   },
 ];
 
@@ -66,6 +78,21 @@ describe('SettingsScreen', () => {
       'Soro',
       'Soro',
     ]);
+  });
+
+  it('shows section footers below all the groups', async () => {
+    await setup(await freshDb());
+    const footer = screen.getByRole('button', { name: 'Footer action' });
+    const groups = screen.getAllByTestId(/^settings-section-/);
+    // The footer is not inside any group, and comes after the last one.
+    for (const g of groups)
+      expect(within(g).queryByRole('button', { name: 'Footer action' })).toBeNull();
+    // Host nodes in document order: every group, then the footer.
+    const order = (screen as unknown as { container: HostNode }).container.queryAll(
+      (n) => String(n.props.testID ?? '').startsWith('settings-section-') || n === footer,
+    );
+    expect(order.at(-1)).toBe(footer);
+    expect(order).toHaveLength(groups.length + 1);
   });
 
   it('reads defaults, and persists a change to the settings table', async () => {

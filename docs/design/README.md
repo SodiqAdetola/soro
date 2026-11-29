@@ -19,7 +19,7 @@ Soro teaches Yoruba (and, later, other languages) to people who grew up hearing 
 
 Colour comes in two layers, and components only ever use the second.
 
-1. **Primitives** (`indigo-*`, `clay-*`, `brass-*`, `teal-*`, `red-*`, and the neutrals `bone-100`, `sand-200`, `stone-*`, `umber-600`, `ink-900`, `cream-100`, `night-*`, `paper`) are fixed values that never change between themes.
+1. **Primitives** (`indigo-*`, `clay-*`, `brass-*`, `teal-*`, `red-*`, and the neutrals `bone-100`, `sand-200`, `stone-*`, `umber-600`, `ink-900` and `paper` (warm, for the light theme), and `night-*` and `cream-100` (cool slate, for the dark theme)) are fixed values that never change between themes.
 2. **Semantic tokens** (`bg`, `surface`, `text`, `primary`, `correct` and so on) point at a primitive per theme. This is the layer screens and components use.
 
 Rules:
@@ -31,8 +31,15 @@ Rules:
 - Feedback uses `correct` (teal), `accepted` (brass) and `incorrect` (clay red), each with a `-subtle` ground. Correct leans to teal rather than green, so it is distinguishable from incorrect for red–green colour-blind learners. Every status still carries an icon and words.
 - Use `border-strong` for anything that outlines a control (it meets 3:1); `border` only for decorative hairlines.
 - Focus: a 2px solid `focus` ring, offset 2px, on every interactive element. It meets 3:1 on every surface.
-- Large brand areas (splash, unit headers, onboarding) use `brand-field` with the `brand-pattern` dot motif.
+- Large brand areas use `brand-field` with the `brand-pattern` dot motif: unit cards on the course path, the splash screen, onboarding and the lesson-complete medallion. Never use `brand-field` inside settings, lists or forms; there, calls to action sit on `surface` like everything else, with a `primary` button.
 - Text on `brand-field` is `on-brand`; eyebrows and subtitles there are `on-brand-muted`. The solid edge under a `celebrate` fill (completed lesson nodes) is `celebrate-edge`.
+
+## Navigation
+
+- The app has two top-level destinations, **Learn** and **Settings**, shown in a bottom `TabBar` on top-level screens only. The tab bar sits on `surface` with a `border` hairline above it and pads by the home-indicator inset. The active tab is a `primary-subtle` pill with `on-primary-subtle` icon and label; inactive tabs use `text-muted`. Every tab shows an icon and a label.
+- Every screen pushed from a tab (Account, Downloads, a settings sub-page, Tips opened from the course) gets a `ScreenHeader`: a back button at the start (chevron icon plus the word "Back" or the previous screen's title, `link`, at least `size-touch`), the screen title in `title`, and optionally one action at the end. The iOS swipe-back gesture and the Android back button always work.
+- Lessons are full-screen and modal: no tab bar, no back button. They keep the close button in the lesson header, which asks before leaving if progress would be lost. The Tip sheet and the feedback sheet are dismissed in place.
+- Never leave a screen without a way back. Never stack two headers.
 
 ## Theming: light, dark and beyond
 
@@ -41,7 +48,7 @@ Soro ships Light and Dark, and the system is built so more can be added without 
 - Follow the device setting by default, and let learners override it in Settings: System, Light or Dark. (This needs a small spec addition: a theme preference in learner settings, stored on the device and synced with other settings.)
 - To add a theme (for example High contrast), add its id under `color.themes` and give each semantic token a value for it. Primitives and components don't change.
 - In the app, generate a typed theme object from `tokens.json` at build time (semantic tokens only), provide it through a ThemeProvider, and read it through a `useTheme()` hook. Never import a primitive or a hex value in a screen.
-- Dark is not an inverted light theme. Surfaces step up in lightness (`night-950` → `night-900` → `night-850`) instead of using shadows, `shadow-raised` is `none`, and fills like `primary` lighten with dark text on them.
+- Dark is not an inverted light theme, and not pitch black: the page is a deep slate with a faint indigo cast (`night-900`), so it sits naturally with adire indigo. Keep dark neutrals cool; warm or brown greys make the dark theme look muddy. Warmth comes from the accents (clay, brass), not the background. Surfaces step up in lightness (`night-950` sunken → `night-900` page → `night-850` raised) instead of using shadows, `shadow-raised` is `none`, and fills like `primary` lighten with dark text on them.
 
 ## Typography
 
@@ -85,20 +92,22 @@ There is no logo yet. Until one is designed, set the name "Soro" in `display-l` 
 
 ## Components
 
-Button, WordTile, ChoiceOption, AnswerField, FeedbackPanel, ProgressBar, LessonPath and TargetText each have a live preview and guidelines. Their styles in `components/bundle.css` use tokens only. They are a visual reference for the React Native components in `frontend/src/ui/`, which must match them and take every value from the generated theme.
+Button, WordTile, ChoiceOption, AnswerField, FeedbackPanel, ProgressBar, LessonPath, TargetText, ScreenHeader, TabBar and SettingsGroup each have a live preview and guidelines. Their styles in `components/bundle.css` use tokens only. They are a visual reference for the React Native components in `frontend/src/ui/`, which must match them and take every value from the generated theme.
 
-### Added for the curriculum structure (Phase 3A, 2026-11-29)
+### Added in the repository
 
-These were added in the repository, from existing tokens only (no new colours or sizes), and are styled in `bundle.css`. Re-exporting from the design tool may replace these notes as long as the components keep the same meaning.
+These were added in the repository from existing tokens only (no new colours or sizes), and are styled in `bundle.css` below the exported styles. Re-exporting from the design tool may replace these notes as long as the components keep the same meaning.
 
-- **NewItem** (`.so-new`): marks a learning item met for the first time, above the exercise. A `primary-subtle` card (`radius-m`, padding `space-3` × `space-4`) with a "New" chip (sparkles icon beside the word, `label` in `on-primary-subtle`), the target form in `target-body` and its meaning in `body` (`text-muted`). It says "New" in words, never only by colour. Screen readers read "New word: form, meaning". Several new items stack with `space-2` between them.
-- **TipSheet** (`.so-tip-sheet`): a short explanation that rises like the feedback sheet, on `surface` with `radius-l` top corners and padding `space-6` × `space-5`. A close button (48×48) sits at the top end; the title is `title`; explanations are `body`; each example is a `surface-sunken` card (`radius-m`) with the target text in `target-body`, and a speaker button when it has audio. One primary "Got it" button at the bottom dismisses it. It never covers an exercise in progress: it opens before the first exercise or from the header's Tips button.
-- **SectionHeader** (`.so-section`): a course section's level above its units: a level chip (`label`, `accent-text` on `accent-subtle`, `radius-pill`) such as "A1" beside the level name in `title`. The level label comes from locale keys (`course.level.A1`), never from content.
-- **Unit card can-do line and Tips action**: the unit card's subtitle (`.so-unit__sub`, `body-s`, `on-brand-muted`) carries the unit's can-do goal. A Tips action (`.so-unit__action`: lightbulb icon and label in `on-brand`, a 2px `on-brand-muted` border, `radius-m`, at least `size-touch` tall) opens the unit's Tips; when none of the unit's lessons is downloaded it says the Tips need downloading.
+- **NewItem** (`.so-new`, Phase 3A): marks a learning item met for the first time, above the exercise. A `primary-subtle` card (`radius-m`, padding `space-3` × `space-4`) with a "New" chip (sparkles icon beside the word, `label` in `on-primary-subtle`), the target form in `target-body` and its meaning in `body` (`text-muted`). It says "New" in words, never only by colour. Screen readers read "New word: form, meaning". Several new items stack with `space-2` between them.
+- **TipSheet** (`.so-tip-sheet`, Phase 3A): a short explanation that rises like the feedback sheet, on `surface` with `radius-l` top corners and padding `space-6` × `space-5`. A close button (48×48) sits at the top end; the title is `title`; explanations are `body`; each example is a `surface-sunken` card (`radius-m`) with the target text in `target-body`, and a speaker button when it has audio. One primary "Got it" button at the bottom dismisses it. It never covers an exercise in progress: it opens before the first exercise or from the header's Tips button.
+- **SectionHeader** (`.so-section`, Phase 3A): a course section's level above its units: a level chip (`label`, `accent-text` on `accent-subtle`, `radius-pill`) such as "A1" beside the level name in `title`. The level label comes from locale keys (`course.level.A1`), never from content.
+- **Unit card can-do line and Tips action** (Phase 3A): the unit card's subtitle (`.so-unit__sub`, `body-s`, `on-brand-muted`) carries the unit's can-do goal. A Tips action (`.so-unit__action`: lightbulb icon and label in `on-brand`, a 2px `on-brand-muted` border, `radius-m`, at least `size-touch` tall) opens the unit's Tips; when none of the unit's lessons is downloaded it says the Tips need downloading.
+- **Lesson node badge** (`.so-node__badge`, Phase 4): a completed lesson whose download was deleted: a `surface-sunken` pill with a download icon and "Not downloaded" in `label`, `text-muted`.
+- **TextField** (`.so-input`, Phase 5): a single-line interface-language field (email address, a code, a date part), unlike AnswerField, which takes target-language answers. At least `size-touch` tall, `body` text on `surface-sunken`, a 2px `border-strong` outline that turns `focus` while editing, `radius-m`. Its visible label (`.so-input-label`, `label` style) sits above it and is also its accessibility label. An error (`.so-input-error`) is `body-s` in `incorrect`, below the field, said in words, and announced.
+- **InfoCard** (`.so-card`, Phase 5): a `surface` card (`radius-l`, padding `space-4`, `shadow-raised` in light) holding a title (`title`), body text and actions. The `brand` variant (`.so-card--brand`) is on `brand-field` with `on-brand` and `on-brand-muted` text; it is used only for the account invitation on the lesson-complete screen, a brand moment. In Settings the invitation is a `SettingsGroup` call to action on `surface` instead (see "Colour"). It is never a modal and always has a way to dismiss or move on.
 
-### Added for accounts (Phase 5, 2026-11-29)
+### Notes on the navigation components in the app (2026-11-29)
 
-Added in the repository from existing tokens only, and styled in `bundle.css`.
-
-- **TextField** (`.so-input`): a single-line interface-language field (email address, a code, a date part), unlike AnswerField, which takes target-language answers. At least `size-touch` tall, `body` text on `surface-sunken`, a 2px `border-strong` outline that turns `focus` while editing, `radius-m`. Its visible label (`.so-input-label`, `label` style) sits above it and is also its accessibility label. An error (`.so-input-error`) is `body-s` in `incorrect`, below the field, said in words, and announced.
-- **InfoCard** (`.so-card`): a `surface` card (`radius-l`, padding `space-4`, `shadow-raised` in light) holding a title (`title`), body text and actions. The `brand` variant (`.so-card--brand`) is on `brand-field` with `on-brand` and `on-brand-muted` text, for the account invitation (screens.md 7, "Keep your progress safe"). It is never a modal and always has a way to dismiss or move on.
+- **TabBar**: tab labels use the `caption` type style (12 pt, weight 500). `.so-tab` sets weight 600 at 12px, and no type token has that weight at that size, so the app keeps to the token. The tab bar container has the `tablist` role and each tab the `tab` role with its selected state.
+- **ScreenHeader**: the title is optional. Screens whose page opens with its own `display-l` heading (the account confirmations) show only the back button, so a screen never has two headings.
+- **SettingsGroup**: row subtitles use `body-s` (15/20). `.so-row-item__sub` is 13/16 at weight 400, which no type token matches.

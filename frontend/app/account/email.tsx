@@ -18,7 +18,9 @@ import {
 import { useIdentity } from '../../src/identity/IdentityProvider.tsx';
 import { accountErrorMessage, codeErrorMessage, type Shown } from '../../src/identity/messages.ts';
 import { Button } from '../../src/ui/Button.tsx';
+import { useBack } from '../../src/navigation/useBack.ts';
 import { Screen } from '../../src/ui/Screen.tsx';
+import { ScreenHeader } from '../../src/ui/ScreenHeader.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { TextField } from '../../src/ui/TextField.tsx';
 import { useStyles, type Theme } from '../../src/ui/theme.tsx';
@@ -34,6 +36,7 @@ export function EmailCodeScreen({
 }) {
   const t = useT();
   const styles = useStyles(makeStyles);
+  const back = useBack('/settings');
   const { deps, sessionBackend, refresh } = useIdentity();
   const [mode, setMode] = useState(initialMode);
   const [step, setStep] = useState<'email' | 'code'>('email');
@@ -99,6 +102,7 @@ export function EmailCodeScreen({
 
   return (
     <Screen testID="account-email-screen">
+      <ScreenHeader onBack={back} />
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         {step === 'email' ? (
           <>
@@ -204,13 +208,13 @@ export default function EmailCodeRoute() {
   return (
     <EmailCodeScreen
       mode={mode === 'signIn' ? 'signIn' : 'create'}
-      onDone={() => router.replace('/settings')}
+      onDone={() => router.dismissTo('/settings')}
     />
   );
 }
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    page: { paddingHorizontal: t.space[5], paddingVertical: t.space[6], gap: t.space[5] },
+    page: { paddingHorizontal: t.space[5], paddingVertical: t.space[4], gap: t.space[5] },
     actions: { gap: t.space[3] },
   });

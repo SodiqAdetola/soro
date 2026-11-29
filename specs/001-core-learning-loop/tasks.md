@@ -756,6 +756,54 @@ Phase 3A's UI tasks (T204–T206) build on it if it lands first.
   Yoruba stacked marks in the bundled fonts in airplane mode; and the largest Dynamic Type size.
   Record the results in `docs/launch/device-checks.md`. The Android half is part of T158.
 
+### Follow-up: navigation, settings and the cool dark theme (design update 2026-11-29)
+
+The design system in `docs/design/` was updated after testing on the iPhone 15. The dark-theme
+neutrals are now a cool slate with a faint indigo cast; the light-theme control border is darker;
+README "Navigation" adds `TabBar`, `ScreenHeader` and `SettingsGroup`; calls to action in settings
+sit on `surface`, never `brand-field`; and destructive actions are text buttons. This block brings
+the app in line before Phase 6. **Order**: T227 → T228 → T229 → T230 → T231; T225 (the manual
+check) runs after them.
+
+- [X] T227 Regenerate `frontend/src/ui/theme.generated.ts` from `docs/design/tokens.json`
+  (`pnpm soro theme generate`), and confirm `soro a11y contrast` passes in both themes.
+  Test-first in `tools/tests/a11y-contrast.test.ts`: `border-strong` is checked on every surface,
+  including `surface-sunken` (the TextField and AnswerField ground), and `incorrect` text on `bg`
+  and `surface` (destructive text buttons and field errors).
+- [X] T228 **(test-first)** Build `TabBar`, `ScreenHeader` and `SettingsGroup` (with
+  `SettingsRow`, `SettingsCallout` and `SettingsContent`) in `frontend/src/ui/`, and a
+  `destructive` Button variant, to match README "Navigation" and `bundle.css`. Tests in
+  `frontend/tests/components/navigation-ui.test.tsx`: roles (tablist and tab with its selected
+  state, the back button, header, row buttons), labels, `size-touch` and 64 pt row minimums, the
+  home-indicator inset, each value from the theme in both themes, and RTL. Lucide icons added:
+  book-open (Learn) and chevron-right (rows), mirrored in right-to-left layouts with the back
+  chevron. New locale namespace `frontend/locales/en/nav.json`.
+- [X] T229 **(test-first)** Apply the navigation rules: Learn (the course) and Settings move into
+  `frontend/app/(tabs)/` with the TabBar (`expo-router/js-tabs`); Downloads and the account
+  screens are pushed on the root native stack with a ScreenHeader and Back (the iOS swipe-back
+  gesture and Android back button stay on); lessons and the completion screen open as
+  full-screen modals with no gesture and only the close button, which returns to the tabs beneath
+  (`dismissTo`). Every route file is classified in `frontend/src/navigation/routes.ts`, which also
+  sets the stack options. Tests in `frontend/tests/components/navigation.test.tsx`: every file in
+  `frontend/app/` is classified; every pushed route renders a back control that goes back
+  (anonymous and signed in), falling back to the course with nothing beneath; tab screens have
+  none; modal and pushed stack options. The course screen loses its Settings button (the tab bar
+  replaces it); tab screens leave the bottom inset to the tab bar (safe-area test).
+- [X] T230 **(test-first)** Restyle the Settings and Account screens with SettingsGroup per
+  `docs/design/screens.md` 7: each registered section renders its own group, and a section's
+  footer sits below all the groups. Appearance; Lessons (a Downloads row with a chevron, then the
+  Wi-Fi only switch; the listening and speaking switches join it in T109 and T118); Account: for
+  anonymous learners the call to action on `surface` with a `primary` "Create an account" button
+  and "Delete my data" as a destructive text button below the groups; for signed-in learners a row
+  with their email that pushes a new Account screen (`frontend/app/account/manage.tsx`: the
+  email, a Sign out row, and "Delete account" as a destructive text button). Tests in
+  `settings.test.tsx`, `account.test.tsx` and `downloads.test.tsx`.
+- [X] T231 Update `docs/design/screens.md` "Built" notes for the tab bar, headers, Settings,
+  Account and Downloads. Restore the repository-added notes the design re-export dropped
+  (README "Added in the repository": NewItem, TipSheet, SectionHeader, the unit card's Tips
+  action, the lesson node badge, TextField and InfoCard; `bundle.css` styles; screens.md sections
+  10 and 11), and record where the app deviates from `bundle.css` because no token matches.
+
 **Checkpoint**: every existing screen follows the design system in both themes, inside the safe
 area, with bundled fonts; CI blocks raw colours, theme drift and contrast failures.
 
@@ -1051,7 +1099,8 @@ a listening off switch, and accessible alternatives.
   `TypeWhatYouHear`, `ChooseWhatYouHear` and `BuildWhatYouHear` (FR-007). Each has an accessible
   alternative and passes T104. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T109 [US2] Add a "can't listen now" action to the lesson runner, and add a listening on/off
-  section to the settings shell (T045), using the data-model.md device table `settings`. Copy
+  switch to the Lessons group of the settings screen (`frontend/src/settings/Lessons.tsx`,
+  T230), using the data-model.md device table `settings`. Copy
   lives in `frontend/locales/en/settings.json`. Extend `frontend/tests/components/settings.test.tsx`
   and add `frontend/tests/components/cant-listen.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T110 [US2] Write the Maestro flow `frontend/tests/e2e/us2-listening.yaml`: replay, slow
@@ -1125,7 +1174,8 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
   speak-instead-of-typing option to typed exercises; it is hidden when speech checking is
   unavailable or the source is `none` (FR-009, FR-025). Build the `WordResults` view with icons,
   text and screen-reader announcements. Add the microphone consent screen, with copy in
-  `frontend/locales/en/speaking.json`, plus "can't speak now" and the speaking setting. Built with the design system (see "Design system" above; FR-077, FR-078).
+  `frontend/locales/en/speaking.json`, plus "can't speak now" and the speaking setting (a switch in the Lessons group
+  of the settings screen, T230). Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T119 [US3] **SPIKE R-05** (runs alongside T111–T118): build the evaluation in
   `evals/speech/yo/`. The test set has about 150 learner-style recordings labelled per word, plus
   native-speaker recordings of clearly different phrases and mispronounced words. Evaluate in the

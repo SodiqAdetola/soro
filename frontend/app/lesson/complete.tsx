@@ -142,7 +142,7 @@ export function LessonComplete({ lessonId }: { lessonId: string }) {
           label={t('lesson.complete.toCourse')}
           variant="ghost"
           block
-          onPress={() => router.replace('/course')}
+          onPress={() => router.dismissTo('/course')}
         />
       </View>
     </Screen>

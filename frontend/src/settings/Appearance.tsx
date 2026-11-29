@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useDb } from '../db/context.tsx';
 import { useT } from '../i18n/index.ts';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
+import { SettingsContent, SettingsGroup } from '../ui/SettingsGroup.tsx';
 import {
   THEME_PREFERENCES,
   THEME_SETTING_KEY,
@@ -14,7 +15,7 @@ import {
   useThemePreference,
   type ThemePreference,
 } from '../ui/theme.tsx';
-import type { SettingsSection } from './registry.ts';
+import type { SettingsSection, SettingsSectionProps } from './registry.ts';
 import { onSettingsPulled } from '../sync/client.ts';
 import { getSetting, setSetting } from './store.ts';
 
@@ -63,9 +64,19 @@ export function Appearance() {
   );
 }
 
+function AppearanceSettings({ title, testID }: SettingsSectionProps) {
+  return (
+    <SettingsGroup title={title} testID={testID}>
+      <SettingsContent>
+        <Appearance />
+      </SettingsContent>
+    </SettingsGroup>
+  );
+}
+
 export const APPEARANCE_SECTION: SettingsSection = {
   id: 'appearance',
   order: 10,
   titleKey: 'settings.appearance.title',
-  Component: Appearance,
+  Component: AppearanceSettings,
 };

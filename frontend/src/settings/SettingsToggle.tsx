@@ -1,23 +1,26 @@
-// A labelled on/off setting backed by the `settings` table. Shared by the settings sections.
+// A labelled on/off setting backed by the `settings` table, as a row of a SettingsGroup (T230;
+// screens.md 7). The switch carries the label for screen readers; the row's text is not read
+// twice. Shared by the settings sections.
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Switch } from 'react-native';
 import { useDb } from '../db/context.tsx';
-import { Text } from '../ui/Text.tsx';
-import { useStyles, useTheme, type Theme } from '../ui/theme.tsx';
+import { SettingsRow } from '../ui/SettingsGroup.tsx';
+import { useTheme } from '../ui/theme.tsx';
 import { getSetting, setSetting } from './store.ts';
 
 export function SettingsToggle({
   settingKey,
   label,
+  sub,
   defaultValue,
 }: {
   settingKey: string;
   label: string;
+  sub?: string;
   defaultValue: boolean;
 }) {
   const db = useDb();
   const { color: c } = useTheme();
-  const styles = useStyles(makeStyles);
   const [value, setValue] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -34,33 +37,22 @@ export function SettingsToggle({
   };
 
   return (
-    <View style={styles.row}>
-      <Text style={styles.label} importantForAccessibility="no" accessibilityElementsHidden>
-        {label}
-      </Text>
-      <Switch
-        accessibilityRole="switch"
-        accessibilityLabel={label}
-        accessibilityState={{ checked: !!value }}
-        value={!!value}
-        disabled={value === null}
-        onValueChange={onChange}
-        trackColor={{ true: c.primary, false: c.borderStrong }}
-        thumbColor={c.surface}
-        ios_backgroundColor={c.borderStrong}
-      />
-    </View>
+    <SettingsRow
+      label={label}
+      {...(sub ? { sub } : {})}
+      accessory={
+        <Switch
+          accessibilityRole="switch"
+          accessibilityLabel={sub ? `${label}, ${sub}` : label}
+          accessibilityState={{ checked: !!value }}
+          value={!!value}
+          disabled={value === null}
+          onValueChange={onChange}
+          trackColor={{ true: c.primary, false: c.borderStrong }}
+          thumbColor={c.surface}
+          ios_backgroundColor={c.borderStrong}
+        />
+      }
+    />
   );
 }
-
-const makeStyles = (t: Theme) =>
-  StyleSheet.create({
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      minHeight: t.size.touch,
-      gap: t.space[3],
-    },
-    label: { flexShrink: 1 },
-  });
