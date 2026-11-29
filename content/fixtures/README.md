@@ -7,10 +7,23 @@ T037). **They are never released to learners.**
 - `zz-synthetic-dev/`: the same course built on the synthetic test language
   (`content/profiles/zz-synthetic.json`), used by the engine and e2e synthetic tests.
 
-Each has one unit (stage `recognition`) with two lessons of 12 exercises, which together cover
-every reading/writing exercise type (FR-006): `wordBankBuild`, `typeTranslation` (both
-directions), `typeMissingWord`, `selectMissingWord`, `chooseTranslation`, `matchPicture` and
-`matchPairs`.
+Each has one `A1` section (`a1`) with one unit (stage `recognition`) of two lessons of 12
+exercises, which together cover every reading/writing exercise type (FR-006): `wordBankBuild`,
+`typeTranslation` (both directions), `typeMissingWord`, `selectMissingWord`,
+`chooseTranslation`, `matchPicture` and `matchPairs`.
+
+## Curriculum structure (T199; FR-069 to FR-072)
+
+- **Can-do**: unit `u1` has the can-do item `en.cando.u1` (made-up fixture text).
+- **Learning items** (`learning-items.json`): one word item per test word, `li.wA` to `li.wH`, each
+  with its target form and base-language meaning. `li.wE` has the prerequisite `li.wC`. `li.wG`
+  and `li.wH` only appear as distractors, so no exercise practises them.
+- **Teach before test**: every exercise lists what it `practises`. The lessons open with the
+  recognition exercises that `introduce` each word (l1: `e10` A, `e11` B, `e08` C, `e09` F,
+  `e07` E; l2: `e12` D), before any recall use. Exercise IDs keep their original numbers, so
+  `lessons.json` order differs from the IDs.
+- **Tips** (`tips.json`): `tip.u1.start` is shown at unit start, and `tip.u1.marks` is
+  on demand. Each has an explanation block and a target-language example.
 
 ## Rules
 
@@ -33,9 +46,9 @@ directions), `typeMissingWord`, `selectMissingWord`, `chooseTranslation`, `match
 Two details exist so the Maestro flow `frontend/tests/e2e/us1-lesson.yaml` (T066) can cover
 quickstart scenario 3 with pseudo-words:
 
-- `l1.e01` (word bank, strict by default) has a distractor tile `yo.wAlow` that differs from the
+- `l1.e01` (word bank, strict by default; the 8th exercise of l1) has a distractor tile `yo.wAlow` that differs from the
   answer word only in tone, so a tile placed with the wrong tone is incorrect.
-- `l2.e04` is a typed translation whose author set tone to `strict` (underdot stays at the typed
+- `l2.e04` (the 5th exercise of l2) is a typed translation whose author set tone to `strict` (underdot stays at the typed
   default, lenient). Its answer `ńzà` has no underdots, so typing "nza" is incorrect with tone
   differences only, including the syllabic nasal.
 

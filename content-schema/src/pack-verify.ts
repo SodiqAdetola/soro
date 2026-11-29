@@ -17,6 +17,7 @@ import {
   type PackLesson,
   type PackManifest,
 } from './pack.ts';
+import { tipItemRefs } from './tip.ts';
 
 ed.hashes.sha512 = sha512;
 
@@ -49,6 +50,20 @@ export type VerifiedPack = {
 };
 
 export type VerifyResult = { ok: true; value: VerifiedPack } | { ok: false; error: PackError };
+
+/** Every learning item the exercises practise is carried, and every item a learning item or Tip
+ * references is in `items` (contracts/lesson-pack.md). */
+function curriculumRefsComplete(lesson: PackLesson): boolean {
+  const learningItems = new Set(lesson.learningItems.map((l) => l.learningItemId));
+  const items = new Set(lesson.items.map((i) => i.itemId));
+  return (
+    lesson.exercises.every((e) => e.practises.every((id) => learningItems.has(id))) &&
+    lesson.learningItems.every(
+      (l) => items.has(l.meaningItemId) && l.formItemIds.every((id) => items.has(id)),
+    ) &&
+    lesson.tips.every((t) => tipItemRefs(t).every((id) => items.has(id)))
+  );
+}
 
 /** Files the manifest describes but does not list. */
 const MANIFEST_FILES = new Set(['manifest.json', 'manifest.sig']);
@@ -108,24 +123,41 @@ export function verifyPack(
   }
 
   const lessonParsed = packLessonSchema.safeParse(parseJson(files.get('lesson.json')!));
-  if (!lessonParsed.success) return fail({ code: 'LESSON_INVALID', path: 'lesson.json' });
+  if (!lessonParsed.success || !curriculumRefsComplete(lessonParsed.data)) {
+    return fail({ code: 'LESSON_INVALID', path: 'lesson.json' });
+  }
   const lesson = lessonParsed.data;
 
   let courseConfig: CourseConfig | undefined;
   const configBytes = files.get('course-config.json');
   if (configBytes) {
     const c = courseConfigSchema.safeParse(parseJson(configBytes));
+    const invalid = { code: 'COURSE_CONFIG_INVALID', path: 'course-config.json' } as const;
     // The target profile must be exactly the one the signed manifest names, and the outline must
     // place this pack's lesson in its unit.
+    const unit = c.success
+      ? c.data.outline.sections
+          .flatMap((s) => s.units)
+          .find(
+            (u) => u.unitId === lesson.lesson.unitId && u.lessons.includes(lesson.lesson.lessonId),
+          )
+      : undefined;
     if (
       !c.success ||
       c.data.language.profile.languageCode !== manifest.profile.languageCode ||
       c.data.language.profile.version !== manifest.profile.version ||
-      !c.data.outline.units.some(
-        (u) => u.unitId === lesson.lesson.unitId && u.lessons.includes(lesson.lesson.lessonId),
-      )
+      !unit
     ) {
-      return fail({ code: 'COURSE_CONFIG_INVALID', path: 'course-config.json' });
+      return fail(invalid);
+    }
+    // Every unit's can-do text comes from an item the signed manifest lists at that version.
+    const listed = new Map(manifest.items.map((i) => [i.itemId, i.version]));
+    const canDos = c.data.outline.sections.flatMap((s) => s.units.map((u) => u.canDo));
+    if (canDos.some((d) => listed.get(d.itemId) !== d.version)) return fail(invalid);
+    // The lesson carries every Tip of its unit (FR-072).
+    const tipIds = new Set(lesson.tips.map((t) => t.tipId));
+    if (unit.tipIds.some((id) => !tipIds.has(id))) {
+      return fail({ code: 'LESSON_INVALID', path: 'lesson.json' });
     }
     courseConfig = c.data;
   }

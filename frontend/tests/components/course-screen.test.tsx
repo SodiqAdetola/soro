@@ -1,10 +1,12 @@
-// T059: the course screen. Units in order; only the first lesson unlocked for a new learner;
-// completing a lesson unlocks the next; completed lessons can be replayed (FR-005).
-import { fireEvent, screen } from '@testing-library/react-native';
+// T059, T205: the course screen. Sections in order with their level, units with their can-do goal
+// and Tips; only the first lesson unlocked for a new learner; completing a lesson unlocks the
+// next, across sections; completed lessons can be replayed (FR-005, FR-069, FR-074).
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { CourseScreen } from '../../app/course/index.tsx';
 import { recordCompletion } from '../../src/sync/local-progress.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { pseudo } from '../helpers/render-rtl.tsx';
+import { fixtureOutline } from '../helpers/packs.ts';
 import { fixture, installedContent, renderScreen } from '../helpers/screen.tsx';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
@@ -19,7 +21,7 @@ jest.mock('expo-router', () => {
 
 beforeEach(() => jest.clearAllMocks());
 
-const outline = { courseVersion: fixture.course.version, units: fixture.course.units };
+const outline = fixtureOutline(fixture);
 
 describe('CourseScreen', () => {
   it('runs content preparation (the dev seed) before reading packs', async () => {
@@ -85,5 +87,95 @@ describe('CourseScreen', () => {
     expect(await screen.findByRole('header', { name: pseudo('Your course') })).toBeTruthy();
     await screen.findByTestId('lesson-l1');
     expectAccessible(s);
+  });
+
+  describe('sections, levels, can-do goals and Tips (T205)', () => {
+    /** The fixture with a second section (A2) whose unit has a Tip but no lesson installed. */
+    const twoSections = () => {
+      const fx = structuredClone(fixture);
+      fx.course.sections.push({
+        sectionId: 'a2',
+        order: 2,
+        cefrLevel: 'A2',
+        units: [
+          {
+            unitId: 'u2',
+            order: 1,
+            stage: 'mixed',
+            canDoItemId: 'en.cando.u1',
+            tipIds: ['tip.u2'],
+            lessons: ['l3'],
+          },
+        ],
+      });
+      return fx;
+    };
+
+    it('shows each section with its level label from the locale, in order', async () => {
+      await renderScreen(<CourseScreen />, await installedContent(['l1', 'l2'], twoSections()));
+      const a1 = await screen.findByTestId('level-a1');
+      expect(a1.props.accessibilityRole).toBe('header');
+      expect(a1.props.accessibilityLabel).toBe('Level A1, Beginner');
+      expect(screen.getByTestId('level-a2').props.accessibilityLabel).toBe('Level A2, Elementary');
+      const order = screen.getAllByTestId(/^section-/).map((n) => n.props.testID);
+      expect(order).toEqual(['section-a1', 'section-a2']);
+      // Unit numbers run across the course.
+      expect(screen.getByRole('header', { name: 'Unit 2' })).toBeTruthy();
+    });
+
+    it("shows the unit's can-do goal, labelled with the base language", async () => {
+      await renderScreen(<CourseScreen />, await installedContent());
+      const canDo = await screen.findByTestId('cando-u1');
+      expect(canDo.props.children).toBe('test can-do: recognise and use test words A to F');
+      expect(canDo.props.accessibilityLanguage).toBe('en');
+    });
+
+    it('hides a withdrawn can-do goal (FR-013)', async () => {
+      const c = await installedContent();
+      await c.db.runAsync(
+        "INSERT INTO withdrawn_items (item_id, revision) VALUES ('en.cando.u1', 1)",
+      );
+      await renderScreen(<CourseScreen />, c);
+      await screen.findByTestId('unit-u1');
+      expect(screen.queryByTestId('cando-u1')).toBeNull();
+    });
+
+    it("opens the unit's Tips from the course screen", async () => {
+      await renderScreen(<CourseScreen />, await installedContent());
+      await fireEvent.press(await screen.findByRole('button', { name: 'Tips' }));
+      const sheet = await screen.findByTestId('tip-sheet');
+      expect(within(sheet).getByText('test tip: getting started')).toBeTruthy();
+      expect(within(sheet).getByText('test tip: marks')).toBeTruthy();
+      await fireEvent.press(within(sheet).getByRole('button', { name: 'Got it' }));
+      expect(screen.queryByTestId('tip-sheet')).toBeNull();
+    });
+
+    it('says the Tips need downloading when no lesson of the unit is installed', async () => {
+      await renderScreen(<CourseScreen />, await installedContent(['l1', 'l2'], twoSections()));
+      const action = await screen.findByTestId('tips-u2');
+      expect(action.props.accessibilityLabel).toBe('Download a lesson to read the Tips');
+      expect(action.props.accessibilityState.disabled).toBe(true);
+    });
+
+    it('unlocks across sections in course order', async () => {
+      const c = await installedContent(['l1', 'l2'], twoSections());
+      const outline = fixtureOutline(twoSections());
+      await recordCompletion(c.db, outline, 'l1');
+      await recordCompletion(c.db, outline, 'l2');
+      await renderScreen(<CourseScreen />, c);
+      // l3 (section A2) is unlocked, though it is not downloaded.
+      expect((await screen.findByTestId('lesson-l3')).props.accessibilityLabel).toBe(
+        'Lesson 3, Not downloaded',
+      );
+      const progress = await c.db.getAllAsync('SELECT lesson_id FROM unlocks ORDER BY lesson_id');
+      expect(progress).toEqual([{ lesson_id: 'l2' }, { lesson_id: 'l3' }]);
+    });
+
+    it('renders sections and Tips accessibly in RTL', async () => {
+      const c = await installedContent();
+      const s = await renderScreen(<CourseScreen />, { ...c, locale: 'qps-rtl' });
+      expect(await screen.findByRole('button', { name: pseudo('Tips') })).toBeTruthy();
+      expectAccessible(s);
+    });
   });
 });

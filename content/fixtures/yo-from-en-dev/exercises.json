@@ -12,7 +12,9 @@
         "itemId": "yo.p1"
       }
     ],
-    "dependsOnItemIds": ["en.p1", "yo.wA", "yo.wB", "yo.wC", "yo.wH", "yo.wAlow", "yo.p1"]
+    "dependsOnItemIds": ["en.p1", "yo.wA", "yo.wB", "yo.wC", "yo.wH", "yo.wAlow", "yo.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
   },
   {
     "exerciseId": "l1.e02",
@@ -27,7 +29,9 @@
         "itemId": "yo.p2"
       }
     ],
-    "dependsOnItemIds": ["en.p2", "yo.wC", "yo.wD", "yo.wE", "yo.wF", "yo.p2"]
+    "dependsOnItemIds": ["en.p2", "yo.wC", "yo.wD", "yo.wE", "yo.wF", "yo.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
   },
   {
     "exerciseId": "l1.e03",
@@ -42,7 +46,9 @@
         "itemId": "yo.wA"
       }
     ],
-    "dependsOnItemIds": ["en.wA", "yo.wA"]
+    "dependsOnItemIds": ["en.wA", "yo.wA"],
+    "practises": ["li.wA"],
+    "introduces": []
   },
   {
     "exerciseId": "l1.e04",
@@ -57,7 +63,9 @@
         "itemId": "en.wB"
       }
     ],
-    "dependsOnItemIds": ["yo.wB", "en.wB"]
+    "dependsOnItemIds": ["yo.wB", "en.wB"],
+    "practises": ["li.wB"],
+    "introduces": []
   },
   {
     "exerciseId": "l1.e05",
@@ -71,7 +79,9 @@
         "itemId": "yo.wB"
       }
     ],
-    "dependsOnItemIds": ["yo.blank1", "en.p1", "yo.wB"]
+    "dependsOnItemIds": ["yo.blank1", "en.p1", "yo.wB"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
   },
   {
     "exerciseId": "l1.e06",
@@ -85,7 +95,9 @@
         "itemId": "yo.wB"
       }
     ],
-    "dependsOnItemIds": ["yo.blank1", "yo.wB", "yo.wC", "yo.wG"]
+    "dependsOnItemIds": ["yo.blank1", "yo.wB", "yo.wC", "yo.wG"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
   },
   {
     "exerciseId": "l1.e07",
@@ -99,7 +111,9 @@
         "itemId": "yo.wC"
       }
     ],
-    "dependsOnItemIds": ["yo.blank2", "yo.wB", "yo.wC", "yo.wH"]
+    "dependsOnItemIds": ["yo.blank2", "yo.wB", "yo.wC", "yo.wH", "en.wE"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": ["li.wE"]
   },
   {
     "exerciseId": "l1.e08",
@@ -114,7 +128,9 @@
         "itemId": "en.wC"
       }
     ],
-    "dependsOnItemIds": ["yo.wC", "en.wC", "en.wG", "en.wH"]
+    "dependsOnItemIds": ["yo.wC", "en.wC", "en.wG", "en.wH"],
+    "practises": ["li.wC"],
+    "introduces": ["li.wC"]
   },
   {
     "exerciseId": "l1.e09",
@@ -129,7 +145,9 @@
         "itemId": "yo.wF"
       }
     ],
-    "dependsOnItemIds": ["en.wF", "yo.wF", "yo.wG", "yo.wA"]
+    "dependsOnItemIds": ["en.wF", "yo.wF", "yo.wG", "yo.wA"],
+    "practises": ["li.wF"],
+    "introduces": ["li.wF"]
   },
   {
     "exerciseId": "l1.e10",
@@ -143,7 +161,9 @@
         "itemId": "yo.picA"
       }
     ],
-    "dependsOnItemIds": ["yo.wA", "yo.picA", "yo.picB"]
+    "dependsOnItemIds": ["yo.wA", "yo.picA", "yo.picB", "en.wA"],
+    "practises": ["li.wA"],
+    "introduces": ["li.wA"]
   },
   {
     "exerciseId": "l1.e11",
@@ -157,7 +177,9 @@
         "itemId": "yo.picB"
       }
     ],
-    "dependsOnItemIds": ["yo.wB", "yo.picA", "yo.picB"]
+    "dependsOnItemIds": ["yo.wB", "yo.picA", "yo.picB", "en.wB"],
+    "practises": ["li.wB"],
+    "introduces": ["li.wB"]
   },
   {
     "exerciseId": "l1.e12",
@@ -179,7 +201,9 @@
         "itemId": "yo.wC"
       }
     ],
-    "dependsOnItemIds": ["en.wA", "en.wB", "en.wC", "yo.wC", "yo.wA", "yo.wB"]
+    "dependsOnItemIds": ["en.wA", "en.wB", "en.wC", "yo.wC", "yo.wA", "yo.wB"],
+    "practises": ["li.wA", "li.wB", "li.wC"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e01",
@@ -194,7 +218,9 @@
         "itemId": "yo.p2"
       }
     ],
-    "dependsOnItemIds": ["en.p2", "yo.wD", "yo.wE", "yo.wF", "yo.wH", "yo.p2"]
+    "dependsOnItemIds": ["en.p2", "yo.wD", "yo.wE", "yo.wF", "yo.wH", "yo.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e02",
@@ -209,7 +235,9 @@
         "itemId": "yo.p3"
       }
     ],
-    "dependsOnItemIds": ["en.p3", "yo.wC", "yo.wD", "yo.wE", "yo.wF", "yo.p3"]
+    "dependsOnItemIds": ["en.p3", "yo.wC", "yo.wD", "yo.wE", "yo.wF", "yo.p3"],
+    "practises": ["li.wD", "li.wF"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e03",
@@ -224,7 +252,9 @@
         "itemId": "yo.wD"
       }
     ],
-    "dependsOnItemIds": ["en.wD", "yo.wD"]
+    "dependsOnItemIds": ["en.wD", "yo.wD"],
+    "practises": ["li.wD"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e04",
@@ -242,7 +272,9 @@
     "dependsOnItemIds": ["en.wE", "yo.wE"],
     "strictness": {
       "tone": "strict"
-    }
+    },
+    "practises": ["li.wE"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e05",
@@ -256,7 +288,9 @@
         "itemId": "yo.wC"
       }
     ],
-    "dependsOnItemIds": ["yo.blank2", "en.p2", "yo.wC"]
+    "dependsOnItemIds": ["yo.blank2", "en.p2", "yo.wC"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e06",
@@ -270,7 +304,9 @@
         "itemId": "yo.wC"
       }
     ],
-    "dependsOnItemIds": ["yo.blank2", "yo.wB", "yo.wC", "yo.wG"]
+    "dependsOnItemIds": ["yo.blank2", "yo.wB", "yo.wC", "yo.wG"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e07",
@@ -284,7 +320,9 @@
         "itemId": "yo.wB"
       }
     ],
-    "dependsOnItemIds": ["yo.blank1", "yo.wB", "yo.wC", "yo.wH"]
+    "dependsOnItemIds": ["yo.blank1", "yo.wB", "yo.wC", "yo.wH"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e08",
@@ -299,7 +337,9 @@
         "itemId": "en.wF"
       }
     ],
-    "dependsOnItemIds": ["yo.wF", "en.wF", "en.wG", "en.wH"]
+    "dependsOnItemIds": ["yo.wF", "en.wF", "en.wG", "en.wH"],
+    "practises": ["li.wF"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e09",
@@ -314,7 +354,9 @@
         "itemId": "yo.wF"
       }
     ],
-    "dependsOnItemIds": ["en.wF", "yo.wF", "yo.wG", "yo.wA"]
+    "dependsOnItemIds": ["en.wF", "yo.wF", "yo.wG", "yo.wA"],
+    "practises": ["li.wF"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e10",
@@ -328,7 +370,9 @@
         "itemId": "yo.picA"
       }
     ],
-    "dependsOnItemIds": ["yo.wA", "yo.picA", "yo.picB"]
+    "dependsOnItemIds": ["yo.wA", "yo.picA", "yo.picB"],
+    "practises": ["li.wA"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e11",
@@ -342,7 +386,9 @@
         "itemId": "yo.picB"
       }
     ],
-    "dependsOnItemIds": ["yo.wB", "yo.picA", "yo.picB"]
+    "dependsOnItemIds": ["yo.wB", "yo.picA", "yo.picB"],
+    "practises": ["li.wB"],
+    "introduces": []
   },
   {
     "exerciseId": "l2.e12",
@@ -364,6 +410,8 @@
         "itemId": "yo.wF"
       }
     ],
-    "dependsOnItemIds": ["en.wD", "en.wE", "en.wF", "yo.wF", "yo.wD", "yo.wE"]
+    "dependsOnItemIds": ["en.wD", "en.wE", "en.wF", "yo.wF", "yo.wD", "yo.wE"],
+    "practises": ["li.wD", "li.wE", "li.wF"],
+    "introduces": ["li.wD"]
   }
 ]

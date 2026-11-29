@@ -29,3 +29,43 @@ describe('lesson session (zz-synthetic fixture course)', () => {
     },
   );
 });
+
+describe('newItems over the zz-synthetic fixture course (T201)', () => {
+  it.each(lessons.map((l) => [l.lessonId, l] as const))(
+    'lesson %s: every practised item is new exactly once, where it is first met',
+    (_id, lesson) => {
+      // Items from earlier lessons have been seen on this device.
+      const earlier = lessons.slice(0, lessons.indexOf(lesson)).flatMap((l) => l.exerciseIds);
+      const seen = exercises
+        .filter((e) => earlier.includes(e.exerciseId))
+        .flatMap((e) => e.practises);
+      let s = createLessonSession(lesson, exercises, { seenLearningItemIds: seen });
+      const firstMet = new Map<string, string>();
+      const reported: [string, string][] = [];
+      for (const id of lesson.exerciseIds) {
+        const e = exercises.find((x) => x.exerciseId === id)!;
+        for (const li of e.practises)
+          if (!firstMet.has(li) && !seen.includes(li)) firstMet.set(li, id);
+        for (const li of s.newItems(id)) if (!e.introduces.includes(li)) reported.push([li, id]);
+        s = s.submit(id, 'correct');
+      }
+      // Introductions come first in the fixture, so no fallback "new" marker is needed.
+      expect(reported).toEqual([]);
+      // Every item met for the first time is met at its introduction.
+      for (const [li, id] of firstMet) {
+        expect(exercises.find((x) => x.exerciseId === id)!.introduces).toContain(li);
+      }
+    },
+  );
+
+  it('with every item seen on this device, only introductions are marked', () => {
+    const lesson = lessons[0]!;
+    const all = [...new Set(exercises.flatMap((e) => e.practises))];
+    let s = createLessonSession(lesson, exercises, { seenLearningItemIds: all });
+    for (const id of lesson.exerciseIds) {
+      const e = exercises.find((x) => x.exerciseId === id)!;
+      expect(s.newItems(id)).toEqual(e.introduces);
+      s = s.submit(id, 'correct');
+    }
+  });
+});

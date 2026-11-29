@@ -3,7 +3,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generateSecretKey, publicKeyFor } from '@soro/content-schema';
+import { createHash } from 'node:crypto';
+import { generateSecretKey, publicKeyFor, signManifest } from '@soro/content-schema';
 import { describe, expect, it } from 'vitest';
 import { main } from '../src/cli.ts';
 import { verifyPacks } from '../src/commands/content-verify.ts';
@@ -83,6 +84,49 @@ describe('verifyPacks', () => {
   });
 });
 
+/** Changes a built pack's lesson.json, then re-hashes and re-signs it with the test key, so only
+ * the curriculum check can catch the change (the signature and hashes are valid). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function resignLesson(dir: string, mutate: (lesson: Record<string, any>) => void) {
+  const lessonPath = path.join(dir, 'lesson.json');
+  const lesson = JSON.parse(readFileSync(lessonPath, 'utf8'));
+  mutate(lesson);
+  const bytes = Buffer.from(JSON.stringify(lesson));
+  writeFileSync(lessonPath, bytes);
+  const manifestPath = path.join(dir, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const entry = manifest.files.find((f: { path: string }) => f.path === 'lesson.json');
+  entry.sha256 = createHash('sha256').update(bytes).digest('hex');
+  manifest.totalBytes += bytes.length - entry.bytes;
+  entry.bytes = bytes.length;
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+  writeFileSync(path.join(dir, 'manifest.sig'), signManifest(manifest, secretKey));
+}
+
+describe('verifyPacks: teach before test over the signed packs (T197)', () => {
+  it('re-runs checkCurriculum on the curriculum the packs carry', async () => {
+    const { outDir, pack } = await built();
+    resignLesson(pack.dir, (l) => {
+      const ids: string[] = l.lesson.exerciseIds;
+      l.lesson.exerciseIds = [ids[1], ids[0], ...ids.slice(2)];
+    });
+    const o = verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] });
+    expect(o.errors).toContainEqual(
+      expect.objectContaining({
+        code: 'USED_BEFORE_INTRODUCTION',
+        lessonId: 'l1',
+        exerciseId: 'ex2',
+        learningItemId: 'li.w1',
+      }),
+    );
+  });
+
+  it('passes the curriculum check for freshly built packs', async () => {
+    const { outDir } = await built();
+    expect(verifyPacks({ packsDir: outDir, trustedKeys, revokedKeyIds: [] }).errors).toEqual([]);
+  });
+});
+
 describe('pnpm soro pack build → content verify (dev)', () => {
   it('builds a course with the local dev key and verifies it, exiting 0', async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'soro-home-'));
@@ -156,6 +200,48 @@ describe('dev fixtures (T036, T037)', () => {
       expect([r.errors, r.warnings]).toEqual([[], []]);
       expect(r.packs.map((p) => p.lessonId)).toEqual(['l1', 'l2']);
       expect(verifyPacks({ packsDir: out, trustedKeys, revokedKeyIds: [] }).errors).toEqual([]);
+    },
+  );
+
+  it.each(['yo-from-en-dev', 'zz-synthetic-dev'])(
+    '%s: the build rejects a use moved ahead of its introduction (T197, SC-024)',
+    async (courseId) => {
+      const content = mkdtempSync(path.join(tmpdir(), 'soro-fixtures-'));
+      for (const d of ['profiles', 'keys', `fixtures/${courseId}`]) {
+        cpSync(path.join(repoRoot, 'content', d), path.join(content, d), { recursive: true });
+      }
+      const dir = path.join(content, 'fixtures', courseId);
+      const lessons = JSON.parse(readFileSync(path.join(dir, 'lessons.json'), 'utf8'));
+      // l1.e01 (word bank, practises A and B) moved ahead of l1.e10, which introduces A.
+      lessons[0].exerciseIds = [
+        'l1.e01',
+        ...lessons[0].exerciseIds.filter((id: string) => id !== 'l1.e01'),
+      ];
+      writeFileSync(path.join(dir, 'lessons.json'), JSON.stringify(lessons));
+      const r = await buildPacks({
+        courseDir: dir,
+        outDir: mkdtempSync(path.join(tmpdir(), 'soro-fixture-packs-')),
+        env: 'dev',
+        signingKey: { keyId: 'k1', secretKey },
+        profilesDir: path.join(content, 'profiles'),
+        routing: {},
+        fixturesRoot: path.join(content, 'fixtures'),
+      });
+      expect(r.ok).toBe(false);
+      expect(r.errors).toEqual([
+        {
+          code: 'USED_BEFORE_INTRODUCTION',
+          lessonId: 'l1',
+          exerciseId: 'l1.e01',
+          learningItemId: 'li.wA',
+        },
+        {
+          code: 'USED_BEFORE_INTRODUCTION',
+          lessonId: 'l1',
+          exerciseId: 'l1.e01',
+          learningItemId: 'li.wB',
+        },
+      ]);
     },
   );
 

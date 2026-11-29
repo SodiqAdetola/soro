@@ -1,7 +1,21 @@
 // T017: pack manifest, pack lesson and course configuration schemas.
 import { describe, expect, it } from 'vitest';
-import { courseConfigSchema, packManifestSchema } from '../src/pack.ts';
-import { clone, messages, validCourseConfig, validManifest } from './fixtures.ts';
+import {
+  courseConfigSchema,
+  courseOutlineSchema,
+  packLessonSchema,
+  packManifestSchema,
+} from '../src/pack.ts';
+import { lessonJson } from './pack-helpers.ts';
+import {
+  clone,
+  messages,
+  validCourseConfig,
+  validLearningItem,
+  validManifest,
+  validOutline,
+  validTip,
+} from './fixtures.ts';
 
 const parse = (m: unknown) => packManifestSchema.safeParse(m);
 
@@ -66,9 +80,10 @@ describe('courseConfigSchema (profiles and speech routing)', () => {
     const { outline: _o, ...noOutline } = validCourseConfig();
     expect(courseConfigSchema.safeParse(noOutline).success).toBe(false);
   });
-  it('rejects an outline with duplicate unit orders', () => {
+  it('rejects an outline with duplicate unit orders within a section', () => {
     const c = validCourseConfig();
-    c.outline.units.push({ unitId: 'u2', order: 1, stage: 'mixed', lessons: ['l3'] });
+    const u = c.outline.sections[0]!.units[0]!;
+    c.outline.sections[0]!.units.push({ ...u, unitId: 'u2', lessons: ['l3'] });
     expect(courseConfigSchema.safeParse(c).success).toBe(false);
   });
   it('requires the target and the base-language profile', () => {
@@ -78,5 +93,62 @@ describe('courseConfigSchema (profiles and speech routing)', () => {
     expect(
       courseConfigSchema.safeParse({ ...c, language: { speech: c.language.speech } }).success,
     ).toBe(false);
+  });
+});
+
+describe('courseOutlineSchema (T193; sections and can-do text, amended 2026-11-29)', () => {
+  it('accepts sections with units carrying canDo text', () => {
+    expect(courseOutlineSchema.safeParse(validOutline()).success).toBe(true);
+  });
+  it('requires sections, not bare units', () => {
+    expect(
+      courseOutlineSchema.safeParse({
+        courseVersion: '1.0.0',
+        units: validOutline().sections[0]!.units,
+      }).success,
+    ).toBe(false);
+  });
+  it("requires each unit's canDo with item, version and text", () => {
+    const o = validOutline();
+    const { canDo: _c, ...u } = o.sections[0]!.units[0]!;
+    o.sections[0]!.units[0] = u as never;
+    expect(courseOutlineSchema.safeParse(o).success).toBe(false);
+    const p = validOutline();
+    p.sections[0]!.units[0]!.canDo = { itemId: 'en.cando.u1', version: 1, text: '' };
+    expect(courseOutlineSchema.safeParse(p).success).toBe(false);
+  });
+  it('rejects non-NFC can-do text', () => {
+    const o = validOutline();
+    o.sections[0]!.units[0]!.canDo.text = 'e\u0301';
+    expect(messages(courseOutlineSchema.safeParse(o))).toContain('notNfc');
+  });
+  it('rejects duplicate sections, units and lessons', () => {
+    const o = validOutline();
+    o.sections.push({ ...clone(o.sections[0]!), sectionId: 's2', order: 1 });
+    const msgs = messages(courseOutlineSchema.safeParse(o));
+    expect(msgs).toContain('duplicateSectionOrder');
+    expect(msgs).toContain('duplicateUnit');
+    expect(msgs).toContain('duplicateLesson');
+  });
+  it('never carries cefrRef (authors only)', () => {
+    const o = validOutline();
+    (o.sections[0]!.units[0] as Record<string, unknown>).cefrRef = 'CV2020 x';
+    expect(courseOutlineSchema.safeParse(o).success).toBe(false);
+  });
+});
+
+describe('packLessonSchema (T193; learning items and tips in lesson.json)', () => {
+  it('carries learningItems and tips', () => {
+    const l = { ...lessonJson(), learningItems: [validLearningItem()], tips: [validTip()] };
+    const parsed = packLessonSchema.parse(l);
+    expect(parsed.learningItems).toHaveLength(1);
+    expect(parsed.tips).toHaveLength(1);
+  });
+  it('requires both arrays (they may be empty)', () => {
+    const { learningItems: _l, ...noItems } = lessonJson();
+    expect(packLessonSchema.safeParse(noItems).success).toBe(false);
+    const { tips: _t, ...noTips } = lessonJson();
+    expect(packLessonSchema.safeParse(noTips).success).toBe(false);
+    expect(packLessonSchema.safeParse(lessonJson()).success).toBe(true);
   });
 });

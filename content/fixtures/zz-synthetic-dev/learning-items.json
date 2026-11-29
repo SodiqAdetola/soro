@@ -1,0 +1,66 @@
+[
+  {
+    "learningItemId": "li.wA",
+    "kind": "word",
+    "unitId": "u1",
+    "formItemIds": ["zz.wA"],
+    "meaningItemId": "en.wA",
+    "prerequisites": []
+  },
+  {
+    "learningItemId": "li.wB",
+    "kind": "word",
+    "unitId": "u1",
+    "formItemIds": ["zz.wB"],
+    "meaningItemId": "en.wB",
+    "prerequisites": []
+  },
+  {
+    "learningItemId": "li.wC",
+    "kind": "word",
+    "unitId": "u1",
+    "formItemIds": ["zz.wC"],
+    "meaningItemId": "en.wC",
+    "prerequisites": []
+  },
+  {
+    "learningItemId": "li.wD",
+    "kind": "word",
+    "unitId": "u1",
+    "formItemIds": ["zz.wD"],
+    "meaningItemId": "en.wD",
+    "prerequisites": []
+  },
+  {
+    "learningItemId": "li.wE",
+    "kind": "word",
+    "unitId": "u1",
+    "formItemIds": ["zz.wE"],
+    "meaningItemId": "en.wE",
+    "prerequisites": ["li.wC"]
+  },
+  {
+    "learningItemId": "li.wF",
+    "kind": "word",
+    "unitId": "u1",
+    "formItemIds": ["zz.wF"],
+    "meaningItemId": "en.wF",
+    "prerequisites": []
+  },
+  {
+    "learningItemId": "li.wG",
+    "kind": "word",
+    "unitId": "u1",
+    "formItemIds": ["zz.wG"],
+    "meaningItemId": "en.wG",
+    "prerequisites": []
+  },
+  {
+    "learningItemId": "li.wH",
+    "kind": "word",
+    "unitId": "u1",
+    "formItemIds": ["zz.wH"],
+    "meaningItemId": "en.wH",
+    "prerequisites": []
+  }
+]

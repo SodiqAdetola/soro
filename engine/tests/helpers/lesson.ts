@@ -12,6 +12,8 @@ export function makeExercise(id: string, type: ExerciseType = 'typeTranslation')
     optionItemIds: [],
     accepted: [{ text: 'x', itemId: `${id}.a` }],
     dependsOnItemIds: [`${id}.p`, `${id}.a`],
+    practises: [],
+    introduces: [],
   };
 }
 

@@ -1,5 +1,5 @@
 // T032 (TDD): every build-time rule in contracts/lesson-pack.md "Build-time rules".
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,9 @@ import { buildPacks, type BuildOptions } from '../src/commands/pack-build.ts';
 import { readPackDir } from '../src/lib/pack-files.ts';
 import {
   addImage,
+  addTip,
   defaultCourse,
+  textItem,
   exercise,
   writeCourse,
   type CourseFiles,
@@ -56,7 +58,8 @@ describe('soro pack build', () => {
         type: 'matchPicture',
         optionItemIds: ['yo.pic1'],
         accepted: [{ text: 'test word one', itemId: 'yo.pic1' }],
-        dependsOnItemIds: ['yo.w1', 'yo.pic1'],
+        dependsOnItemIds: ['yo.w1', 'yo.pic1', 'en.w1'],
+        introduces: ['li.w1'],
       });
     });
     expect(result.errors).toEqual([]);
@@ -95,13 +98,14 @@ describe('soro pack build', () => {
         language: { profile: readProfile('yo'), speech: { source: 'none' } },
         baseLanguage: { profile: readProfile('en') },
         // The whole course outline, so the course screen works offline (T059).
-        outline: { courseVersion: expect.any(String), units: expect.any(Array) },
+        outline: { courseVersion: expect.any(String), sections: expect.any(Array) },
       });
-      expect(verified.value.courseConfig?.outline.units[0]).toMatchObject({
-        unitId: 'u1',
-        lessons: ['l1'],
+      expect(verified.value.courseConfig?.outline.sections[0]).toMatchObject({
+        sectionId: 's1',
+        cefrLevel: 'A1',
+        units: [{ unitId: 'u1', lessons: ['l1'] }],
       });
-      // Only items the lesson uses are packed.
+      // Only items the lesson uses are packed (the can-do item travels in the outline).
       expect(verified.value.lesson.items.map((i) => i.itemId).sort()).toEqual([
         'en.w1',
         'en.w2',
@@ -261,7 +265,8 @@ describe('soro pack build', () => {
 
     it('warns, without failing, when a recognition unit is mostly production', async () => {
       const { result } = await build((c) => {
-        c.exercises = c.exercises.map((e, i) => (i < 8 ? typed(e.exerciseId) : e));
+        // ex1 introduces li.w1; every other exercise but one is typed.
+        c.exercises = c.exercises.map((e, i) => (i > 0 && i < 9 ? typed(e.exerciseId) : e));
       });
       expect(result.errors).toEqual([]);
       expect(result.packs).toHaveLength(1);
@@ -270,14 +275,14 @@ describe('soro pack build', () => {
 
     it('warns when a production unit is mostly recognition', async () => {
       const { result } = await build((c) => {
-        c.course.units[0].stage = 'production';
+        c.course.sections[0].units[0].stage = 'production';
       });
       expect(codes(result.warnings)).toContain('STAGE_MIX');
     });
 
     it('does not warn for a mixed unit or a matching mix', async () => {
       const mixed = await build((c) => {
-        c.course.units[0].stage = 'mixed';
+        c.course.sections[0].units[0].stage = 'mixed';
       });
       expect(codes(mixed.result.warnings)).not.toContain('STAGE_MIX');
       const ok = await build();
@@ -421,6 +426,211 @@ describe('soro pack build', () => {
       const bumped = await buildPacks(opts(dir));
       expect(bumped.packs[0]!.packVersion).toBe(2);
       expect(existsSync(path.join(dir, 'pack-versions.json'))).toBe(true);
+    });
+  });
+
+  describe('curriculum structure and teach before test (T197; FR-069 to FR-072)', () => {
+    const violation = (result: { errors: { code: string }[] }, code: string) =>
+      result.errors.find((e) => e.code === code) as Record<string, unknown> | undefined;
+
+    it('fails on a checkCurriculum violation, naming the code, lesson, exercise and item', async () => {
+      const { result } = await build((c) => {
+        c.lessons[0]!.exerciseIds = ['ex2', 'ex1', ...c.lessons[0]!.exerciseIds.slice(2)];
+      });
+      expect(result.ok).toBe(false);
+      expect(violation(result, 'USED_BEFORE_INTRODUCTION')).toMatchObject({
+        lessonId: 'l1',
+        exerciseId: 'ex2',
+        learningItemId: 'li.w1',
+      });
+    });
+
+    it.each([
+      [
+        'NOT_INTRODUCED',
+        (c: CourseFiles) => {
+          c.exercises[0]!.introduces = [];
+        },
+      ],
+      [
+        'INTRODUCTION_NOT_RECOGNITION',
+        (c: CourseFiles) => {
+          Object.assign(c.exercises[0]!, {
+            type: 'typeTranslation',
+            direction: 'baseToTarget',
+            promptItemIds: ['en.w1'],
+            optionItemIds: [],
+            accepted: [{ text: 'b\u00E0\u1E63\u1ECD\u0301', itemId: 'yo.w1' }],
+          });
+        },
+      ],
+      [
+        'LEARNING_ITEM_UNKNOWN',
+        (c: CourseFiles) => {
+          c.exercises[3]!.practises = ['li.missing'];
+        },
+      ],
+      [
+        'PRACTISES_MISSING',
+        (c: CourseFiles) => {
+          c.exercises[3]!.practises = [];
+        },
+      ],
+    ])('fails with %s', async (code, change) => {
+      const { result } = await build(change);
+      expect(codes(result.errors)).toContain(code);
+    });
+
+    it('builds a course with no learning items or tips files at all', async () => {
+      const c = defaultCourse();
+      c.learningItems = [];
+      for (const e of c.exercises) {
+        e.practises = [];
+        e.introduces = [];
+      }
+      const dir = writeCourse(c);
+      rmSync(path.join(dir, 'learning-items.json'));
+      rmSync(path.join(dir, 'tips.json'));
+      const result = await buildPacks(opts(dir));
+      expect(result.errors).toEqual([]);
+    });
+
+    it.each([
+      [
+        'missing',
+        (c: CourseFiles) => (c.items = c.items.filter((i) => i.itemId !== 'en.cando.u1')),
+      ],
+      [
+        'unapproved',
+        (c: CourseFiles) =>
+          (c.items.find((i) => i.itemId === 'en.cando.u1')!.review = {
+            status: 'in_review',
+            baseline: 'Standard English',
+          }),
+      ],
+      [
+        'withdrawn',
+        (c: CourseFiles) => (c.items.find((i) => i.itemId === 'en.cando.u1')!.withdrawn = true),
+      ],
+    ])('fails when the unit can-do item is %s', async (_label, change) => {
+      const { result } = await build(change);
+      expect(result.ok).toBe(false);
+      expect(result.errors.some((e) => e.itemId === 'en.cando.u1')).toBe(true);
+    });
+
+    it('fails when the can-do item is not base-language text', async () => {
+      const { result } = await build((c) => {
+        c.items.find((i) => i.itemId === 'en.cando.u1')!.languageCode = 'yo';
+      });
+      expect(codes(result.errors)).toContain('CAN_DO_INVALID');
+    });
+
+    it('fails when a learning item meaning is missing, unapproved or withdrawn', async () => {
+      const missing = await build((c) => (c.learningItems[0]!.meaningItemId = 'en.nope'));
+      expect(codes(missing.result.errors)).toContain('ITEM_NOT_FOUND');
+      const drafted = await build((c) => {
+        c.items.push(textItem('en.meaning', 'test meaning', 'en'));
+        c.items.at(-1)!.review = { status: 'drafted', baseline: 'Standard English' };
+        c.learningItems[0]!.meaningItemId = 'en.meaning';
+        c.exercises[0]!.dependsOnItemIds.push('en.meaning');
+      });
+      expect(codes(drafted.result.errors)).toContain('ITEM_NOT_APPROVED');
+    });
+
+    it('fails when an introducing exercise does not depend on the meaning (FR-013)', async () => {
+      const { result } = await build((c) => {
+        c.items.push(textItem('en.meaning', 'test meaning', 'en'));
+        c.learningItems[0]!.meaningItemId = 'en.meaning';
+      });
+      expect(violation(result, 'DEPENDS_ON_INCOMPLETE')).toMatchObject({
+        exerciseId: 'ex1',
+        itemId: 'en.meaning',
+      });
+    });
+
+    it('fails when a Tip item is missing, unapproved or withdrawn', async () => {
+      const missing = await build((c) => {
+        addTip(c);
+        c.items = c.items.filter((i) => i.itemId !== 'en.tip.body');
+      });
+      expect(missing.result.errors).toContainEqual(
+        expect.objectContaining({ code: 'ITEM_NOT_FOUND', itemId: 'en.tip.body', tipId: 'tip1' }),
+      );
+      const withdrawn = await build((c) => {
+        addTip(c);
+        c.items.find((i) => i.itemId === 'en.tip.title')!.withdrawn = true;
+      });
+      expect(codes(withdrawn.result.errors)).toContain('ITEM_WITHDRAWN');
+    });
+
+    it('fails when a Tip explanation is over 400 grapheme clusters, counting clusters', async () => {
+      // 400 clusters of "e" + combining acute (800 code points) is within the limit.
+      const ok = await build((c) => addTip(c, {}, '\u00E9'.repeat(400)));
+      expect(ok.result.errors).toEqual([]);
+      const over = await build((c) => addTip(c, {}, 'x'.repeat(401)));
+      expect(over.result.errors).toContainEqual(
+        expect.objectContaining({ code: 'TIP_INVALID', tipId: 'tip1' }),
+      );
+    });
+
+    it('fails when a Tip block is in the wrong language', async () => {
+      const { result } = await build((c) =>
+        addTip(c, {
+          blocks: [{ kind: 'example', itemId: 'en.w1' }],
+        }),
+      );
+      expect(codes(result.errors)).toContain('TIP_INVALID');
+    });
+
+    it('fails when the unit does not list its Tip (checkCurriculum TIP_INVALID)', async () => {
+      const { result } = await build((c) => {
+        addTip(c);
+        c.course.sections[0].units[0].tipIds = [];
+      });
+      expect(codes(result.errors)).toContain('TIP_INVALID');
+    });
+
+    it("packs the outline's sections and can-do text, the learning items and the unit's Tips", async () => {
+      const { result } = await build((c) => addTip(c));
+      expect(result.errors).toEqual([]);
+      const files = readPackDir(result.packs[0]!.dir);
+      const read = (p: string) => JSON.parse(new TextDecoder().decode(files.get(p)!));
+      const config = read('course-config.json');
+      expect(config.outline.sections[0].units[0]).toEqual({
+        unitId: 'u1',
+        order: 1,
+        stage: 'recognition',
+        canDo: { itemId: 'en.cando.u1', version: 1, text: 'test can-do statement' },
+        tipIds: ['tip1'],
+        lessons: ['l1'],
+      });
+      const lesson = read('lesson.json');
+      expect(lesson.learningItems.map((l: { learningItemId: string }) => l.learningItemId)).toEqual(
+        ['li.w1'],
+      );
+      expect(lesson.tips.map((t: { tipId: string }) => t.tipId)).toEqual(['tip1']);
+      const itemIds = lesson.items.map((i: { itemId: string }) => i.itemId);
+      expect(itemIds).toEqual(expect.arrayContaining(['en.tip.title', 'en.tip.body', 'yo.w1']));
+      const manifest = read('manifest.json');
+      const listed = manifest.items.map((i: { itemId: string }) => i.itemId);
+      expect(listed).toEqual(expect.arrayContaining([...itemIds, 'en.cando.u1']));
+    });
+
+    it('never puts cefrRef in the outline', async () => {
+      const { result } = await build((c) => {
+        c.course.sections[0].units[0].cefrRef = 'CV2020 Overall spoken interaction A1';
+      });
+      expect(result.errors).toEqual([]);
+      const config = readFileSync(path.join(result.packs[0]!.dir, 'course-config.json'), 'utf8');
+      expect(config).not.toContain('cefrRef');
+    });
+
+    it('uses demandOf for the stage-mix warning (matchPairs counts as recognition)', async () => {
+      const { result } = await build((c) => {
+        c.course.sections[0].units[0].stage = 'production';
+        for (const e of c.exercises) e.type = 'chooseTranslation';
+      });
+      expect(codes(result.warnings)).toContain('STAGE_MIX');
     });
   });
 });

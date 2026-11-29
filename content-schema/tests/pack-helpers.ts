@@ -17,7 +17,14 @@ export const trusted = (k: { keyId: string; publicKey: string }) => ({
   publicKey: k.publicKey,
 });
 
-export function lessonJson(overrides: { items?: unknown[]; exercises?: unknown[] } = {}) {
+export function lessonJson(
+  overrides: {
+    items?: unknown[];
+    exercises?: unknown[];
+    learningItems?: unknown[];
+    tips?: unknown[];
+  } = {},
+) {
   const ids = exerciseIds(10);
   const exercises =
     overrides.exercises ??
@@ -34,10 +41,33 @@ export function lessonJson(overrides: { items?: unknown[]; exercises?: unknown[]
       validItem({ itemId: `en.p${i}`, languageCode: 'en', text: `prompt ${i}` }),
     ),
   ];
-  return { lesson: { lessonId: 'l1', unitId: 'u1', order: 1, exerciseIds: ids }, exercises, items };
+  return {
+    lesson: { lessonId: 'l1', unitId: 'u1', order: 1, exerciseIds: ids },
+    exercises,
+    items,
+    learningItems: overrides.learningItems ?? [],
+    tips: overrides.tips ?? [],
+  };
 }
 
 type Item = { itemId: string; version: number; provenance: { origin: string } };
+type OutlineUnit = { canDo?: { itemId: string; version: number } };
+
+/** The outline's can-do items, which the manifest lists so the signature covers them. */
+function canDoItems(courseConfig: unknown) {
+  const sections =
+    (courseConfig as { outline?: { sections?: { units?: OutlineUnit[] }[] } })?.outline?.sections ??
+    [];
+  return sections
+    .flatMap((s) => s.units ?? [])
+    .flatMap((u) => (u.canDo ? [u.canDo] : []))
+    .map((c) => ({
+      itemId: c.itemId,
+      version: c.version,
+      status: 'approved',
+      origin: 'humanAuthored',
+    }));
+}
 
 /** Builds the files, manifest and signature of a valid pack. */
 export function buildPack(
@@ -66,12 +96,15 @@ export function buildPack(
     releaseKeyId: key.keyId,
     totalBytes: entries.reduce((n, e) => n + e.bytes, 0),
     files: entries,
-    items: (lesson.items as Item[]).map((i) => ({
-      itemId: i.itemId,
-      version: i.version,
-      status: 'approved',
-      origin: i.provenance.origin,
-    })),
+    items: [
+      ...(lesson.items as Item[]).map((i) => ({
+        itemId: i.itemId,
+        version: i.version,
+        status: 'approved',
+        origin: i.provenance.origin,
+      })),
+      ...canDoItems(courseConfig),
+    ],
   };
   return { manifest, sig: sign(manifest, key.secretKey), files };
 }

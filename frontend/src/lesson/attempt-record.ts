@@ -1,11 +1,18 @@
 // The saved answer shape (data-model.md "Answer attempt"). Differences are grouped per dimension
-// and word, with the character positions. Recordings are never stored (FR-026).
-import type { Difference } from '@soro/engine';
+// and word, with the character positions. `items` holds one entry per practised learning item
+// (FR-073), from the engine's attributeItemOutcomes. Recordings are never stored (FR-026), and
+// `input.value` stays inside the attempt state on this device: it is never part of `items`.
+import type { Exercise, ExerciseType } from '@soro/content-schema';
+import { modalityOf } from '@soro/content-schema';
+import type { Difference, ItemOutcome } from '@soro/engine';
+import { uuidv7 } from '../lib/uuidv7.ts';
+import type { InputKind } from '../sync/item-outcomes.ts';
 import type { Graded } from './grade.ts';
 
 export type SavedAnswer = {
+  attemptId: string;
   exerciseId: string;
-  input: { kind: 'typed' | 'tiles' | 'selected' | 'spoken'; value?: string };
+  input: { kind: InputKind; value?: string };
   outcome: 'correct' | 'acceptedWithDifferences' | 'incorrect' | 'skipped';
   differences: {
     dimensionId: string;
@@ -14,6 +21,7 @@ export type SavedAnswer = {
     expected: string;
     actual: string;
   }[];
+  items: ItemOutcome[];
 };
 
 export function groupDifferences(differences: readonly Difference[]): SavedAnswer['differences'] {
@@ -39,16 +47,47 @@ export function groupDifferences(differences: readonly Difference[]): SavedAnswe
   return out;
 }
 
-export const answered = (exerciseId: string, g: Graded): SavedAnswer => ({
+const TILE_TYPES: readonly ExerciseType[] = ['wordBankBuild', 'buildWhatYouHear'];
+const TYPED_TYPES: readonly ExerciseType[] = [
+  'typeTranslation',
+  'typeMissingWord',
+  'typeWhatYouHear',
+];
+
+/** How an exercise is answered, for a skipped exercise that has no input. */
+export function inputKindOf(type: ExerciseType): InputKind {
+  if (modalityOf(type) === 'speaking') return 'spoken';
+  if (TILE_TYPES.includes(type)) return 'tiles';
+  if (TYPED_TYPES.includes(type)) return 'typed';
+  return 'selected';
+}
+
+export const answered = (
+  exerciseId: string,
+  g: Graded,
+  items: ItemOutcome[],
+  attemptId: string = uuidv7(),
+): SavedAnswer => ({
+  attemptId,
   exerciseId,
   input: g.input,
   outcome: g.outcome,
   differences: groupDifferences(g.differences),
+  items,
 });
 
-export const skipped = (exerciseId: string): SavedAnswer => ({
-  exerciseId,
-  input: { kind: 'selected' },
+export const skipped = (
+  exercise: Pick<Exercise, 'exerciseId' | 'type' | 'practises'>,
+  attemptId: string = uuidv7(),
+): SavedAnswer => ({
+  attemptId,
+  exerciseId: exercise.exerciseId,
+  input: { kind: inputKindOf(exercise.type) },
   outcome: 'skipped',
   differences: [],
+  items: exercise.practises.map((learningItemId) => ({
+    learningItemId,
+    outcome: 'skipped',
+    dimensionIds: [],
+  })),
 });

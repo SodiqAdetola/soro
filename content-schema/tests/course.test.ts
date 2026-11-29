@@ -1,14 +1,23 @@
-// T014: Course, Unit and Lesson schemas.
+// T014, T193: Course, Section, Unit and Lesson schemas (data-model.md "Course, Section, Unit and
+// Lesson"; FR-003, FR-069).
 import { describe, expect, it } from 'vitest';
-import { courseSchema, lessonSchema, unitSchema } from '../src/course.ts';
-import { clone, exerciseIds, messages, validCourse, validLesson } from './fixtures.ts';
+import { courseSchema, lessonSchema, sectionSchema, unitSchema } from '../src/course.ts';
+import {
+  clone,
+  exerciseIds,
+  messages,
+  validCourse,
+  validLesson,
+  validSection,
+  validUnit,
+} from './fixtures.ts';
 
 describe('courseSchema', () => {
   it('accepts a valid course', () => {
     expect(courseSchema.safeParse(validCourse()).success).toBe(true);
   });
 
-  it.each(['courseId', 'targetLanguage', 'baseLanguage', 'version', 'units'])(
+  it.each(['courseId', 'targetLanguage', 'baseLanguage', 'version', 'sections'])(
     'requires %s',
     (k) => {
       const c: Record<string, unknown> = validCourse();
@@ -17,33 +26,101 @@ describe('courseSchema', () => {
     },
   );
 
-  it('rejects duplicate unit ids, orders and lessons', () => {
+  it('no longer accepts units outside a section', () => {
+    const { sections: _s, ...rest } = validCourse();
+    expect(courseSchema.safeParse({ ...rest, units: [validUnit()] }).success).toBe(false);
+  });
+
+  it('rejects duplicate section orders', () => {
     const c = clone(validCourse());
-    c.units.push({ ...c.units[0]!, order: 2, lessons: ['l3'] });
+    c.sections.push(
+      validSection({ sectionId: 's2', units: [validUnit({ unitId: 'u2', lessons: ['l3'] })] }),
+    );
+    expect(messages(courseSchema.safeParse(c))).toContain('duplicateSectionOrder');
+  });
+
+  it('rejects duplicate section ids', () => {
+    const c = clone(validCourse());
+    c.sections.push(
+      validSection({ order: 2, units: [validUnit({ unitId: 'u2', lessons: ['l3'] })] }),
+    );
+    expect(messages(courseSchema.safeParse(c))).toContain('duplicateSection');
+  });
+
+  it('allows the same unit order in different sections, but not within one', () => {
+    const c = clone(validCourse());
+    c.sections.push(
+      validSection({
+        sectionId: 's2',
+        order: 2,
+        units: [validUnit({ unitId: 'u2', lessons: ['l3'] })],
+      }),
+    );
+    expect(courseSchema.safeParse(c).success).toBe(true);
+    const d = clone(validCourse());
+    d.sections[0]!.units.push(validUnit({ unitId: 'u2', lessons: ['l3'] }));
+    expect(messages(courseSchema.safeParse(d))).toContain('duplicateOrder');
+  });
+
+  it('rejects unit ids and lesson ids repeated across sections', () => {
+    const c = clone(validCourse());
+    c.sections.push(
+      validSection({ sectionId: 's2', order: 2, units: [validUnit({ lessons: ['l3'] })] }),
+    );
     expect(messages(courseSchema.safeParse(c))).toContain('duplicateUnit');
     const d = clone(validCourse());
-    d.units.push({ unitId: 'u2', order: 1, stage: 'mixed', lessons: ['l3'] });
-    expect(messages(courseSchema.safeParse(d))).toContain('duplicateOrder');
-    const e = clone(validCourse());
-    e.units.push({ unitId: 'u2', order: 2, stage: 'mixed', lessons: ['l1'] });
-    expect(messages(courseSchema.safeParse(e))).toContain('duplicateLesson');
+    d.sections.push(
+      validSection({
+        sectionId: 's2',
+        order: 2,
+        units: [validUnit({ unitId: 'u2', lessons: ['l1'] })],
+      }),
+    );
+    expect(messages(courseSchema.safeParse(d))).toContain('duplicateLesson');
   });
 });
 
-describe('unitSchema.stage', () => {
-  it.each(['recognition', 'mixed', 'production'])('accepts %s', (stage) => {
-    expect(unitSchema.safeParse({ unitId: 'u', order: 1, stage, lessons: ['l'] }).success).toBe(
-      true,
-    );
+describe('sectionSchema', () => {
+  it.each(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'])('accepts CEFR level %s', (cefrLevel) => {
+    expect(sectionSchema.safeParse(validSection({ cefrLevel })).success).toBe(true);
+  });
+  it.each(['A0', 'C3', 'a1', 'Pre-A1', ''])('rejects level %j', (cefrLevel) => {
+    expect(sectionSchema.safeParse(validSection({ cefrLevel })).success).toBe(false);
+  });
+  it('needs at least one unit', () => {
+    expect(sectionSchema.safeParse(validSection({ units: [] })).success).toBe(false);
+  });
+});
+
+describe('unitSchema', () => {
+  it.each(['recognition', 'mixed', 'production'])('accepts stage %s', (stage) => {
+    expect(unitSchema.safeParse(validUnit({ stage })).success).toBe(true);
   });
   it('rejects other stages', () => {
+    expect(unitSchema.safeParse(validUnit({ stage: 'advanced' })).success).toBe(false);
+  });
+  it('requires canDoItemId (FR-069)', () => {
+    const { canDoItemId: _c, ...u } = validUnit();
+    expect(unitSchema.safeParse(u).success).toBe(false);
+  });
+  it('defaults tipIds to empty', () => {
+    expect(unitSchema.parse(validUnit()).tipIds).toEqual([]);
+    expect(unitSchema.parse(validUnit({ tipIds: ['t1', 't2'] })).tipIds).toEqual(['t1', 't2']);
+  });
+  it('rejects duplicate tip ids', () => {
+    expect(messages(unitSchema.safeParse(validUnit({ tipIds: ['t1', 't1'] })))).toContain(
+      'duplicateTip',
+    );
+  });
+  it('accepts an optional cefrRef', () => {
     expect(
-      unitSchema.safeParse({ unitId: 'u', order: 1, stage: 'advanced', lessons: ['l'] }).success,
-    ).toBe(false);
+      unitSchema.safeParse(validUnit({ cefrRef: 'CV2020 Overall spoken interaction A1' })).success,
+    ).toBe(true);
+    expect(unitSchema.safeParse(validUnit({ cefrRef: '' })).success).toBe(false);
   });
 });
 
-describe('lessonSchema.exerciseIds (FR-003: 10\u201315)', () => {
+describe('lessonSchema.exerciseIds (FR-003: 10–15)', () => {
   it.each([10, 12, 15])('accepts %i exercises', (n) => {
     expect(lessonSchema.safeParse(validLesson({ exerciseIds: exerciseIds(n) })).success).toBe(true);
   });

@@ -2,8 +2,19 @@
 // each answer, shows feedback, and writes the attempt to SQLite after every answer, before the
 // feedback is shown, so an interrupted lesson resumes where it stopped. Media that fails to load
 // skips the exercise without penalty. When the queue is empty it opens the completion screen.
-import type { ContentItem } from '@soro/content-schema';
-import { createLessonSession, restoreLessonSession, type Session } from '@soro/engine';
+//
+// Curriculum (T204; FR-071, FR-073): every answer and every skip saves the full "Answer attempt"
+// with its per-item outcomes (attributeItemOutcomes), appended to `item_outcomes` in the same
+// transaction. Items the session reports as new are marked, with their meaning, above the
+// exercise. Exercises skipped because their content was withdrawn are not recorded: they are
+// re-applied every time the lesson opens.
+import type { ContentItem, Exercise, LearningItem, Tip } from '@soro/content-schema';
+import {
+  attributeItemOutcomes,
+  createLessonSession,
+  restoreLessonSession,
+  type Session,
+} from '@soro/engine';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -20,9 +31,17 @@ import {
 } from '../../src/lesson/grade.ts';
 import { useContentEnv } from '../../src/packs/context.tsx';
 import { loadInstalledLesson } from '../../src/packs/installed.ts';
-import { loadAttempt, saveAttempt } from '../../src/sync/local-progress.ts';
+import { TipSheet, visibleTips } from '../../src/lesson/Tips.tsx';
+import {
+  markTipSeen,
+  saveAnswer,
+  seenLearningItemIds,
+  seenTipIds,
+} from '../../src/sync/item-outcomes.ts';
+import { loadAttempt } from '../../src/sync/local-progress.ts';
 import { Button } from '../../src/ui/Button.tsx';
 import { IconButton } from '../../src/ui/IconButton.tsx';
+import { NewItem } from '../../src/ui/NewItem.tsx';
 import { ProgressBar } from '../../src/ui/ProgressBar.tsx';
 import { Screen } from '../../src/ui/Screen.tsx';
 import { Text } from '../../src/ui/Text.tsx';
@@ -30,7 +49,14 @@ import { useStyles, useTheme, type Theme } from '../../src/ui/theme.tsx';
 
 type Ready = {
   ctx: GradeContext;
+  courseId: string;
   packDir: string;
+  learningItems: ReadonlyMap<string, LearningItem>;
+  /** Items withdrawn on this device: never presented (FR-013). */
+  withdrawn: ReadonlySet<string>;
+  /** The unit's visible Tips (FR-072), and the ones the sheet is showing, if open. */
+  tips: Tip[];
+  openTips?: Tip[] | undefined;
   session: Session;
   answers: SavedAnswer[];
 };
@@ -61,36 +87,78 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
     (async () => {
       const found = await loadInstalledLesson({ db, source: store, trustedKeys }, lessonId);
       if (!found) return live && setState({ kind: 'unavailable' });
-      const { lesson, exercises, items } = found.lesson.pack.lesson;
+      const { lesson, exercises, items, learningItems } = found.lesson.pack.lesson;
       const ctx: GradeContext = {
         items: new Map(items.map((i) => [i.itemId, i])),
         target: found.course.profile,
         base: found.course.baseProfile,
         lessonDefault: lesson.defaultStrictness,
       };
+      const courseId = found.course.courseId;
+      const opts = { seenLearningItemIds: await seenLearningItemIds(db, courseId) };
       const saved = await loadAttempt(db, lessonId);
-      const restored = saved ? restoreLessonSession(lesson, exercises, saved.session) : undefined;
-      const session = restored?.ok ? restored.value : createLessonSession(lesson, exercises);
+      const restored = saved
+        ? restoreLessonSession(lesson, exercises, saved.session, opts)
+        : undefined;
+      const session = restored?.ok ? restored.value : createLessonSession(lesson, exercises, opts);
       // Exercises that depend on withdrawn items are skipped without penalty (FR-013).
       let s = session;
       for (const id of found.lesson.pack.withdrawnExerciseIds) s = s.skipExercise(id, 'withdrawn');
       const answers = restored?.ok ? (saved!.answers as SavedAnswer[]) : [];
+      const withdrawn = new Set(found.lesson.pack.withdrawnItemIds);
+      const tips = visibleTips(found.lesson.pack.lesson.tips, ctx.items, withdrawn);
+      // A unit-start Tip shows once, before the first exercise of the first lesson started.
+      const seenTips = await seenTipIds(db);
+      const startTips = tips.filter((tip) => tip.showAtUnitStart && !seenTips.has(tip.tipId));
       if (!live) return;
       if (s.isComplete()) return finish();
-      setState({ kind: 'ready', ctx, packDir: found.lesson.dir, session: s, answers });
+      setState({
+        kind: 'ready',
+        ctx,
+        courseId,
+        packDir: found.lesson.dir,
+        learningItems: new Map(learningItems.map((l) => [l.learningItemId, l])),
+        withdrawn,
+        tips,
+        openTips: startTips.length ? startTips : undefined,
+        session: s,
+        answers,
+      });
     })().catch(() => live && setState({ kind: 'unavailable' }));
     return () => {
       live = false;
     };
   }, [db, store, trustedKeys, lessonId, finish]);
 
+  /** Saves the attempt and appends the latest answer's item outcomes, together (FR-036). */
   const save = useCallback(
-    (session: Session, answers: SavedAnswer[]) =>
-      saveAttempt(db, lessonId, { session: session.serialize(), answers }),
+    (session: Session, answers: SavedAnswer[], courseId: string) => {
+      const last = answers.at(-1)!;
+      return saveAnswer(
+        db,
+        lessonId,
+        { session: session.serialize(), answers },
+        {
+          attemptId: last.attemptId,
+          courseId,
+          lessonId,
+          exerciseId: last.exerciseId,
+          inputKind: last.input.kind,
+          items: last.items,
+        },
+      );
+    },
     [db, lessonId],
   );
 
   const exercise = state.kind === 'ready' ? state.session.next() : null;
+
+  const closeTips = useCallback(async () => {
+    if (state.kind !== 'ready' || !state.openTips) return;
+    const shown = state.openTips;
+    setState({ ...state, openTips: undefined });
+    for (const tip of shown) if (tip.showAtUnitStart) await markTipSeen(db, tip.tipId);
+  }, [state, db]);
 
   const onAnswer = useCallback(
     async (answer: AnswerInput) => {
@@ -100,8 +168,15 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
         const graded = gradeExercise(exercise, answer, state.ctx);
         if (!('outcome' in graded)) return setState({ kind: 'engineUnavailable' });
         const next = state.session.submit(exercise.exerciseId, graded.outcome);
-        const answers = [...state.answers, answered(exercise.exerciseId, graded)];
-        await save(next, answers); // saved before feedback shows (FR-036)
+        const items = attributeItemOutcomes({
+          exercise,
+          learningItems: [...state.learningItems.values()],
+          formTexts: formTextsOf(exercise, state),
+          result: graded,
+          profile: graded.profile,
+        });
+        const answers = [...state.answers, answered(exercise.exerciseId, graded, items)];
+        await save(next, answers, state.courseId); // saved before feedback shows (FR-036)
         setState({ ...state, answers, feedback: { graded, next } });
       } finally {
         busy.current = false;
@@ -122,8 +197,8 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
     busy.current = true;
     try {
       const next = state.session.skipExercise(exercise.exerciseId, 'mediaFailure');
-      const answers = [...state.answers, skipped(exercise.exerciseId)];
-      await save(next, answers);
+      const answers = [...state.answers, skipped(exercise)];
+      await save(next, answers, state.courseId);
       if (next.isComplete()) return finish();
       setState({ ...state, session: next, answers });
     } finally {
@@ -180,6 +255,7 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
   }
 
   const Component = exercise ? EXERCISE_COMPONENTS[exercise.type] : undefined;
+  const newItems = exercise ? newItemsFor(exercise, state) : [];
   const progressSession = state.feedback?.next ?? state.session;
   const { done, total } = progressSession.progress();
   // The bottom edge is left to the exercise's bottom bar or the feedback panel: their
@@ -196,8 +272,29 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
         <View style={styles.progress}>
           <ProgressBar done={done} total={total} accessibilityLabel={t('lesson.progressLabel')} />
         </View>
+        {state.tips.length > 0 && (
+          <IconButton
+            icon="tip"
+            accessibilityLabel={t('tips.open')}
+            onPress={() => setState({ ...state, openTips: state.tips })}
+            testID="lesson-tips"
+          />
+        )}
       </View>
       <View style={styles.body}>
+        {newItems.length > 0 && (
+          <View style={styles.newItems}>
+            {newItems.map((n) => (
+              <NewItem
+                key={n.learningItemId}
+                form={n.form}
+                meaning={n.meaning}
+                profile={state.ctx.target}
+                testID={`new-${n.learningItemId}`}
+              />
+            ))}
+          </View>
+        )}
         {exercise && Component ? (
           <Component
             key={`${exercise.exerciseId}#${state.session.serialize().position}`}
@@ -211,8 +308,45 @@ export function LessonRunner({ lessonId }: { lessonId: string }) {
         ) : null}
       </View>
       {state.feedback && <Feedback graded={state.feedback.graded} onContinue={onContinue} />}
+      {state.openTips ? (
+        <TipSheet
+          visible
+          tips={state.openTips}
+          items={state.ctx.items}
+          target={state.ctx.target}
+          base={state.ctx.base}
+          onClose={() => void closeTips()}
+        />
+      ) : null}
     </Screen>
   );
+}
+
+const textOf = (state: Ready, itemId: string) => state.ctx.items.get(itemId)?.text;
+
+/** The text of every form of the learning items an exercise practises. */
+function formTextsOf(exercise: Exercise, state: Ready): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const id of exercise.practises) {
+    for (const formId of state.learningItems.get(id)?.formItemIds ?? []) {
+      const text = textOf(state, formId);
+      if (text !== undefined) out[formId] = text;
+    }
+  }
+  return out;
+}
+
+/** The new items to mark on an exercise, with their form and meaning (FR-071). An item whose
+ * meaning or form is withdrawn, or missing, is not marked. */
+function newItemsFor(exercise: Exercise, state: Ready) {
+  return state.session.newItems(exercise.exerciseId).flatMap((id) => {
+    const li = state.learningItems.get(id);
+    if (!li || state.withdrawn.has(li.meaningItemId)) return [];
+    const meaning = textOf(state, li.meaningItemId);
+    const formId = li.formItemIds.find((f) => !state.withdrawn.has(f));
+    if (meaning === undefined || (li.formItemIds.length > 0 && !formId)) return [];
+    return [{ learningItemId: id, meaning, form: formId ? textOf(state, formId) : undefined }];
+  });
 }
 
 export default function LessonRoute() {
@@ -233,6 +367,7 @@ const makeStyles = (t: Theme) =>
     },
     progress: { flex: 1 },
     body: { flex: 1 },
+    newItems: { gap: t.space[2], paddingHorizontal: t.space[5], paddingTop: t.space[2] },
     center: { flex: 1, justifyContent: 'center', padding: t.space[5], gap: t.space[6] },
     message: { gap: t.space[3] },
   });

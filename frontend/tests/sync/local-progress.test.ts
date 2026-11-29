@@ -15,11 +15,26 @@ import {
 } from '../../src/sync/local-progress.ts';
 import { memoryDb } from '../helpers/node-sqlite.ts';
 
+const unit = (unitId: string, order: number, lessons: string[]) => ({
+  unitId,
+  order,
+  stage: 'mixed' as const,
+  canDo: { itemId: `en.cando.${unitId}`, version: 1, text: `test can-do ${unitId}` },
+  tipIds: [],
+  lessons,
+});
+
+// Listed out of order on purpose: course order is section order, then unit order (FR-005).
 const outline: CourseOutline = {
   courseVersion: '1.0.0',
-  units: [
-    { unitId: 'u2', order: 2, stage: 'mixed', lessons: ['l3'] },
-    { unitId: 'u1', order: 1, stage: 'recognition', lessons: ['l1', 'l2'] },
+  sections: [
+    { sectionId: 's2', order: 2, cefrLevel: 'A2', units: [unit('u3', 1, ['l4'])] },
+    {
+      sectionId: 's1',
+      order: 1,
+      cefrLevel: 'A1',
+      units: [unit('u2', 2, ['l3']), unit('u1', 1, ['l1', 'l2'])],
+    },
   ],
 };
 
@@ -30,14 +45,15 @@ async function freshDb() {
 }
 
 describe('course order (FR-005)', () => {
-  it('orders lessons by unit order, then lesson order within the unit', () => {
-    expect(orderedLessonIds(outline)).toEqual(['l1', 'l2', 'l3']);
+  it('orders lessons by section, then unit order, then lesson order within the unit', () => {
+    expect(orderedLessonIds(outline)).toEqual(['l1', 'l2', 'l3', 'l4']);
   });
 
-  it('the next lesson crosses unit boundaries, and the last has none', () => {
+  it('the next lesson crosses unit and section boundaries, and the last has none', () => {
     expect(nextLessonId(outline, 'l1')).toBe('l2');
     expect(nextLessonId(outline, 'l2')).toBe('l3');
-    expect(nextLessonId(outline, 'l3')).toBeUndefined();
+    expect(nextLessonId(outline, 'l3')).toBe('l4');
+    expect(nextLessonId(outline, 'l4')).toBeUndefined();
     expect(nextLessonId(outline, 'nope')).toBeUndefined();
   });
 
@@ -45,6 +61,7 @@ describe('course order (FR-005)', () => {
     const progress = await readProgress(await freshDb());
     expect(orderedLessonIds(outline).map((id) => isUnlocked(outline, progress, id))).toEqual([
       true,
+      false,
       false,
       false,
     ]);
@@ -81,7 +98,7 @@ describe('recordCompletion', () => {
 
   it('completing the last lesson unlocks nothing new', async () => {
     const db = await freshDb();
-    await recordCompletion(db, outline, 'l3');
+    await recordCompletion(db, outline, 'l4');
     expect([...(await readProgress(db)).unlocked]).toEqual([]);
   });
 });

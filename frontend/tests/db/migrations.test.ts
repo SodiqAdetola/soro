@@ -14,6 +14,8 @@ const TABLES = [
   'packs',
   'withdrawn_items',
   'content_cursor',
+  'item_outcomes',
+  'tips_seen',
 ];
 
 async function columns(db: ReturnType<typeof memoryDb>, table: string) {
@@ -30,7 +32,7 @@ describe('migrate', () => {
     expect(tables.sort()).toEqual([...TABLES].sort());
     expect(
       (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version,
-    ).toBe(1);
+    ).toBe(MIGRATIONS.length);
   });
 
   it('has the data-model columns', async () => {
@@ -65,6 +67,20 @@ describe('migrate', () => {
     ]);
     expect(await columns(db, 'withdrawn_items')).toEqual(['item_id', 'revision']);
     expect(await columns(db, 'content_cursor')).toEqual(['id', 'last_revision']);
+    expect(await columns(db, 'item_outcomes')).toEqual([
+      'outcome_id',
+      'attempt_id',
+      'course_id',
+      'lesson_id',
+      'exercise_id',
+      'learning_item_id',
+      'outcome',
+      'dimension_ids',
+      'input_kind',
+      'hlc',
+      'synced',
+    ]);
+    expect(await columns(db, 'tips_seen')).toEqual(['tip_id', 'at']);
   });
 
   it('never stores a date of birth or a recording (FR-044, FR-026)', async () => {
@@ -79,7 +95,18 @@ describe('migrate', () => {
     const db = memoryDb();
     await migrate(db);
     await db.runAsync("INSERT INTO completions (lesson_id) VALUES ('l1')");
-    expect(await migrate(db)).toEqual({ from: 1, to: 1 });
+    const n = MIGRATIONS.length;
+    expect(await migrate(db)).toEqual({ from: n, to: n });
+    expect(await db.getAllAsync('SELECT lesson_id FROM completions')).toEqual([
+      { lesson_id: 'l1' },
+    ]);
+  });
+
+  it('upgrades a version-1 database to the latest, keeping its data', async () => {
+    const db = memoryDb();
+    await migrate(db, MIGRATIONS.slice(0, 1));
+    await db.runAsync("INSERT INTO completions (lesson_id) VALUES ('l1')");
+    expect(await migrate(db)).toEqual({ from: 1, to: MIGRATIONS.length });
     expect(await db.getAllAsync('SELECT lesson_id FROM completions')).toEqual([
       { lesson_id: 'l1' },
     ]);
@@ -119,15 +146,15 @@ describe('migrate', () => {
     const broken = [
       ...MIGRATIONS,
       {
-        version: 2,
-        name: '002_broken',
+        version: MIGRATIONS.length + 1,
+        name: 'broken',
         sql: 'CREATE TABLE extra (x); INSERT INTO nope VALUES (1);',
       },
     ];
     await expect(migrate(db, broken)).rejects.toThrow();
     expect(
       (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version,
-    ).toBe(1);
+    ).toBe(MIGRATIONS.length);
     expect(
       await db.getFirstAsync("SELECT name FROM sqlite_master WHERE name = 'extra'"),
     ).toBeNull();

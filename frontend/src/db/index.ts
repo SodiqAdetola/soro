@@ -2,6 +2,7 @@
 // tracked in PRAGMA user_version. Each migration runs in one transaction, so a failed migration
 // leaves the database as it was.
 import init from './migrations/001_init.sql';
+import curriculum from './migrations/002_curriculum.sql';
 
 export type BindValue = string | number | null | Uint8Array;
 
@@ -19,7 +20,10 @@ export interface Db {
 
 export type Migration = { version: number; name: string; sql: string };
 
-export const MIGRATIONS: readonly Migration[] = [{ version: 1, name: '001_init', sql: init }];
+export const MIGRATIONS: readonly Migration[] = [
+  { version: 1, name: '001_init', sql: init },
+  { version: 2, name: '002_curriculum', sql: curriculum },
+];
 
 export const DATABASE_NAME = 'soro.db';
 

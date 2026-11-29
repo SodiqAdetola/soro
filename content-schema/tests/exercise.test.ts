@@ -5,6 +5,7 @@ import {
   LISTENING_TYPES,
   READ_WRITE_TYPES,
   SPEAKING_TYPES,
+  demandOf,
   exerciseItemRefs,
   exerciseSchema,
   exerciseTypeSchema,
@@ -144,5 +145,47 @@ describe('exerciseSchema', () => {
       });
       expect(refs.sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
     });
+  });
+});
+
+describe('practises and introduces (T193; FR-070, FR-071)', () => {
+  it('defaults both to empty', () => {
+    const e = exerciseSchema.parse(validExercise());
+    expect(e.practises).toEqual([]);
+    expect(e.introduces).toEqual([]);
+  });
+
+  it('accepts introduces as a subset of practises', () => {
+    expect(
+      parse(validExercise({ practises: ['li.a', 'li.b'], introduces: ['li.a'] })).success,
+    ).toBe(true);
+  });
+
+  it('rejects an introduced item that is not practised', () => {
+    expect(messages(parse(validExercise({ practises: ['li.a'], introduces: ['li.b'] })))).toContain(
+      'introducesNotPractised',
+    );
+  });
+
+  it('rejects duplicate practised items', () => {
+    expect(messages(parse(validExercise({ practises: ['li.a', 'li.a'] })))).toContain(
+      'duplicatePractises',
+    );
+  });
+});
+
+describe('demandOf (T193; data-model.md "Exercise demand")', () => {
+  const recognition = [
+    'chooseTranslation',
+    'selectMissingWord',
+    'matchPicture',
+    'matchPairs',
+    'chooseWhatYouHear',
+  ];
+  it.each(exerciseTypeSchema.options)('gives %s its fixed demand', (type) => {
+    expect(demandOf(type)).toBe(recognition.includes(type) ? 'recognition' : 'recall');
+  });
+  it('covers all 14 types', () => {
+    expect(exerciseTypeSchema.options.map(demandOf)).toHaveLength(14);
   });
 });

@@ -86,3 +86,12 @@ There is no logo yet. Until one is designed, set the name "Soro" in `display-l` 
 ## Components
 
 Button, WordTile, ChoiceOption, AnswerField, FeedbackPanel, ProgressBar, LessonPath and TargetText each have a live preview and guidelines. Their styles in `components/bundle.css` use tokens only. They are a visual reference for the React Native components in `frontend/src/ui/`, which must match them and take every value from the generated theme.
+
+### Added for the curriculum structure (Phase 3A, 2026-11-29)
+
+These were added in the repository, from existing tokens only (no new colours or sizes), and are styled in `bundle.css`. Re-exporting from the design tool may replace these notes as long as the components keep the same meaning.
+
+- **NewItem** (`.so-new`): marks a learning item met for the first time, above the exercise. A `primary-subtle` card (`radius-m`, padding `space-3` × `space-4`) with a "New" chip (sparkles icon beside the word, `label` in `on-primary-subtle`), the target form in `target-body` and its meaning in `body` (`text-muted`). It says "New" in words, never only by colour. Screen readers read "New word: form, meaning". Several new items stack with `space-2` between them.
+- **TipSheet** (`.so-tip-sheet`): a short explanation that rises like the feedback sheet, on `surface` with `radius-l` top corners and padding `space-6` × `space-5`. A close button (48×48) sits at the top end; the title is `title`; explanations are `body`; each example is a `surface-sunken` card (`radius-m`) with the target text in `target-body`, and a speaker button when it has audio. One primary "Got it" button at the bottom dismisses it. It never covers an exercise in progress: it opens before the first exercise or from the header's Tips button.
+- **SectionHeader** (`.so-section`): a course section's level above its units: a level chip (`label`, `accent-text` on `accent-subtle`, `radius-pill`) such as "A1" beside the level name in `title`. The level label comes from locale keys (`course.level.A1`), never from content.
+- **Unit card can-do line and Tips action**: the unit card's subtitle (`.so-unit__sub`, `body-s`, `on-brand-muted`) carries the unit's can-do goal. A Tips action (`.so-unit__action`: lightbulb icon and label in `on-brand`, a 2px `on-brand-muted` border, `radius-m`, at least `size-touch` tall) opens the unit's Tips; when none of the unit's lessons is downloaded it says the Tips need downloading.

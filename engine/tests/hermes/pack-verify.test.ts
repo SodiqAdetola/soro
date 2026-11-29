@@ -43,6 +43,8 @@ const lesson = {
     dependsOnItemIds: ['en.p', 'zz.a'],
   })),
   items: [item('zz.a', '\u05D1\u05BC'), { ...item('en.p', 'prompt'), languageCode: 'en' }],
+  learningItems: [],
+  tips: [],
 };
 
 describe('verifyPack in Hermes', () => {

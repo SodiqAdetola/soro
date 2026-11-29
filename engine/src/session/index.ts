@@ -28,6 +28,14 @@ export type AttemptState = {
   skippedModalities: Modality[];
   /** Number of answers submitted so far, including incorrect ones. */
   position: number;
+  /** Learning items this attempt has shown: everything practised by an answered exercise,
+   * correct or not (FR-071). Absent in states saved before T202, which read as empty. */
+  seenItems?: string[];
+};
+
+export type SessionOptions = {
+  /** Items with any non-skipped recorded outcome on this device (FR-071; T203). */
+  seenLearningItemIds?: Iterable<string>;
 };
 
 export type RestoreError = 'invalidState' | 'lessonMismatch';
@@ -35,6 +43,10 @@ export type RestoreError = 'invalidState' | 'lessonMismatch';
 export interface Session {
   /** The current exercise, or null when the lesson is complete. */
   next(): Exercise | null;
+  /** Learning items to mark as new on this exercise, with their meaning shown (FR-071): its
+   * `introduces`, plus any item it practises that is neither seen on this device nor shown
+   * earlier in this attempt (the fallback when an introduction was skipped). */
+  newItems(exerciseId: string): string[];
   /** Records the outcome for the current exercise. Throws if `exerciseId` is not current. */
   submit(exerciseId: string, outcome: Outcome): Session;
   /** Removes every queued copy of the exercise, without penalty. */
@@ -56,16 +68,31 @@ function cloneState(s: AttemptState): AttemptState {
     skipped: s.skipped.map((x) => ({ ...x })),
     skippedModalities: [...s.skippedModalities],
     position: s.position,
+    seenItems: [...(s.seenItems ?? [])],
   };
 }
 
-function makeSession(state: AttemptState, catalogue: Catalogue): Session {
+function makeSession(
+  state: AttemptState,
+  catalogue: Catalogue,
+  seenOnDevice: ReadonlySet<string>,
+): Session {
   const frozen = cloneState(state);
   const head = () => frozen.queue[0];
+  const make = (s: AttemptState) => makeSession(s, catalogue, seenOnDevice);
   const session: Session = {
     next: () => {
       const id = head();
       return id === undefined ? null : catalogue.get(id)!;
+    },
+    newItems: (exerciseId) => {
+      const e = catalogue.get(exerciseId);
+      if (!e) return [];
+      const shown = new Set(frozen.seenItems);
+      const fallback = e.practises.filter(
+        (id) => !e.introduces.includes(id) && !seenOnDevice.has(id) && !shown.has(id),
+      );
+      return [...new Set([...e.introduces, ...fallback])];
     },
     submit: (exerciseId, outcome) => {
       if (head() !== exerciseId) {
@@ -76,14 +103,16 @@ function makeSession(state: AttemptState, catalogue: Catalogue): Session {
       s.position += 1;
       if (outcome === 'incorrect') s.queue.push(exerciseId);
       else if (!s.answered.includes(exerciseId)) s.answered.push(exerciseId);
-      return makeSession(s, catalogue);
+      const practised = catalogue.get(exerciseId)!.practises;
+      s.seenItems = [...new Set([...s.seenItems!, ...practised])];
+      return make(s);
     },
     skipExercise: (exerciseId, reason) => {
       if (!frozen.queue.includes(exerciseId)) return session;
       const s = cloneState(frozen);
       s.queue = s.queue.filter((id) => id !== exerciseId);
       s.skipped.push({ exerciseId, reason });
-      return makeSession(s, catalogue);
+      return make(s);
     },
     isComplete: () => frozen.queue.length === 0,
     progress: () => ({
@@ -100,7 +129,11 @@ function catalogueOf(exercises: readonly Exercise[]): Catalogue {
 }
 
 /** Starts a new attempt at `lesson`. `exercises` must include every exercise the lesson names. */
-export function createLessonSession(lesson: Lesson, exercises: readonly Exercise[]): Session {
+export function createLessonSession(
+  lesson: Lesson,
+  exercises: readonly Exercise[],
+  opts: SessionOptions = {},
+): Session {
   const catalogue = catalogueOf(exercises);
   for (const id of lesson.exerciseIds) {
     if (!catalogue.has(id)) throw new Error(`createLessonSession: exercise ${id} was not supplied`);
@@ -114,8 +147,10 @@ export function createLessonSession(lesson: Lesson, exercises: readonly Exercise
       skipped: [],
       skippedModalities: [],
       position: 0,
+      seenItems: [],
     },
     catalogue,
+    new Set(opts.seenLearningItemIds ?? []),
   );
 }
 
@@ -129,8 +164,9 @@ const isStringArray = (v: unknown): v is string[] =>
 
 function parseState(raw: unknown): AttemptState | undefined {
   if (!isObject(raw) || raw.v !== 1 || typeof raw.lessonId !== 'string') return undefined;
-  const { queue, answered, skipped, skippedModalities, position } = raw;
+  const { queue, answered, skipped, skippedModalities, position, seenItems } = raw;
   if (!isStringArray(queue) || !isStringArray(answered)) return undefined;
+  if (seenItems !== undefined && !isStringArray(seenItems)) return undefined;
   if (!isStringArray(skippedModalities) || !skippedModalities.every((m) => MODALITIES.has(m))) {
     return undefined;
   }
@@ -158,6 +194,7 @@ function parseState(raw: unknown): AttemptState | undefined {
     })),
     skippedModalities: skippedModalities as Modality[],
     position,
+    seenItems: seenItems ? [...seenItems] : [],
   };
 }
 
@@ -168,6 +205,7 @@ export function restoreLessonSession(
   lesson: Lesson,
   exercises: readonly Exercise[],
   raw: unknown,
+  opts: SessionOptions = {},
 ): Result<Session, RestoreError> {
   const state = parseState(raw);
   if (!state) return { ok: false, error: 'invalidState' };
@@ -176,5 +214,8 @@ export function restoreLessonSession(
   if (state.lessonId !== lesson.lessonId || !ids.every((id) => catalogue.has(id))) {
     return { ok: false, error: 'lessonMismatch' };
   }
-  return { ok: true, value: makeSession(state, catalogue) };
+  return {
+    ok: true,
+    value: makeSession(state, catalogue, new Set(opts.seenLearningItemIds ?? [])),
+  };
 }

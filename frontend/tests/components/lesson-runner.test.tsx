@@ -6,10 +6,11 @@ import type { Exercise } from '@soro/content-schema';
 import { createLessonSession } from '@soro/engine';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { LessonRunner } from '../../app/lesson/[lessonId].tsx';
+import { UUIDV7 } from '../../src/lib/uuidv7.ts';
 import { loadAttempt } from '../../src/sync/local-progress.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { pseudo } from '../helpers/render-rtl.tsx';
-import { fixture, installedContent, renderScreen } from '../helpers/screen.tsx';
+import { fixture, installedContent, renderScreen, resumeAt } from '../helpers/screen.tsx';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => ({}) }));
@@ -20,6 +21,8 @@ const items = new Map(fixture.items.map((i) => [i.itemId, i]));
 const text = (id: string) => items.get(id)?.text ?? '';
 const byId = new Map(fixture.exercises.map((e) => [e.exerciseId, e]));
 const l1 = fixture.lessons.find((l) => l.lessonId === 'l1')!;
+// l1 opens with its introductions (T199); the word bank l1.e01 comes after them.
+const WORD_BANK = l1.exerciseIds.indexOf('l1.e01');
 
 /** Answers the exercise on screen correctly, through its real component, then presses Check. */
 async function answerCorrectly(e: Exercise) {
@@ -62,14 +65,14 @@ describe('LessonRunner', () => {
   it('starts at the first exercise with progress 0 of 12', async () => {
     const c = await installedContent();
     await renderScreen(<LessonRunner lessonId="l1" />, c);
-    expect(
-      await screen.findByRole('header', { name: 'Build the sentence from the words below' }),
-    ).toBeTruthy();
+    expect(l1.exerciseIds[0]).toBe('l1.e10');
+    expect(await screen.findByRole('header', { name: 'Choose the matching picture' })).toBeTruthy();
     expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '0 of 12' });
   });
 
   it('saves the answer before feedback shows, in the Answer attempt shape', async () => {
     const c = await installedContent();
+    await resumeAt(c.db, 'l1', 'l1.e01');
     await renderScreen(<LessonRunner lessonId="l1" />, c);
     await screen.findByRole('button', { name: 'Check' });
     await answerCorrectly(byId.get('l1.e01')!);
@@ -77,22 +80,34 @@ describe('LessonRunner', () => {
     const saved = await loadAttempt(c.db, 'l1');
     expect(saved?.answers).toEqual([
       {
+        attemptId: expect.stringMatching(UUIDV7),
         exerciseId: 'l1.e01',
         input: { kind: 'tiles', value: byId.get('l1.e01')!.accepted[0]!.text },
         outcome: 'correct',
         differences: [],
+        items: [
+          { learningItemId: 'li.wA', outcome: 'correct', dimensionIds: [] },
+          { learningItemId: 'li.wB', outcome: 'correct', dimensionIds: [] },
+        ],
       },
     ]);
-    expect(saved?.session).toMatchObject({ lessonId: 'l1', position: 1, answered: ['l1.e01'] });
+    expect(saved?.session).toMatchObject({
+      lessonId: 'l1',
+      position: WORD_BANK + 1,
+      answered: l1.exerciseIds.slice(0, WORD_BANK + 1),
+    });
     await continueOn();
     expect(
       await screen.findByRole('header', { name: 'Build the sentence from the words below' }),
     ).toBeTruthy();
-    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '1 of 12' });
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({
+      text: `${WORD_BANK + 1} of 12`,
+    });
   });
 
   it('saves differences per dimension and word, and never a recording', async () => {
     const c = await installedContent();
+    await resumeAt(c.db, 'l1', 'l1.e01');
     await renderScreen(<LessonRunner lessonId="l1" />, c);
     await screen.findByRole('button', { name: 'Check' });
     // Skip ahead: answer e01 and e02, then type e03 without marks.
@@ -119,6 +134,7 @@ describe('LessonRunner', () => {
 
   it('re-queues an incorrect answer at the end (FR-021)', async () => {
     const c = await installedContent();
+    await resumeAt(c.db, 'l1', 'l1.e01');
     await renderScreen(<LessonRunner lessonId="l1" />, c);
     const e01 = byId.get('l1.e01')!;
     const [first, second] = e01.accepted[0]!.text.split(' ');
@@ -135,13 +151,13 @@ describe('LessonRunner', () => {
     const c = await installedContent();
     await renderScreen(<LessonRunner lessonId="l1" />, c);
     await screen.findByRole('button', { name: 'Check' });
-    // Get the first exercise wrong once: it must come back at the end.
-    await fireEvent.press(
-      screen.getByRole('button', { name: `Add ${text(byId.get('l1.e01')!.optionItemIds![3]!)}` }),
-    );
+    // Get the first exercise (a picture) wrong once: it must come back at the end.
+    const first = l1.exerciseIds[0]!;
+    await fireEvent.press(screen.getByRole('radio', { name: text('yo.picB') }));
     await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText('Not quite')).toBeTruthy();
     await continueOn();
-    const order = [...l1.exerciseIds.slice(1), 'l1.e01'];
+    const order = [...l1.exerciseIds.slice(1), first];
     for (const id of order) {
       await screen.findByRole('button', { name: 'Check' });
       await answerCorrectly(byId.get(id)!);
@@ -157,14 +173,7 @@ describe('LessonRunner', () => {
 
   it('skips an exercise whose picture fails to load, without penalty', async () => {
     const c = await installedContent();
-    // Resume just before the first picture exercise.
-    let s = createLessonSession(l1, fixture.exercises);
-    for (const id of l1.exerciseIds.slice(0, 9)) s = s.submit(id, 'correct');
-    await c.db.runAsync(
-      'INSERT INTO attempts (lesson_id, state) VALUES (?, ?)',
-      'l1',
-      JSON.stringify({ session: s.serialize(), answers: [] }),
-    );
+    // The first exercise is the first picture exercise.
     await renderScreen(<LessonRunner lessonId="l1" />, c);
     await fireEvent(await screen.findByTestId('picture-yo.picA'), 'error', {
       nativeEvent: { error: 'x' },
@@ -176,23 +185,19 @@ describe('LessonRunner', () => {
     expect(saved.answers).toEqual([
       expect.objectContaining({ exerciseId: 'l1.e10', outcome: 'skipped' }),
     ]);
-    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '9 of 11' });
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '0 of 11' });
   });
 
   it('resumes from the saved state', async () => {
     const c = await installedContent();
-    let s = createLessonSession(l1, fixture.exercises);
-    for (const id of l1.exerciseIds.slice(0, 7)) s = s.submit(id, 'correct');
-    await c.db.runAsync(
-      'INSERT INTO attempts (lesson_id, state) VALUES (?, ?)',
-      'l1',
-      JSON.stringify({ session: s.serialize(), answers: [] }),
-    );
+    await resumeAt(c.db, 'l1', 'l1.e01');
     await renderScreen(<LessonRunner lessonId="l1" />, c);
     expect(
-      await screen.findByRole('header', { name: 'Choose the correct translation' }),
+      await screen.findByRole('header', { name: 'Build the sentence from the words below' }),
     ).toBeTruthy();
-    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '7 of 12' });
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({
+      text: `${WORD_BANK} of 12`,
+    });
   });
 
   it('a saved state that is already complete goes straight to the completion screen', async () => {
@@ -232,5 +237,130 @@ describe('LessonRunner', () => {
     const s = await renderScreen(<LessonRunner lessonId="l1" />, { ...c, locale: 'qps-rtl' });
     expect(await screen.findByRole('button', { name: pseudo('Check') })).toBeTruthy();
     expectAccessible(s);
+  });
+
+  describe('per-item outcomes and the new-item marker (T204; FR-071, FR-073)', () => {
+    type Row = {
+      learning_item_id: string;
+      outcome: string;
+      dimension_ids: string;
+      attempt_id: string;
+    };
+    const rows = (db: Awaited<ReturnType<typeof installedContent>>['db']) =>
+      db.getAllAsync<Row & { course_id: string; input_kind: string }>(
+        'SELECT * FROM item_outcomes ORDER BY learning_item_id',
+      );
+
+    it("marks the introducing exercise's item as new, with its meaning, in words", async () => {
+      const c = await installedContent();
+      await renderScreen(<LessonRunner lessonId="l1" />, c);
+      const marker = await screen.findByTestId('new-li.wA');
+      expect(marker.props.accessibilityLabel).toBe(`New: ${text('yo.wA')}, meaning test word A`);
+      expect(screen.getByText('New')).toBeTruthy();
+      expect(screen.getByText('test word A')).toBeTruthy();
+    });
+
+    it('records one item-outcome row per practised item, with the attempt, in one transaction', async () => {
+      const c = await installedContent();
+      await resumeAt(c.db, 'l1', 'l1.e03');
+      await renderScreen(<LessonRunner lessonId="l1" />, c);
+      await fireEvent.changeText(await screen.findByLabelText('Your answer'), 'zoke');
+      await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
+      await screen.findByTestId('feedback');
+      const saved = (await loadAttempt(c.db, 'l1'))!.answers.at(-1) as {
+        attemptId: string;
+        items: unknown[];
+      };
+      expect(saved.items).toEqual([
+        {
+          learningItemId: 'li.wA',
+          outcome: 'acceptedWithDifferences',
+          dimensionIds: ['tone', 'underdot'],
+        },
+      ]);
+      const r = await rows(c.db);
+      expect(r).toEqual([
+        expect.objectContaining({
+          attempt_id: saved.attemptId,
+          course_id: 'yo-from-en-dev',
+          learning_item_id: 'li.wA',
+          outcome: 'acceptedWithDifferences',
+          dimension_ids: '["tone","underdot"]',
+          input_kind: 'typed',
+        }),
+      ]);
+      // No answer text reaches the history (FR-073).
+      expect(JSON.stringify(r)).not.toContain('zoke');
+    });
+
+    it('records skipped for every practised item when an exercise is skipped', async () => {
+      const c = await installedContent();
+      await renderScreen(<LessonRunner lessonId="l1" />, c);
+      await fireEvent(await screen.findByTestId('picture-yo.picA'), 'error', {
+        nativeEvent: { error: 'x' },
+      });
+      await screen.findByTestId('new-li.wB');
+      expect(await rows(c.db)).toEqual([
+        expect.objectContaining({
+          learning_item_id: 'li.wA',
+          outcome: 'skipped',
+          input_kind: 'selected',
+        }),
+      ]);
+    });
+
+    it('shows no marker for items this attempt has already shown', async () => {
+      const c = await installedContent();
+      await resumeAt(c.db, 'l1', 'l1.e01'); // A and B were practised earlier in this attempt
+      await renderScreen(<LessonRunner lessonId="l1" />, c);
+      await screen.findByRole('header', { name: 'Build the sentence from the words below' });
+      expect(screen.queryByText('New')).toBeNull();
+    });
+
+    it('marks an unseen practised item as new when its introduction never ran (the fallback)', async () => {
+      const c = await installedContent();
+      await resumeAt(c.db, 'l1', 'l1.e01');
+      // Forget what the attempt showed, as if the introductions had been skipped.
+      const saved = (await loadAttempt(c.db, 'l1'))!;
+      const session = { ...(saved.session as Record<string, unknown>), seenItems: [] };
+      await c.db.runAsync(
+        'UPDATE attempts SET state = ? WHERE lesson_id = ?',
+        JSON.stringify({ ...saved, session }),
+        'l1',
+      );
+      await renderScreen(<LessonRunner lessonId="l1" />, c);
+      expect(await screen.findByTestId('new-li.wA')).toBeTruthy();
+      expect(screen.getByTestId('new-li.wB')).toBeTruthy();
+    });
+
+    it('items seen on this device before are not marked by the fallback', async () => {
+      const c = await installedContent();
+      await resumeAt(c.db, 'l1', 'l1.e01');
+      const saved = (await loadAttempt(c.db, 'l1'))!;
+      const session = { ...(saved.session as Record<string, unknown>), seenItems: [] };
+      await c.db.runAsync(
+        'UPDATE attempts SET state = ? WHERE lesson_id = ?',
+        JSON.stringify({ ...saved, session }),
+        'l1',
+      );
+      for (const li of ['li.wA', 'li.wB']) {
+        await c.db.runAsync(
+          "INSERT INTO item_outcomes (outcome_id, attempt_id, course_id, lesson_id, exercise_id, learning_item_id, outcome, input_kind) VALUES (?, 'a0', 'yo-from-en-dev', 'l1', 'x', ?, 'correct', 'typed')",
+          `o-${li}`,
+          li,
+        );
+      }
+      await renderScreen(<LessonRunner lessonId="l1" />, c);
+      await screen.findByRole('header', { name: 'Build the sentence from the words below' });
+      expect(screen.queryByText('New')).toBeNull();
+    });
+
+    it('renders the marker accessibly in RTL', async () => {
+      const c = await installedContent();
+      const s = await renderScreen(<LessonRunner lessonId="l1" />, { ...c, locale: 'qps-rtl' });
+      expect(await screen.findByTestId('new-li.wA')).toBeTruthy();
+      expect(screen.getByText(pseudo('New'))).toBeTruthy();
+      expectAccessible(s);
+    });
   });
 });

@@ -9,18 +9,22 @@ import path from 'node:path';
 import {
   AUDIO_DEPENDENT_SPEAKING_TYPES,
   PACK_FORMAT,
+  TIP_EXPLANATION_MAX_GRAPHEMES,
   PACK_MAX_BYTES,
   PACK_WARN_BYTES,
   canonicalJson,
+  checkCurriculum,
   contentItemSchema,
   courseConfigSchema,
+  courseOutlineFrom,
   courseSchema,
+  demandOf,
   exerciseItemRefs,
   exerciseSchema,
   isAudioDependent,
   isNfc,
-  isRecognition,
   languageProfileSchema,
+  learningItemSchema,
   lessonSchema,
   modalityOf,
   packLessonSchema,
@@ -28,12 +32,16 @@ import {
   publicKeyFor,
   signManifest,
   speechRouteSchema,
+  tipItemRefs,
+  tipSchema,
+  unitsInOrder,
   type ContentItem,
   type Exercise,
   type ExerciseType,
   type LanguageProfile,
   type Lesson,
   type PackManifest,
+  type Tip,
   type ReleaseKeys,
 } from '@soro/content-schema';
 import { UsageError, failed, type Command } from '../lib/command.ts';
@@ -50,7 +58,8 @@ import { devSigningKey, releaseSigningKey } from '../lib/signing-key.ts';
 export type BuildEnv = 'dev' | 'prod';
 
 export type BuildOptions = {
-  /** The course directory: course.json, lessons.json, exercises.json, items.json, media/. */
+  /** The course directory: course.json, lessons.json, exercises.json, items.json, media/, and
+   * optionally learning-items.json and tips.json (a missing file means none). */
   courseDir: string;
   /** Packs are written to `<outDir>/<packId>@<packVersion>/`. */
   outDir: string;
@@ -129,14 +138,26 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
   const lessonsRaw = read('lessons.json');
   const exercisesRaw = read('exercises.json');
   const itemsRaw = read('items.json');
+  const readOptional = (name: string): unknown =>
+    existsSync(path.join(opts.courseDir, name)) ? read(name) : [];
+  const learningItemsRaw = readOptional('learning-items.json');
+  const tipsRaw = readOptional('tips.json');
   if (errors.some((e) => e.code === 'COURSE_FILE_INVALID')) return done();
+  const learningItems = parseList(
+    learningItemsRaw,
+    learningItemSchema,
+    'learning-items.json',
+    errors,
+  );
+  const tips = parseList(tipsRaw, tipSchema, 'tips.json', errors);
 
   const course = courseSchema.safeParse(courseRaw);
   if (!course.success) {
     for (const i of course.error.issues) errors.push(schemaIssue(i, { path: 'course.json' }));
     return done();
   }
-  const { courseId, targetLanguage, baseLanguage, units, version: courseVersion } = course.data;
+  const { courseId, targetLanguage, baseLanguage, sections } = course.data;
+  const units = unitsInOrder(sections);
 
   // Both profiles travel in the signed course-config.json: the target's to grade and display
   // target text, the base language's to grade typed base-language answers (decided 2026-11-28).
@@ -160,6 +181,47 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
   const exercises = byId(exercisesRaw, 'exerciseId');
   const items = byId(itemsRaw, 'itemId');
 
+  // Each unit's can-do statement: an approved base-language text item, copied into the outline
+  // and listed in every manifest so the one signature covers it (FR-069).
+  const canDoItems: ContentItem[] = [];
+  for (const unit of units) {
+    const ctx = { unitId: unit.unitId, itemId: unit.canDoItemId };
+    const item = checkItem(unit.canDoItemId, items, opts.env, ctx, errors);
+    if (!item) continue;
+    if (item.kind !== 'text' || item.languageCode !== baseLanguage || !item.text) {
+      errors.push({ code: 'CAN_DO_INVALID', ...ctx, message: 'must be base-language text' });
+      continue;
+    }
+    canDoItems.push(item);
+  }
+  const canDoById = new Map(canDoItems.map((i) => [i.itemId, i]));
+  // Units whose can-do item failed get a placeholder; the build has already failed for them.
+  const outline = courseOutlineFrom(course.data, (id) => {
+    const i = canDoById.get(id);
+    return i ? { version: i.version, text: i.text! } : undefined;
+  });
+
+  // Teach before test (FR-071), over every exercise and lesson that parses; problems with the
+  // rest are reported by the per-lesson checks below.
+  const parsedExercises = [...exercises.values()].flatMap((e) => {
+    const r = exerciseSchema.safeParse(e);
+    return r.success ? [r.data] : [];
+  });
+  const parsedLessons = [...lessons.values()].flatMap((l) => {
+    const r = lessonSchema.safeParse(l);
+    return r.success ? [r.data] : [];
+  });
+  for (const v of checkCurriculum(
+    course.data,
+    parsedLessons,
+    parsedExercises,
+    learningItems,
+    tips,
+  )) {
+    errors.push({ ...v });
+  }
+  checkTips(tips, items, { opts, targetLanguage, baseLanguage }, errors);
+
   const speechRoute = speechRouteSchema.safeParse(
     opts.routing.speech?.[targetLanguage] ?? { source: 'none' },
   );
@@ -177,7 +239,7 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
               speech: speechRoute.success ? speechRoute.data : { source: 'none' },
             },
             baseLanguage: { profile: baseProfile },
-            outline: { courseVersion, units },
+            outline,
           }),
         )
       : new Uint8Array();
@@ -210,19 +272,47 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         if (ex.replacementExerciseId) queue.push(ex.replacementExerciseId);
       }
 
-      const itemIds = new Set(
-        exerciseList.flatMap((e) => [...e.dependsOnItemIds, ...exerciseItemRefs(e)]),
-      );
+      // The learning items the exercises practise, and the unit's Tips (FR-071, FR-072).
+      const learningById = new Map(learningItems.map((l) => [l.learningItemId, l]));
+      const practised = new Set(exerciseList.flatMap((e) => e.practises));
+      const lessonLearningItems = learningItems.filter((l) => practised.has(l.learningItemId));
+      const tipById = new Map(tips.map((t) => [t.tipId, t]));
+      const lessonTips = unit.tipIds.flatMap((id) => (tipById.has(id) ? [tipById.get(id)!] : []));
+      for (const e of exerciseList) {
+        for (const id of e.introduces) {
+          const meaning = learningById.get(id)?.meaningItemId;
+          if (meaning && !e.dependsOnItemIds.includes(meaning)) {
+            errors.push({
+              code: 'DEPENDS_ON_INCOMPLETE',
+              ...ctx,
+              exerciseId: e.exerciseId,
+              itemId: meaning,
+              message: 'an introducing exercise depends on the meaning it shows',
+            });
+          }
+        }
+      }
+      const itemIds = new Set([
+        ...exerciseList.flatMap((e) => [...e.dependsOnItemIds, ...exerciseItemRefs(e)]),
+        ...lessonLearningItems.flatMap((l) => [l.meaningItemId, ...l.formItemIds]),
+      ]);
+      const tipItemIds = new Map<string, string>(); // itemId → tipId, for error context
+      for (const t of lessonTips)
+        for (const id of tipItemRefs(t)) {
+          if (!itemIds.has(id) && !tipItemIds.has(id)) tipItemIds.set(id, t.tipId);
+        }
       const files = new Map<string, Uint8Array>();
       const packItems: ContentItem[] = [];
-      for (const itemId of [...itemIds].sort()) {
-        const item = checkItem(itemId, items, opts.env, { ...ctx, itemId }, errors);
+      for (const itemId of [...itemIds, ...tipItemIds.keys()].sort()) {
+        const tipId = tipItemIds.get(itemId);
+        const where = { ...ctx, itemId, ...(tipId ? { tipId } : {}) };
+        const item = checkItem(itemId, items, opts.env, where, errors);
         if (!item) continue;
         if (item.kind === 'text') {
           packItems.push(item);
           continue;
         }
-        const media = readMedia(opts.courseDir, item, { ...ctx, itemId }, errors);
+        const media = readMedia(opts.courseDir, item, where, errors);
         if (!media) continue;
         const packPath = `media/${item.sha256}${path.extname(item.mediaPath!)}`;
         files.set(packPath, media);
@@ -233,6 +323,8 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         lesson,
         exercises: exerciseList,
         items: packItems,
+        learningItems: lessonLearningItems,
+        tips: lessonTips,
       });
       if (!packLesson.success) {
         if (!errors.some((e) => e.lessonId === lessonId)) {
@@ -272,7 +364,11 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         profile: { languageCode: targetLanguage, version: profileVersion },
         totalBytes,
         files: fileEntries,
-        items: packItems.map((i) => ({
+        // Every item the lesson uses, plus every unit's can-do item (the outline's text).
+        items: [
+          ...packItems,
+          ...canDoItems.filter((c) => !packItems.some((p) => p.itemId === c.itemId)),
+        ].map((i) => ({
           itemId: i.itemId,
           version: i.version,
           status: 'approved' as const,
@@ -424,6 +520,75 @@ function readMedia(
   return bytes;
 }
 
+/** Parses a list file entry by entry, reporting each invalid entry with its index. */
+function parseList<T>(
+  raw: unknown,
+  schema: {
+    safeParse(
+      v: unknown,
+    ):
+      | { success: true; data: T }
+      | { success: false; error: { issues: { message: string; path: PropertyKey[] }[] } };
+  },
+  file: string,
+  errors: Issue[],
+): T[] {
+  if (!Array.isArray(raw)) {
+    errors.push({ code: 'COURSE_FILE_INVALID', path: file, message: 'expected an array' });
+    return [];
+  }
+  return raw.flatMap((entry, i) => {
+    const r = schema.safeParse(entry);
+    if (r.success) return [r.data];
+    for (const issue of r.error.issues)
+      errors.push(schemaIssue({ ...issue, path: [i, ...issue.path] }, { path: file }));
+    return [];
+  });
+}
+
+/** Tip content rules that need item text (FR-072): titles and explanations are base-language
+ * text, examples are target-language text, audio is audio, and an explanation is at most 400
+ * grapheme clusters, counted with Intl.Segmenter (tools/ only, never on the device). Approval
+ * of these items is checked when they are packed. */
+function checkTips(
+  tips: Tip[],
+  items: Map<string, Raw>,
+  langs: { opts: BuildOptions; targetLanguage: string; baseLanguage: string },
+  errors: Issue[],
+): void {
+  const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  for (const t of tips) {
+    const invalid = (itemId: string, message: string) =>
+      errors.push({ code: 'TIP_INVALID', unitId: t.unitId, tipId: t.tipId, itemId, message });
+    const text = (id: string, lang: string, role: string) => {
+      const raw = items.get(id);
+      if (!raw) return undefined; // ITEM_NOT_FOUND is reported when packed
+      if (raw.kind !== 'text' || raw.languageCode !== lang || typeof raw.text !== 'string') {
+        invalid(id, `${role} must be ${lang} text`);
+        return undefined;
+      }
+      return raw.text;
+    };
+    text(t.titleItemId, langs.baseLanguage, 'title');
+    for (const b of t.blocks) {
+      if (b.kind === 'explanation') {
+        const body = text(b.itemId, langs.baseLanguage, 'explanation');
+        const n = body === undefined ? 0 : [...segmenter.segment(body)].length;
+        if (n > TIP_EXPLANATION_MAX_GRAPHEMES) {
+          invalid(b.itemId, `${n} grapheme clusters > ${TIP_EXPLANATION_MAX_GRAPHEMES}`);
+        }
+      } else {
+        text(b.itemId, langs.targetLanguage, 'example');
+        if (b.audioItemId) {
+          const audio = items.get(b.audioItemId);
+          if (audio && audio.kind !== 'audio')
+            invalid(b.audioItemId, 'audio must be an audio item');
+        }
+      }
+    }
+  }
+}
+
 /** FR-004: warn when a unit's exercise mix doesn't follow its stage. */
 function stageMixWarning(
   unitId: string,
@@ -432,7 +597,7 @@ function stageMixWarning(
   warnings: Issue[],
 ): void {
   if (!types.length || stage === 'mixed') return;
-  const recognitionShare = types.filter(isRecognition).length / types.length;
+  const recognitionShare = types.filter((t) => demandOf(t) === 'recognition').length / types.length;
   if (stage === 'recognition' && recognitionShare < 0.5) {
     warnings.push({
       code: 'STAGE_MIX',

@@ -3,7 +3,13 @@ import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { describe, expect, it } from 'vitest';
 import { trustedKeysFrom, verifyPack } from '../src/pack-verify.ts';
 import { buildPack, keyPair, lessonJson, sign, trusted } from './pack-helpers.ts';
-import { validCourseConfig, validExercise, validItem } from './fixtures.ts';
+import {
+  validCourseConfig,
+  validExercise,
+  validItem,
+  validLearningItem,
+  validTip,
+} from './fixtures.ts';
 
 const key = keyPair('rel-test-01');
 const other = keyPair('rel-test-02');
@@ -90,7 +96,7 @@ describe('verifyPack', () => {
 
     it('rejects an outline that does not place the pack lesson in its unit', () => {
       const config = validCourseConfig();
-      config.outline.units[0]!.lessons = ['l2'];
+      config.outline.sections[0]!.units[0]!.lessons = ['l2'];
       const { manifest, sig, files } = buildPack(key, lessonJson(), config);
       expect(code(verifyPack(manifest, sig, files, keys, none))).toBe('COURSE_CONFIG_INVALID');
     });
@@ -244,3 +250,108 @@ function refreshFile<
   );
   return { ...m, files, totalBytes: files.reduce((n, f) => n + f.bytes, 0) };
 }
+
+describe('verifyPack: curriculum data in the pack (T197; amended 2026-11-29)', () => {
+  const tipItems = [
+    validItem({ itemId: 'en.tip.title', languageCode: 'en', text: 'tip title' }),
+    validItem({ itemId: 'en.tip.body', languageCode: 'en', text: 'tip body' }),
+    validItem({ itemId: 'xx.audio.one', languageCode: 'xx-test', text: 'audio caption' }),
+  ];
+  /** A lesson whose exercises practise li.one, carrying its learning item and the unit's Tip. */
+  const curriculumLesson = (over: { learningItems?: unknown[]; tips?: unknown[] } = {}) => {
+    const base = lessonJson();
+    return lessonJson({
+      exercises: (base.exercises as Record<string, unknown>[]).map((e, i) => ({
+        ...e,
+        practises: ['li.one'],
+        introduces: i === 0 ? ['li.one'] : [],
+        dependsOnItemIds: [...(e.dependsOnItemIds as string[]), 'en.one'],
+      })),
+      items: [
+        ...(base.items as unknown[]),
+        validItem({ itemId: 'en.one', languageCode: 'en', text: 'one' }),
+        ...tipItems,
+      ],
+      learningItems: over.learningItems ?? [validLearningItem()],
+      tips: over.tips ?? [validTip()],
+    });
+  };
+  const configWithTip = () => {
+    const c = validCourseConfig();
+    c.outline.sections[0]!.units[0]!.tipIds = ['tip.one'];
+    return c;
+  };
+
+  it("accepts a lesson that carries its learning items and its unit's Tips", () => {
+    const { manifest, sig, files } = buildPack(key, curriculumLesson(), configWithTip());
+    const r = verifyPack(manifest, sig, files, keys, none);
+    expect(r.ok ? 'ok' : r.error).toBe('ok');
+    if (r.ok) {
+      expect(r.value.lesson.learningItems.map((l) => l.learningItemId)).toEqual(['li.one']);
+      expect(r.value.lesson.tips.map((t) => t.tipId)).toEqual(['tip.one']);
+      expect(r.value.courseConfig?.outline.sections[0]?.units[0]?.canDo.text).toBe(
+        'test can-do one',
+      );
+    }
+  });
+
+  it('LESSON_INVALID when an exercise practises a learning item lesson.json lacks', () => {
+    const { manifest, sig, files } = buildPack(
+      key,
+      curriculumLesson({ learningItems: [] }),
+      configWithTip(),
+    );
+    const r = verifyPack(manifest, sig, files, keys, none);
+    expect(r.ok ? null : r.error).toEqual({ code: 'LESSON_INVALID', path: 'lesson.json' });
+  });
+
+  it('LESSON_INVALID when the unit lists a Tip lesson.json lacks', () => {
+    const { manifest, sig, files } = buildPack(
+      key,
+      curriculumLesson({ tips: [] }),
+      configWithTip(),
+    );
+    expect(code(verifyPack(manifest, sig, files, keys, none))).toBe('LESSON_INVALID');
+  });
+
+  it('LESSON_INVALID when a learning item or Tip names an item lesson.json lacks', () => {
+    const a = buildPack(
+      key,
+      curriculumLesson({ learningItems: [validLearningItem({ meaningItemId: 'en.missing' })] }),
+      configWithTip(),
+    );
+    expect(code(verifyPack(a.manifest, a.sig, a.files, keys, none))).toBe('LESSON_INVALID');
+    const b = buildPack(
+      key,
+      curriculumLesson({ tips: [validTip({ titleItemId: 'en.missing' })] }),
+      configWithTip(),
+    );
+    expect(code(verifyPack(b.manifest, b.sig, b.files, keys, none))).toBe('LESSON_INVALID');
+  });
+
+  it('COURSE_CONFIG_INVALID when an outline can-do item is not in the manifest', () => {
+    const { manifest, sig: _s, files } = buildPack(key, curriculumLesson(), configWithTip());
+    const m = structuredClone(manifest);
+    m.items = m.items.filter((i) => i.itemId !== 'en.cando.u1');
+    const r = verifyPack(m, sign(m, key.secretKey), files, keys, none);
+    expect(r.ok ? null : r.error).toEqual({
+      code: 'COURSE_CONFIG_INVALID',
+      path: 'course-config.json',
+    });
+  });
+
+  it('COURSE_CONFIG_INVALID when the can-do version differs from the manifest', () => {
+    const { manifest, files } = buildPack(key, curriculumLesson(), configWithTip());
+    const m = structuredClone(manifest);
+    m.items = m.items.map((i) => (i.itemId === 'en.cando.u1' ? { ...i, version: 2 } : i));
+    expect(code(verifyPack(m, sign(m, key.secretKey), files, keys, none))).toBe(
+      'COURSE_CONFIG_INVALID',
+    );
+  });
+
+  it('marks exercises that introduce an item whose meaning is withdrawn (FR-013)', () => {
+    const { manifest, sig, files } = buildPack(key, curriculumLesson(), configWithTip());
+    const r = verifyPack(manifest, sig, files, keys, new Set(['en.one']));
+    expect(r.ok && r.value.withdrawnExerciseIds).toHaveLength(10);
+  });
+});

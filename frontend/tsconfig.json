@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true,
     "types": ["jest", "node"]
   },
-  "include": ["**/*.ts", "**/*.tsx", "expo-env.d.ts", "src/types/*.d.ts"]
+  "include": ["**/*.ts", "**/*.tsx", "src/types/*.d.ts"]
 }

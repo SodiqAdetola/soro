@@ -2,7 +2,7 @@
 // FR-005, FR-036). Completions and unlocks are grow-only sets: rows are only ever inserted, so a
 // replayed lesson never loses anything. `hlc` stays NULL until the sync client fills it (T072,
 // T080).
-import type { CourseOutline } from '@soro/content-schema';
+import { unitsInOrder, type CourseOutline } from '@soro/content-schema';
 import type { Db } from '../db/index.ts';
 
 export type Progress = { completed: ReadonlySet<string>; unlocked: ReadonlySet<string> };
@@ -11,9 +11,10 @@ export type Progress = { completed: ReadonlySet<string>; unlocked: ReadonlySet<s
  * "Answer attempt"). Both are plain JSON; the session is validated by the engine on restore. */
 export type AttemptRecord = { session: unknown; answers: unknown[] };
 
-/** Every lesson ID in course order: units by `order`, then lessons as the unit lists them. */
+/** Every lesson ID in course order: sections by `order`, then units by `order`, then lessons as
+ * the unit lists them. Unlocking follows this order across sections (FR-005). */
 export function orderedLessonIds(outline: CourseOutline): string[] {
-  return [...outline.units].sort((a, b) => a.order - b.order).flatMap((u) => u.lessons);
+  return unitsInOrder(outline.sections).flatMap((u) => u.lessons);
 }
 
 export function nextLessonId(outline: CourseOutline, lessonId: string): string | undefined {

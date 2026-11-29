@@ -187,6 +187,6 @@ describe('the generated seed (when build-dev-seed has been run locally)', () => 
       source: store,
       trustedKeys: devTrustedKeys(generated),
     });
-    expect(course?.outline.units[0]?.lessons).toEqual(['l1', 'l2']);
+    expect(course?.outline.sections[0]?.units[0]?.lessons).toEqual(['l1', 'l2']);
   });
 });

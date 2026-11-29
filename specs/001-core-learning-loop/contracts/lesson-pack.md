@@ -50,9 +50,10 @@
   profile, used to grade typed base-language answers. `verifyPack` rejects it
   (`COURSE_CONFIG_INVALID`) unless `language.profile` has the `languageCode` and `version` that
   `manifest.profile` names, and unless `outline` places the pack's lesson in its unit. `outline` is
-  the whole course (sections with `order` and `cefrLevel`; units with `order`, `stage`, `canDo`
-  and lesson IDs in order, from `course.json`), so the course screen works offline (FR-005,
-  FR-074). Each unit's `canDo` is `{itemId, version, text}`, copied from its approved can-do item,
+  the whole course (sections with `order` and `cefrLevel`; units with `order`, `stage`, `canDo`,
+  `tipIds` and lesson IDs in order, from `course.json`; never `cefrRef`), so the course screen
+  works offline (FR-005, FR-074). `tipIds` lets the course screen offer a unit's Tips, or say
+  they need downloading, before any of its lessons is installed (T205; added 2026-11-29). Each unit's `canDo` is `{itemId, version, text}`, copied from its approved can-do item,
   and those items are listed in `items[]` so the one signature covers them (amended 2026-11-29). When online, a newer standalone outline may replace it
   (T190). Until T164 the build reads profiles from `content/profiles/<code>.json`
   (decided 2026-11-28; the profile part of T172/T173 brought forward for US1).
@@ -80,8 +81,10 @@
 error codes: `MANIFEST_INVALID`, `UNKNOWN_KEY`, `SIGNATURE_INVALID`, `FILE_MISSING`,
 `UNLISTED_FILE`, `SIZE_MISMATCH`, `HASH_MISMATCH`, `LESSON_INVALID`, `COURSE_CONFIG_INVALID`,
 `ITEM_NOT_APPROVED`, `ITEM_NOT_IN_MANIFEST`, `APPROVAL_RECORD_MISSING`. `LESSON_INVALID` also
-covers a `lesson.json` whose exercises reference a learning item or Tip it does not carry, and
-`COURSE_CONFIG_INVALID` an outline `canDo` item missing from the manifest. The device does not
+covers a `lesson.json` whose exercises practise a learning item it does not carry, that lacks a
+Tip its unit lists in the outline, or whose learning items or Tips reference an item not in
+`items`; `COURSE_CONFIG_INVALID` covers an outline `canDo` item missing from the manifest or
+listed there at a different version. The device does not
 re-run the teach-before-test check; it trusts the signed build for that.
 4. A pack is moved from `.staging/` into place with a single directory rename. It is never
    partly installed (FR-038).
@@ -117,7 +120,13 @@ The build fails if any of these hold:
 - the course breaks the curriculum structure or teach before test: any violation returned by
   `checkCurriculum` (data-model.md "Teach-before-test check"; FR-069 to FR-072). Each is reported
   with its code, lesson, exercise and learning item. A unit with no `canDoItemId`, or whose
-  can-do item is not approved, also fails;
+  can-do item is not approved, also fails, and so does one whose can-do item is not
+  base-language text (`CAN_DO_INVALID`);
+- an exercise introduces a learning item without listing the item's `meaningItemId` in
+  `dependsOnItemIds` (`DEPENDS_ON_INCOMPLETE`), so withdrawing the meaning skips the exercise;
+- a Tip's title or explanation is not base-language text, an example is not target-language text,
+  an example's audio is not an audio item, or an explanation is over 400 grapheme clusters
+  (`TIP_INVALID`, counted with `Intl.Segmenter`);
 - with `--env prod`: the course is under `content/fixtures/`, an item was approved by
   `fixture-reviewer`, the language is a `zz-*` synthetic language, the bundle uses a `testOnly`
   validator adapter, a validator references a resource whose licence audit is not `cleared`

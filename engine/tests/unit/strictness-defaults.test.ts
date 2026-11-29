@@ -24,6 +24,8 @@ const exercise = (type: ExerciseType, strictness?: Exercise['strictness']): Exer
   optionItemIds: [],
   accepted: [{ text: 'x', itemId: 'i1' }],
   dependsOnItemIds: ['i1'],
+  practises: [],
+  introduces: [],
   ...(strictness ? { strictness } : {}),
 });
 

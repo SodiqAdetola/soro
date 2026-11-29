@@ -8,6 +8,7 @@ import {
   ChoiceOption,
   IconButton,
   LessonNode,
+  NewItem,
   ProgressBar,
   SegmentedControl,
   StatusBadge,
@@ -353,5 +354,37 @@ describe('expectAccessible (T044)', () => {
     expect(() => expectAccessible(screen)).toThrow(
       /#bare has no accessibility role[\s\S]*#bare has no accessibility label/,
     );
+  });
+});
+
+describe('NewItem (T204; FR-071)', () => {
+  const profile = { screenReaderLang: 'yo', direction: 'ltr' as const };
+
+  it.each(THEMES)('says "New" in words, reads form and meaning together (%s)', async (scheme) => {
+    await renderWithProviders(
+      <NewItem form={'\u1ECDm\u1ECD'} meaning="test meaning" profile={profile} testID="n" />,
+      { scheme },
+    );
+    const card = screen.getByTestId('n');
+    expect(card.props.accessibilityLabel).toBe('New: \u1ECDm\u1ECD, meaning test meaning');
+    expect(flat(card.props.style).backgroundColor).toBe(colors[scheme].primarySubtle);
+    expect(screen.getByText('New')).toBeTruthy();
+    // The form is target text in a target-* style, with its screen-reader language.
+    const form = screen.getByText('\u1ECDm\u1ECD');
+    expect(form.props.accessibilityLanguage).toBe('yo');
+    expect(flat(form.props.style).fontFamily).toBe(typography.targetBody.fontFamily);
+    expectAccessible(screen);
+  });
+
+  it('shows only the meaning for an item with no forms', async () => {
+    await renderWithProviders(
+      <NewItem meaning="test grammar point" profile={profile} testID="n" />,
+    );
+    expect(screen.getByTestId('n').props.accessibilityLabel).toBe('New: test grammar point');
+  });
+
+  it('renders in RTL', async () => {
+    expectAccessible(await renderRtl(<NewItem meaning="m" form="f" profile={profile} />));
+    expect(screen.getByText(pseudo('New'))).toBeTruthy();
   });
 });

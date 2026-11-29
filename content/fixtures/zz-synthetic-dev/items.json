@@ -498,5 +498,100 @@
       "baseline": "Synthetic Standard (test language, never shipped)"
     },
     "withdrawn": false
+  },
+  {
+    "itemId": "en.cando.u1",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test can-do: recognise and use test words A to F",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Synthetic Standard (test language, never shipped)"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tip.start.title",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test tip: getting started",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Synthetic Standard (test language, never shipped)"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tip.start.body",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test explanation: this unit uses made-up test words.",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Synthetic Standard (test language, never shipped)"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tip.marks.title",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test tip: marks",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Synthetic Standard (test language, never shipped)"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tip.marks.body",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test explanation: marks on a letter change the word.",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "review": {
+      "status": "approved",
+      "reviewerId": "fixture-reviewer",
+      "reviewedAt": "2026-11-28T12:00:00Z",
+      "baseline": "Synthetic Standard (test language, never shipped)"
+    },
+    "withdrawn": false
   }
 ]

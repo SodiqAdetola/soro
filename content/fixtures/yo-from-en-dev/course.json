@@ -2,13 +2,22 @@
   "courseId": "yo-from-en-dev",
   "targetLanguage": "yo",
   "baseLanguage": "en",
-  "version": "1.0.0",
-  "units": [
+  "version": "1.1.0",
+  "sections": [
     {
-      "unitId": "u1",
+      "sectionId": "a1",
       "order": 1,
-      "stage": "recognition",
-      "lessons": ["l1", "l2"]
+      "cefrLevel": "A1",
+      "units": [
+        {
+          "unitId": "u1",
+          "order": 1,
+          "stage": "recognition",
+          "canDoItemId": "en.cando.u1",
+          "tipIds": ["tip.u1.start", "tip.u1.marks"],
+          "lessons": ["l1", "l2"]
+        }
+      ]
     }
   ]
 }

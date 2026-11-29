@@ -48,10 +48,29 @@ export const validCourseConfig = () => ({
   courseId: 'xx-from-en',
   language: { profile: validProfile(), speech: { source: 'none' } },
   baseLanguage: { profile: validBaseProfile() },
-  outline: {
-    courseVersion: '1.0.0',
-    units: [{ unitId: 'u1', order: 1, stage: 'recognition', lessons: ['l1', 'l2'] }],
-  },
+  outline: validOutline(),
+});
+
+/** The course outline in course-config.json (contracts/lesson-pack.md; amended 2026-11-29). */
+export const validOutline = () => ({
+  courseVersion: '1.0.0',
+  sections: [
+    {
+      sectionId: 's1',
+      order: 1,
+      cefrLevel: 'A1',
+      units: [
+        {
+          unitId: 'u1',
+          order: 1,
+          stage: 'recognition',
+          canDo: { itemId: 'en.cando.u1', version: 1, text: 'test can-do one' },
+          tipIds: [] as string[],
+          lessons: ['l1', 'l2'],
+        },
+      ],
+    },
+  ],
 });
 
 export const validItem = (over: Record<string, unknown> = {}) => ({
@@ -97,12 +116,51 @@ export const validLesson = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+export const validUnit = (over: Record<string, unknown> = {}) => ({
+  unitId: 'u1',
+  order: 1,
+  stage: 'recognition',
+  canDoItemId: 'en.cando.u1',
+  lessons: ['l1', 'l2'],
+  ...over,
+});
+
+export const validSection = (over: Record<string, unknown> = {}) => ({
+  sectionId: 's1',
+  order: 1,
+  cefrLevel: 'A1',
+  units: [validUnit()],
+  ...over,
+});
+
 export const validCourse = () => ({
   courseId: 'xx-from-en',
   targetLanguage: 'xx-test',
   baseLanguage: 'en',
   version: '1.0.0',
-  units: [{ unitId: 'u1', order: 1, stage: 'recognition', lessons: ['l1', 'l2'] }],
+  sections: [validSection()],
+});
+
+export const validLearningItem = (over: Record<string, unknown> = {}) => ({
+  learningItemId: 'li.one',
+  kind: 'word',
+  unitId: 'u1',
+  formItemIds: ['xx.word.one'],
+  meaningItemId: 'en.one',
+  prerequisites: [],
+  ...over,
+});
+
+export const validTip = (over: Record<string, unknown> = {}) => ({
+  tipId: 'tip.one',
+  unitId: 'u1',
+  showAtUnitStart: true,
+  titleItemId: 'en.tip.title',
+  blocks: [
+    { kind: 'explanation', itemId: 'en.tip.body' },
+    { kind: 'example', itemId: 'xx.word.one', audioItemId: 'xx.audio.one' },
+  ],
+  ...over,
 });
 
 export const sha = (c: string) => c.repeat(64);

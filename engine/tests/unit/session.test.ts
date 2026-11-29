@@ -205,3 +205,66 @@ describe('serialize and restore', () => {
     });
   });
 });
+
+describe('newItems and seenLearningItemIds (T201; FR-071)', () => {
+  // e0 introduces A; e1 practises A and B; e2 introduces B; e3 practises B.
+  const base = makeLesson(10);
+  const withItems = base.exercises.map((e, i) => ({
+    ...e,
+    practises: i === 0 ? ['A'] : i === 1 ? ['A', 'B'] : i === 2 ? ['B'] : i === 3 ? ['B'] : ['A'],
+    introduces: i === 0 ? ['A'] : i === 2 ? ['B'] : [],
+  }));
+  const [e0, e1, e2, e3] = base.lesson.exerciseIds as [string, string, string, string];
+  const create = (seen: string[] = []) =>
+    createLessonSession(base.lesson, withItems, { seenLearningItemIds: seen });
+
+  it('an introducing exercise reports its introduces', () => {
+    expect(create().newItems(e0)).toEqual(['A']);
+    expect(create(['A', 'B']).newItems(e2)).toEqual(['B']);
+  });
+
+  it('an item practised before its introduction, and never seen, is reported where it is first met', () => {
+    // e1 practises B, which only e2 introduces: the learner meets B first at e1.
+    const s = create().submit(e0, 'correct');
+    expect(s.newItems(e1)).toEqual(['B']);
+  });
+
+  it('items already seen on this device report nothing', () => {
+    const s = create(['A', 'B']).submit(e0, 'correct');
+    expect(s.newItems(e1)).toEqual([]);
+    expect(s.newItems(e3)).toEqual([]);
+  });
+
+  it('items introduced or practised earlier in this session report nothing', () => {
+    let s = create().submit(e0, 'correct').submit(e1, 'correct').submit(e2, 'correct');
+    expect(s.newItems(e3)).toEqual([]);
+    s = create().submit(e0, 'incorrect'); // an incorrect answer still showed the item
+    expect(s.newItems(e1)).toEqual(['B']);
+  });
+
+  it('a skipped introduction makes the next exercise that practises the item report it', () => {
+    const media = create().skipExercise(e0, 'mediaFailure');
+    expect(media.newItems(e1)).toEqual(['A', 'B']);
+    const withdrawn = create().skipExercise(e0, 'withdrawn');
+    expect(withdrawn.newItems(e1)).toEqual(['A', 'B']);
+  });
+
+  it('serialize and restore keep what this session has shown', () => {
+    const s = create().submit(e0, 'correct');
+    const json: unknown = JSON.parse(JSON.stringify(s.serialize()));
+    const r = restoreLessonSession(base.lesson, withItems, json, { seenLearningItemIds: [] });
+    expect(r.ok && r.value.newItems(e1)).toEqual(['B']);
+    expect(r.ok && r.value.newItems(e3)).toEqual(['B']);
+  });
+
+  it('restores a saved state from before this field existed', () => {
+    const { seenItems: _s, ...old } = create().submit(e0, 'correct').serialize();
+    const r = restoreLessonSession(base.lesson, withItems, old);
+    expect(r.ok && r.value.newItems(e1)).toEqual(['A', 'B']);
+  });
+
+  it('newItems of an unknown exercise is empty, and exercises without items report nothing', () => {
+    expect(create().newItems('nope')).toEqual([]);
+    expect(createLessonSession(base.lesson, base.exercises).newItems(e0)).toEqual([]);
+  });
+});

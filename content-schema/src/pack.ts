@@ -5,13 +5,22 @@ import {
   idSchema,
   isoDateTimeSchema,
   languageCodeSchema,
+  nfcStringSchema,
   semverSchema,
   sha256HexSchema,
 } from './common.ts';
-import { lessonSchema, unitSchema } from './course.ts';
+import {
+  cefrLevelSchema,
+  checkCourseIds,
+  lessonSchema,
+  unitStageSchema,
+  type Course,
+} from './course.ts';
 import { exerciseSchema } from './exercise.ts';
 import { contentItemSchema } from './item.ts';
+import { learningItemSchema } from './learning-item.ts';
 import { languageProfileSchema } from './profile.ts';
+import { tipSchema } from './tip.ts';
 
 export const PACK_FORMAT = 1;
 export const PACK_MAX_BYTES = 3 * 1024 * 1024;
@@ -75,11 +84,14 @@ export const packManifestSchema = z
 export type PackManifest = z.infer<typeof packManifestSchema>;
 export type PackFile = z.infer<typeof packFileSchema>;
 
-/** `lesson.json` inside a pack: the lesson, its exercises and the items they use. */
+/** `lesson.json` inside a pack: the lesson, its exercises (plus their replacements), the
+ * learning items they practise, its unit's Tips, and every item all of these use. */
 export const packLessonSchema = z.strictObject({
   lesson: lessonSchema,
   exercises: z.array(exerciseSchema).min(1),
   items: z.array(contentItemSchema),
+  learningItems: z.array(learningItemSchema),
+  tips: z.array(tipSchema),
 });
 export type PackLesson = z.infer<typeof packLessonSchema>;
 
@@ -98,18 +110,71 @@ export const speechRouteSchema = z.strictObject({
 });
 export type SpeechRoute = z.infer<typeof speechRouteSchema>;
 
-/** Units in order, each with its stage and lesson IDs in order (from course.json). */
-export const courseOutlineSchema = z
-  .strictObject({ courseVersion: semverSchema, units: z.array(unitSchema).min(1) })
-  .refine((o) => new Set(o.units.map((u) => u.order)).size === o.units.length, {
+/** A unit's can-do statement, copied from its approved item; the item is listed in the
+ * manifest so the one signature covers it (contracts/lesson-pack.md; amended 2026-11-29). */
+export const outlineCanDoSchema = z.strictObject({
+  itemId: idSchema,
+  version: z.int().min(1),
+  text: nfcStringSchema.min(1),
+});
+
+export const outlineUnitSchema = z.strictObject({
+  unitId: idSchema,
+  order: z.int().min(1),
+  stage: unitStageSchema,
+  canDo: outlineCanDoSchema,
+  /** The unit's Tips, so the course screen can offer them before any lesson is installed. */
+  tipIds: z.array(idSchema),
+  lessons: z.array(idSchema).min(1),
+});
+
+export const outlineSectionSchema = z
+  .strictObject({
+    sectionId: idSchema,
+    order: z.int().min(1),
+    cefrLevel: cefrLevelSchema,
+    units: z.array(outlineUnitSchema).min(1),
+  })
+  .refine((s) => new Set(s.units.map((u) => u.order)).size === s.units.length, {
     message: 'duplicateOrder',
     path: ['units'],
-  })
-  .refine((o) => new Set(o.units.map((u) => u.unitId)).size === o.units.length, {
-    message: 'duplicateUnit',
-    path: ['units'],
   });
+
+/** The whole course: sections in order with their level, units with their stage, can-do text,
+ * Tips and lesson IDs in order (from course.json). `cefrRef` is never included. */
+export const courseOutlineSchema = z
+  .strictObject({ courseVersion: semverSchema, sections: z.array(outlineSectionSchema).min(1) })
+  .superRefine((o, ctx) => checkCourseIds(o.sections, ctx));
 export type CourseOutline = z.infer<typeof courseOutlineSchema>;
+export type OutlineUnit = z.infer<typeof outlineUnitSchema>;
+export type OutlineSection = z.infer<typeof outlineSectionSchema>;
+
+/** The outline for a course: its sections and units in course.json order, with each unit's
+ * can-do text copied from its item. `cefrRef` is left out. Used by `soro pack build`. */
+export function courseOutlineFrom(
+  course: Pick<Course, 'version' | 'sections'>,
+  canDo: (itemId: string) => { version: number; text: string } | undefined,
+): CourseOutline {
+  return {
+    courseVersion: course.version,
+    sections: course.sections.map((s) => ({
+      sectionId: s.sectionId,
+      order: s.order,
+      cefrLevel: s.cefrLevel,
+      units: s.units.map((u) => {
+        const item = canDo(u.canDoItemId);
+        return {
+          unitId: u.unitId,
+          order: u.order,
+          stage: u.stage,
+          canDo: { itemId: u.canDoItemId, version: item?.version ?? 1, text: item?.text ?? '-' },
+          tipIds: u.tipIds,
+          lessons: u.lessons,
+        };
+      }),
+    })),
+  };
+}
 
 /** `course-config.json`, signed as a pack file so the app has everything it needs offline
  * (research A11; contracts/lesson-pack.md). It carries the target language's profile and speech

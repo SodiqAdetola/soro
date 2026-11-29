@@ -9,6 +9,7 @@ Global rules for every screen:
 - Side margins `space-5`. One primary action per screen, full width at the bottom.
 - Exercise screens share a lesson header: close button (48×48, `text-muted` X), progress track (flex 1, `size-progress`, `accent` fill on `surface-sunken`), and a text count ("3 of 12").
 - Exercise screens share a bottom bar: hairline `border` on top, padding `space-4` sides, primary button 52 tall.
+- **Built** (T204): an exercise that introduces a learning item, or the first one that practises an item the learner has not met, shows a `NewItem` card per item (the "New" chip, the form and its meaning) between the lesson header and the exercise.
 - **Built**: every screen sits in `Screen`, which pads the safe-area insets. The lesson header and the bottom bar (`BottomBar`, primary button at `size-touch`, 48) are shared. The bottom bar and the feedback sheet run their ground under the home indicator and pad their content by the inset. Both themes are supported throughout.
 
 ## 1. Course path (home)
@@ -17,7 +18,8 @@ Global rules for every screen:
 - Path: lesson nodes centred, zig-zagging (offsets up to ±110). Completed = `celebrate` with check; current = `primary`, 72px, double ring, with a "Start" speech bubble above it (`surface`, `border-strong`, `link` text); locked = `surface-sunken` with lock icon; the unit's last node is a review trophy (locked until the unit is done).
 - Bottom tab bar: Learn (active: `primary-subtle` pill) and Settings. `surface` ground, hairline top border.
 - **Built**: a top bar with the screen title (`display-l`) and a Settings icon button. One unit card per unit on `brand-field`, with "Unit N" (`display-l`, `on-brand`) and "N of M done" (`body-s`, `on-brand-muted`). Lesson nodes (`size-node`, 64) zig-zag by stepping to the end, centre and start (logical margins, so the path mirrors in RTL). States: completed (`celebrate`, check), current (`primary`, ring), available (`surface`), locked or not downloaded (`surface-sunken`, lock). Each node has its caption "Lesson N" and says its state in words to screen readers.
-- **Not yet**: the course switcher and downloads button (US4, T081), the adire dot pattern on the unit card, the eyebrow and subtitle copy, the brass progress bar, the "Start" bubble, the review trophy node and the tab bar.
+- **Built** (T205): sections appear in order, each under a `SectionHeader` (level chip such as "A1" and the level name, from locale keys). Unit numbers run across the course. The unit card's subtitle is the unit's can-do goal (base-language content, read in the base language; hidden if withdrawn), then "N of M done", then a Tips action (lightbulb and "Tips") when the unit has Tips. With no lesson of the unit downloaded, the action is disabled and reads "Download a lesson to read the Tips". It opens the Tip sheet (below).
+- **Not yet**: the course switcher and downloads button (US4, T081), the adire dot pattern on the unit card, the eyebrow copy, the brass progress bar, the "Start" bubble, the review trophy node and the tab bar.
 
 ## 2. Exercise: word bank (base → target)
 - Title "Write this in Yorùbá" (`title`).
@@ -72,3 +74,9 @@ Same as screen 1 in the dark theme: `brand-field` becomes the deepest indigo, no
 ## 9. Feedback: not quite (dark, word bank)
 - Above: the prompt and the learner's tiles; the wrong tile is outlined in `incorrect`.
 - Sheet in `incorrect-subtle`: verdict "Not quite" with an X icon, label "Correct answer", the correct form in `target-hero` with the differing word underlined, then the explanation ("Word: you chose “ọmọ”, which means “child”."), and a "Got it" button in `incorrect` fill with dark text.
+
+## 10. Tip sheet (Phase 3A, T206; not from a mockup)
+- A bottom sheet (`TipSheet`) on `surface` with `radius-l` top corners, rising like the feedback sheet (cross-fade with Reduce Motion). Header: "Tips" (`title`) and a close button at the end. Each Tip: its title (`body-strong`), explanation paragraphs (`body`), and examples in `surface-sunken` cards in `target-body`. "Got it" (primary, full width) at the bottom; its ground runs under the home indicator.
+- **Built**: shown before the first exercise the first time any lesson of a unit with a unit-start Tip is started (then recorded in `tips_seen`), from the lesson header's Tips button (lightbulb, next to the progress bar), and from the course screen's Tips action. Tips with a withdrawn item are hidden; with none left, the Tips button and action are not shown.
+- **Not yet**: the example play button, which appears once the audio service exists (US2, T107).
+

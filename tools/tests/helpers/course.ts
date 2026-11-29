@@ -44,6 +44,7 @@ export const exercise = (exerciseId: string, over: Json = {}): Json => ({
   optionItemIds: ['en.w1', 'en.w2'],
   accepted: [{ text: 'test word one', itemId: 'en.w1' }],
   dependsOnItemIds: ['yo.w1', 'en.w1', 'en.w2'],
+  practises: ['li.w1'],
   ...over,
 });
 
@@ -52,6 +53,8 @@ export type CourseFiles = {
   lessons: Json[];
   exercises: Json[];
   items: Json[];
+  learningItems: Json[];
+  tips: Json[];
   media: Record<string, Uint8Array>;
 };
 
@@ -63,16 +66,43 @@ export function defaultCourse(n = 10): CourseFiles {
       targetLanguage: 'yo',
       baseLanguage: 'en',
       version: '1.0.0',
-      units: [{ unitId: 'u1', order: 1, stage: 'recognition', lessons: ['l1'] }],
+      sections: [
+        {
+          sectionId: 's1',
+          order: 1,
+          cefrLevel: 'A1',
+          units: [
+            {
+              unitId: 'u1',
+              order: 1,
+              stage: 'recognition',
+              canDoItemId: 'en.cando.u1',
+              lessons: ['l1'],
+            },
+          ],
+        },
+      ],
     },
     lessons: [{ lessonId: 'l1', unitId: 'u1', order: 1, exerciseIds: ids }],
-    exercises: ids.map((id) => exercise(id)),
+    // The first exercise introduces li.w1; the rest practise it (teach before test, FR-071).
+    exercises: ids.map((id, i) => exercise(id, i === 0 ? { introduces: ['li.w1'] } : {})),
     items: [
       textItem('yo.w1', 'b\u00E0\u1E63\u1ECD\u0301'),
       textItem('en.w1', 'test word one', 'en'),
       textItem('en.w2', 'test word two', 'en'),
       textItem('en.unused', 'not in any exercise', 'en'),
+      textItem('en.cando.u1', 'test can-do statement', 'en'),
     ],
+    learningItems: [
+      {
+        learningItemId: 'li.w1',
+        kind: 'word',
+        unitId: 'u1',
+        formItemIds: ['yo.w1'],
+        meaningItemId: 'en.w1',
+      },
+    ],
+    tips: [],
     media: {},
   };
 }
@@ -105,9 +135,35 @@ export function writeCourse(
   writeFileSync(path.join(dir, 'lessons.json'), JSON.stringify(c.lessons, null, 2));
   writeFileSync(path.join(dir, 'exercises.json'), JSON.stringify(c.exercises, null, 2));
   writeFileSync(path.join(dir, 'items.json'), JSON.stringify(c.items, null, 2));
+  writeFileSync(path.join(dir, 'learning-items.json'), JSON.stringify(c.learningItems, null, 2));
+  writeFileSync(path.join(dir, 'tips.json'), JSON.stringify(c.tips, null, 2));
   for (const [rel, bytes] of Object.entries(c.media)) {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     writeFileSync(path.join(dir, rel), bytes);
   }
   return dir;
+}
+
+/** Adds a Tip to unit u1, with its title, an explanation and a target-language example. */
+export function addTip(
+  c: CourseFiles,
+  over: Json = {},
+  explanation = 'test tip explanation',
+): void {
+  c.items.push(
+    textItem('en.tip.title', 'test tip title', 'en'),
+    textItem('en.tip.body', explanation, 'en'),
+  );
+  c.tips.push({
+    tipId: 'tip1',
+    unitId: 'u1',
+    showAtUnitStart: true,
+    titleItemId: 'en.tip.title',
+    blocks: [
+      { kind: 'explanation', itemId: 'en.tip.body' },
+      { kind: 'example', itemId: 'yo.w1' },
+    ],
+    ...over,
+  });
+  c.course.sections[0].units[0].tipIds = ['tip1'];
 }

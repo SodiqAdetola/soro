@@ -73,7 +73,12 @@ export const exerciseSchema = z
     accessibleAlternative: accessibleAlternativeSchema.optional(),
     speech: z.strictObject({ acceptThreshold: z.number().min(0).max(1).optional() }).optional(),
     replacementExerciseId: idSchema.optional(),
-    /** The union of every item this exercise references; used for withdrawals (FR-013). */
+    /** The learning items this exercise practises (FR-070). */
+    practises: z.array(idSchema).default([]),
+    /** A subset of `practises`: items this exercise teaches; the runner marks them new (FR-071). */
+    introduces: z.array(idSchema).default([]),
+    /** The union of every item this exercise references, including the meaning of every item it
+     * introduces; used for withdrawals (FR-013). */
     dependsOnItemIds: z.array(idSchema),
   })
   .superRefine((e, ctx) => {
@@ -122,6 +127,12 @@ export const exerciseSchema = z
         path: ['replacementExerciseId'],
       });
     }
+    if (new Set(e.practises).size !== e.practises.length) {
+      ctx.addIssue({ code: 'custom', message: 'duplicatePractises', path: ['practises'] });
+    }
+    if (e.introduces.some((id) => !e.practises.includes(id))) {
+      ctx.addIssue({ code: 'custom', message: 'introducesNotPractised', path: ['introduces'] });
+    }
     const declared = new Set(e.dependsOnItemIds);
     for (const ref of exerciseItemRefs(e)) {
       if (!declared.has(ref)) {
@@ -153,8 +164,9 @@ export function exerciseItemRefs(e: {
   return [...refs];
 }
 
-/** Recognition exercises (choose, select, match). Everything else is recall or production
- * (type, build, speak). Used for the stage-mix check (FR-004). */
+/** Exercise demand (data-model.md "Exercise demand"; FR-004, FR-071). Recognition types choose,
+ * select or match; every other type (type, build, speak) is recall or production. Defined once
+ * here and used by the stage-mix warning and the teach-before-test check. */
 export const RECOGNITION_TYPES = [
   'chooseTranslation',
   'selectMissingWord',
@@ -163,5 +175,7 @@ export const RECOGNITION_TYPES = [
   'chooseWhatYouHear',
 ] as const;
 
-export const isRecognition = (type: ExerciseType): boolean =>
-  (RECOGNITION_TYPES as readonly string[]).includes(type);
+export type Demand = 'recognition' | 'recall';
+
+export const demandOf = (type: ExerciseType): Demand =>
+  (RECOGNITION_TYPES as readonly string[]).includes(type) ? 'recognition' : 'recall';

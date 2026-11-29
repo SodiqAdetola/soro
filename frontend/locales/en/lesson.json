@@ -16,5 +16,10 @@
     "next": "Next lesson",
     "replay": "Practise again",
     "toCourse": "Back to the course"
+  },
+  "newItem": {
+    "label": "New",
+    "a11y": "New: {form}, meaning {meaning}",
+    "a11yMeaningOnly": "New: {meaning}"
   }
 }

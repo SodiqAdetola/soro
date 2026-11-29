@@ -20,6 +20,8 @@ export type InstalledCourse = {
   speech: SpeechRoute;
   /** Installed and verified lessons, by lesson ID. */
   lessons: ReadonlyMap<string, InstalledLesson>;
+  /** The device's withdrawn items (FR-013): never presented, including outline can-do text. */
+  withdrawn: ReadonlySet<string>;
 };
 
 export type ContentDeps = {
@@ -75,6 +77,7 @@ async function coursesFrom(deps: ContentDeps, rows: PackRow[]): Promise<Installe
         baseProfile: baseProfile.value,
         speech: config.language.speech,
         lessons: new Map([[r.pack.lesson.lesson.lessonId, lesson]]),
+        withdrawn,
       });
       continue;
     }

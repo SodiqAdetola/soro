@@ -6,6 +6,9 @@ export type Issue = {
   lessonId?: string;
   exerciseId?: string;
   itemId?: string;
+  sectionId?: string;
+  learningItemId?: string;
+  tipId?: string;
   packId?: string;
   path?: string;
 };

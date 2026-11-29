@@ -15,7 +15,7 @@ import { colors, space } from '../../src/ui/theme.generated.ts';
 import { useThemePreference, type ThemePreference } from '../../src/ui/theme.tsx';
 import { renderWithProviders } from '../helpers/render.tsx';
 import { IPHONE_15, TestShell } from '../helpers/safe-area.tsx';
-import { installedContent, renderScreen } from '../helpers/screen.tsx';
+import { installedContent, renderScreen, resumeAt } from '../helpers/screen.tsx';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock('expo-router', () => {
@@ -137,7 +137,9 @@ describe.each(THEMES)('every screen in the %s theme', (scheme) => {
 
 describe('the feedback panel', () => {
   it('runs under the home indicator and pads its content by the inset', async () => {
-    await renderScreen(<LessonRunner lessonId="l1" />, await installedContent());
+    const c = await installedContent();
+    await resumeAt(c.db, 'l1', 'l1.e01'); // the word bank
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
     await screen.findByRole('button', { name: 'Check' });
     await fireEvent.press(screen.getAllByRole('button', { name: /^Add / })[0]!);
     await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
@@ -154,12 +156,14 @@ describe('a theme change mid-lesson (SC-028)', () => {
   }
 
   it('restyles in place and keeps the exercise and the answer so far', async () => {
+    const c = await installedContent();
+    const { done, total } = await resumeAt(c.db, 'l1', 'l1.e01'); // the word bank
     await renderScreen(
       <>
         <Grab />
         <LessonRunner lessonId="l1" />
       </>,
-      await installedContent(),
+      c,
     );
     await screen.findByRole('button', { name: 'Check' });
     const first = screen.getAllByRole('button', { name: /^Add / })[0]!;
@@ -176,6 +180,8 @@ describe('a theme change mid-lesson (SC-028)', () => {
       colors.dark.bg,
     );
     expect(screen.getByRole('button', { name: `Remove ${word}` })).toBeTruthy();
-    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ text: '0 of 12' });
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({
+      text: `${done} of ${total}`,
+    });
   });
 });

@@ -32,5 +32,13 @@ export {
   type AttemptState,
   type RestoreError,
   type Session,
+  type SessionOptions,
   type SkipReason,
 } from './session/index.ts';
+export {
+  attributeItemOutcomes,
+  type AttributeArgs,
+  type ItemOutcome,
+  type ItemOutcomeValue,
+  type WordResult,
+} from './session/item-outcomes.ts';

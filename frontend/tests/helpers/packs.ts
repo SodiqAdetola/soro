@@ -5,13 +5,17 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  courseOutlineFrom,
   generateSecretKey,
   publicKeyFor,
   signManifest,
+  tipItemRefs,
   type ContentItem,
   type Course,
   type Exercise,
+  type LearningItem,
   type Lesson,
+  type Tip,
   type TrustedKey,
 } from '@soro/content-schema';
 import type { PackStore } from '../../src/packs/store.ts';
@@ -27,6 +31,8 @@ export type Fixture = {
   lessons: Lesson[];
   exercises: Exercise[];
   items: ContentItem[];
+  learningItems: LearningItem[];
+  tips: Tip[];
 };
 
 export function readFixture(courseId = 'yo-from-en-dev'): Fixture {
@@ -37,7 +43,18 @@ export function readFixture(courseId = 'yo-from-en-dev'): Fixture {
     lessons: json(`${dir}/lessons.json`) as Lesson[],
     exercises: json(`${dir}/exercises.json`) as Exercise[],
     items: json(`${dir}/items.json`) as ContentItem[],
+    learningItems: json(`${dir}/learning-items.json`) as LearningItem[],
+    tips: json(`${dir}/tips.json`) as Tip[],
   };
+}
+
+/** The outline `soro pack build` writes for a fixture course. */
+export function fixtureOutline(fx: Fixture, courseVersion = fx.course.version) {
+  const byId = new Map(fx.items.map((i) => [i.itemId, i]));
+  return courseOutlineFrom({ ...fx.course, version: courseVersion }, (id) => {
+    const i = byId.get(id);
+    return i?.text ? { version: i.version, text: i.text } : undefined;
+  });
 }
 
 export const profileJson = (code: string) =>
@@ -62,12 +79,26 @@ export function buildLessonPack(
   for (const e of fx.exercises)
     if (ids.has(e.exerciseId) && e.replacementExerciseId) ids.add(e.replacementExerciseId);
   const exercises = fx.exercises.filter((e) => ids.has(e.exerciseId));
-  const used = new Set(exercises.flatMap((e) => e.dependsOnItemIds));
-  const items = fx.items.filter((i) => used.has(i.itemId));
   const { course } = fx;
+  const practised = new Set(exercises.flatMap((e) => e.practises ?? []));
+  const learningItems = fx.learningItems.filter((l) => practised.has(l.learningItemId));
+  const unit = course.sections.flatMap((s) => s.units).find((u) => u.unitId === lesson.unitId)!;
+  const tips = (unit.tipIds ?? []).map((id) => fx.tips.find((t) => t.tipId === id)!);
+  const used = new Set([
+    ...exercises.flatMap((e) => e.dependsOnItemIds),
+    ...learningItems.flatMap((l) => [l.meaningItemId, ...(l.formItemIds ?? [])]),
+    ...tips.flatMap(tipItemRefs),
+  ]);
+  const items = fx.items.filter((i) => used.has(i.itemId));
+  const byId = new Map(fx.items.map((i) => [i.itemId, i]));
+  const outline = fixtureOutline(fx, opts.courseVersion);
+  const canDoItems = outline.sections
+    .flatMap((s) => s.units)
+    .map((u) => byId.get(u.canDo.itemId)!)
+    .filter((c) => !used.has(c.itemId));
   const packId = `${course.courseId}.${lesson.unitId}.${lesson.lessonId}`;
   const files = new Map<string, Uint8Array>([
-    ['lesson.json', utf8(JSON.stringify({ lesson, exercises, items }))],
+    ['lesson.json', utf8(JSON.stringify({ lesson, exercises, items, learningItems, tips }))],
     [
       'course-config.json',
       utf8(
@@ -75,7 +106,7 @@ export function buildLessonPack(
           courseId: course.courseId,
           language: { profile: profileJson(course.targetLanguage), speech: { source: 'none' } },
           baseLanguage: { profile: profileJson(course.baseLanguage) },
-          outline: { courseVersion: opts.courseVersion ?? course.version, units: course.units },
+          outline,
         }),
       ),
     ],
@@ -99,7 +130,7 @@ export function buildLessonPack(
     releaseKeyId: key.keyId,
     totalBytes: entries.reduce((n, e) => n + e.bytes, 0),
     files: entries,
-    items: items.map((i) => ({
+    items: [...items, ...canDoItems].map((i) => ({
       itemId: i.itemId,
       version: i.version,
       status: 'approved',

@@ -66,6 +66,8 @@ function writePack(): string {
       dependsOnItemIds: [i === 0 ? 'zz.gone' : 'zz.a', 'en.a'],
     })),
     items: [item('en.a', 'test', 'en'), item('zz.a', '\u05D1'), item('zz.gone', '\u05DB')],
+    learningItems: [],
+    tips: [],
   };
   const dir = mkdtempSync(path.join(tmpdir(), 'soro-pack-'));
   const lessonJson = JSON.stringify(lesson);

@@ -131,8 +131,10 @@ exercises can be turned off or skipped (FR-027, FR-028).
 ### Teach-before-test check (FR-071; `content-schema/src/curriculum.ts`)
 
 `checkCurriculum(course, lessons, exercises, learningItems, tips)` is a pure function used by
-`soro pack build` and `soro content verify`. It walks the course order and returns every
-violation, each `{code, lessonId, exerciseId?, learningItemId?, tipId?}`:
+`soro pack build` and `soro content verify` (which re-runs it over the curriculum the signed packs
+carry). It walks the course order and returns every violation, each `{code, sectionId?,
+lessonId?, exerciseId?, learningItemId?, tipId?}` (course-wide codes such as `CEFR_ORDER` and
+`PREREQUISITE_CYCLE` have no lesson):
 
 | Code | Rule |
 |---|---|
@@ -146,7 +148,8 @@ violation, each `{code, lessonId, exerciseId?, learningItemId?, tipId?}`:
 | `INTRODUCTION_NOT_RECOGNITION` | An introducing exercise is not a `readWrite` recognition type. |
 | `INTRODUCTION_OUTSIDE_UNIT` | An item is introduced outside its introducing unit. |
 | `CEFR_ORDER` | A section's `cefrLevel` is lower than an earlier section's. |
-| `TIP_INVALID` | A Tip's unit does not list it, or it breaks the block limits. |
+| `TIP_INVALID` | A Tip's unit does not list it, a unit lists a Tip that does not exist, or it breaks the block limits. |
+| `PRACTISES_MISSING` | In a course that declares learning items, an exercise practises none (added 2026-11-29; the `practises` rule above). |
 
 A replacement exercise is checked at the position of the exercise it replaces. The check never
 reads a language code or a profile.
@@ -305,7 +308,7 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 | `sync_outbox` | `op_id`, `op` (JSON), `created_hlc`, `sent_at?` | Retried until the server acknowledges. Never lost. |
 | `event_outbox` | `id`, `name`, `props`, `client_at` | Purged when learning events are turned off (FR-055). |
 | `packs` | `pack_id`, `pack_version`, `path`, `bytes`, `installed_at` | Deleting a download removes the row and the directory, but not progress (FR-039). |
-| `item_outcomes` | `outcome_id`, `lesson_id`, `exercise_id`, `learning_item_id`, `outcome`, `dimension_ids`, `input_kind`, `hlc`, `synced` | Append-only per-item history (FR-073). Written in the same transaction as `attempts`. Also feeds `seenLearningItemIds` for the "new" hint (FR-071). |
+| `item_outcomes` | `outcome_id`, `attempt_id`, `course_id`, `lesson_id`, `exercise_id`, `learning_item_id`, `outcome`, `dimension_ids`, `input_kind`, `hlc`, `synced` | Append-only per-item history (FR-073). Written in the same transaction as `attempts`. Also feeds `seenLearningItemIds` for the "new" hint (FR-071), per course. `attempt_id` groups rows into one `recordItemOutcomes` op per answer attempt, and `course_id` is that op's `courseId` (both added 2026-11-29, T203). Only `hlc` and `synced` may change after insert. |
 | `tips_seen` | `tip_id`, `at` | Device-only. Stops a unit-start Tip reappearing. Not synced: being shown a Tip again is harmless. |
 | `withdrawn_items` | `item_id`, `revision` | Applied from the revision feed. |
 | `content_cursor` | `last_revision` | |

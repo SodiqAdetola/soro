@@ -7,23 +7,34 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { courseSchema, lessonSchema, unitSchema } from '../src/course.ts';
+import { courseSchema, lessonSchema, sectionSchema, unitSchema } from '../src/course.ts';
 import { exerciseSchema } from '../src/exercise.ts';
 import { contentItemSchema } from '../src/item.ts';
-import { courseConfigSchema, packLessonSchema, packManifestSchema } from '../src/pack.ts';
+import { learningItemSchema } from '../src/learning-item.ts';
+import {
+  courseConfigSchema,
+  courseOutlineSchema,
+  packLessonSchema,
+  packManifestSchema,
+} from '../src/pack.ts';
 import { regionalAgePolicySchema } from '../src/policy.ts';
 import { languageProfileSchema } from '../src/profile.ts';
+import { tipSchema } from '../src/tip.ts';
 
 export const SCHEMAS: Record<string, z.ZodType> = {
   'language-profile': languageProfileSchema,
   course: courseSchema,
+  section: sectionSchema,
   unit: unitSchema,
   lesson: lessonSchema,
   exercise: exerciseSchema,
+  'learning-item': learningItemSchema,
+  tip: tipSchema,
   'content-item': contentItemSchema,
   'pack-manifest': packManifestSchema,
   'pack-lesson': packLessonSchema,
   'course-config': courseConfigSchema,
+  'course-outline': courseOutlineSchema,
   'regional-age-policy': regionalAgePolicySchema,
 };
 

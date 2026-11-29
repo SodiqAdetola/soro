@@ -1,5 +1,7 @@
 // `soro content verify` (contracts/tools-cli.md; T034). Re-checks every built pack: signature,
-// hashes, approval status and size. CI runs it and blocks on failure.
+// hashes, approval status and size, then re-runs the teach-before-test check (checkCurriculum)
+// over the curriculum the verified packs carry, per course (T198). CI runs it and blocks on
+// failure.
 //
 // The contract also lists `content_audit`; checking approval against the backend audit trail is
 // added once that function exists (T128). Until then approval is checked from the signed packs.
@@ -8,9 +10,12 @@ import path from 'node:path';
 import {
   PACK_MAX_BYTES,
   PACK_WARN_BYTES,
+  checkCurriculum,
   trustedKeysFrom,
   verifyPack,
+  type CourseOutline,
   type TrustedKey,
+  type VerifiedPack,
 } from '@soro/content-schema';
 import { UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
@@ -28,6 +33,7 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
   const verified: { packId: string; packVersion: number; totalBytes: number }[] = [];
+  const packsByCourse = new Map<string, VerifiedPack[]>();
 
   const dirs = existsSync(opts.packsDir)
     ? readdirSync(opts.packsDir, { withFileTypes: true })
@@ -80,9 +86,53 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
     else if (m.totalBytes > PACK_WARN_BYTES)
       warnings.push({ code: 'PACK_LARGE', path: name, packId: m.packId });
     verified.push({ packId: m.packId, packVersion: m.packVersion, totalBytes: m.totalBytes });
+    packsByCourse.set(m.courseId, [...(packsByCourse.get(m.courseId) ?? []), result.value]);
   }
+  for (const packs of packsByCourse.values()) errors.push(...curriculumIssues(packs));
   if (!dirs.length) errors.push({ code: 'NO_PACKS', path: opts.packsDir });
   return { ok: errors.length === 0, data: { verified }, errors, warnings };
+}
+
+/** Rebuilds a course's curriculum from its verified packs (the newest outline, and every pack's
+ * lesson, exercises, learning items and Tips) and runs checkCurriculum over it. */
+function curriculumIssues(packs: VerifiedPack[]): Issue[] {
+  let outline: CourseOutline | undefined;
+  for (const p of packs) {
+    const o = p.courseConfig?.outline;
+    if (o && (!outline || newerSemver(o.courseVersion, outline.courseVersion))) outline = o;
+  }
+  if (!outline) return [];
+  const byId = <T>(list: T[], key: (t: T) => string) => [
+    ...new Map(list.map((x) => [key(x), x])).values(),
+  ];
+  const lessons = packs.map((p) => p.lesson.lesson);
+  const exercises = byId(
+    packs.flatMap((p) => p.lesson.exercises),
+    (e) => e.exerciseId,
+  );
+  const learningItems = byId(
+    packs.flatMap((p) => p.lesson.learningItems),
+    (l) => l.learningItemId,
+  );
+  const tips = byId(
+    packs.flatMap((p) => p.lesson.tips),
+    (t) => t.tipId,
+  );
+  // Only lessons that were built can be checked; a unit's other lessons are left out.
+  const built = new Set(lessons.map((l) => l.lessonId));
+  const course = {
+    sections: outline.sections.map((s) => ({
+      ...s,
+      units: s.units.map((u) => ({ ...u, lessons: u.lessons.filter((l) => built.has(l)) })),
+    })),
+  };
+  return checkCurriculum(course, lessons, exercises, learningItems, tips).map((v) => ({ ...v }));
+}
+
+function newerSemver(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((v) => v.split(/[.-]/).slice(0, 3).map(Number));
+  for (let i = 0; i < 3; i++) if (x![i] !== y![i]) return (x![i] ?? 0) > (y![i] ?? 0);
+  return false;
 }
 
 export function trustedKeysForEnv(root: string, env: 'dev' | 'prod', ctx: Context) {
