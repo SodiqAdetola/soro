@@ -686,8 +686,10 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   | Crash reporting (Sentry) | Not stated | Expo's Sentry guide does not mention Expo Go. Plan on a development build, and confirm in R-09. |
   | Platform speech recognition (`expo-speech-recognition`) | **No** (development build) | Its README lists versions only up to SDK 57. Confirm SDK 58 support in R-05a. |
 
-  So the core lesson loop (User Stories 1, 2 and 4) can be developed in Expo Go. Accounts with
-  Google sign-in, crash reporting and speaking need an `expo-dev-client` development build.
+  So the core lesson loop (User Stories 1, 2 and 4) can be developed in Expo Go. Crash reporting
+  and speaking need an `expo-dev-client` development build. Google sign-in uses Supabase's
+  browser flow, which is expected to work in Expo Go (see "R-02 additions"); only a native Google
+  sign-in would need a development build.
 - **iPhone 15 run in Expo Go (2026-11-28)**: passed. `frontend/App.tsx` is a self-check screen
   (replaced in T038). It reported SDK 58.0.0 and **6/6 checks passed**: expo-sqlite (in-memory
   query), expo-secure-store (set/get/delete), expo-file-system (write, read and delete of a
@@ -696,7 +698,9 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
   versions were not recorded.
 - **How to run it in Expo Go**:
   - Start with `npx expo start --go`. Because `expo-dev-client` is installed, plain `expo start`
-    targets a development build.
+    targets a development build. Since 2026-11-29 the `start`, `start:dev`, `ios` and `android`
+    scripts pass `--go`; `start:dev` also rebuilds and bundles the dev seed (checked by exporting
+    the iOS bundle: the dev bundle carries the seed, the production one does not).
   - Scanning the QR code with the Camera opened a Safari redirect, which then failed: "You need to
     be signed in to Expo Go and Expo CLI". There are two fixes:
     - sign in to the same free Expo account with `npx expo login` and in Expo Go;

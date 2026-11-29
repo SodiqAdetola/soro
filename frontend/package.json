@@ -47,16 +47,18 @@
   },
   "scripts": {
     "prestart": "pnpm -w -s soro theme generate",
-    "start": "expo start",
+    "start": "expo start --go",
     "preandroid": "pnpm -w -s soro theme generate",
-    "android": "expo start --android",
+    "android": "expo start --go --android",
     "preios": "pnpm -w -s soro theme generate",
-    "ios": "expo start --ios",
+    "ios": "expo start --go --ios",
     "web": "expo start --web",
     "pretest": "pnpm -w -s soro theme generate",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "start:dev": "SORO_APP_VARIANT=dev expo start",
+    "prestart:dev": "pnpm -w -s soro theme generate && pnpm -s dev-seed",
+    "start:dev": "SORO_APP_VARIANT=dev expo start --go",
+    "start:devclient": "SORO_APP_VARIANT=dev expo start --dev-client",
     "dev-seed": "pnpm --filter @soro/tools exec tsx ../frontend/scripts/build-dev-seed.ts"
   },
   "private": true

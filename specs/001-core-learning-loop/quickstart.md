@@ -22,8 +22,15 @@ pnpm install
 supabase start                 # local Postgres, Auth, Storage, Edge Functions
 pnpm --filter backend db:reset # migrations + RLS + seed (synthetic + Yoruba sample course)
 pnpm soro pack build --course yo-from-en --env local && pnpm soro content verify
-pnpm --filter frontend start   # Expo dev build
+pnpm --filter @soro/frontend start:dev   # Expo Go, with the dev fixture course seeded
 ```
+
+`start:dev` regenerates the theme, rebuilds the dev pack seed (`dev-seed`) and starts Metro in
+Expo Go mode (`--go`) with `SORO_APP_VARIANT=dev`, so the fixture course installs on first launch
+in Expo Go. `start` is the same without the seed. `start:devclient` is for a development build,
+once one exists (Apple Developer Program). The variant is read when Metro starts, so restart it
+after switching between `start` and `start:dev`, and clear Expo Go's data for the app (or delete
+and reopen it) to seed a fresh install.
 
 ## Automated gates (the same checks run in CI on every pull request)
 
