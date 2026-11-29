@@ -97,17 +97,20 @@ async function afterSignIn(
   const { db } = deps;
   if (merged === 'merged') await markAllDelivered(db);
   await db.runAsync('UPDATE sync_state SET pull_cursor = NULL WHERE id = 1');
-  const age = await db.getFirstAsync<{ band: '13-17' | 'adult'; policy_version: string; country: string }>(
-    'SELECT band, policy_version, country FROM age_screen WHERE id = 1 AND admitted = 1',
-  );
+  const age = await db.getFirstAsync<{
+    band: '13-17' | 'adult';
+    policy_version: string;
+    country: string;
+  }>('SELECT band, policy_version, country FROM age_screen WHERE id = 1 AND admitted = 1');
   if (age) {
     await deps
       .register(session, {
         ageBand: age.band,
         agePolicyVersion: age.policy_version,
         country: age.country,
-        deviceId: (await db.getFirstAsync<{ device_id: string }>('SELECT device_id FROM sync_state'))!
-          .device_id,
+        deviceId: (await db.getFirstAsync<{ device_id: string }>(
+          'SELECT device_id FROM sync_state',
+        ))!.device_id,
         reinstallSafe: deps.reinstallSafe,
       })
       .catch(() => {});
@@ -123,7 +126,9 @@ export function finishEmailSignIn(deps: AccountDeps, code: CodeSession): Promise
     try {
       const anon = await deps.auth.currentSession();
       const merged =
-        anon && anon.userId !== code.userId ? await mergeInto(deps, anon, code.accessToken) : 'local';
+        anon && anon.userId !== code.userId
+          ? await mergeInto(deps, anon, code.accessToken)
+          : 'local';
       const session = await deps.auth.setSession(code.accessToken, code.refreshToken);
       await afterSignIn(deps, session, merged);
       return { ok: true, session };

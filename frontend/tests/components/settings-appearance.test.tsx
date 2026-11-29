@@ -10,11 +10,17 @@ import { I18nProvider } from '../../src/i18n/index.ts';
 import { APPEARANCE_SECTION, ThemePreferenceLoader } from '../../src/settings/Appearance.tsx';
 import { SETTINGS_SECTIONS } from '../../src/settings/registry.ts';
 import { getSetting, setSetting } from '../../src/settings/store.ts';
+import { syncOnce } from '../../src/sync/client.ts';
 import { colors } from '../../src/ui/theme.generated.ts';
 import { THEME_SETTING_KEY, useTheme } from '../../src/ui/theme.tsx';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { memoryDb } from '../helpers/node-sqlite.ts';
 import { TestShell } from '../helpers/safe-area.tsx';
+
+// The Account section (T097) navigates with expo-router, which needs a navigator.
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+}));
 
 function SchemeProbe() {
   const { scheme, color } = useTheme();
@@ -99,5 +105,24 @@ describe('Appearance setting', () => {
     await setup(db);
     await waitFor(() => expect(radio('System').props.accessibilityState.checked).toBe(true));
     expect(screen.getByTestId('scheme').props.children).toBe('light');
+  });
+
+  it('applies a theme chosen on another device as soon as it is pulled, with no restart (T101)', async () => {
+    const db = await freshDb();
+    await setup(db);
+    await waitFor(() => expect(screen.getByTestId('scheme').props.children).toBe('light'));
+    await syncOnce(db, {
+      push: async () => ({ appliedOpIds: [], serverHlc: '000000000000099.00000.server' }),
+      pull: async () => ({
+        completions: [],
+        unlocks: [],
+        attempts: [],
+        settings: [{ key: THEME_SETTING_KEY, value: 'dark', hlc: '000000000000050.00000.other' }],
+        itemOutcomes: [],
+        serverHlc: '000000000000099.00000.server',
+      }),
+    });
+    await waitFor(() => expect(screen.getByTestId('scheme').props.children).toBe('dark'));
+    expect(radio('Dark').props.accessibilityState.checked).toBe(true);
   });
 });

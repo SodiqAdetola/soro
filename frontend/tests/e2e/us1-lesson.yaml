@@ -23,6 +23,8 @@ appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
+# Phase 5: the age screen comes first (T088).
+- runFlow: _admit.yaml
 - extendedWaitUntil:
     visible:
       id: lesson-l1

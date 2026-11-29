@@ -58,29 +58,37 @@ function fakeDeps(over: Partial<EmailCodeDeps> = {}) {
 const req = (body: unknown, anonymous = true) =>
   post('http://localhost/email-code', body, { sub: ANON, is_anonymous: anonymous });
 
-Deno.test('normalizeEmail trims and lower-cases; hashEmail is a keyed hash, not the address', async () => {
-  assertEquals(normalizeEmail('  Learner@Example.COM '), 'learner@example.com');
-  const h = await hashEmail('learner@example.com', 'key-1');
-  assert(/^[0-9a-f]{64}$/.test(h));
-  assertEquals(h, await hashEmail('learner@example.com', 'key-1'));
-  assertNotEquals(h, await hashEmail('learner@example.com', 'key-2'));
-  assert(!h.includes('learner'));
-});
+Deno.test(
+  'normalizeEmail trims and lower-cases; hashEmail is a keyed hash, not the address',
+  async () => {
+    assertEquals(normalizeEmail('  Learner@Example.COM '), 'learner@example.com');
+    const h = await hashEmail('learner@example.com', 'key-1');
+    assert(/^[0-9a-f]{64}$/.test(h));
+    assertEquals(h, await hashEmail('learner@example.com', 'key-1'));
+    assertNotEquals(h, await hashEmail('learner@example.com', 'key-2'));
+    assert(!h.includes('learner'));
+  },
+);
 
-Deno.test('link: an anonymous learner asks for a code, then verifies it and keeps its ID', async () => {
-  const { deps, log } = fakeDeps();
-  const handler = createEmailCode(deps);
-  const sent = await handler(req({ action: 'request', purpose: 'link', email: 'Me@Example.com' }));
-  assertEquals(sent.status, 200);
-  assertEquals(await sent.json(), { sent: true });
-  const ok = await handler(
-    req({ action: 'verify', purpose: 'link', email: 'me@example.com', code: '123456' }),
-  );
-  assertEquals(ok.status, 200);
-  assertEquals(await ok.json(), { session: session(ANON) });
-  assertEquals(log[0]!.startsWith('link '), true);
-  assertEquals(log[1], 'verify email_change me@example.com');
-});
+Deno.test(
+  'link: an anonymous learner asks for a code, then verifies it and keeps its ID',
+  async () => {
+    const { deps, log } = fakeDeps();
+    const handler = createEmailCode(deps);
+    const sent = await handler(
+      req({ action: 'request', purpose: 'link', email: 'Me@Example.com' }),
+    );
+    assertEquals(sent.status, 200);
+    assertEquals(await sent.json(), { sent: true });
+    const ok = await handler(
+      req({ action: 'verify', purpose: 'link', email: 'me@example.com', code: '123456' }),
+    );
+    assertEquals(ok.status, 200);
+    assertEquals(await ok.json(), { session: session(ANON) });
+    assertEquals(log[0]!.startsWith('link '), true);
+    assertEquals(log[1], 'verify email_change me@example.com');
+  },
+);
 
 Deno.test('link: an email that already has an account is CONFLICT (sign in instead)', async () => {
   const res = await createEmailCode(fakeDeps().deps)(
@@ -151,16 +159,21 @@ Deno.test('a code is locked after 5 wrong attempts, even when the right code fol
   assertEquals(ok.status, 200);
 });
 
-Deno.test('Supabase Auth rate limits become RATE_LIMITED with its retry time, and do not count', async () => {
-  const { deps, log } = fakeDeps({ requestSignIn: async () => ({ retryAfterSeconds: 42 }) });
-  const handler = createEmailCode(deps);
-  for (let i = 0; i < 7; i++) {
-    const res = await handler(req({ action: 'request', purpose: 'signIn', email: 'me@example.com' }));
-    assertEquals(res.status, 429);
-    assertEquals((await res.json()).error.retryAfterSeconds, 42, 'never the hourly cap');
-  }
-  assertEquals(log.filter((l) => l === 'release').length, 7);
-});
+Deno.test(
+  'Supabase Auth rate limits become RATE_LIMITED with its retry time, and do not count',
+  async () => {
+    const { deps, log } = fakeDeps({ requestSignIn: async () => ({ retryAfterSeconds: 42 }) });
+    const handler = createEmailCode(deps);
+    for (let i = 0; i < 7; i++) {
+      const res = await handler(
+        req({ action: 'request', purpose: 'signIn', email: 'me@example.com' }),
+      );
+      assertEquals(res.status, 429);
+      assertEquals((await res.json()).error.retryAfterSeconds, 42, 'never the hourly cap');
+    }
+    assertEquals(log.filter((l) => l === 'release').length, 7);
+  },
+);
 
 Deno.test('the request is validated, and a caller is required', async () => {
   const { deps, log } = fakeDeps();
@@ -177,7 +190,11 @@ Deno.test('the request is validated, and a caller is required', async () => {
     assertEquals(r.status, 400, JSON.stringify(body));
   }
   const anon = await createEmailCode(deps)(
-    post('http://localhost/email-code', { action: 'request', purpose: 'signIn', email: 'a@b.co' }, null),
+    post(
+      'http://localhost/email-code',
+      { action: 'request', purpose: 'signIn', email: 'a@b.co' },
+      null,
+    ),
   );
   assertEquals(anon.status, 401);
   assertEquals(log.length, 0);

@@ -33,7 +33,8 @@ export type CodeSession = {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const normalizeEmail = (e: string) => e.trim().toLowerCase();
-export const isEmail = (e: string) => EMAIL.test(normalizeEmail(e)) && normalizeEmail(e).length <= 254;
+export const isEmail = (e: string) =>
+  EMAIL.test(normalizeEmail(e)) && normalizeEmail(e).length <= 254;
 export const CODE = /^\d{6,10}$/;
 
 function mapError(e: unknown): CodeError {
@@ -62,7 +63,11 @@ export async function requestCode(
 ): Promise<{ ok: true } | ({ ok: false } & CodeError)> {
   if (!isEmail(email)) return { ok: false, error: 'INVALID_EMAIL' };
   try {
-    await backend.invoke('email-code', { action: 'request', purpose, email: normalizeEmail(email) });
+    await backend.invoke('email-code', {
+      action: 'request',
+      purpose,
+      email: normalizeEmail(email),
+    });
     return { ok: true };
   } catch (e) {
     return { ok: false, ...mapError(e) };

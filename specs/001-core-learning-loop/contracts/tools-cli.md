@@ -23,7 +23,8 @@ the command line with an admin web app, without changing the backend.
 | `soro pack build --course <id>` | Builds signed packs from approved items only. Applies the build rules in [lesson-pack.md](./lesson-pack.md), including the curriculum and teach-before-test check (`checkCurriculum`, FR-071). | – |
 | `soro content verify` | Re-checks every pack: signature, hashes, approval status and approval-record validity under the policy history (from the bundles in the repository), and size. It runs offline. CI runs this and blocks the release on failure. | – |
 | `soro pack publish` | Uploads packs and updates `packs`. Requires `content verify` to pass. | Storage, RPC |
-| `soro support recover --request <id> …` | Support-led account recovery. | `support_recover_account` |
+| `soro support open --email <claimed> [--notes …]` | Records a learner's recovery request and prints its ID (added 2026-11-29, T100: a request must exist before `recover`). | `support_recovery_open` |
+| `soro support recover --request <id> --identity <account id> --email <new>` | Support-led account recovery. Uses the admin's own session (`SORO_ADMIN_ACCESS_TOKEN`). | `support_recover_account` |
 | `soro eval run <suite> [--provider …]` | Runs an evaluation suite in `evals/`, on demand only. | `ai/` |
 
 Every command exits non-zero on failure and writes machine-readable output with `--json`.

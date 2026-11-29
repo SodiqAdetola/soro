@@ -4,7 +4,14 @@
 import { applyOps, EMPTY_PROGRESS, type ProgressState, type SyncOp } from '@soro/engine';
 import { migrate, type Db } from '../../src/db/index.ts';
 import { getSetting, setSetting } from '../../src/settings/store.ts';
-import { startSync, syncOnce, type SyncBackend, type Pulled } from '../../src/sync/client.ts';
+import {
+  exclusive,
+  onSettingsPulled,
+  startSync,
+  syncOnce,
+  type SyncBackend,
+  type Pulled,
+} from '../../src/sync/client.ts';
 import { saveAnswer, seenLearningItemIds } from '../../src/sync/item-outcomes.ts';
 import { loadAttempt, readProgress, recordCompletion } from '../../src/sync/local-progress.ts';
 import { memoryDb } from '../helpers/node-sqlite.ts';
@@ -286,6 +293,23 @@ describe('two devices (FR-037, FR-046)', () => {
     expect(await getSetting(b, 'micConsent', false)).toBe(false);
   });
 
+  it('reports the settings a pull changed, so the app applies them at once (T101)', async () => {
+    const server = fakeServer();
+    const a = await device();
+    const b = await device();
+    await setSetting(a, 'theme', 'dark');
+    await syncOnce(a, server.backend);
+    const heard: string[][] = [];
+    const off = onSettingsPulled((keys) => heard.push(keys));
+    const r = await syncOnce(b, server.backend);
+    expect(r.ok && r.changedSettings).toEqual(['theme']);
+    // Nothing new on the next pull, so nothing to apply.
+    const again = await syncOnce(b, server.backend);
+    expect(again.ok && again.changedSettings).toEqual([]);
+    off();
+    expect(heard).toEqual([['theme']]);
+  });
+
   it('a completion on one device clears the attempt on the other', async () => {
     const server = fakeServer();
     const a = await device();
@@ -352,5 +376,34 @@ describe('startSync (SC-014)', () => {
     await h.settle();
     expect(h.runs).toHaveLength(2);
     h.stop();
+  });
+});
+
+describe('exclusive (T101)', () => {
+  it('runs one sync or identity change at a time, in order, and survives a failure', async () => {
+    const log: string[] = [];
+    const step =
+      (name: string, ms: number, fail = false) =>
+      async () => {
+        log.push(`start ${name}`);
+        await new Promise((r) => setTimeout(r, ms));
+        log.push(`end ${name}`);
+        if (fail) throw new Error(name);
+        return name;
+      };
+    const a = exclusive(step('sync', 20));
+    const b = exclusive(step('signOut', 1, true));
+    const c = exclusive(step('sync2', 1));
+    expect(await a).toBe('sync');
+    await expect(b).rejects.toThrow('signOut');
+    expect(await c).toBe('sync2');
+    expect(log).toEqual([
+      'start sync',
+      'end sync',
+      'start signOut',
+      'end signOut',
+      'start sync2',
+      'end sync2',
+    ]);
   });
 });

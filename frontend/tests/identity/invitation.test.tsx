@@ -6,12 +6,13 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import teen from '../../locales/en/invite.json';
 import { LessonComplete } from '../../app/lesson/complete.tsx';
-import { LessonScreen } from '../../app/lesson/[lessonId].tsx';
+import { LessonRunner } from '../../app/lesson/[lessonId].tsx';
 import type { Db } from '../../src/db/index.ts';
 import { Invitation } from '../../src/identity/Invitation.tsx';
 import { completedUnitCount, shouldInvite } from '../../src/identity/invitation-schedule.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { renderWithProviders } from '../helpers/render.tsx';
+import { fixtureOutline } from '../helpers/packs.ts';
 import { fixture, installedContent, renderScreen } from '../helpers/screen.tsx';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
@@ -39,7 +40,9 @@ async function complete(c: Awaited<ReturnType<typeof installedContent>>, lessonI
   const r = await renderScreen(<LessonComplete lessonId={lessonId} />, c);
   await screen.findByText('Lesson complete!');
   await waitFor(async () =>
-    expect(await c.db.getFirstAsync('SELECT 1 FROM completions WHERE lesson_id = ?', lessonId)).not.toBeNull(),
+    expect(
+      await c.db.getFirstAsync('SELECT 1 FROM completions WHERE lesson_id = ?', lessonId),
+    ).not.toBeNull(),
   );
   return r;
 }
@@ -55,10 +58,12 @@ describe('shouldInvite (schedule)', () => {
     const state = { shownCount: 1, unitsCompleted: 0 };
     expect(shouldInvite({ ...base, completedLessons: 3, state })).toBe(false);
     expect(shouldInvite({ ...base, completedLessons: 3, completedUnits: 1, state })).toBe(true);
-    expect(shouldInvite({ ...base, completedUnits: 1, state: { shownCount: 2, unitsCompleted: 1 } })).toBe(false);
+    expect(
+      shouldInvite({ ...base, completedUnits: 1, state: { shownCount: 2, unitsCompleted: 1 } }),
+    ).toBe(false);
   });
   it('counts a unit once all its lessons are completed', () => {
-    const outline = fixture.outline;
+    const outline = fixtureOutline(fixture);
     expect(completedUnitCount(outline, new Set(['l1']))).toBe(0);
     expect(completedUnitCount(outline, new Set(['l1', 'l2']))).toBe(1);
   });
@@ -91,7 +96,10 @@ describe('on the lesson-complete screen', () => {
     await identity(c.db);
     await complete(c, 'l1');
     await fireEvent.press(await screen.findByRole('button', { name: 'Create an account' }));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/email', params: { mode: 'create' } });
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/account/email',
+      params: { mode: 'create' },
+    });
   });
 
   it('is never shown to a signed-in learner', async () => {
@@ -106,7 +114,7 @@ describe('on the lesson-complete screen', () => {
     const c = await installedContent();
     await identity(c.db);
     await c.db.runAsync("INSERT INTO completions (lesson_id, hlc) VALUES ('l1', NULL)");
-    await renderScreen(<LessonScreen lessonId="l2" />, c);
+    await renderScreen(<LessonRunner lessonId="l2" />, c);
     await screen.findByTestId('lesson-screen');
     expect(screen.queryByTestId('invitation')).toBeNull();
   });
@@ -120,7 +128,12 @@ describe('Invitation card', () => {
     expect(screen.queryByTestId('invitation-at-risk')).toBeNull();
     await screen.unmount();
     await renderWithProviders(
-      <Invitation ageBand="adult" reinstallSafe={false} onCreate={jest.fn()} onDismiss={jest.fn()} />,
+      <Invitation
+        ageBand="adult"
+        reinstallSafe={false}
+        onCreate={jest.fn()}
+        onDismiss={jest.fn()}
+      />,
       { scheme: 'dark' },
     );
     expect(screen.getByTestId('invitation-at-risk')).toBeTruthy();
@@ -128,12 +141,19 @@ describe('Invitation card', () => {
 
   it('uses the neutral invite.teen.* wording for 13-17s, with no urgency or loss words', async () => {
     await renderWithProviders(
-      <Invitation ageBand="13-17" reinstallSafe={false} onCreate={jest.fn()} onDismiss={jest.fn()} />,
+      <Invitation
+        ageBand="13-17"
+        reinstallSafe={false}
+        onCreate={jest.fn()}
+        onDismiss={jest.fn()}
+      />,
     );
     expect(screen.getByText(teen.teen.title)).toBeTruthy();
     expect(screen.getByText(teen.teen.atRisk)).toBeTruthy();
     expect(screen.queryByText(teen.adult.title)).toBeNull();
     const words = Object.values(teen.teen).join(' ');
-    expect(words).not.toMatch(/\b(lose|lost|loss|risk|hurry|now|before it's too late|don't miss|safe)\b/i);
+    expect(words).not.toMatch(
+      /\b(lose|lost|loss|risk|hurry|now|before it's too late|don't miss|safe)\b/i,
+    );
   });
 });

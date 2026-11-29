@@ -56,7 +56,12 @@ export function TextField({ label, value, onChange, error, testID, ...input }: T
         ]}
       />
       {error ? (
-        <Text variant="bodyS" color="incorrect" accessibilityLiveRegion="polite" accessibilityRole="alert">
+        <Text
+          variant="bodyS"
+          color="incorrect"
+          accessibilityLiveRegion="polite"
+          accessibilityRole="alert"
+        >
           {error}
         </Text>
       ) : null}

@@ -13,6 +13,11 @@ import { memoryDb } from '../helpers/node-sqlite.ts';
 import { TestShell } from '../helpers/safe-area.tsx';
 import { pseudo, renderRtl } from '../helpers/render-rtl.tsx';
 
+// The Account section (T097) navigates with expo-router, which needs a navigator.
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+}));
+
 const sections: SettingsSection[] = [
   {
     id: 'second',

@@ -16,7 +16,7 @@ import {
   parseDob,
   type AgeResult,
 } from '../../src/identity/age.ts';
-import { expectAccessible } from '../helpers/a11y.ts';
+import { expectAccessible, type HostNode } from '../helpers/a11y.ts';
 import { memoryDb } from '../helpers/node-sqlite.ts';
 import { pseudo } from '../helpers/render-rtl.tsx';
 import { TestShell } from '../helpers/safe-area.tsx';
@@ -62,7 +62,7 @@ async function enterDob(day: string, month: string, year: string) {
 }
 
 /** Every piece of text on screen, plus every accessibility label and hint. */
-function allText(root: { queryAll: (p: (n: any) => boolean) => any[] }): string {
+function allText(root: Pick<HostNode, 'queryAll'>): string {
   const parts: string[] = [];
   for (const n of root.queryAll(() => true)) {
     for (const c of n.children ?? []) if (typeof c === 'string') parts.push(c);
@@ -91,7 +91,8 @@ async function dumpAllTables(db: Db): Promise<string> {
 }
 
 describe('evaluateAge (pure)', () => {
-  const at = (iso: string) => parseDob({ day: iso.slice(8, 10), month: iso.slice(5, 7), year: iso.slice(0, 4) });
+  const at = (iso: string) =>
+    parseDob({ day: iso.slice(8, 10), month: iso.slice(5, 7), year: iso.slice(0, 4) });
 
   it('admits at or above the country minimum, with the band computed on the device', () => {
     const dob = (iso: string) => {
@@ -99,7 +100,8 @@ describe('evaluateAge (pure)', () => {
       if (d === 'invalid') throw new Error(iso);
       return d;
     };
-    const r = (iso: string, country: string | null) => evaluateAge(dob(iso), TODAY, country, AGE_POLICY);
+    const r = (iso: string, country: string | null) =>
+      evaluateAge(dob(iso), TODAY, country, AGE_POLICY);
     expect(r('1990-03-04', 'GB')).toEqual<AgeResult>({
       admitted: true,
       band: 'adult',
@@ -130,7 +132,11 @@ describe('evaluateAge (pure)', () => {
     expect(parseDob({ day: '1', month: '13', year: '2000' })).toBe('invalid');
     expect(parseDob({ day: 'x', month: '1', year: '2000' })).toBe('invalid');
     expect(parseDob({ day: '1', month: '1', year: '99' })).toBe('invalid');
-    expect(parseDob({ day: '29', month: '2', year: '2004' })).toEqual({ year: 2004, month: 2, day: 29 });
+    expect(parseDob({ day: '29', month: '2', year: '2004' })).toEqual({
+      year: 2004,
+      month: 2,
+      day: 29,
+    });
   });
 
   it('uses the regional policy data file (T087), validated', () => {
@@ -161,7 +167,14 @@ describe('Age screen', () => {
       country: 'GB',
     });
     const row = await db.getFirstAsync<Record<string, unknown>>('SELECT * FROM age_screen');
-    expect(Object.keys(row!).sort()).toEqual(['admitted', 'at', 'band', 'country', 'id', 'policy_version']);
+    expect(Object.keys(row!).sort()).toEqual([
+      'admitted',
+      'at',
+      'band',
+      'country',
+      'id',
+      'policy_version',
+    ]);
     const dump = await dumpAllTables(db);
     expect(dump).not.toContain('1990');
     expect(dump).not.toMatch(/"04"|"03"/);

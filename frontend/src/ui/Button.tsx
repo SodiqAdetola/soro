@@ -1,7 +1,8 @@
 // Button (T043, T221; docs/design/bundle.css `.so-btn`): primary, secondary or ghost, at least
 // `size-touch` (48 pt) tall, with a button role and a label. Primary and secondary have the
 // solid bottom edge that compresses on press. `tone` recolours a primary button inside a
-// feedback sheet (correct or incorrect).
+// feedback sheet (correct or incorrect); on a ghost button, `tone="incorrect"` makes a destructive
+// text button (docs/design/screens.md 7, "Delete my data").
 import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 import { edge } from './edge.ts';
 import { Icon, type IconName } from './Icon.tsx';
@@ -26,6 +27,7 @@ const LOOKS: Record<string, Look> = {
   incorrect: { bg: 'incorrect', fg: 'onIncorrect' },
   secondary: { bg: 'surface', fg: 'text', edge: 'tileEdge', border: 'borderStrong' },
   ghost: { fg: 'link' },
+  ghostIncorrect: { fg: 'incorrect' },
   disabled: { bg: 'surfaceSunken', fg: 'textMuted' },
 };
 
@@ -42,7 +44,14 @@ export function Button({
 }: ButtonProps) {
   const theme = useTheme();
   const styles = useStyles(makeStyles);
-  const look = LOOKS[disabled ? 'disabled' : variant === 'primary' ? tone : variant]!;
+  const key = disabled
+    ? 'disabled'
+    : variant === 'primary'
+      ? tone
+      : variant === 'ghost' && tone === 'incorrect'
+        ? 'ghostIncorrect'
+        : variant;
+  const look = LOOKS[key]!;
   const c = theme.color;
   return (
     <Pressable

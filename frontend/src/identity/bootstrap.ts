@@ -60,7 +60,9 @@ export async function readIdentity(db: Db): Promise<IdentityRow | null> {
     age_band: '13-17' | 'adult' | null;
     reinstall_safe: number;
     email: string | null;
-  }>('SELECT identity_id, is_anonymous, age_band, reinstall_safe, email FROM identity WHERE id = 1');
+  }>(
+    'SELECT identity_id, is_anonymous, age_band, reinstall_safe, email FROM identity WHERE id = 1',
+  );
   return r
     ? {
         identityId: r.identity_id,

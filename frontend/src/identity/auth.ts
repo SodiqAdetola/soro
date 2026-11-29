@@ -36,7 +36,11 @@ export const chunkedSecureStorage = {
     const old = Number(await SecureStore.getItemAsync(`${key}.n`, OPTIONS)) || 0;
     const n = Math.max(1, Math.ceil(value.length / CHUNK));
     for (let i = 0; i < n; i++) {
-      await SecureStore.setItemAsync(`${key}.${i}`, value.slice(i * CHUNK, (i + 1) * CHUNK), OPTIONS);
+      await SecureStore.setItemAsync(
+        `${key}.${i}`,
+        value.slice(i * CHUNK, (i + 1) * CHUNK),
+        OPTIONS,
+      );
     }
     await SecureStore.setItemAsync(`${key}.n`, String(n), OPTIONS);
     for (let i = n; i < old; i++) await SecureStore.deleteItemAsync(`${key}.${i}`, OPTIONS);
@@ -58,7 +62,10 @@ export const toAuthSession = (s: Session | ProviderSession): AuthSession => ({
 
 export const OAUTH_REDIRECT_PATH = 'auth-callback';
 
-export function createSupabaseAuth(config: BackendConfig): { client: SupabaseClient; api: AuthApi } {
+export function createSupabaseAuth(config: BackendConfig): {
+  client: SupabaseClient;
+  api: AuthApi;
+} {
   const client = createClient(config.url, config.publishableKey, {
     auth: {
       storage: chunkedSecureStorage,

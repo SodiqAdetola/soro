@@ -17,7 +17,7 @@ import { refreshOutline } from '../packs/outline.ts';
 import { backendOutlineRemote, backendPackRemote } from '../packs/remote.ts';
 import { appTrustedKeys } from '../packs/trusted-keys.ts';
 import { applyContentUpdates, processPendingUpdates, type Revision } from '../packs/updates.ts';
-import { backendSync, startSync, syncOnce } from './client.ts';
+import { backendSync, exclusive, startSync, syncOnce } from './client.ts';
 
 /** Manager dependencies for the app (also used by the downloads screen, T081). */
 export function appManagerDeps(
@@ -39,7 +39,8 @@ export async function runSyncOnce(db: Db): Promise<void> {
   const b = backend();
   if (typeof b === 'string') return;
   if (!(await currentNetwork()).connected) return;
-  await syncOnce(db, backendSync(b));
+  // Under the sync lock (T101): never while signing in, signing out or deleting.
+  await exclusive(() => syncOnce(db, backendSync(b)));
   await applyContentUpdates({
     db,
     fetchUpdates: (since) => b.rpc<Revision[]>('content_updates', { since_revision: since }),

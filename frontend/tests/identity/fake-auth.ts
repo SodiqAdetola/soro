@@ -17,6 +17,8 @@ export type FakeAuth = AuthApi & {
   online: boolean;
   calls: string[];
   oauthResult?: AuthSession | null | 'exists';
+  /** What the next setSession stores (see expectSession). */
+  pending?: AuthSession;
 };
 
 export function fakeAuth(stored: AuthSession | null = null): FakeAuth {
@@ -49,11 +51,11 @@ export function fakeAuth(stored: AuthSession | null = null): FakeAuth {
       if (r && r !== 'exists') a.stored = r;
       return r;
     },
-  } as FakeAuth & { pending?: AuthSession };
+  } as FakeAuth;
   return a;
 }
 
 /** Sets what the next setSession stores (the session an email code returned). */
 export function expectSession(a: FakeAuth, s: AuthSession) {
-  (a as FakeAuth & { pending?: AuthSession }).pending = s;
+  a.pending = s;
 }

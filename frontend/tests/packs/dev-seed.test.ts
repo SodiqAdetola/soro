@@ -118,7 +118,14 @@ describe('production configuration', () => {
     try {
       delete process.env.SORO_APP_VARIANT;
       const config = appConfig({ config: { name: 'Soro', slug: 'soro' } });
-      expect(config.extra).toEqual({ variant: 'prod', backendUrl: '', backendPublishableKey: '' });
+      expect(config.extra).toEqual({
+        variant: 'prod',
+        backendUrl: '',
+        backendPublishableKey: '',
+        // T094, T097: public, non-secret settings; OAuth providers are hidden by default.
+        oauthProviders: [],
+        supportEmail: '',
+      });
       expect(JSON.stringify(config)).not.toMatch(/seed|devKey|dev-local|publicKey/i);
     } finally {
       if (prev === undefined) delete process.env.SORO_APP_VARIANT;

@@ -15,7 +15,11 @@ describe('content/policy/regional-age-policy.json', () => {
   it('is valid, versioned, and admits GB, US and CA at 13, and nowhere else', () => {
     const policy = regionalAgePolicySchema.parse(JSON.parse(readFileSync(file, 'utf8')));
     expect(policy.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(policy.countries).toEqual({ CA: { minAge: 13 }, GB: { minAge: 13 }, US: { minAge: 13 } });
+    expect(policy.countries).toEqual({
+      CA: { minAge: 13 },
+      GB: { minAge: 13 },
+      US: { minAge: 13 },
+    });
     expect(policy.default).toEqual({ admit: false });
   });
 });

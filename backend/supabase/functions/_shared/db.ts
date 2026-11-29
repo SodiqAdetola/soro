@@ -7,9 +7,13 @@ import { ERROR_CODES, HttpError, type ErrorCode } from './errors.ts';
 let admin: SupabaseClient | undefined;
 
 export function adminClient(): SupabaseClient {
-  admin ??= createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  admin ??= createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+    {
+      auth: { persistSession: false, autoRefreshToken: false },
+    },
+  );
   return admin;
 }
 

@@ -12,7 +12,11 @@ function backendReplying(...replies: { status: number; body: unknown }[]) {
     const r = replies.shift() ?? { status: 200, body: { sent: true } };
     return new Response(JSON.stringify(r.body), { status: r.status });
   };
-  const backend = createBackend({ url: 'https://b.example', publishableKey: 'pk' }, async () => 'tok', fetchFn);
+  const backend = createBackend(
+    { url: 'https://b.example', publishableKey: 'pk' },
+    async () => 'tok',
+    fetchFn,
+  );
   return { backend, calls };
 }
 const err = (code: string, extra: Record<string, unknown> = {}) => ({
@@ -33,7 +37,10 @@ describe('requestCode', () => {
 
   it('rejects an invalid address without calling the backend', async () => {
     const { backend, calls } = backendReplying();
-    expect(await requestCode(backend, 'not-an-email', 'signIn')).toEqual({ ok: false, error: 'INVALID_EMAIL' });
+    expect(await requestCode(backend, 'not-an-email', 'signIn')).toEqual({
+      ok: false,
+      error: 'INVALID_EMAIL',
+    });
     expect(calls).toEqual([]);
     expect(isEmail('a@b.co')).toBe(true);
   });
@@ -48,14 +55,24 @@ describe('requestCode', () => {
       error: 'RATE_LIMITED',
       retryAfterSeconds: 1200,
     });
-    expect(await requestCode(backend, 'me@example.com', 'link')).toEqual({ ok: false, error: 'TAKEN' });
+    expect(await requestCode(backend, 'me@example.com', 'link')).toEqual({
+      ok: false,
+      error: 'TAKEN',
+    });
   });
 
   it('reports OFFLINE when the network fails', async () => {
-    const backend = createBackend({ url: 'https://b.example', publishableKey: 'pk' }, async () => 'tok', async () => {
-      throw new TypeError('Network request failed');
+    const backend = createBackend(
+      { url: 'https://b.example', publishableKey: 'pk' },
+      async () => 'tok',
+      async () => {
+        throw new TypeError('Network request failed');
+      },
+    );
+    expect(await requestCode(backend, 'me@example.com', 'link')).toEqual({
+      ok: false,
+      error: 'OFFLINE',
     });
-    expect(await requestCode(backend, 'me@example.com', 'link')).toEqual({ ok: false, error: 'OFFLINE' });
   });
 });
 
@@ -64,16 +81,30 @@ describe('verifyCode', () => {
 
   it('returns the session for the right code; accepts 6 to 10 digits, ignoring spaces', async () => {
     const { backend, calls } = backendReplying({ status: 200, body: { session: s } });
-    expect(await verifyCode(backend, 'me@example.com', '1234 5678', 'signIn')).toEqual({ ok: true, session: s });
-    expect(calls[0]!.body).toEqual({ action: 'verify', purpose: 'signIn', email: 'me@example.com', code: '12345678' });
+    expect(await verifyCode(backend, 'me@example.com', '1234 5678', 'signIn')).toEqual({
+      ok: true,
+      session: s,
+    });
+    expect(calls[0]!.body).toEqual({
+      action: 'verify',
+      purpose: 'signIn',
+      email: 'me@example.com',
+      code: '12345678',
+    });
   });
 
   it('maps a wrong code, a locked code and a malformed code', async () => {
     const { backend, calls } = backendReplying(
-      { status: 400, body: err('VALIDATION', { details: [{ path: ['code'], code: 'invalid_code' }] }) },
+      {
+        status: 400,
+        body: err('VALIDATION', { details: [{ path: ['code'], code: 'invalid_code' }] }),
+      },
       { status: 429, body: err('RATE_LIMITED', { retryAfterSeconds: 0 }) },
     );
-    expect(await verifyCode(backend, 'me@example.com', '000000', 'link')).toEqual({ ok: false, error: 'WRONG_CODE' });
+    expect(await verifyCode(backend, 'me@example.com', '000000', 'link')).toEqual({
+      ok: false,
+      error: 'WRONG_CODE',
+    });
     expect(await verifyCode(backend, 'me@example.com', '000000', 'link')).toEqual({
       ok: false,
       error: 'RATE_LIMITED',
@@ -87,7 +118,10 @@ describe('verifyCode', () => {
   });
 
   it('never sends a password', async () => {
-    const { backend, calls } = backendReplying({ status: 200, body: { sent: true } }, { status: 200, body: { session: s } });
+    const { backend, calls } = backendReplying(
+      { status: 200, body: { sent: true } },
+      { status: 200, body: { session: s } },
+    );
     await requestCode(backend, 'me@example.com', 'link');
     await verifyCode(backend, 'me@example.com', '123456', 'link');
     expect(JSON.stringify(calls)).not.toMatch(/password/i);

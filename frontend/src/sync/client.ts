@@ -234,7 +234,10 @@ export async function pendingOps(db: Db, max = 500): Promise<SyncOp[] | null> {
 /** Marks everything queued as delivered: after a merge, the account holds it (T095). */
 export async function markAllDelivered(db: Db, now: Date = new Date()): Promise<void> {
   await db.withTransactionAsync(async () => {
-    await db.runAsync('UPDATE sync_outbox SET sent_at = ? WHERE sent_at IS NULL', now.toISOString());
+    await db.runAsync(
+      'UPDATE sync_outbox SET sent_at = ? WHERE sent_at IS NULL',
+      now.toISOString(),
+    );
     await db.runAsync('UPDATE item_outcomes SET synced = 1 WHERE synced = 0');
   });
 }

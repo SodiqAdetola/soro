@@ -29,11 +29,14 @@ describe('bootstrapIdentity', () => {
     const db = memoryDb();
     await migrate(db);
     const auth = fakeAuth();
-    expect(await bootstrapIdentity({ db, auth, register: recorder().register, reinstallSafe: true }))
-      .toEqual({ state: 'notAdmitted' });
+    expect(
+      await bootstrapIdentity({ db, auth, register: recorder().register, reinstallSafe: true }),
+    ).toEqual({ state: 'notAdmitted' });
     await saveAgeResult(db, { admitted: false, band: null, policyVersion: '1.0.0', country: 'GB' });
-    expect((await bootstrapIdentity({ db, auth, register: recorder().register, reinstallSafe: true })).state)
-      .toBe('notAdmitted');
+    expect(
+      (await bootstrapIdentity({ db, auth, register: recorder().register, reinstallSafe: true }))
+        .state,
+    ).toBe('notAdmitted');
     expect(auth.calls).toEqual([]);
   });
 
@@ -48,7 +51,13 @@ describe('bootstrapIdentity', () => {
     expect(calls).toEqual([
       [
         auth.stored,
-        { ageBand: '13-17', agePolicyVersion: '1.0.0', country: 'GB', deviceId: dev, reinstallSafe: true },
+        {
+          ageBand: '13-17',
+          agePolicyVersion: '1.0.0',
+          country: 'GB',
+          deviceId: dev,
+          reinstallSafe: true,
+        },
       ],
     ]);
     expect(await readIdentity(db)).toEqual({
@@ -66,7 +75,12 @@ describe('bootstrapIdentity', () => {
     const kept = session();
     const auth = fakeAuth(kept); // the Keychain still holds the session; SQLite is new
     const db = await admittedDb();
-    const r = await bootstrapIdentity({ db, auth, register: recorder().register, reinstallSafe: true });
+    const r = await bootstrapIdentity({
+      db,
+      auth,
+      register: recorder().register,
+      reinstallSafe: true,
+    });
     expect(r).toMatchObject({ state: 'ready', session: kept });
     expect(auth.calls).not.toContain('signInAnonymously');
     expect((await readIdentity(db))!.identityId).toBe(kept.userId);
@@ -75,8 +89,17 @@ describe('bootstrapIdentity', () => {
   it('restores a signed-in account too, keeping its email', async () => {
     const account = session({ isAnonymous: false, email: 'me@example.com' });
     const db = await admittedDb();
-    await bootstrapIdentity({ db, auth: fakeAuth(account), register: recorder().register, reinstallSafe: false });
-    expect(await readIdentity(db)).toMatchObject({ isAnonymous: false, email: 'me@example.com', reinstallSafe: false });
+    await bootstrapIdentity({
+      db,
+      auth: fakeAuth(account),
+      register: recorder().register,
+      reinstallSafe: false,
+    });
+    expect(await readIdentity(db)).toMatchObject({
+      isAnonymous: false,
+      email: 'me@example.com',
+      reinstallSafe: false,
+    });
   });
 
   it('offline with no stored session: the learner keeps learning; nothing is registered', async () => {
@@ -84,7 +107,9 @@ describe('bootstrapIdentity', () => {
     const auth = fakeAuth();
     auth.online = false;
     const { calls, register } = recorder();
-    expect(await bootstrapIdentity({ db, auth, register, reinstallSafe: true })).toEqual({ state: 'offline' });
+    expect(await bootstrapIdentity({ db, auth, register, reinstallSafe: true })).toEqual({
+      state: 'offline',
+    });
     expect(calls).toEqual([]);
     expect(await readIdentity(db)).toBeNull();
   });

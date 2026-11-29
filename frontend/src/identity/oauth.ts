@@ -22,7 +22,10 @@ export type ProviderSession = {
 };
 
 type AuthError = { code?: string; message?: string; status?: number } | null;
-type SessionResult = Promise<{ data: { session: ProviderSession | null } | null; error: AuthError }>;
+type SessionResult = Promise<{
+  data: { session: ProviderSession | null } | null;
+  error: AuthError;
+}>;
 type UrlResult = Promise<{ data: { url: string | null } | null; error: AuthError }>;
 
 /** The parts of supabase-js `auth` used here. */

@@ -59,7 +59,12 @@ export function evaluateAge(
   if (!rule || age < rule.minAge) {
     return { admitted: false, band: null, policyVersion: policy.version, country };
   }
-  return { admitted: true, band: age < 18 ? '13-17' : 'adult', policyVersion: policy.version, country };
+  return {
+    admitted: true,
+    band: age < 18 ? '13-17' : 'adult',
+    policyVersion: policy.version,
+    country,
+  };
 }
 
 /** The device's region at first launch (research A10). Null when the device has none. */

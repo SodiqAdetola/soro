@@ -6,11 +6,7 @@ import { z } from 'zod';
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 /** A normalised email address, at most 254 characters. */
-export const emailSchema = z
-  .string()
-  .max(320)
-  .transform(normalizeEmail)
-  .pipe(z.email().max(254));
+export const emailSchema = z.string().max(320).transform(normalizeEmail).pipe(z.email().max(254));
 
 /** Email codes are numeric; Supabase issues 6 to 10 digits depending on configuration (R-03). */
 export const codeSchema = z.string().regex(/^\d{6,10}$/);

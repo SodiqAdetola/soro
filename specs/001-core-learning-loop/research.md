@@ -189,7 +189,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 
 ### A9. Anonymous identity and reinstall (FR-040, FR-041)
 
-- **Decision (provisional, R-07)**: On first launch the app calls Supabase anonymous sign-in. The
+- **Decision (R-07, 2026-11-29: iOS reinstall-safe, Android not at launch)**: On first launch the app calls Supabase anonymous sign-in. The
   session's refresh credential is stored in `expo-secure-store`.
   - **iOS**: Keychain items usually survive an uninstall and reinstall. On launch, the app checks
     the Keychain for a stored credential before creating a new identity.
@@ -644,12 +644,12 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | ID | Status | Question | Exit criteria | Blocks |
 |---|---|---|---|---|
 | R-01 | DONE (2026-11-28, see "R-01 results") | Which Expo SDK is current, and what are its minimum OS versions? Which of the planned modules run in Expo Go, and which need a development build? | Expo's official SDK table records the iOS and Android minimums. Checked 2026-11-28 at docs.expo.dev/versions/latest: SDK 58 (React Native 0.88) supports Android 7+ and iOS 16.4+, and needs Xcode 26.4+ and Node 22.13+. A blank Expo app with the planned modules is pinned in `frontend/package.json` and runs on the developer's iPhone 15 in Expo Go. The modules that need a development build are listed. There is no installed-size limit (FR-058 amended). | Frontend scaffold |
-| R-02 | DONE for email (2026-11-28); Google and Apple UNTESTED (see "R-02 results") | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
-| R-03 | OPEN (SMTP and code format recorded in "R-03 notes") | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
+| R-02 | DONE for email (2026-11-28); Google and Apple UNTESTED, built against mocks (see "R-02 results" and "R-02 additions") | Does Supabase convert an anonymous user to an email-code account without losing the user ID? There is a reported bug where codes expire or are rejected after `updateUser({email})`. Do Google and Apple `linkIdentity()` and sign-in to an *existing* account (merge path) work on the current version? | A prototype with these steps: anonymous sign-in → write progress → link email via code → same `user.id`, progress intact. The same for Google and Apple. For "sign in to an existing account", document the merge flow (client pushes its anonymous op-log to the new session, server merges, anonymous user deleted). If the email-code link is broken, choose a workaround (e.g. a server-side link Edge Function using the admin API plus our own code verification) or switch to Firebase. | Accounts implementation, confirmation of the backend choice |
+| R-03 | DONE (2026-11-29, see "R-03 results"); production SMTP provider deferred to T226 | Supabase limits and configuration: whether email-code expiry, length and rate limits can be configured; email delivery (custom SMTP in the UK/EU); auth rate limits; Edge Function region; whether `pg_cron` is available; storage egress cost for packs. | A configuration table with chosen values that meet the Assumptions (10-min expiry, 5 attempts, 5 codes/hour), or the custom enforcement needed. | Accounts, retention jobs |
 | R-04 | PARTIAL (2026-11-28) | Does Hermes in the current Expo SDK implement `String.prototype.normalize` fully (NFC/NFD), including for Yoruba combining sequences (e.g. ọ́ = ọ + U+0301)? | The engine test suite passes inside a Hermes test harness, not only in Node. **Done for the Apple backend** (see "R-04 results" below). **Android deferred** to the pre-release Android check (T158), because Hermes uses a different Unicode backend there. Until then, the engine start-up self-check (T154–T156) fails closed if normalisation is broken. | Engine on device |
 | R-05 | SPIKE | Speech checking for Yoruba. Candidates are evaluated **in this order**: **(R-05a)** platform recognisers: the iOS Speech framework and Android SpeechRecognizer, whether they support `yo` / `yo-NG`, on the device or off it, on the developer's iPhone 15 (Android recognisers in the pre-release Android check, T158), and which Expo module exposes them; **(R-05b)** AI speech-to-text models through the gateway: cloud services and open models with Yoruba support (Whisper variants, Meta MMS, community fine-tunes); **(R-05c)** verification mode: audio-capable models given the recording plus the expected phrases, returning per-word results. | **Same test set for every candidate**: ~150 learner-style recordings (heritage and non-heritage, varied accents) of ~50 target phrases, with per-word labels, plus a native-speaker set of clearly different phrases and deliberately mispronounced or substituted words. **Scores for each candidate**: per-word accuracy (recognised and not-recognised rates, SC-008); overall acceptance and rejection rates; p50 and p95 latency on the developer's iPhone 15 over mobile data; cost per 1,000 checks; where audio is processed; and **whether audio is retained or used for training** (zero retention is required). Also calibrate the default threshold and `maxWordEditRatio`. **Selection rule**: per language, choose the simplest source in a→b→c order that passes SC-008 and the privacy rule. If none passes, set `source: "none"` in `content/languages/yo/speech.json`: speaking is not offered at launch, and is enabled by configuration later. **SC-008 is committed only after this.** R-05 is repeated **per language**: each new language's bundle starts with no speech source until its own R-05 passes (`docs/languages/adding-a-language.md`). Any speech corpus used for evaluation (e.g. ÌròyìnSpeech) is first cleared by R-19. | Speaking (User Story 3) |
 | R-06 | DONE locally (2026-11-29, see "R-06 results"); hosted CDN and on-device kill UNTESTED | Does the current `expo-file-system` API support resumable, Range-based downloads that survive the app being killed? Do Supabase Storage and its CDN honour Range requests? | A prototype: kill the app at 50% of a 3 MB pack; it resumes on relaunch with no re-fetched bytes (SC-020). | Offline downloads |
-| R-07 | SPIKE | Does the anonymous identity survive reinstall? On iOS, the Keychain behaviour across uninstall on iOS 16.4–current. On Android, Google Block Store vs Auto Backup for one small credential, and behaviour on devices without Google Play services. | A behaviour matrix for each platform and OS version. Decide `reinstallSafe` detection. | FR-041 |
+| R-07 | DONE from documentation (2026-11-29, see "R-07 results"); on-device runs pending | Does the anonymous identity survive reinstall? On iOS, the Keychain behaviour across uninstall on iOS 16.4–current. On Android, Google Block Store vs Auto Backup for one small credential, and behaviour on devices without Google Play services. | A behaviour matrix for each platform and OS version. Decide `reinstallSafe` detection. | FR-041 |
 | R-08 | OPEN | Does `expo-audio` support playback rate with pitch correction on both platforms? AAC-LC 48 kbps mono quality on phone speakers; recording format for speech checking. | A listening test with a native speaker: slow mode is intelligible and natural. Measured lesson size for a real 15-exercise lesson. | Audio pipeline |
 | R-09 | OPEN | Crash reporting: Sentry EU region, PII scrubbing, size impact of the RN SDK on the app, and confirmation that it contains no ad or tracking components. GlitchTip as a fallback. | A configuration document and an app-size delta. A DPIA input describing what a crash report contains. | Crash reporting |
 | R-10 | OPEN | E2E and accessibility tooling: Maestro with Expo dev builds in GitHub Actions, airplane-mode toggling on Android emulators, iOS simulator network conditioning; what automated RN accessibility checks can and cannot catch. | A working CI job running one flow, plus a written list of the accessibility checks that stay manual. | CI |
@@ -659,7 +659,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-14 | LEGAL | **Future Nigeria launch only.** Soro is not offered in Nigerian storefronts at launch. Nigeria Data Protection Act (NDPA) 2023 and the GAID 2025: if Soro launches in Nigeria, Nigerian learners' data stored in a UK or EU region is a cross-border transfer. Questions: which lawful basis applies (adequacy, an NDPC-approved transfer instrument, consent, or contract necessity); whether a DPIA must be filed with the NDPC; whether Soro must register as a data controller; and the obligations of the age screen under NDPA child-data rules. Sources suggest the NDPC has not published a formal adequacy list. | Written advice from a Nigerian data-protection practitioner, a DPIA draft, a privacy notice, and any transfer instrument. It also sets the Nigerian age policy (18+, or verified parental consent). **This blocks only a future Nigeria launch.** It does not block the UK, US or Canada launch. | Future Nigeria launch |
 | R-15 | LEGAL | UK Age Appropriate Design Code, plus US COPPA and Canadian PIPEDA, as they apply to a 13+ service with a neutral age screen. Check: the age-screen design; teen defaults; the wording of account invitations for teens; and that using the device region to determine the country is acceptable in the launch markets. **Country determination must be revisited before launching in any market where region spoofing is common.** | A sign-off from the legal check, or a list of changes needed. | Launch |
 | R-16 | OPEN | Content signing key management: where the Ed25519 release key lives (a GitHub Actions secret or a KMS), how it is rotated, and how the app handles more than one trusted public key. | A key-rotation runbook. The app accepts a list of public keys. | Pack building |
-| R-17 | OPEN | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
+| R-17 | DECIDED (2026-11-29, see "R-17 results"); page built, not yet deployed | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
 | R-19 | LEGAL / OPEN | **Licence audit, per language, plus language-independent references.** Before integrating any corpus, dictionary, model or tool, confirm its licence and commercial-use terms (and share-alike and attribution duties). For Yoruba this includes: the Yankari corpus; each ÌròyìnSpeech release (the text corpus release is reported as CC BY-NC 4.0, and the audio as distributed by ELRA under its own licence); yotext; yoruba-g2p (reported as MIT); any diacritic-restoration model **and its training data**; and Wiktionary (CC BY-SA). **Language-independent (added 2026-11-29)**: the CEFR Companion Volume's terms of use (whether its level names and can-do descriptors may be quoted or adapted in a commercial app, and the attribution required; research A20); and, before any future spaced-repetition spec, FSRS and its TypeScript implementation, and Duolingo's half-life regression code and data (reported as MIT). These are recorded in `docs/curriculum/licence-audit.md`, not in a language bundle. | `resources.json` in the language's bundle records, for each resource: the licence ID and source, `commercialUse`, `shareAlike`, attribution duties, `audit.status` (`cleared` or `excluded`), the auditor and date, and `allowedUses`. The evidence is in `docs/languages/<code>/licence-audit.md`. **Anything non-commercial or share-alike is excluded from content generation** (no `draftingContext` use). Lookup-only use is allowed only where the terms permit it. | **All integration tasks for that language**: validator adapters, drafting retrieval and the agreement baseline (for Yoruba: T178, T180 on real data, T186) |
 | R-18 | SPIKE | How do VoiceOver (on the developer's iPhone 15) and TalkBack (in the pre-release Android check, T158) read text tagged as Yoruba? Is a Yoruba voice available, and what happens without one: is the text read with an English voice, spelled out, or skipped? Are tone marks and underdots read sensibly? | A behaviour matrix (platform × OS version × voice available or not) covering words, tone-marked words and feedback strings. A chosen fallback for when no Yoruba voice exists, for example a spoken description from locale strings ("ọkọ̀, with a low tone on the last vowel") alongside a button to play the native audio. **SC-009 depends on this.** | SC-009, the screen-reader release check |
 
@@ -763,6 +763,96 @@ options above.
 - **Still open**: the per-code attempt limit (5 wrong attempts) and the request limit (5 codes per
   hour per learner) were not tested. Supabase enforces at most one code request per 60 seconds
   and project-wide email rate limits; per-learner limits may need custom enforcement.
+
+### R-02 additions (2026-11-29, T094)
+
+- **T094 is built against mocks and stays open.** `frontend/src/identity/oauth.ts` implements
+  Google (Supabase's browser OAuth flow: `linkIdentity` / `signInWithOAuth` with
+  `skipBrowserRedirect`, `expo-web-browser` `openAuthSessionAsync`, then
+  `exchangeCodeForSession`) and Apple (`expo-apple-authentication`, then `linkIdentity` /
+  `signInWithIdToken` with a hashed nonce). Both are hidden in the app until their check passes:
+  `SORO_OAUTH_PROVIDERS` (for example `google`) sets `extra.oauthProviders`, empty by default.
+- **Google in Expo Go: expected to work, not yet verified.** The browser flow needs no native
+  module. Google only ever redirects to Supabase's own `https://<ref>.supabase.co/auth/v1/callback`;
+  Supabase then redirects to the app's `redirectTo`, which in Expo Go is an `exp://…/--/auth-callback`
+  URL (`Linking.createURL`). On iOS `openAuthSessionAsync` uses `ASWebAuthenticationSession`, which
+  captures the redirect by its scheme, and Expo Go owns `exp://`. Expo's warning that Expo Go cannot
+  test OAuth applies to flows where the provider itself must accept the app's custom-scheme
+  redirect (for example `expo-auth-session` with Google directly), which is not the case here.
+  The local config allows `exp://**` and `soro://auth-callback` (`additional_redirect_urls`); the
+  hosted project needs the same in **Authentication → URL Configuration**. Native Google sign-in
+  (`@react-native-google-signin`, ID token) would need a development build, so it is not used.
+- **Apple is required before iOS release.** App Store Review Guideline 4.8 (Login Services)
+  requires an app that offers a third-party or social login, such as Google, to also offer an
+  equivalent privacy-focused login option. Sign in with Apple is the option Apple accepts without
+  argument, so Soro offers it alongside Google. It needs the paid Apple Developer Program, which
+  iOS release needs anyway (a development or store build). If Google were dropped, email codes
+  alone (Soro's own account system) would not trigger 4.8.
+- **Free setup for the Google check** (the developer, about 20 minutes):
+  1. Google Cloud Console (free): create a project; **OAuth consent screen** → External, leave it
+     in *Testing* and add your own Google account as a test user (no verification needed).
+  2. **Credentials → Create OAuth client ID** → type **Web application**; authorised redirect URI
+     `https://<project-ref>.supabase.co/auth/v1/callback`.
+  3. Supabase dashboard → **Authentication → Sign In / Providers → Google**: enable, paste the
+     client ID and secret. Check **Allow manual linking** is on.
+  4. **Authentication → URL Configuration → Redirect URLs**: add `http://localhost:3000/callback`
+     (the spike), `exp://**` (Expo Go) and `soro://auth-callback` (later builds).
+  5. Run the spike: `cd spikes/r02-supabase-linking && pnpm spike oauth-link google`, and record the
+     result above.
+  6. In the app: start Expo with `SORO_OAUTH_PROVIDERS=google` and the backend variables, then on
+     the iPhone 15 in Expo Go use Settings → Account → Create an account → Continue with Google.
+     If both pass, tick T094 for Google; Apple waits for the membership.
+
+### R-03 results (2026-11-29, T089)
+
+| Setting | Spec | Where | Value |
+|---|---|---|---|
+| Code length | short, numeric | `auth.email.otp_length` (6 to 10); hosted: Email provider settings | 6 locally; the hosted project issued 8. The app and the deletion page accept 6 to 10 digits. |
+| Code expiry | 10 minutes | `auth.email.otp_expiry` | 600 s, locally and on the hosted project (Email OTP expiration). |
+| Wrong attempts per code | 5 | **custom** | Supabase has no per-code attempt limit. The `email-code` and `web-deletion` functions record wrong codes in `email_code_events` and lock the latest code after 5 (`email_code_locked`). |
+| Codes per learner per hour | 5 | **custom** | Supabase only limits one code per 60 s per user (`max_frequency`) and email sends project-wide. `email_code_take_request` allows 5 per address per hour and returns the wait (`RATE_LIMITED`, `retryAfterSeconds`; FR-043). |
+| Project-wide email sends | – | `auth.rate_limit.email_sent` | 30 per hour (needs custom SMTP; the built-in sender allows 2). |
+| Counter privacy | – | decided 2026-11-29 | Counters are keyed by an HMAC-SHA-256 of the normalised address (`EMAIL_HASH_KEY` secret), never the address; rows are deleted after 24 hours by `pg_cron` (`email-code-events-prune`, hourly). |
+| Email confirmations | – | `enable_confirmations` | **On**: with it off, `updateUser({email})` sets the address with no code. `double_confirm_changes` off: an anonymous learner has no old address. |
+| Templates | codes, not links | `supabase/templates/*.html` | `{{ .Token }}` only. The hosted project needs the same templates. |
+| `pg_cron` | retention jobs | extension | Available on every plan, including free (Supabase Cron); used since 0003. |
+| Edge Function region | UK/EU | per request | **Pinned to London** (decided 2026-11-29): the app and the CLI send `x-region: eu-west-2` on every function call; the deletion page uses `?forceFunctionRegion=eu-west-2`, which needs no CORS change. Enforced by `tools/tests/function-region.test.ts`. A pinned region does not fail over during a regional outage. |
+| SMTP | UK/EU processing | custom SMTP | Spike used Resend's free tier (see R-03 notes). **Deferred to T226**: a verified sending domain and a provider whose processing region and terms meet the UK/EU rule. |
+
+### R-07 results (2026-11-29, T091; from documentation, on-device runs pending)
+
+| Platform | Store | Uninstall then reinstall | New device | Notes |
+|---|---|---|---|---|
+| iOS 16.4 to current | Keychain (`expo-secure-store`, `AFTER_FIRST_UNLOCK`) | **Kept** (same bundle ID and team) | Restored from an encrypted iCloud or computer backup, because the item is not `ThisDeviceOnly` | Expo documents this as expected Keychain behaviour; Apple DTS confirmed it for iOS 17.5 (2024). An iOS 10.3 beta that deleted items on uninstall was reverted. Lost on erase without a backup. |
+| Android 7 to current | Keystore (`expo-secure-store`) | **Lost**: the app's Keystore keys are deleted on uninstall | Lost | `expo-secure-store` excludes its data from Auto Backup by default, because restored data could not be decrypted. |
+| Android with Google Play services | Google Block Store | Kept (same device) | Kept when the new device is set up from the old one or a Google backup | Needs a native module, so a development build. Not available without Play services. |
+| Android without Play services | – | Lost | Lost | No supported mechanism. |
+
+**Decision** (the developer, 2026-11-29): `reinstallSafe` is a platform flag
+(`platformReinstallSafe`, `frontend/src/identity/bootstrap.ts`): **true on iOS**, **false on
+Android at launch**, so Android learners see the at-risk notice (FR-041). Block Store is revisited
+at T158. **Pending**: the probe in `spikes/r07-reinstall/` on the iPhone 15 (Expo Go, free: tests
+Expo Go's reinstall) and on a Soro development or TestFlight build once the Apple Developer
+membership exists.
+
+### R-17 results (2026-11-29, T099)
+
+- **Hosting** (decided by the developer): GitHub Pages from this public repository, free.
+  `.github/workflows/deletion-page.yml` publishes `backend/deletion-page/` on pushes to `main`
+  that touch it, filling in the backend address from the `SORO_BACKEND_URL` repository variable.
+  GitHub Pages is served from GitHub's global CDN; the page stores and processes nothing itself.
+  All data handling happens in the `web-deletion` function and the London database.
+- **The page**: static, no cookies, analytics, third-party fonts or scripts; a Content Security
+  Policy allows only its own files and the backend. It explains the steps, what is deleted and
+  what is kept (an anonymised record that a deletion happened, and the hashed rate-limit counters
+  for 24 hours), as Google Play requires.
+- **Ownership check**: an email code from Supabase Auth (`signInWithOtp` with
+  `shouldCreateUser: false`). The answer to a code request is the same whether or not the address
+  has an account. Rate limits are the same per-address counters as the app (R-03).
+- **To deploy** (T226, with the production backend): set the `SORO_BACKEND_URL` repository variable; in the
+  repository's Settings → Pages choose *GitHub Actions* as the source; set the function's
+  `WEB_DELETION_ORIGIN` secret to `https://<owner>.github.io`; deploy `web-deletion`; then put
+  the page URL in the Play Console's data-deletion field.
 
 ### R-04 results (2026-11-28, T010)
 

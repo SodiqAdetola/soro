@@ -72,9 +72,15 @@ Deno.test('merge-anonymous merges the proven anonymous identity into the caller'
 Deno.test('merge-anonymous refuses without proof of the anonymous identity', async () => {
   for (const [body, claims] of [
     // the proof does not verify
-    [{ anonymousAccessToken: 'stolen', ops: [] }, { sub: TARGET, is_anonymous: false }],
+    [
+      { anonymousAccessToken: 'stolen', ops: [] },
+      { sub: TARGET, is_anonymous: false },
+    ],
     // the caller is itself anonymous: there is no account to merge into
-    [{ anonymousAccessToken: 'anon-token', ops: [] }, { sub: TARGET, is_anonymous: true }],
+    [
+      { anonymousAccessToken: 'anon-token', ops: [] },
+      { sub: TARGET, is_anonymous: true },
+    ],
     // no caller
     [{ anonymousAccessToken: 'anon-token', ops: [] }, null],
   ] as const) {
@@ -119,18 +125,23 @@ Deno.test('merge-anonymous validates its input', async () => {
 
 // delete-identity --------------------------------------------------------------------------
 
-Deno.test('delete-identity deletes the caller, anonymous or not, after explicit confirmation', async () => {
-  for (const is_anonymous of [true, false]) {
-    const deleted: [string, string][] = [];
-    const deps: DeleteIdentityDeps = { deleteIdentity: async (id, s) => void deleted.push([id, s]) };
-    const res = await createDeleteIdentity(deps)(
-      post('http://localhost/delete-identity', { confirm: true }, { sub: TARGET, is_anonymous }),
-    );
-    assertEquals(res.status, 200);
-    assertEquals(await res.json(), { deleted: true });
-    assertEquals(deleted, [[TARGET, 'app']]);
-  }
-});
+Deno.test(
+  'delete-identity deletes the caller, anonymous or not, after explicit confirmation',
+  async () => {
+    for (const is_anonymous of [true, false]) {
+      const deleted: [string, string][] = [];
+      const deps: DeleteIdentityDeps = {
+        deleteIdentity: async (id, s) => void deleted.push([id, s]),
+      };
+      const res = await createDeleteIdentity(deps)(
+        post('http://localhost/delete-identity', { confirm: true }, { sub: TARGET, is_anonymous }),
+      );
+      assertEquals(res.status, 200);
+      assertEquals(await res.json(), { deleted: true });
+      assertEquals(deleted, [[TARGET, 'app']]);
+    }
+  },
+);
 
 Deno.test('delete-identity needs confirm: true and a caller', async () => {
   const deleted: string[] = [];
@@ -257,12 +268,14 @@ Deno.test('web-deletion validates its input', async () => {
 function supportDeps(over: Partial<SupportRecoverDeps> = {}) {
   const log: string[] = [];
   const deps: SupportRecoverDeps = {
-    findRequest: async (id) => (id === 'aaaaaaaa-1111-4111-8111-111111111111' ? { status: 'open' } : null),
+    findRequest: async (id) =>
+      id === 'aaaaaaaa-1111-4111-8111-111111111111' ? { status: 'open' } : null,
     setEmail: async (identityId, email) => {
       log.push(`email ${identityId} ${email}`);
       return identityId === TARGET;
     },
-    resolve: async (requestId, identityId, by) => void log.push(`resolve ${requestId} ${identityId} ${by}`),
+    resolve: async (requestId, identityId, by) =>
+      void log.push(`resolve ${requestId} ${identityId} ${by}`),
     ...over,
   };
   return { deps, log };
@@ -295,20 +308,23 @@ Deno.test('support-recover is admin only', async () => {
   }
 });
 
-Deno.test('support-recover: unknown request or identity is NOT_FOUND; a closed one CONFLICT', async () => {
-  const unknownRequest = await createSupportRecover(supportDeps().deps)(
-    recover({ ...recoverBody, requestId: 'bbbbbbbb-1111-4111-8111-111111111111' }, 'admin'),
-  );
-  assertEquals(unknownRequest.status, 404);
-  const unknownIdentity = await createSupportRecover(supportDeps().deps)(
-    recover({ ...recoverBody, verifiedIdentityId: ANON }, 'admin'),
-  );
-  assertEquals(unknownIdentity.status, 404);
-  const closed = await createSupportRecover(
-    supportDeps({ findRequest: async () => ({ status: 'resolved' }) }).deps,
-  )(recover(recoverBody, 'admin'));
-  assertEquals(closed.status, 409);
-});
+Deno.test(
+  'support-recover: unknown request or identity is NOT_FOUND; a closed one CONFLICT',
+  async () => {
+    const unknownRequest = await createSupportRecover(supportDeps().deps)(
+      recover({ ...recoverBody, requestId: 'bbbbbbbb-1111-4111-8111-111111111111' }, 'admin'),
+    );
+    assertEquals(unknownRequest.status, 404);
+    const unknownIdentity = await createSupportRecover(supportDeps().deps)(
+      recover({ ...recoverBody, verifiedIdentityId: ANON }, 'admin'),
+    );
+    assertEquals(unknownIdentity.status, 404);
+    const closed = await createSupportRecover(
+      supportDeps({ findRequest: async () => ({ status: 'resolved' }) }).deps,
+    )(recover(recoverBody, 'admin'));
+    assertEquals(closed.status, 409);
+  },
+);
 
 // SQL: merge_identity and delete_identity against the local database ------------------------
 
@@ -380,21 +396,25 @@ Deno.test({
       op(11, { kind: 'completeLesson', lessonId: 'l1' }, 10),
       op(12, { kind: 'unlockLesson', lessonId: 'l2' }, 11),
       op(13, { kind: 'putSetting', key: 'theme', value: 'dark' }, 60),
-      op(14, {
-        kind: 'recordItemOutcomes',
-        courseId: 'c1',
-        lessonId: 'l1',
-        exerciseId: 'e1',
-        inputKind: 'typed',
-        items: [
-          {
-            outcomeId: '0190a000-0000-7000-8000-0000000000a1',
-            learningItemId: 'li.1',
-            outcome: 'incorrect',
-            dimensionIds: ['tone'],
-          },
-        ],
-      }, 12),
+      op(
+        14,
+        {
+          kind: 'recordItemOutcomes',
+          courseId: 'c1',
+          lessonId: 'l1',
+          exerciseId: 'e1',
+          inputKind: 'typed',
+          items: [
+            {
+              outcomeId: '0190a000-0000-7000-8000-0000000000a1',
+              learningItemId: 'li.1',
+              outcome: 'incorrect',
+              dimensionIds: ['tone'],
+            },
+          ],
+        },
+        12,
+      ),
     ];
     // Not yet synced when the learner signed in: sent with the merge request (FR-045).
     const anonUnsynced = [
@@ -452,7 +472,10 @@ Deno.test({
       Object.fromEntries(p.settings.map((s) => [s.key, { value: s.value, hlc: s.hlc }])),
       expected.settings,
     );
-    assertEquals(p.itemOutcomes.map((o) => o.outcomeId), Object.keys(expected.itemOutcomes));
+    assertEquals(
+      p.itemOutcomes.map((o) => o.outcomeId),
+      Object.keys(expected.itemOutcomes),
+    );
     assertEquals(result.anonRows, 0, 'the anonymous identity and its rows are gone');
     assertEquals(result.again, 'NOT_FOUND', 'a second merge finds no anonymous identity');
   },
@@ -480,13 +503,15 @@ Deno.test({
       }),
     );
     const log = (dev: string) =>
-      fc.array(fc.tuple(fc.uuid({ version: 7 }), fc.nat(40), body), { maxLength: 8 }).map((rows) => {
-        let clock = HLC_ZERO;
-        return rows.map(([opId, wall, b]) => {
-          clock = hlcNow(clock, wall, dev);
-          return { opId, hlc: clock, deviceId: dev, ...b } as SyncOp;
+      fc
+        .array(fc.tuple(fc.uuid({ version: 7 }), fc.nat(40), body), { maxLength: 8 })
+        .map((rows) => {
+          let clock = HLC_ZERO;
+          return rows.map(([opId, wall, b]) => {
+            clock = hlcNow(clock, wall, dev);
+            return { opId, hlc: clock, deviceId: dev, ...b } as SyncOp;
+          });
         });
-      });
     const cases = fc.sample(
       fc.record({ account: log('dev-b'), anonSynced: log('dev-a'), split: fc.nat(8) }),
       { numRuns: 25, seed: 20261129 },
@@ -520,7 +545,9 @@ Deno.test({
         expected.completions,
       );
       assertEquals(
-        Object.fromEntries(pulled.attempts.map((a) => [a.lessonId, { state: a.state, hlc: a.hlc }])),
+        Object.fromEntries(
+          pulled.attempts.map((a) => [a.lessonId, { state: a.state, hlc: a.hlc }]),
+        ),
         expected.attempts,
       );
       assertEquals(
@@ -561,15 +588,17 @@ Deno.test({
       await asUser(tx, TARGET, false, () => register(tx, 'adult'));
       await tx`set local role service_role`;
       const err = await tx
-        .savepoint((sp) =>
-          sp`select public.merge_identity(${ANON}, ${TARGET}, ${json(sp, [
-            { ...op(1, { kind: 'completeLesson', lessonId: 'l1' }), text: 'ọmọ' },
-          ])})`,
+        .savepoint(
+          (sp) =>
+            sp`select public.merge_identity(${ANON}, ${TARGET}, ${json(sp, [
+              { ...op(1, { kind: 'completeLesson', lessonId: 'l1' }), text: 'ọmọ' },
+            ])})`,
         )
         .then(() => 'ok')
         .catch((e) => String(e.message));
       await tx`reset role`;
-      const anon = await tx`select count(*)::int as n from public.learner_identities where id = ${ANON}`;
+      const anon =
+        await tx`select count(*)::int as n from public.learner_identities where id = ${ANON}`;
       return { err, anon: anon[0]!.n };
     });
     assertEquals(out, { err: 'VALIDATION', anon: 1 });

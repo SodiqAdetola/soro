@@ -28,7 +28,8 @@ function fakeBackend(log: Invoked[], fail: Record<string, BackendError> = {}) {
     async rpc<T>(name: string) {
       log.push({ token, fn: `rpc:${name}`, body: null });
       if (fail[`rpc:${name}`]) throw fail[`rpc:${name}`];
-      if (name === 'sync_push') return { appliedOpIds: [], serverHlc: '000000000000099.00000.server' } as T;
+      if (name === 'sync_push')
+        return { appliedOpIds: [], serverHlc: '000000000000099.00000.server' } as T;
       return {
         completions: [],
         unlocks: [],
@@ -81,9 +82,18 @@ describe('linking an email', () => {
     const { db, auth, log, deps } = await setup();
     const anonId = auth.stored!.userId;
     expectSession(auth, session({ userId: anonId, isAnonymous: false, email: 'me@example.com' }));
-    const r = await finishEmailLink(deps, { accessToken: 'a2', refreshToken: 'r2', expiresIn: 3600, userId: anonId });
+    const r = await finishEmailLink(deps, {
+      accessToken: 'a2',
+      refreshToken: 'r2',
+      expiresIn: 3600,
+      userId: anonId,
+    });
     expect(r.ok).toBe(true);
-    expect(await readIdentity(db)).toMatchObject({ identityId: anonId, isAnonymous: false, email: 'me@example.com' });
+    expect(await readIdentity(db)).toMatchObject({
+      identityId: anonId,
+      isAnonymous: false,
+      email: 'me@example.com',
+    });
     expect(log.some((l) => l.fn === 'merge-anonymous')).toBe(false);
   });
 });
@@ -106,13 +116,18 @@ describe('signing in to an existing account', () => {
     expect(merge.token).toBe(account.accessToken);
     expect(merge.body).toMatchObject({ anonymousAccessToken: anon.accessToken });
     // The anonymous push came first, with the anonymous token.
-    expect(log.findIndex((l) => l.fn === 'rpc:sync_push' && l.token === anon.accessToken)).toBeLessThan(
-      log.indexOf(merge),
-    );
-    expect(await readIdentity(db)).toMatchObject({ identityId: account.userId, isAnonymous: false });
+    expect(
+      log.findIndex((l) => l.fn === 'rpc:sync_push' && l.token === anon.accessToken),
+    ).toBeLessThan(log.indexOf(merge));
+    expect(await readIdentity(db)).toMatchObject({
+      identityId: account.userId,
+      isAnonymous: false,
+    });
     expect(await unsyncedCount(db)).toBe(0);
     expect(await count(db, 'completions')).toBe(1);
-    const cursor = await db.getFirstAsync<{ pull_cursor: string | null }>('SELECT pull_cursor FROM sync_state');
+    const cursor = await db.getFirstAsync<{ pull_cursor: string | null }>(
+      'SELECT pull_cursor FROM sync_state',
+    );
     expect(cursor!.pull_cursor).toBe('000000000000099.00000.server'); // pulled the whole account
   });
 
@@ -120,7 +135,12 @@ describe('signing in to an existing account', () => {
     const { db, auth, deps } = await setup({ 'merge-anonymous': new BackendError('NETWORK') });
     await someProgress(db);
     const anon = auth.stored!;
-    const r = await finishEmailSignIn(deps, { accessToken: 'acc', refreshToken: 'r', expiresIn: 1, userId: 'other' });
+    const r = await finishEmailSignIn(deps, {
+      accessToken: 'acc',
+      refreshToken: 'r',
+      expiresIn: 1,
+      userId: 'other',
+    });
     expect(r).toEqual({ ok: false, error: 'OFFLINE' });
     expect(auth.stored).toBe(anon);
     expect((await readIdentity(db))!.identityId).toBe(anon.userId);
@@ -132,7 +152,12 @@ describe('signing in to an existing account', () => {
     await someProgress(db);
     const account = session({ isAnonymous: false });
     expectSession(auth, account);
-    const r = await finishEmailSignIn(deps, { accessToken: account.accessToken, refreshToken: 'r', expiresIn: 1, userId: account.userId });
+    const r = await finishEmailSignIn(deps, {
+      accessToken: account.accessToken,
+      refreshToken: 'r',
+      expiresIn: 1,
+      userId: account.userId,
+    });
     expect(r.ok).toBe(true);
     expect(await unsyncedCount(db)).toBeGreaterThan(0); // still queued, for the account
   });
@@ -161,10 +186,19 @@ describe('signing out (FR-047)', () => {
     await db.runAsync(
       "INSERT INTO item_outcomes (outcome_id, attempt_id, course_id, lesson_id, exercise_id, learning_item_id, outcome, input_kind) VALUES ('o1','a1','c','l1','e1','li','correct','typed')",
     );
-    await db.runAsync("INSERT INTO packs (pack_id, pack_version, path, bytes, installed_at) VALUES ('p', 1, 'x', 1, 'now')");
+    await db.runAsync(
+      "INSERT INTO packs (pack_id, pack_version, path, bytes, installed_at) VALUES ('p', 1, 'x', 1, 'now')",
+    );
     await signOut(deps);
     expect(auth.stored).toBeNull();
-    for (const t of ['completions', 'unlocks', 'attempts', 'sync_outbox', 'item_outcomes', 'identity']) {
+    for (const t of [
+      'completions',
+      'unlocks',
+      'attempts',
+      'sync_outbox',
+      'item_outcomes',
+      'identity',
+    ]) {
       expect([t, await count(db, t)]).toEqual([t, 0]);
     }
     const settings = await db.getAllAsync<{ key: string }>('SELECT key FROM settings');
@@ -194,7 +228,11 @@ describe('deleting (FR-048, FR-049)', () => {
     await someProgress(db);
     const token = auth.stored!.accessToken;
     expect(await deleteIdentity(deps)).toEqual({ ok: true });
-    expect(log.find((l) => l.fn === 'delete-identity')).toEqual({ token, fn: 'delete-identity', body: { confirm: true } });
+    expect(log.find((l) => l.fn === 'delete-identity')).toEqual({
+      token,
+      fn: 'delete-identity',
+      body: { confirm: true },
+    });
     expect(auth.stored).toBeNull();
     for (const t of ['completions', 'settings', 'age_screen', 'identity', 'sync_outbox']) {
       expect([t, await count(db, t)]).toEqual([t, 0]);
@@ -212,7 +250,9 @@ describe('deleting (FR-048, FR-049)', () => {
   it('wipeAccountData is all-or-nothing', async () => {
     const { db } = await setup();
     await someProgress(db);
-    await db.execAsync('CREATE TRIGGER boom BEFORE DELETE ON identity BEGIN SELECT RAISE(ABORT, "boom"); END;');
+    await db.execAsync(
+      'CREATE TRIGGER boom BEFORE DELETE ON identity BEGIN SELECT RAISE(ABORT, "boom"); END;',
+    );
     await expect(wipeAccountData(db)).rejects.toThrow(/boom/);
     expect(await count(db, 'completions')).toBe(1);
     expect(await count(db, 'wipe_guard')).toBe(0);

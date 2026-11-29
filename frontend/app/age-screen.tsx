@@ -76,7 +76,8 @@ export function AgeScreen({
     } else setPhase('blocked');
   };
 
-  if (phase === 'loading' || phase === 'admitted') return <Screen testID="age-screen">{null}</Screen>;
+  if (phase === 'loading' || phase === 'admitted')
+    return <Screen testID="age-screen">{null}</Screen>;
 
   if (phase === 'blocked') {
     return (
@@ -143,7 +144,12 @@ export function AgeScreen({
             {t('age.invalid')}
           </Text>
         )}
-        <Button testID="age-continue" label={t('age.continue')} block onPress={() => void submit()} />
+        <Button
+          testID="age-continue"
+          label={t('age.continue')}
+          block
+          onPress={() => void submit()}
+        />
       </ScrollView>
     </Screen>
   );

@@ -15,19 +15,25 @@ import {
   type ThemePreference,
 } from '../ui/theme.tsx';
 import type { SettingsSection } from './registry.ts';
+import { onSettingsPulled } from '../sync/client.ts';
 import { getSetting, setSetting } from './store.ts';
 
-/** Restores the stored theme preference. Mount it once, inside the database provider. */
+/** Restores the stored theme preference, and applies one pulled from another device (T101).
+ * Mount it once, inside the database provider. */
 export function ThemePreferenceLoader() {
   const db = useDb();
   const { setPreference } = useThemePreference();
   useEffect(() => {
     let live = true;
-    void getSetting<string>(db, THEME_SETTING_KEY, 'system')
-      .then((v) => live && setPreference(parsePreference(v)))
-      .catch(() => {});
+    const load = () =>
+      void getSetting<string>(db, THEME_SETTING_KEY, 'system')
+        .then((v) => live && setPreference(parsePreference(v)))
+        .catch(() => {});
+    load();
+    const off = onSettingsPulled((keys) => keys.includes(THEME_SETTING_KEY) && load());
     return () => {
       live = false;
+      off();
     };
   }, [db, setPreference]);
   return null;

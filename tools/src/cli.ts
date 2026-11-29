@@ -9,6 +9,7 @@ import { a11yContrastCommand } from './commands/a11y-contrast.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
 import { localesLintCommand, localesPseudoCommand } from './commands/locales-lint.ts';
 import { packBuildCommand } from './commands/pack-build.ts';
+import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
 import { UsageError, type Command, type Context, type Outcome } from './lib/command.ts';
 import type { Issue } from './lib/issues.ts';
@@ -20,6 +21,8 @@ export const COMMANDS: Command[] = [
   localesPseudoCommand,
   a11yContrastCommand,
   themeGenerateCommand,
+  supportOpenCommand(),
+  supportRecoverCommand(),
 ];
 
 export type Io = { out: (s: string) => void; err: (s: string) => void };

@@ -19,7 +19,9 @@ function deps(over: Partial<OAuthDeps> = {}, client: Partial<OAuthClient> = {}) 
   const calls: string[] = [];
   const c: OAuthClient = {
     linkIdentity: (async (cred: { provider: string; token?: string; nonce?: string }) => {
-      calls.push(`linkIdentity ${cred.provider}${cred.token ? ` ${cred.token} ${cred.nonce}` : ''}`);
+      calls.push(
+        `linkIdentity ${cred.provider}${cred.token ? ` ${cred.token} ${cred.nonce}` : ''}`,
+      );
       return cred.provider === 'google'
         ? { data: { url: 'https://auth.example/authorize?link' }, error: null }
         : { data: { session }, error: null };
@@ -102,7 +104,9 @@ describe('Google (browser OAuth, PKCE; runs in Expo Go)', () => {
     const { d } = deps({
       openAuthSession: async (_u, r) => ({ type: 'success', url: `${r}?error=access_denied` }),
     });
-    await expect(oauthSession(d, 'google', 'signIn')).rejects.toThrow('oauth failed: access_denied');
+    await expect(oauthSession(d, 'google', 'signIn')).rejects.toThrow(
+      'oauth failed: access_denied',
+    );
   });
 });
 
@@ -110,7 +114,10 @@ describe('Apple (native sheet, ID token, iOS)', () => {
   it('hashes the nonce for Apple and sends it raw to Supabase when linking', async () => {
     const { d, calls } = deps();
     expect(await oauthSession(d, 'apple', 'link')).toBe(session);
-    expect(calls).toEqual(['apple sha256(raw-nonce)', 'linkIdentity apple apple-id-token raw-nonce']);
+    expect(calls).toEqual([
+      'apple sha256(raw-nonce)',
+      'linkIdentity apple apple-id-token raw-nonce',
+    ]);
   });
 
   it('signs in with signInWithIdToken', async () => {

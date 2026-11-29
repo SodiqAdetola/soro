@@ -1,7 +1,7 @@
 // The backend transport: the access token on every call, and the contract's error codes
 // (contracts/backend-api.md "Error model"), never server text.
 jest.mock('expo-constants', () => ({ expoConfig: { extra: {} } }));
-import { BackendError, backend, createBackend } from '../../src/api/client.ts';
+import { BackendError, FUNCTION_REGION, backend, createBackend } from '../../src/api/client.ts';
 
 const config = { url: 'https://b.example', publishableKey: 'pk' };
 const json = (status: number, body: unknown) =>
@@ -18,6 +18,10 @@ it('calls RPCs and functions with the token and publishable key', async () => {
     'https://b.example/functions/v1/pack-download-url',
   ]);
   expect(calls[0]![1].headers).toMatchObject({ apikey: 'pk', authorization: 'Bearer tok' });
+  // Edge Functions are pinned to London; RPCs go to the London database anyway.
+  expect(FUNCTION_REGION).toBe('eu-west-2');
+  expect(calls[1]![1].headers).toMatchObject({ 'x-region': 'eu-west-2' });
+  expect(calls[0]![1].headers).not.toHaveProperty('x-region');
 });
 
 it('maps errors to contract codes', async () => {

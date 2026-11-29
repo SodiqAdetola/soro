@@ -68,7 +68,8 @@ Global rules for every screen:
 - Account: for anonymous learners, a `brand-field` card "Keep your progress safe" / "Create an account to learn on any device." with a Create account button; below it a destructive text button "Delete my data" in `incorrect`. (Signed-in learners see their email, Sign out and Delete account instead.)
 - Bottom tab bar with Settings active.
 - **Built**: the title in `display-l`, and each section as a `title` heading over a `surface` card (`radius-l`, `shadow-raised` in light). Appearance (System / Light / Dark, `SegmentedControl`) is the first section.
-- **Not yet**: the Lessons switches (T081, T109, T118), the Account section (T097) and the tab bar.
+- **Built** (T097, 2026-11-29): the Account section, after Downloads. Anonymous: the `brand-field` InfoCard with the invitation wording (`invite.teen.*` for 13–17s), Create an account and "I already have an account" buttons, then "Delete my data" as a ghost button in `incorrect`. Signed in: "Signed in as …", a secondary Sign out button and "Delete account" in `incorrect`. The account screens (`app/account/`: methods, email code, sign out, delete) use the same page layout as the age screen: a `display-l` title, `text-muted` body, `TextField`s and full-width buttons.
+- **Not yet**: the Lessons switches (T081, T109, T118) and the tab bar.
 
 ## 8. Course path (dark)
 Same as screen 1 in the dark theme: `brand-field` becomes the deepest indigo, nodes and surfaces step up from `night-900`, locked nodes use a visible `night-800` fill, and the current node's fill lightens with dark text on it.

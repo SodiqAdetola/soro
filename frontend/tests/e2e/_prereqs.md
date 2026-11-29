@@ -17,3 +17,18 @@ backend, so they need, in addition to a dev build with the dev seed:
 Byte counts (SC-020, nothing fetched twice) cannot be seen from the UI: they are checked by
 `frontend/tests/packs/manager.test.ts` and `spikes/r06-resumable-download`. The flows check what
 a learner sees.
+
+# Prerequisites for the US5 flows (T102)
+
+The `us5-*.yaml` flows follow quickstart scenarios 1, 2, 9, 10 and 12. Every flow that starts
+from a clear state now passes the age screen first with `_admit.yaml` (an adult date), so the
+emulator's **region must be GB, US or CA** (Settings → System → Languages → Region).
+
+1. The local Supabase stack with Mailpit (`cd backend && supabase start`), and the Edge Functions
+   served with their secrets: `supabase functions serve --env-file supabase/functions/.env`.
+2. The app built against it, as for US4.
+3. `-e MAILPIT_URL=http://10.0.2.2:54324` (the host's Mailpit as an Android emulator sees it) and
+   `-e EMAIL=<a fresh address per run>`; `_email-code.js` reads the newest code from Mailpit.
+4. `us5-second-device.yaml` runs on a second emulator after `us5-account.yaml` on the first.
+5. For the FR (non-launch-market) case of scenario 2: set the emulator region to France and run
+   `us5-age-screen.yaml` part 2's steps; the block must look the same.

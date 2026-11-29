@@ -52,6 +52,11 @@ export interface Backend {
 }
 
 export type BackendConfig = { url: string; publishableKey: string };
+
+/** Edge Functions run in London, next to the database (decided 2026-11-29, research R-03):
+ * every invocation pins the region with `x-region`. Supabase does not fail over to another
+ * region when one is pinned. Enforced by tools/tests/function-region.test.ts. */
+export const FUNCTION_REGION = 'eu-west-2';
 export type FetchFn = (input: string, init: RequestInit) => Promise<Response>;
 
 let tokenProvider: (() => Promise<string | null>) | undefined;
@@ -101,7 +106,11 @@ export function createBackend(
   getToken: () => Promise<string | null>,
   fetchFn: FetchFn = (i, init) => fetch(i, init),
 ): Backend {
-  const call = async <T>(path: string, body: unknown): Promise<T> => {
+  const call = async <T>(
+    path: string,
+    body: unknown,
+    extra: Record<string, string> = {},
+  ): Promise<T> => {
     const token = await getToken();
     if (!token) throw new BackendError('NOT_SIGNED_IN');
     let res: Response;
@@ -112,6 +121,7 @@ export function createBackend(
           apikey: config.publishableKey,
           authorization: `Bearer ${token}`,
           'content-type': 'application/json',
+          ...extra,
         },
         body: JSON.stringify(body),
       });
@@ -123,7 +133,7 @@ export function createBackend(
   };
   return {
     rpc: (name, args) => call(`/rest/v1/rpc/${name}`, args),
-    invoke: (fn, body) => call(`/functions/v1/${fn}`, body),
+    invoke: (fn, body) => call(`/functions/v1/${fn}`, body, { 'x-region': FUNCTION_REGION }),
   };
 }
 

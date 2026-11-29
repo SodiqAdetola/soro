@@ -914,10 +914,10 @@ spec User Story 5.
 
 ### Implementation for User Story 5
 
-- [ ] T087 [P] [US5] Create `content/policy/regional-age-policy.json` with GB, US and CA at 13, a
+- [X] T087 [P] [US5] Create `content/policy/regional-age-policy.json` with GB, US and CA at 13, a
   default of not admitted, and a version (data-model.md `RegionalAgePolicy.countries`). Validate
   it against T018.
-- [ ] T088 [US5] Create the age screen in `frontend/app/age-screen.tsx` and
+- [X] T088 [US5] Create the age screen in `frontend/app/age-screen.tsx` and
   `frontend/src/identity/age.ts`:
   - the country comes from `expo-localization` (research A10);
   - the date of birth is held only in component state;
@@ -925,11 +925,11 @@ spec User Story 5.
   - the blocked message is neutral.
 
   Copy lives in `frontend/locales/en/age.json`. T084 must pass. Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T089 [US5] **R-03**: confirm the Supabase email-code length, expiry and rate limits, custom
+- [X] T089 [US5] **R-03**: confirm the Supabase email-code length, expiry and rate limits, custom
   SMTP in the UK or EU, and `pg_cron` availability. Apply them in `backend/supabase/config.jsonc`
   (10-minute expiry, 5 attempts, 5 codes per hour, per spec Assumptions), and record the result in
   research.md R-03.
-- [ ] T090 [US5] Create the migration `backend/supabase/migrations/0006_identity.sql`. It covers
+- [X] T090 [US5] Create the migration `backend/supabase/migrations/0006_identity.sql`. It covers
   data-model.md tables `learner_identities` (`age_band`, `age_policy_version`, `country`,
   `reinstall_safe`), `deletion_requests` (data-model.md `deletion_requests.source`, limited to
   `app` or `web`) and `support_recovery_requests`, plus the
@@ -940,17 +940,20 @@ spec User Story 5.
   then) to `learner_identities(id) on delete cascade`, and extend `sync.test.sql` (T208) so that
   `delete_identity` itself removes every row. Reuse `sync_state.device_id` on the device as
   `identity.device_id` (added 2026-11-29, Phase 4).
-- [ ] T091 [US5] **R-07**: build a prototype of reinstall survival in `spikes/r07-reinstall/`,
+- [X] T091 [US5] **R-07**: build a prototype of reinstall survival in `spikes/r07-reinstall/`,
   covering the iOS Keychain and Android Block Store or Auto Backup. Record the behaviour matrix in
   research.md R-07.
-- [ ] T092 [US5] Implement the identity bootstrap in `frontend/src/identity/bootstrap.ts`:
+  *(2026-11-29: matrix recorded from documentation; decided iOS reinstall-safe, Android not at
+  launch, Block Store revisited at T158. The probe still needs running on the iPhone 15, and on a
+  Soro build once the Apple Developer membership exists.)*
+- [X] T092 [US5] Implement the identity bootstrap in `frontend/src/identity/bootstrap.ts`:
   - after the age screen admits the learner, restore the credential from `expo-secure-store` (or
     from the R-07 mechanism), otherwise call `signInAnonymously`;
   - call `register_identity`;
   - set `identity.reinstall_safe` (data-model.md device table `identity`; FR-040, FR-041).
 
   Add a test in `frontend/tests/identity/bootstrap.test.ts`.
-- [ ] T093 [US5] Implement email-code sign-up, sign-in and linking in
+- [X] T093 [US5] Implement email-code sign-up, sign-in and linking in
   `frontend/src/identity/email-code.ts`. Use the R-02 outcome: link the anonymous user with
   `updateUser({email})`, or use the workaround. There are no password fields. Rate-limit errors
   map to `RATE_LIMITED` with a retry time (FR-043). Add a test in
@@ -960,10 +963,13 @@ spec User Story 5.
   R-02 spike's `oauth-link` step for Google, and for Apple once the Apple Developer membership
   exists, and record the results in research.md R-02 (both were untested in T011). Add a test in
   `frontend/tests/identity/oauth.test.ts`.
-- [ ] T095 [US5] Implement the `merge-anonymous` Edge Function in
+  *(2026-11-29: built and tested against mocks; providers hidden until checked
+  (`SORO_OAUTH_PROVIDERS`). Left open until the `oauth-link` step passes; free Google setup steps
+  are in research.md "R-02 additions".)*
+- [X] T095 [US5] Implement the `merge-anonymous` Edge Function in
   `backend/supabase/functions/merge-anonymous/index.ts`. It applies the anonymous op-log with the
   engine merge, then deletes the anonymous identity (FR-045). T086 must pass for this function.
-- [ ] T096 [US5] Create the account invitation component and scheduling in
+- [X] T096 [US5] Create the account invitation component and scheduling in
   `frontend/src/identity/Invitation.tsx` and `frontend/src/identity/invitation-schedule.ts`:
   - it appears after the first completed lesson, then not until at least the next unit is
     completed;
@@ -973,34 +979,37 @@ spec User Story 5.
     (FR-041, FR-042, FR-044).
 
   Add a test in `frontend/tests/identity/invitation.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T097 [US5] Create the account screens in `frontend/app/account/`: sign up, sign in (email
+- [X] T097 [US5] Create the account screens in `frontend/app/account/`: sign up, sign in (email
   code, Google, Apple), sign out with a warning about progress that has not synced and an offer to
   sync first (FR-047), delete account with explicit confirmation (FR-048), and a link to contact
   support for recovery (FR-043). Add an Account section to the settings shell (T045) as the
   entry point. Add a test in `frontend/tests/components/account.test.tsx`. Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T098 [US5] Implement the `delete-identity` Edge Function in
+- [X] T098 [US5] Implement the `delete-identity` Edge Function in
   `backend/supabase/functions/delete-identity/index.ts`. It calls `delete_identity`, deletes the
   `auth.users` row, and records `deletion_requests`. If the learner is offline, the client shows
   the `OFFLINE_REQUIRED` message (FR-049).
-- [ ] T099 [US5] **R-17**: build the web deletion page in `backend/deletion-page/index.html`
+- [X] T099 [US5] **R-17**: build the web deletion page in `backend/deletion-page/index.html`
   (static, with no tracking) and the `web-deletion` Edge Function in
   `backend/supabase/functions/web-deletion/index.ts`. It verifies ownership with an email code,
   then runs the same deletion path, and is rate-limited (FR-049, SC-018). Record the hosting
   decision in research.md R-17.
-- [ ] T100 [US5] Implement the `support-recover` Edge Function, admin role only, in
+- [X] T100 [US5] Implement the `support-recover` Edge Function, admin role only, in
   `backend/supabase/functions/support-recover/index.ts`. It records the request in
   `support_recovery_requests`. Add the `soro support recover` command in
   `tools/src/commands/support-recover.ts` (contracts/tools-cli.md).
-- [ ] T101 [US5] Extend the sync client (T080) for cross-device settings sync, including `theme`
+- [X] T101 [US5] Extend the sync client (T080) for cross-device settings sync, including `theme`
   (T218, FR-075). Settings use per-key last-writer-wins, and `micConsent` stays on the device (data-model.md
   `learner_settings.key`; FR-046). Sign-out removes the account's data from the device.
-- [ ] T102 [US5] Write the Maestro flows `frontend/tests/e2e/us5-age-screen.yaml`,
+- [X] T102 [US5] Write the Maestro flows `frontend/tests/e2e/us5-age-screen.yaml`,
   `us5-account.yaml` (with an email code captured from Mailpit), `us5-second-device.yaml` and
   `us5-delete.yaml`, following quickstart scenarios 1, 2, 9, 10 and 12.
   - `us5-age-screen.yaml` asserts that the first exercise appears within 60 seconds of first
     launch (SC-012).
   - `us5-second-device.yaml` times how long a completion takes to appear on the second device,
     and asserts it is within 1 minute (SC-014).
+
+  *(2026-11-29: written, not yet run; Maestro runs once R-10 (T145) sets it up. The US1 and US4
+  flows now pass the age screen first with `_admit.yaml`.)*
 
 **Checkpoint**: identity, accounts, sync across devices, and deletion in the app and on the web
 all work. The spec's privacy rules hold.
@@ -1656,9 +1665,23 @@ without code changes, and no item without a valid approval can ship.
   - the R-18 fallback;
   - the device checks (T146 on iOS; T158 before any Android release);
   - storefront availability limited to the UK, US and Canada (not Nigeria);
-  - the Google Play account-deletion URL (T099).
+  - the Google Play account-deletion URL (T099, deployed by T226).
 
   It also records R-14 as a gate only for a future Nigeria launch.
+- [ ] T226 **Launch prep: accounts and deletion** (deferred from Phase 5, 2026-11-29). Needs a
+  domain and the hosted production backend (a London Supabase project), so it is done with them:
+  - **Production email (R-03)**: choose a provider whose processing region and terms meet the
+    UK/EU rule, verify the sending domain, set it as custom SMTP on the production project, and
+    upload the `backend/supabase/templates/` code templates. Record the choice in research.md R-03.
+  - **Deletion page (R-17, T099)**: set the `SORO_BACKEND_URL` repository variable to the
+    production project; in Settings → Pages choose *GitHub Actions* as the source; set the
+    `web-deletion` function's `WEB_DELETION_ORIGIN` secret to the Pages origin; deploy the
+    function; check the published page end to end; put its URL in the Play Console.
+  - **Support email (FR-043)**: create the support address on the domain and set
+    `SORO_SUPPORT_EMAIL` for store builds.
+  - Confirm the pinned region on the production project: a function response carries
+    `x-sb-edge-region: eu-west-2`.
+
 - [ ] T151 Run a usability study with recruited target learners, both heritage and non-heritage
   speakers. It measures the time from first launch to finishing the first lesson (SC-001: under 7
   minutes), and whether at least 80% of participants describe the experience as modern or polished

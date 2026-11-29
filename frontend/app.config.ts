@@ -18,5 +18,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // secret ever goes in the app. Unset means "no backend": the app works from installed packs.
     backendUrl: process.env.SORO_BACKEND_URL ?? '',
     backendPublishableKey: process.env.SORO_BACKEND_PUBLISHABLE_KEY ?? '',
+    // Google and Apple sign-in stay hidden until their R-02 check passes (T094), e.g.
+    // SORO_OAUTH_PROVIDERS=google. Apple is shown on iOS only.
+    oauthProviders: (process.env.SORO_OAUTH_PROVIDERS ?? '')
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean),
+    // Where learners write for account recovery (FR-043). Unset shows the generic wording.
+    supportEmail: process.env.SORO_SUPPORT_EMAIL ?? '',
   },
 });
