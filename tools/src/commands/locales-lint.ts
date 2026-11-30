@@ -12,20 +12,32 @@ import { printAST } from '@formatjs/icu-messageformat-parser/printer.js';
 import type { Command } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 
-/** `<localesDir>/locales.json` names the reference locale and the RTL pseudo-locale, so no code
- * names a locale (T165; constitution Principle I). */
+/** `<localesDir>/locales.json` names the reference locale, every supported interface locale and
+ * the RTL pseudo-locale, so no code names a locale (T165; constitution Principle I; decided
+ * 2026-11-29). The app reads the same file. */
 export const LOCALE_CONFIG_FILE = 'locales.json';
 
-export type LocaleConfig = { reference: string; pseudoRtl: string };
+export type LocaleConfig = { reference: string; supported: string[]; pseudoRtl?: string };
 
+const isStrings = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === 'string' && x.length > 0);
+
+/** The parsed config, or undefined if it is missing or invalid: `supported` must list the
+ * reference locale and, when there is one, the pseudo-locale. */
 export function readLocaleConfig(localesDir: string): LocaleConfig | undefined {
   try {
-    const c = JSON.parse(
-      readFileSync(path.join(localesDir, LOCALE_CONFIG_FILE), 'utf8'),
-    ) as Partial<LocaleConfig>;
-    return typeof c.reference === 'string' && typeof c.pseudoRtl === 'string'
-      ? { reference: c.reference, pseudoRtl: c.pseudoRtl }
-      : undefined;
+    const c = JSON.parse(readFileSync(path.join(localesDir, LOCALE_CONFIG_FILE), 'utf8')) as {
+      reference?: unknown;
+      supported?: unknown;
+      pseudoRtl?: unknown;
+    };
+    if (typeof c.reference !== 'string' || !isStrings(c.supported)) return undefined;
+    if (!c.supported.includes(c.reference)) return undefined;
+    if (c.pseudoRtl !== undefined) {
+      if (typeof c.pseudoRtl !== 'string' || !c.supported.includes(c.pseudoRtl)) return undefined;
+      return { reference: c.reference, supported: c.supported, pseudoRtl: c.pseudoRtl };
+    }
+    return { reference: c.reference, supported: c.supported };
   } catch {
     return undefined;
   }
@@ -113,10 +125,21 @@ export function lintLocales(localesDir: string): { errors: Issue[]; locales: str
   if (!config) {
     return { errors: [{ code: 'LOCALE_CONFIG_INVALID', path: LOCALE_CONFIG_FILE }], locales };
   }
-  const { reference: REFERENCE_LOCALE, pseudoRtl: PSEUDO_RTL_LOCALE } = config;
+  const { reference: REFERENCE_LOCALE, pseudoRtl: PSEUDO_RTL_LOCALE, supported } = config;
   if (!locales.includes(REFERENCE_LOCALE)) {
     return { errors: [{ code: 'LOCALE_MISSING', path: REFERENCE_LOCALE }], locales };
   }
+  // Every locale directory is supported, and every supported locale has one (the pseudo-locale
+  // is generated, so it may be absent).
+  for (const l of locales) {
+    if (!supported.includes(l)) errors.push({ code: 'LOCALE_NOT_SUPPORTED', path: l });
+  }
+  for (const l of supported) {
+    if (l !== PSEUDO_RTL_LOCALE && !locales.includes(l)) {
+      errors.push({ code: 'LOCALE_MISSING', path: l });
+    }
+  }
+  if (errors.length) return { errors, locales };
   const reference = readLocale(path.join(localesDir, REFERENCE_LOCALE));
   const referenceArgs = new Map<string, string[]>();
 
@@ -173,7 +196,7 @@ export function lintLocales(localesDir: string): { errors: Issue[]; locales: str
     }
   }
 
-  if (locales.includes(PSEUDO_RTL_LOCALE) && !errors.length) {
+  if (PSEUDO_RTL_LOCALE && locales.includes(PSEUDO_RTL_LOCALE) && !errors.length) {
     for (const file of reference.keys()) {
       const expected = pseudoFile(localesDir, file, REFERENCE_LOCALE);
       const actual = readFileSync(path.join(localesDir, PSEUDO_RTL_LOCALE, file), 'utf8');
@@ -196,6 +219,7 @@ function pseudoFile(localesDir: string, file: string, reference: string): string
 
 export function writePseudoLocale(localesDir: string): string[] {
   const { reference, pseudoRtl } = localeConfigOrThrow(localesDir);
+  if (!pseudoRtl) throw new Error(`${LOCALE_CONFIG_FILE} names no pseudoRtl locale`);
   const out = path.join(localesDir, pseudoRtl);
   mkdirSync(out, { recursive: true });
   const files = readdirSync(path.join(localesDir, reference))

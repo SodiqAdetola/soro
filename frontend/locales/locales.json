@@ -1,4 +1,5 @@
 {
   "reference": "en",
+  "supported": ["en", "qps-rtl"],
   "pseudoRtl": "qps-rtl"
 }

@@ -13,11 +13,17 @@ import {
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-/** The locale config every locales directory has (T165): the reference locale and the RTL
- * pseudo-locale are data. */
-const CONFIG = { reference: 'en', pseudoRtl: 'qps-rtl' };
+/** The locale config every locales directory has (T165; decided 2026-11-29): the reference
+ * locale, the supported locales and the RTL pseudo-locale are data. By default every locale the
+ * test writes is supported. */
+const configFor = (files: Record<string, unknown>) => ({
+  reference: 'en',
+  supported: [...new Set(['en', ...Object.keys(files).map((f) => f.split('/')[0]!), 'qps-rtl'])],
+  pseudoRtl: 'qps-rtl',
+});
 
-function locales(files: Record<string, Record<string, unknown>>, config: unknown = CONFIG): string {
+function locales(files: Record<string, Record<string, unknown>>, config?: unknown): string {
+  config = config === undefined ? configFor(files) : config;
   const dir = mkdtempSync(path.join(tmpdir(), 'soro-locales-'));
   if (config !== null) writeFileSync(path.join(dir, 'locales.json'), JSON.stringify(config));
   for (const [rel, content] of Object.entries(files)) {
@@ -43,9 +49,32 @@ describe('locales lint', () => {
     // With `fr` as the reference, an `en` missing a key is the problem.
     const dir = locales(
       { 'fr/a.json': en, 'en/a.json': { title: 'x', nested: { hi: 'Hello {name}' } } },
-      { reference: 'fr', pseudoRtl: 'qps-rtl' },
+      { reference: 'fr', supported: ['fr', 'en'] },
     );
     expect(codes(dir)).toEqual(['LOCALE_KEY_MISSING']);
+  });
+
+  it('requires `supported` to list the reference and the pseudo-locale', () => {
+    const files = { 'en/a.json': en };
+    for (const bad of [
+      { reference: 'en', pseudoRtl: 'qps-rtl' },
+      { reference: 'en', supported: 'en' },
+      { reference: 'en', supported: ['fr'] },
+      { reference: 'en', supported: ['en'], pseudoRtl: 'qps-rtl' },
+    ]) {
+      expect(codes(locales(files, bad))).toEqual(['LOCALE_CONFIG_INVALID']);
+    }
+    expect(codes(locales(files, { reference: 'en', supported: ['en'] }))).toEqual([]);
+  });
+
+  it('reports a locale directory that is not supported, and a supported locale with none', () => {
+    const files = { 'en/a.json': en, 'fr/a.json': en };
+    expect(codes(locales(files, { reference: 'en', supported: ['en'] }))).toEqual([
+      'LOCALE_NOT_SUPPORTED',
+    ]);
+    expect(
+      codes(locales({ 'en/a.json': en }, { reference: 'en', supported: ['en', 'fr'] })),
+    ).toEqual(['LOCALE_MISSING']);
   });
 
   it('passes for valid, complete locales', () => {

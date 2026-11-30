@@ -97,7 +97,12 @@ export const MESSAGES = {
 } satisfies Record<string, Record<string, string>>;
 
 export type Locale = keyof typeof MESSAGES;
-export const SUPPORTED_LOCALES = Object.keys(MESSAGES) as readonly Locale[];
+/** The supported interface locales, in the order `frontend/locales/locales.json` lists them
+ * (data, not code; decided 2026-11-29). Each one has a message set above; `soro locales lint`
+ * checks that every supported locale has its directory and that no other locale exists. */
+export const SUPPORTED_LOCALES: readonly Locale[] = localeConfig.supported.filter(
+  (l): l is Locale => Object.hasOwn(MESSAGES, l),
+);
 
 /** The interface locale that every other locale is checked against, and the fallback; and the
  * RTL pseudo-locale. Data, not code (`frontend/locales/locales.json`; T165, Principle I). */
