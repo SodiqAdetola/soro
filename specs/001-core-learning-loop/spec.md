@@ -285,8 +285,66 @@ rate-limited. Then delete the account and confirm that its data is gone.
 
 ---
 
+### User Story 6 - Follow a designed course and see real progress (Priority: P2)
+
+The learner follows a course designed as a whole: each unit has a can-do goal and a real-life
+scenario, opens with phrases they can use straight away, and ends with a review of what they found
+hardest. A guidebook for each unit holds its Tips and key phrases. A Soro Score shows how far they
+have come and which CEFR level that is. A card at the end of each section lists what they can now
+do. A learner who already understands some of the language, such as a heritage learner, can take a
+test at the start of a later section and skip what they know. If an exercise looks wrong, they can
+report it from that exercise.
+
+**Why this priority**: It turns a set of lessons into a course, and gives content problems a way
+back to the reviewer. It builds on the P1 loop.
+
+**Independent Test**: With a fixture course of two sections on the synthetic test language, complete
+a unit with speaking turned off, check that its review node favours the items answered worst, check
+the score and the milestone card offline, pass a jump-ahead test on a second device and see the
+earlier units complete on the first, and report a problem and see it in the reviewer's list.
+
+**Acceptance Scenarios**:
+
+1. **Given** a unit on the course screen, **When** it is shown, **Then** its can-do goal and its
+   scenario are at the top of the unit, and its guidebook can be opened without starting a lesson.
+2. **Given** a new learner in the first unit, **When** they finish its first lesson, **Then** they
+   have learned at least one complete phrase they can use in the unit's scenario, and met no
+   alphabet, tone or grammar drill.
+3. **Given** a learner who answered some of a unit's items wrongly, **When** they open the unit's
+   review node, **Then** those items are practised before items they answered correctly, with no
+   connectivity needed.
+4. **Given** speaking is turned off, **When** the learner takes any lesson, review node or
+   jump-ahead test, **Then** it has its full number of exercises and can be completed or passed.
+5. **Given** a learner completes a unit's review node offline, **When** they return to the course
+   screen, **Then** the Soro Score has risen by the unit's points and shows its CEFR band (for
+   example "Score 25 · A1"). After sync, their other devices show the same score.
+6. **Given** a learner completes the last unit of a section, **When** the lesson-complete screen
+   closes, **Then** a milestone card lists the can-do goals they have reached in that section.
+7. **Given** a section after the first, **When** the learner passes its jump-ahead test, **Then**
+   every earlier unit is marked complete, the section's first lesson unlocks, and the score
+   includes those units. **When** they do not pass, **Then** nothing is lost or locked, and they
+   can try again.
+8. **Given** any exercise, **When** the learner chooses "Report a problem" and one of: wrong answer
+   accepted, correct answer rejected, audio wrong, other, **Then** the report is kept on the device
+   until it can be sent, the lesson carries on where it was, and the reviewer sees the exercise and
+   its content items, but nothing that identifies the learner and no answer text.
+
+---
+
 ### Edge Cases
 
+- A learner has no recorded outcomes for some of a unit's items (they jumped ahead, or exercises
+  were skipped). The review node treats them as weaker than items answered correctly and stronger
+  than items answered wrongly (FR-095).
+- A unit's content changes after a learner completed it (a lesson is added, or an exercise is
+  regenerated). Their unit stays complete and their score never goes down (FR-100).
+- A jump-ahead test or review node is not downloaded and the device is offline. The learner is told
+  it needs downloading, as for any lesson.
+- Withdrawals or audio being turned off leave a jump-ahead test with fewer answered questions than
+  its minimum. The attempt gives no result and no penalty (FR-102).
+- A problem is reported offline, or twice. It is sent once, when the device is next online.
+- An approved sentence uses an item whose form is later withdrawn. Every exercise generated from
+  it is skipped (FR-013) and the sentence is not used when exercises are next generated.
 - A learner types tone marks or underdots using combining characters rather than precomposed ones.
   The answer must be treated identically to the precomposed form.
 - A learner types a correct tone mark on the wrong vowel. This is reported as a tone error, not as a
@@ -375,13 +433,15 @@ rate-limited. Then delete the account and confirm that its data is gone.
   interface.
 - **FR-003**: A course MUST be organised into ordered sections, each section into ordered units,
   and each unit into ordered lessons (FR-069). Each lesson MUST contain 10–15 exercises.
+  A unit's shape, and its review node, are set out in FR-093 to FR-095.
 - **FR-004**: Within a unit, earlier lessons MUST weight toward recognition exercises (choose,
   select, match) and later lessons toward recall and production exercises (type, build, speak), as
   set out in the course content.
 - **FR-005**: Only the first lesson MUST be unlocked for a new learner. Completing a lesson MUST
   unlock the next lesson in sequence. The sequence runs through sections, then units, then lessons,
   in their declared order, so finishing a section's last lesson unlocks the next section's first
-  lesson. A learner MUST be able to replay completed lessons.
+  lesson. A learner MUST be able to replay completed lessons. A jump-ahead test is the only other
+  way to unlock a lesson (FR-102).
 
 **Exercise types**
 
@@ -738,10 +798,12 @@ Tips are course content data, validated by content-schema and checked by the pac
   - are kept on the device and synced to the learner's identity as an append-only history,
     merged by union (FR-037), and deleted with the identity (FR-048);
   - never contain answer text or recordings (FR-026, FR-054);
-  - are shaped so that future features (spaced-repetition review, placement, adaptive practice)
-    can read the history without a data migration.
+  - are read by the unit review node (FR-095), and are shaped so that future features
+    (spaced-repetition review, placement, adaptive practice) can read the history without a data
+    migration.
 - **FR-074**: The course screen MUST show each section with its level, and each unit with its
-  can-do goal. It MUST offer the unit's Tips (FR-072) where the unit has any. Level labels come
+  can-do goal and scenario (FR-088). It MUST offer the unit's guidebook (FR-094), which holds the
+  unit's Tips (FR-072) where it has any. Level labels come
   from locale files (FR-052); can-do statements and Tips come from approved content.
 
 **Experience**
@@ -800,6 +862,137 @@ Tips are course content data, validated by content-schema and checked by the pac
   approved transcript never change, the pronunciation input is never shown to learners, and the
   clip's provenance records which input was used. No code path names a language.
 
+**Curriculum design and content production (decided 2026-11-30)**
+
+No rule in this group or the next two may name a language. "The maintainer" is the project owner.
+
+- **FR-085**: Course content MUST be produced in four stages, with more use of AI at each:
+  1. **Curriculum design**: the spine (FR-086) and each course plan (FR-087): sections, units,
+     their order, can-do goals, scenarios and target items. The maintainer decides all of it. AI
+     MAY suggest, but MUST NOT set order, and nothing MUST be used until the maintainer approves it.
+  2. **Raw content**: AI drafts each unit's items and sentences, with translations, accepted
+     answers and audio (FR-090). Validators check them (FR-062), and they are approved under the
+     policy in force (`shadow` at launch), at the item and sentence level.
+  3. **Exercise creation**: exercises are generated deterministically from approved items and
+     sentences (FR-092).
+  4. **Personalisation**: exercises answered incorrectly come back in the same lesson (FR-021),
+     and review targets the learner's weakest items (FR-095). No AI is called while a learner
+     uses Soro for this.
+- **FR-086**: There MUST be one **spine**: a language-neutral, versioned outline of sections (each
+  with a CEFR level) and units, in order, shared by every course. Each spine unit has a can-do
+  goal, a scenario brief, a point value (FR-100) and references to what it was benchmarked against:
+  the CEFR Companion Volume, the British Council–EAQUALS Core Inventory and the NCSSFL-ACTFL Can-Do
+  Statements. These sources are **for reference only**: the spine MUST be in Soro's own words,
+  naming a source's scale or heading at most, and MUST NOT contain text copied or closely
+  paraphrased from them. The spine MUST NOT name or assume a language.
+- **FR-087**: Each course MUST have a **course plan** that maps its units to spine units, one to
+  one and in spine order, covering as much of the spine as the course has reached. It adds, per
+  unit, the can-do goal, the scenario, the target items in teaching order, the key phrases and the
+  Tip topics. Plans are written for speakers of the base language (English at launch), including
+  heritage learners who already understand some of the target language. An approval MUST be
+  bound to the exact content approved: editing the spine or a plan makes it unapproved again, and
+  drafting (FR-090) and generation (FR-092) MUST refuse an unapproved spine or plan.
+- **FR-088**: Every unit MUST have a can-do goal (FR-069) and a real-life **scenario**: a short
+  base-language description of the situation the goal is used in. Both are content data, validated
+  by the schema, approved like any other item (FR-010) and shown at the top of the unit. A unit
+  without either MUST NOT be packed.
+- **FR-089**: **Useful phrases first, rules later.** A course MUST start with phrases that are
+  useful straight away, never with the alphabet or tone drills. Grammar and tones are learned
+  implicitly, through examples and audio, with short Tips (FR-072), never in standalone grammar
+  lessons. `checkCurriculum` MUST reject a course where any of these fails:
+  - the first item the course introduces is a phrase, at least half of the items its first unit
+    introduces are phrases, and its first unit introduces no grammar point;
+  - every unit introduces at least one word or phrase, and every exercise that practises a grammar
+    point also practises a word or phrase;
+  - every word is used in at least one sentence of the unit that introduces it, so that letters,
+    syllables and isolated tone drills cannot be taught as items.
+- **FR-090**: AI drafting MUST produce **items** (a target item's form, its meaning, and accepted
+  alternatives) and **sentences** (a sentence, its translation, the accepted answers in both
+  directions, and the tiles for both) for one unit of an approved plan at a time. It MUST NOT
+  produce exercises, choose target items or set order. Every part of an item or sentence is a
+  content item with its own provenance, validation and approval record, and every sentence and
+  every form has its clip (FR-082). A reviewer MUST be able to see and decide all parts of one
+  item or sentence together; the decision is still recorded for each part (FR-064).
+- **FR-091**: Every word of a sentence, as segmented by the profile, MUST belong to a learning item
+  that the sentence's unit or an earlier one introduces. An automated check (FR-062) MUST flag a
+  sentence that breaks this, and an exercise MUST NOT be generated from a sentence before every item
+  it uses has been introduced (FR-071).
+- **FR-092**: Exercises MUST be generated from approved items and sentences by versioned
+  **templates**: translate (both ways), word bank (both ways), listen and type, speak, match pairs
+  and choose. Generation MUST be deterministic: the same inputs give the same exercises, with the
+  same IDs, on any machine. A generated exercise MUST contain nothing but approved content items;
+  templates contain no target-language or base-language text, and only template versions approved
+  by the maintainer are used. It therefore needs no separate review (constitution Principle IV,
+  content composed entirely of previously approved components). Options and distractors are other
+  approved items, never text an accepted answer also covers. Teach before test (FR-071) MUST
+  hold. Each generated exercise records its template, template version and sources. The pack
+  builder MUST reject a generated exercise that regeneration does not reproduce.
+
+**Unit shape and quality loop (decided 2026-11-30)**
+
+- **FR-093**: A unit MUST have about 4–6 lessons, then one **review node**, and a guidebook
+  (FR-094). The pack builder MUST warn when a unit has fewer than 4 or more than 6 lessons, and
+  MUST fail when it has no review node or the review node is not last.
+- **FR-094**: A unit's **guidebook** MUST hold its Tips and its key phrases, each with its meaning
+  and audio. It extends the Tips view (FR-072): it opens from the course screen and from any
+  lesson of the unit, and travels in each of the unit's packs, so it works offline.
+- **FR-095**: The review node MUST present 10–15 exercises chosen on the device, offline, from the
+  unit's own exercise pool, favouring the learner's weakest items from the outcomes already recorded
+  (FR-073). The choice MUST be deterministic for the same history. It introduces nothing, and in
+  every other way it is a lesson: missed exercises come back, skips carry no penalty, and
+  completing it completes the unit and unlocks the next one.
+- **FR-096**: Every unit MUST work fully with speaking exercises turned off: every lesson and review
+  node still has at least 10 exercises, every jump-ahead test still has its full number of
+  questions, and every item is still practised by at least one recall exercise that is not a
+  speaking exercise. `checkCurriculum` MUST enforce this, so the course never depends on
+  the outcome of R-05.
+- **FR-097**: Before a unit is first released, a fluent speaker MUST spot-check it, and the check MUST
+  be recorded with the checker's pseudonymous ID, the date, the items covered and the result. The
+  release build MUST refuse a unit with no recorded check, or one that has introduced items since
+  its check. Problems found are corrected or withdrawn (FR-013) first.
+- **FR-098**: Every exercise MUST offer **Report a problem**, with four reasons: wrong answer
+  accepted, correct answer rejected, audio wrong, other.
+  - A report contains only the reason, the course, lesson, pack version, exercise and the exercise's
+    content items. It MUST NOT contain answer text, recordings, free text, or anything that identifies
+    the learner or device, and MUST NOT be stored with an identity.
+  - Reports work offline, are sent once, are rate-limited, and never affect the lesson or progress.
+    Reporting is an explicit act, so it does not depend on the learning-events setting (FR-055).
+  - Reports MUST appear in the reviewer's queue for the language, grouped by exercise, until the
+    reviewer resolves them. They are deleted after a stated retention period.
+- **FR-099**: The maintainer and reviewers MUST be able to see aggregated error rates per learning
+  item, and a list of outliers to recheck.
+  - They are computed from the per-item outcomes already synced (FR-073). Nothing new is collected,
+    and the result holds no identity or other personal data.
+  - Only learners whose learning-events setting is on are counted (FR-055), and an item is reported
+    only when enough different learners have answered it that no one can be singled out.
+  - Jump-ahead tests and skipped exercises are not counted.
+  - It MUST use only the backend Soro already has, at no extra cost.
+
+**Progress on the spine (decided 2026-11-30)**
+
+- **FR-100**: The learner MUST see a **Soro Score**: the sum of the points of the spine units they
+  have completed, with the CEFR band it falls in (for example "Score 25 · A1"). Points and bands are
+  defined on the spine, so a score means the same in every course. A unit is complete when its
+  review node is complete. The score is worked out on the device from completions, so it works
+  offline and syncs with them (FR-037), and it MUST never go down. A released unit's points MUST NOT
+  be lowered and no band's threshold raised. The score is a measure of course progress, not a
+  certificate of proficiency and not a game: there are no streaks, levels to lose, rankings or
+  comparisons with others.
+- **FR-101**: When a learner completes a section's last unit, the app MUST show a **milestone card**
+  listing the can-do goals reached in that section and the current score. It is dismissible, works
+  offline, is brief, and is worded neutrally (FR-044).
+- **FR-102**: At the start of each section after the first, the learner MUST be able to take a
+  **jump-ahead test**, whether or not the section is unlocked. (Nothing comes before the first
+  section, so it has none.)
+  - Its questions are generated exercises over the items of the earlier units that are not yet
+    complete, spread across those units and chosen deterministically. The number of questions and
+    the share needed to pass are defined on the spine.
+  - It shows no meanings or word hints, and a missed question does not come back. Skipped
+    questions are left out of the share; too few answered questions gives no result.
+  - Passing marks every earlier unit complete and unlocks the section's first lesson, using the same
+    grow-only completions as lessons (FR-037). It MUST NOT record item outcomes that did not happen.
+  - Failing has no penalty, and the learner can try again.
+
 **Usage data**
 
 - **FR-054**: Soro MUST collect only first-party usage data:
@@ -843,8 +1036,26 @@ Tips are course content data, validated by content-schema and checked by the pac
   is identified by a `language_code`.
 - **Course**: Pairs a target language with a base language. It contains ordered sections.
 - **Section**: An ordered group of units mapped to one CEFR level (FR-069).
-- **Unit**: An ordered group of lessons within a section, with one can-do goal (an approved
-  base-language item), optional Tips, and a stage that progresses from recognition to production.
+- **Spine**: The language-neutral, versioned outline every course follows: sections with CEFR
+  levels, units in order with can-do goals, scenario briefs and points, the score bands, and the
+  jump-ahead settings (FR-086, FR-100, FR-102). Approved by the maintainer.
+- **Course Plan**: One course's design: its units mapped to spine units in order, with can-do goals,
+  scenarios, target items (the syllabus), key phrases and Tip topics (FR-087). Approved by the
+  maintainer; it is never learner-facing itself.
+- **Sentence**: A target-language sentence with its translation, accepted answers, tiles and the
+  learning items it uses. It holds references to approved content items only (FR-090, FR-091).
+- **Exercise Template**: A versioned, approved recipe that turns approved items and sentences into
+  exercises of one type. It contains no language text (FR-092).
+- **Review Node**: A unit's last lesson, whose exercises are chosen on the device from the unit's
+  pool (FR-095).
+- **Jump-Ahead Test**: A section's optional test that completes the earlier units when passed
+  (FR-102).
+- **Spot Check**: A record that a fluent speaker checked a unit before release (FR-097).
+- **Problem Report**: A learner's report on one exercise: a reason and content references only
+  (FR-098).
+- **Unit**: An ordered group of lessons within a section, ending in a review node, with one can-do
+  goal and one scenario (approved base-language items), a spine unit, a guidebook (key phrases and
+  optional Tips), and a stage that progresses from recognition to production.
 - **Learning Item**: A word, phrase or grammar point taught by the course. It has an ID, its
   introducing unit, its meaning (an approved item) and its prerequisites (FR-070). It is course
   data, not learner-facing text in itself.
@@ -978,6 +1189,22 @@ Tips are course content data, validated by content-schema and checked by the pac
 - **SC-028**: In theme tests covering every screen, 100% of theme changes (a learner choosing
   System, Light or Dark, and the device appearance changing while the theme is System) restyle the
   visible screen without a restart and leave an in-progress lesson's position and answer unchanged.
+- **SC-029**: 100% of generated exercises consist only of approved content items, and regenerating
+  any course reproduces them byte for byte, for a Yoruba fixture and the synthetic test language.
+- **SC-030**: In tests, 100% of drafting and generation runs against an unapproved or since-edited
+  spine or plan are refused.
+- **SC-031**: In tests, 100% of courses that break FR-088, FR-089, FR-093 or FR-096 are rejected (or
+  warned about, where the rule says so), and 0 conforming courses are rejected.
+- **SC-032**: With speaking turned off, 100% of lessons, review nodes and jump-ahead tests in
+  released packs have their full number of exercises.
+- **SC-033**: Across offline, force-quit, multi-device and course-update tests, the Soro Score is the
+  same on every synced device and never goes down.
+- **SC-034**: In tests with known histories, 100% of review nodes include every item the learner got
+  wrong that the number of exercises allows, before any item they got right.
+- **SC-035**: 0 problem reports or error-rate results contain answer text or anything that identifies a
+  learner or device, and 0 error rates are given for items below the minimum number of learners.
+- **SC-036**: 0 units are released without a recorded spot check that covers the items they
+  introduce.
 
 ## Assumptions
 
@@ -987,7 +1214,10 @@ Tips are course content data, validated by content-schema and checked by the pac
   approved under the Yoruba launch policy (`shadow`: a Standard Yoruba native-speaker reviewer
   approves every item) and is delivered with its approval record. The primary reviewer is the
   project owner, a native speaker (decided 2026-11-29); a second fluent reader spot-checks the
-  profile and about 10% of each unit when available, without blocking release. This feature includes the
+  profile and about 10% of each unit when available. Since 2026-11-30 a recorded spot check by a
+  fluent speaker is required per unit before release (FR-097). Until a second fluent speaker is
+  found, the primary reviewer may record it, and the record shows that checker and approver are the
+  same person. This feature includes the
   command-line content pipeline (drafting, validation, review, audit, approval policies,
   corrections and withdrawals). A web-based review tool is out of scope (spec 002).
 - **Audio source**: All target-language audio is AI-generated text-to-speech, chosen per language
@@ -1045,15 +1275,21 @@ Tips are course content data, validated by content-schema and checked by the pac
   Companion Volume (research A20). Soro writes its own CEFR-style can-do statements for each unit;
   it does not copy descriptors verbatim until R-19 confirms the Companion Volume's terms of use.
   Launch content covers part of A1.
-- **Future specs (recorded, out of scope here)**: spaced-repetition review sessions tailored to
-  each learner; a placement test and jump-ahead for heritage learners; unit checkpoints. Each will
+- **Curriculum ownership** (2026-11-30): Soro's curriculum is its own. The sources in FR-086 are
+  benchmarks only. The spine and course plans are part of the product, so they are kept with the
+  approved course content, in the private repository.
+- **Content production order** (2026-11-30): the text provider (R-12), the drafting budget and both
+  eval sets wait for the approved Yoruba syllabus. Drafting stays blocked until then.
+- **Future specs (recorded, out of scope here)**: spaced-repetition review sessions scheduled for
+  each learner; a full placement test that estimates a level. (The unit review node and the
+  per-section jump-ahead test came into scope on 2026-11-30.) Each will
   read the per-item history from FR-073. Candidate approaches for review scheduling are noted in
   research A20 (FSRS; Duolingo's half-life regression model), both subject to R-19.
 - **Excluded**: Tablet layouts and a web learning app (future features), the character and
   tone-mark helper bar (future feature), a Nigeria launch (future decision), gamification
-  (streaks, XP, gems), leaderboards, Stories, Radio, video calls, roleplay, scoring the tone accuracy of speech, a web-based content-review tool, keeping voice recordings,
-  fully automatic approval without audit (not permitted by the constitution), spaced-repetition
-  review, placement tests and unit checkpoints (future specs), and any language
+  (streaks, XP, gems; the Soro Score is course progress, FR-100), leaderboards, Stories, Radio, video calls, roleplay, scoring the tone accuracy of speech, a web-based content-review tool, keeping voice recordings,
+  fully automatic approval without audit (not permitted by the constitution), scheduled
+  spaced-repetition review and full placement tests (future specs), and any language
   other than Yoruba (apart from the synthetic test language and a scaffolded second test bundle).
 
 ## Clarifications
@@ -1196,3 +1432,19 @@ Tips are course content data, validated by content-schema and checked by the pac
     minimal pairs and underdot pairs to be right.
 - Revision 2026-11-29 (retry marker):
   - An exercise shown again after an incorrect answer carries a "Missed earlier" marker (FR-021).
+- Revision 2026-11-30 (Phase 8b decisions):
+  - The R-13 pass bar is fixed. R-12 (text providers) and the drafting budget are deferred until
+    the Yoruba syllabus is approved; the eval sets are built from it.
+- Revision 2026-11-30 (curriculum design and production):
+  - Content is produced in four stages, with AI use increasing at each: design by the maintainer,
+    AI-drafted items and sentences, deterministic exercise generation, personalisation (FR-085 to
+    FR-092).
+  - Courses follow a language-neutral spine, start with useful phrases, and give every unit a can-do
+    goal and a scenario (FR-086 to FR-089).
+  - Units have about 4–6 lessons, a guidebook and a review node, and work with speaking off (FR-093
+    to FR-096). A recorded spot check is now required per unit before release; it was optional
+    (FR-097).
+  - Added Report a problem and aggregated error rates (FR-098, FR-099), and the Soro Score,
+    milestone cards and jump-ahead tests (FR-100 to FR-102). Jump-ahead and the unit review node
+    move from future specs into this one.
+  - Added User Story 6 and SC-029 to SC-036. Amended FR-003, FR-005, FR-073 and FR-074.

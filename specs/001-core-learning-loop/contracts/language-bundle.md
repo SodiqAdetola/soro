@@ -293,6 +293,8 @@ approved like any other version.
 
 - `provider` names an adapter registered in `ai/` (`google`, `elevenlabs`), or is `"none"`, in
   which case every other field is absent and the language has no audio (T234).
+- `voiceName` may hold the placeholder `TO_CONFIRM` until the maintainer supplies it (TODO,
+  2026-11-30). Synthesis refuses it (`VOICE_NOT_CONFIRMED`) before any provider call.
 - `voiceLocale` is the voice's own locale, which may differ from the language: the Yoruba
   candidate is an English voice given fully marked Yoruba text with a style instruction (R-13).
 - `styleInstruction` is passed to providers that accept a natural-language style prompt

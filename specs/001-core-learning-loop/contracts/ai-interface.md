@@ -54,6 +54,19 @@ type Provenance = {
 };
 ```
 
+## Drafting tasks (stage 2; amended 2026-11-30, FR-090)
+
+| Task | Drafts | Input |
+|---|---|---|
+| `draft.item` | for each target item: form (unless the plan fixes it), meaning, accepted meanings, reviewer note | the approved plan unit's target items, the profile rules, approved items already known |
+| `draft.sentence` (version 2 onward) | sentences with translation and the target items each uses | the unit's can-do goal, scenario and **approved** items, and earlier units' approved items |
+| `draft.alternatives` (version 2 onward) | accepted answers for an item or sentence, in one direction | the sentence or item, and the items the learner knows |
+
+`draft.distractors` is retired: options come from approved items at generation (FR-092). Its prompt
+file stays, because locked versions are never deleted. No task drafts an exercise, chooses a
+target item or sets order. Drafting refuses a plan or spine that is not approved as it stands
+(`DESIGN_NOT_APPROVED`). All of these tasks are `tools`-only and produce `drafted` items.
+
 ## Rules
 
 - **Routing**: `ai/config/routing.json` holds the default `task → {provider, model}` map. A language

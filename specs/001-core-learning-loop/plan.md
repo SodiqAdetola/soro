@@ -29,6 +29,15 @@ speakers, on iOS and Android phones.
   reject any lesson that tests an item before teaching it. Every answer records per-item
   outcomes, synced as an append-only history for future review and placement features
   (research A20).
+- **Curriculum design and production** (amended 2026-11-30): content is made in four stages, with
+  more AI at each. (1) The maintainer designs a language-neutral spine, benchmarked against the CEFR
+  and two other frameworks for reference only, and a course plan per language that follows it. (2)
+  AI drafts each unit's items and sentences; validators check them; the maintainer reviews them under
+  `shadow`. (3) The engine generates exercises deterministically from approved items and sentences
+  with approved templates, at build time. (4) The lesson re-queue and a review node per unit target
+  weak items, on the device and with no AI (FR-085 to FR-096). A recorded spot check, problem
+  reports and aggregated error rates close the quality loop (FR-097 to FR-099). A Soro Score,
+  milestone cards and jump-ahead tests are defined on the spine (FR-100 to FR-102).
 - **Design system** (amended 2026-11-29, constitution v2.1.0): `docs/design/tokens.json` is the
   source of truth. A typed theme module with semantic tokens only is generated from it, provided
   through a `ThemeProvider` and read with `useTheme()`. Light and dark themes follow the device
@@ -143,8 +152,9 @@ monolith. There are no microservices.
 
 **Scale/Scope**:
 
-- Launch: one course (`yo-from-en`), one A1 section with at least one unit of about 5–8 lessons
-  with 10–15 exercises each, and 14 exercise types.
+- Launch: one course (`yo-from-en`), one A1 section with at least one unit of about 4–6
+  lessons with 10–15 exercises each plus a review node (amended 2026-11-30; was 5–8 lessons), and
+  14 exercise types, of which the generation templates use six.
 - About 25 screens.
 - 3 launch countries (UK, US and Canada).
 - Scale is early-stage: thousands, not millions, of learners. The hosted Supabase tiers are
@@ -154,7 +164,8 @@ monolith. There are no microservices.
 
 *GATE: must pass before Phase 0 research, and is re-checked after Phase 1 design. The result is
 recorded below for constitution **v2.1.0** (re-run 2026-11-29 after the Principle X amendment and
-the design-system requirements, FR-075 to FR-078). Earlier runs: v2.0.0 on 2026-11-28 after the
+the design-system requirements, FR-075 to FR-078). Re-run 2026-11-30 for the curriculum design and
+production requirements, FR-085 to FR-102 (see the re-check below the table). Earlier runs: v2.0.0 on 2026-11-28 after the
 Principle IV amendment, and on 2026-11-29 after adding the curriculum structure (FR-069 to
 FR-074); v1.1.0 before that.*
 
@@ -175,6 +186,44 @@ FR-074); v1.1.0 before that.*
 | Devices | Expo SDK OS support (iOS 16.4+, Android 7+), ≤ 3 MB lessons | FR-057 now follows the Expo SDK's own OS support, with no hardware floor. Performance is checked on the developer's iPhone 15, and on a real Android device before any Android release (T158). Pack size limits are enforced at build. | ✅ PASS |
 | Data protection (launch markets) | UK GDPR and DPA 2018, US state privacy laws, Canada PIPEDA. Nigeria (NDPA 2023, GAID 2025) applies only to a future launch. | Data is minimised: no date of birth, no answer text in events, no stored audio. Data is held in one UK or EU region. Deletion works in the app and on the web. Soro is not offered in Nigerian storefronts, so no Nigeria cross-border transfer happens at launch. **R-14 (LEGAL)** blocks only a future Nigeria launch. | ✅ PASS for design |
 | Children's data | UK AADC, COPPA, PIPEDA | Neutral age screen with a minimum of 13 in all three launch markets. Teen defaults: no marketing, learning events off, neutral invitations. The country comes from the device region (R-15 revisits this before any market where region spoofing is common). Legal sign-off is R-15. | ⚠️ PASS for design; launch-gated on R-15 |
+
+**Re-check after the curriculum design and production amendment (FR-085 to FR-102; 2026-11-30)**:
+**PASS.** No principle is violated and no amendment is needed. By principle:
+
+- **I, II**: the spine names no language, and bands, points and jump-ahead settings live on it, so
+  they work for every course. `checkSpine`, `checkPlan`, `checkCurriculum` and the generator are
+  pure, read no language code, segment with the profile, and run against `zz-synthetic` and a
+  `segmentation: none` profile. "No alphabet or tone drills" is enforced through item kinds and
+  sentence use, not through anything tone-specific.
+- **IV**: this is the point that needed care. Generated exercises get no review of their own, which
+  the constitution allows only for content "composed entirely of previously approved components
+  (templates, lexicon, audio)". So: every string in a generated exercise, tiles and distractors
+  included, is an approved content item (tiles are items too, not substrings); templates hold no
+  language text and each template version is approved and listed; and the pack builder regenerates
+  and compares. Approval stays per content item: deciding a sentence records one decision per part.
+  Scenarios and key phrases are approved items. Plans and the spine are never learner-facing. AI
+  never generates exercises and is never called at run time.
+- **VI**: generation is at build time, pools travel in signed packs, selection, score and milestone
+  are computed on the device, and jump-ahead uses the existing grow-only completions. No new merge
+  rule is added.
+- **VII**: the generator, pool selection, score, plan and spine checks, the approval hash and the
+  policy check are test-first, with synthetic-language cases.
+- **VIII**: the score, the milestone and unit completion are derived, not stored. Reports use one
+  table and a small quota table; error rates are one query. No scheduler, no AI drafting of plans, no
+  on-device generation and no placement test are built. The new data files are justified below.
+- **IX**: problem reports carry IDs and a reason only, and are stored without an identity. Error
+  rates use data already synced, are aggregated with a minimum of 20 learners, respect the
+  learning-events setting, and store nothing. Using progress history for aggregate quality checks
+  is a new purpose for existing data, so the legal review (T148) and privacy notice (T149) cover it
+  before launch.
+- **X**: new components (unit header, guidebook, review node, score chip, milestone card, report
+  sheet, jump-ahead entry) are added to `docs/design/` before code. Reports, guidebook and tests work
+  without hearing or speaking.
+- **Children's data**: the score, milestone and jump-ahead copy is neutral: no urgency, loss-framing,
+  streaks or comparison (R-15).
+
+Budget: no paid service is added. Drafting and text-to-speech stay behind their existing caps and
+are blocked until the decisions recorded in tasks.md.
 
 **Re-check after the v2.1.0 amendment (Principle X, design system; 2026-11-29)**: **PASS.** The
 design system is data in `docs/design/`, so a new theme, token or component style is a data
@@ -236,11 +285,11 @@ package.json, pnpm-workspace.yaml, tsconfig.base.json, eslint.config.js
 .github/workflows/        # ci.yml (every PR), e2e.yml (nightly/dispatch), evals.yml (dispatch)
 
 engine/                   # pure TS, no platform deps
-├── src/{profile,normalize,tokenize,validate,classify,speech,session,sync}/
+├── src/{profile,normalize,tokenize,validate,classify,speech,session,sync,generate,progress}/
 └── tests/{unit,property,synthetic}/
 
 content-schema/           # zod schemas + JSON Schema export, shared types
-└── src/{profile,course,exercise,item,pack,policy,events,bundle,approval-policy,learning-item,tip,curriculum}.ts
+└── src/{profile,course,exercise,item,pack,policy,events,bundle,approval-policy,learning-item,tip,curriculum,sentence,spine,plan,template,spot-check}.ts
 
 ai/                       # provider-agnostic AI layer
 ├── src/{interfaces,router,budget,provenance,tasks}.ts
@@ -263,7 +312,7 @@ frontend/                 # Expo app
 ├── locales/en/*.json
 └── tests/{components,e2e(maestro)}/
 
-tools/                    # `pnpm soro …` CLI: language, draft, check, review, policy, report, pack, verify, publish, support, eval
+tools/                    # `pnpm soro …` CLI: language, spine, plan, course, draft, check, review, policy, report, pack, verify, publish, support, eval
 ├── src/validators/       # Validator interface, registry, aggregation, subprocess + stub adapters, core checks
 └── python/               # pinned Python tools for validators (requirements.txt); never shipped
 evals/                    # eval sets (native-verified) + scripts per language/task
@@ -279,7 +328,10 @@ content/
 │   └── zz-synthetic/     # complete synthetic bundle, with the stub validator
 ├── courses/yo-from-en/    # approved content: lives in a private repository, pulled in by CI (T157)
 │                         #   course.json (sections → units), lessons, exercises, items,
-│                         #   learning-items.json, tips.json (data-model.md)
+│                         #   learning-items.json, sentences.json, tips.json, plan.json,
+│                         #   spot-checks.json (data-model.md)
+├── spine/                 # spine.json and spine-rationale.md: private repository too
+├── templates/templates.json  # approved exercise-template versions (FR-092)
 ├── policy/regional-age-policy.json
 ├── fixtures/             # dev and test fixtures; never shipped
 └── drafts/               # pre-approval; never packed
@@ -334,6 +386,15 @@ type, so approval policies can change with no code changes.
    and the approval-policy gate (T160–T175) come first, because pack build, the engine test
    helpers and the review functions all read from them. Validator adapters for Yoruba, retrieval
    drafting and the Shadow Mode baseline wait for R-19 (T179).
+   **Curriculum design and production** (amended 2026-11-30), in this order:
+   - **8b follow-up**: the text-to-speech settings and generation cache (T244, T247), then the rest
+     of T233 and T234; sentences and templates as data; the exercise generator; drafting moved to
+     items and sentences; review by item and sentence.
+   - **8c**: the spine, its rationale, the Yoruba course plan and syllabus, with their checks, next to
+     the validators and approval-policy work already planned. R-12, the drafting budget and the
+     eval sets reopen once the syllabus is approved.
+   - **8e** (after 8c; 8d continues in parallel): unit shape, guidebook, review node, quality loop,
+     score, milestone cards and jump-ahead tests.
 7. **Launch gates**: R-15, R-18, the performance checks on the developer's iPhone 15, and the
    screen-reader pass. Before any Android release, the pre-release Android check (T158). R-14 gates only a future Nigeria launch.
 
@@ -342,7 +403,8 @@ owner is the primary Standard Yoruba reviewer (`rev-yo-01` in `docs/launch/revie
 the profile review (T159), the R-12 and R-13 eval sets and ratings, R-05 labelling, approval of all
 launch text and audio under `shadow` (Principle IV), and the agreement baseline (T186). A second
 fluent reader, when available, does a non-blocking spot check of the profile and about 10% of each
-unit's items. The R-19 licence audit (free, but it may need
+unit's items. **Amended 2026-11-30**: a recorded spot check per unit is required before release
+(FR-097); the primary reviewer may record it until a second fluent speaker is available. The R-19 licence audit (free, but it may need
 advice on specific licences) is also on that path.
 
 ## Complexity Tracking
@@ -362,3 +424,8 @@ advice on specific licences) is also on that path.
 | A teach-before-test check in the release gate (`checkCurriculum`) | FR-071 requires the pack builder to reject lessons that test before teaching. One pure function serves `pack build` and `content verify`. | Author review alone misses ordering mistakes across lessons and units. A run-time check would let the mistake reach learners. |
 | Generated theme module committed next to its source (`soro theme generate --check`) | The app needs typed, per-theme semantic values with no primitives and no runtime alias resolution (FR-077, research A21). Committing the output lets Expo Go, Jest and `tsc` run with no build step; the check makes drift a CI failure. | Importing `tokens.json` at runtime would expose primitives to screens. A Metro or Babel transform is more build machinery and does not serve Jest or `tsc`. |
 | A local ESLint rule (`soro/no-raw-colors`) | SC-027 needs "no raw colour values in UI code" checked on every pull request. No existing plugin bans colour literals and named colours while allowing the generated module. | Code review alone would miss literals; `no-restricted-syntax` selectors cannot express "any string that parses as a colour" readably. |
+| A spine and course plans as separate approved data (FR-086, FR-087; 2026-11-30) | Score, bands and jump-ahead must mean the same in every course, and order must be the maintainer's alone. Binding approval to a content hash makes "nothing is used until approved" checkable. | Putting it all in `course.json`: each language would define its own points and order, and drafting could start from an unapproved outline. |
+| Sentences and tiles as approved data (FR-090, FR-092; 2026-11-30) | Exercises need no review only if every string in them is already approved (Principle IV). | Cutting tiles out of sentences at generation: the pieces would be neither approved items nor have clips (FR-082). |
+| Exercise generation in `engine/`, run at build time (FR-092; 2026-11-30) | It must be pure, deterministic, profile-driven and tested with the synthetic language. Signed packs stay the only thing the device trusts. | Generating on the device: nothing could be verified before release, and older apps would generate differently. Hand-writing exercises: every one would need review. |
+| Approved template list (`content/templates/templates.json`; 2026-11-30) | Principle IV counts templates among the components that must already be approved. | Treating template code as approved by its pull request: no record of which version made an exercise. |
+| Review and jump-ahead exercise pools in packs (FR-095, FR-102; 2026-11-30) | Review must target weak items offline, with approved and signed exercises only. | A fixed review lesson: it would not target weak items. A server-built one: it would not work offline. |

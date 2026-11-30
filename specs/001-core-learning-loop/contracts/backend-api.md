@@ -78,7 +78,7 @@ These functions serve `tools/` now and spec 002 later.
 | `content_record_checks` | admin | `drafted → auto_checked`. It stores the ValidationResult (score, verdict and per-check results) in the item's approval record and in a `validation` event. It never approves. |
 | `content_auto_approve` | admin | `auto_checked → approved`, with `approver: {kind: automated, policyId, policyVersion}`, **only if** `approval_policy_state.effective_mode` for the item's language and content type is `auto_with_audit`, the verdict is `approve` under that version's threshold, and no check failed or errored. Otherwise it returns `FORBIDDEN` and the item stays for human review. It samples the item into `content_audit_queue` at `audit_rate`, using a seeded, recorded draw. |
 | `content_assign_review` | admin | `auto_checked → in_review`, with a reviewer assigned. |
-| `content_review_decision` | reviewer (assigned to the item's language) | `in_review → approved \| changes_requested`, with a note. It records the human approver and the policy in force (`policy: {policyId, policyVersion, mode}`, sent by `tools/` from the bundle; from 0009 it is checked against `approval_policy_state`), and, when a validation result exists, `automated_verdict`, `human_decision` and `agreed` (FR-062). Approving a correction appends a `corrected` revision. |
+| `content_review_decision` | reviewer (assigned to the item's language) | `in_review → approved \| changes_requested`, with a note. It records the human approver and the policy in force (`policy: {policyId, policyVersion, mode}`, sent by `tools/` from the bundle; from 0009 `content_policy_check` compares it with `approval_policy_state` on the server and refuses a mismatch, T181, T182), and, when a validation result exists, `automated_verdict`, `human_decision` and `agreed` (FR-062). Approving a correction appends a `corrected` revision. |
 | `content_audit_decision` | reviewer (item's language) | Confirms or rejects a sampled automated approval and records agreement. Afterwards it recomputes agreement over the policy's `auditWindow`. If it is below the bar, it sets `effective_mode = shadow` in the same transaction and appends an `autoRevert` row to `approval_policy_changes` (FR-063). Already approved items are unchanged. |
 | `content_agreement_report` | reviewer, admin | Agreement rate, false-approve rate, confusion matrix and sample size per language, content type and check, over a window. Returns a `reportId` that can be cited as evidence. |
 | `content_policy_state` | reviewer, admin | Declared and effective policy per language and content type. |
@@ -87,6 +87,17 @@ These functions serve `tools/` now and spec 002 later.
 | `content_correct` | admin | Creates version v+1 in `drafted`, which is validated and approved again under the policy in force. Once it is approved, a `corrected` revision is appended. |
 | `content_withdraw` | admin | Sets `withdrawn`, appends a `withdrawn` revision, and records the reason. |
 | `content_audit` | reviewer, admin | Shows an item's history and provenance. |
+
+### Problem reports and error rates (FR-098, FR-099; added 2026-11-30)
+
+These use the existing Postgres project only: no new service and no scheduled cost.
+
+| Function | Kind | Role | Input → Output |
+|---|---|---|---|
+| `report_problem` | RPC | learner | `{reportId, languageCode, courseId, lessonId, packVersion, exerciseId, itemIds[], reason}` → `{accepted: true}`. Exactly these fields, IDs only. Idempotent on `reportId`. The caller's identity is used for the daily quota (50; then `RATE_LIMITED`) and is **not** stored with the report. |
+| `problem_reports_list` | RPC | reviewer (own languages), admin | `{languageCode?, status}` → reports grouped by exercise: reason counts, item IDs, first and last date |
+| `problem_reports_resolve` | RPC | reviewer (own languages), admin | `{exerciseId, reportIds[], resolution: corrected\|withdrawn\|noAction, note}` → resolves them. Corrections themselves go through `content_correct` / `content_withdraw`. |
+| `content_item_error_rates` | RPC | reviewer, admin | `{courseId, since, excludeLessonIds[], minLearners ≥ 20}` → `[{learningItemId, learners, answers, errorRate}]`. Aggregated from `learning_item_outcomes`; skipped outcomes and `excludeLessonIds` (jump-ahead tests) are left out; only identities whose learning-events setting is on are counted (the setting, else the age-band default: off for 13–17, on for adults); items under `minLearners` distinct learners are omitted, and `minLearners` below 20 is refused. No identity in the output, no per-learner rows, nothing stored. |
 
 ## Runtime AI and usage events
 

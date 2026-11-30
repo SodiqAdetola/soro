@@ -47,27 +47,94 @@ setting, as data; decided 2026-11-29) and `ai-routing.json`. The layout, default
 The profile is validated by a zod schema, which is also exported as JSON Schema. The engine
 refuses a profile that fails validation.
 
-### Course, Section, Unit and Lesson (FR-003, FR-069; amended 2026-11-29)
+### Spine — `spine/spine.json` (FR-086, FR-100, FR-102; added 2026-11-30)
+
+One language-neutral spine serves every course. The real one is in the private content repository
+(T157), beside `courses/`; the fixture spine is `content/fixtures/spine/spine.json`. The schema is
+`content-schema/src/spine.ts`; `checkSpine` is pure.
+
+`{spineId, version, sections: SpineSection[], bands: Band[], jumpAhead, approval: DesignApproval}`
+
+- **SpineSection** `{spineSectionId, order, cefrLevel, units: SpineUnit[]}`. `cefrLevel` never
+  decreases in `order`.
+- **SpineUnit** `{spineUnitId, order, canDo, scenarioBrief, points, benchmarks[]}`. `canDo` and
+  `scenarioBrief` are authoring text in Soro's own words; learners see the course's own approved
+  items instead. `points` is an integer ≥ 1. Each benchmark is `{source, ref}`: `source` is one of
+  `cefr-cv-2020`, `bc-eaquals-core-inventory`, `ncssfl-actfl-can-do`, and `ref` **names** a scale
+  or heading (at most 120 characters), never its text. At least one benchmark per unit.
+- **Band** `{cefrLevel, fromScore}`: the first starts at 0, `fromScore` strictly increases with the
+  level, and a band starts no higher than the total points of the spine units below that level, so
+  it can always be reached.
+- **jumpAhead** `{questions: 10..30, passShare: 0.5..1, minAnswered: 1..questions}`.
+- `spineUnitId` is stable and never reused. Between two versions, `checkSpine(next, previous)`
+  fails if a released unit is removed or its `points` fall, or a band's `fromScore` rises (FR-100).
+
+**DesignApproval** (spine and plans): `{status: draft|approved, approvedBy?, approvedAt?,
+contentHash?}`. `approvedBy` is a pseudonymous ID. `contentHash` is the SHA-256 of the canonical
+JSON of the file without `approval`. `isDesignApproved(file)` is true only when `status` is
+`approved` and the hash matches, so any edit makes it unapproved. Approving is done by the
+maintainer with `soro spine approve` / `soro plan approve`; no other command writes `approved`.
+
+### CoursePlan — `courses/<courseId>/plan.json` (FR-087; added 2026-11-30)
+
+`{courseId, spineId, spineVersion, version, sections: [{sectionId, order, spineSectionId, units:
+PlanUnit[]}], approval: DesignApproval}`. In the private content repository, beside the course it
+designs. It is authoring data: never packed and never shown to learners.
+
+| PlanUnit field | Rules |
+|---|---|
+| `unitId`, `order`, `spineUnitId` | One plan unit per spine unit, in spine order, each at most once. |
+| `stage` | As on the Unit. |
+| `canDo`, `scenario` | Base-language authoring text. They become the unit's `canDoItemId` and `scenarioItemId` items, which are approved like any other item. |
+| `targetItems[]` | **The syllabus**, in teaching order: `{learningItemId, kind, gloss, form?, prerequisites[], note?}`. `gloss` is the base-language meaning. `form` is the target-language form, where the maintainer fixes it; drafting then uses it as given. |
+| `keyPhraseIds[]` | 1–8 of the unit's `targetItems`, for the guidebook. |
+| `tips[]` | `{tipId, topic}`. May be empty. |
+| `lessonCount` | 4–6 (3 or 7 only with a `note`); the review node is extra. |
+
+`checkPlan(plan, spine)` is pure and returns violations: `PLAN_SPINE_MISMATCH` (wrong spine or
+version, or an unknown section), `SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`,
+`PLAN_ITEM_DUPLICATE`, `PREREQUISITE_LATER_UNIT`, `KEY_PHRASE_UNKNOWN`, and the useful-phrases-first
+codes below (`PHRASES_FIRST`, `GRAMMAR_FIRST_UNIT`, `GRAMMAR_ONLY`), which it shares with
+`checkCurriculum` so that a plan fails before anything is drafted from it.
+
+### Course, Section, Unit and Lesson (FR-003, FR-069; amended 2026-11-29 and 2026-11-30)
 
 A course directory holds `course.json` (the Course, with sections and units inline),
-`lessons.json`, `exercises.json`, `items.json`, `learning-items.json` and `tips.json`. Nothing in
-these shapes names a language.
+`lessons.json`, `exercises.json`, `items.json`, `learning-items.json`, `sentences.json`,
+`tips.json`, and, for designed courses, `plan.json` and `spot-checks.json`. Nothing in
+these shapes names a language. `course.json` sections and units, `lessons.json` and generated
+exercises are written by `soro course generate` from the approved plan and approved content.
 
-- **Course** `{courseId, targetLanguage, baseLanguage, version, sections: Section[]}`. `courseId`
-  is unique. For launch: `yo-from-en`.
-- **Section** `{sectionId, order, cefrLevel: A1|A2|B1|B2|C1|C2, units: Unit[]}`. Section `order`
+- **Course** `{courseId, targetLanguage, baseLanguage, version, spineId, spineVersion, sections:
+  Section[]}`. `courseId` is unique. For launch: `yo-from-en`.
+- **Section** `{sectionId, order, cefrLevel: A1|A2|B1|B2|C1|C2, jumpAheadLessonId?, units: Unit[]}`.
+  `jumpAheadLessonId` is required on every section except the first, which must not have one
+  (FR-102). Section `order`
   is unique. Sorted by `order`, `cefrLevel` never decreases. Several sections may share a level.
   The level label shown to learners is a locale key (`course.level.A1`), not content.
-- **Unit** `{unitId, order, stage: recognition|mixed|production, canDoItemId, cefrRef?, tipIds[], lessons: LessonRef[]}`.
+- **Unit** `{unitId, order, stage: recognition|mixed|production, spineUnitId, canDoItemId, scenarioItemId, cefrRef?, tipIds[], keyPhraseIds[], lessons: LessonRef[], reviewLessonId}`.
   - `order` is unique within its section; `unitId` is unique within the course.
   - `canDoItemId` references an approved base-language ContentItem holding the unit's can-do
     statement (FR-069). It is written by Soro in the CEFR style.
   - `cefrRef` is optional free text naming the Companion Volume scale the goal was adapted from
     (for example `"CV2020 Overall spoken interaction A1"`), for authors and reviewers only. It is
     never shown to learners and never contains descriptor text (R-19).
-  - `tipIds[]` lists the unit's Tips in display order (may be empty).
-- **Lesson** `{lessonId, unitId, order, exerciseIds[10..15], defaultStrictness}`. The rule that
-  a lesson has 10–15 exercises is enforced at build time (FR-003).
+  - `scenarioItemId` references an approved base-language text item: the unit's real-life scenario,
+    at most 200 grapheme clusters (FR-088). Required, like `canDoItemId`.
+  - `spineUnitId` names the spine unit this unit teaches. Course order follows spine order.
+  - `tipIds[]` lists the unit's Tips in display order (may be empty). `keyPhraseIds[]` lists 1–8
+    learning items the unit introduces. Together they are the unit's **guidebook** (FR-094).
+  - `lessons` ends with `reviewLessonId` (FR-093). `reviewLessonId` is stable: its completion is
+    what makes the unit complete (FR-100), so it is never reused or replaced.
+- **Lesson** `{lessonId, kind: core|review|jumpAhead, unitId?, sectionId?, order, exerciseIds,
+  presentCount?, defaultStrictness}`. `kind` defaults to `core`.
+  - `core`: `unitId`, 10–15 `exerciseIds`, no `presentCount`. The rule that a lesson has 10–15
+    exercises is enforced at build time (FR-003).
+  - `review`: `unitId`; `exerciseIds` is a **pool** of up to 60 exercises that practise only the
+    unit's items and introduce none; `presentCount` is 10–15 (FR-095).
+  - `jumpAhead`: `sectionId` instead of `unitId`; a pool of up to 120 exercises over the items of
+    all earlier units, introducing none; `presentCount` is the spine's `jumpAhead.questions`
+    (FR-102). It is in no unit's `lessons`, so it is not part of the unlock sequence.
 - **Course order** is section `order`, then unit `order`, then lesson `order`, then the position
   in `exerciseIds`. Unlocking (FR-005) and the teach-before-test check (FR-071) both use it.
 
@@ -76,14 +143,61 @@ these shapes names a language.
 | Field | Type | Rules |
 |---|---|---|
 | `learningItemId` | string | Unique within the course. Stable: it keys per-item history (FR-073), so it is never reused for a different item. |
-| `kind` | `word` \| `phrase` \| `grammar` | Informational; no rule branches on it. |
+| `kind` | `word` \| `phrase` \| `grammar` | Used by the useful-phrases-first rules (FR-089) and by generation, which draws distractors from the same kind (FR-092). No other rule branches on it. There is no letter, sound or tone kind, on purpose. |
 | `unitId` | UnitRef | The unit that introduces the item. |
 | `formItemIds[]` | ContentItem refs | Target-language items that realise the item (for example the word itself). May be empty for a grammar point. Used to attribute differences to the item (FR-073). Each form item has exactly one audio clip (its `audioItemId`), reused wherever the form appears (FR-082). |
 | `meaningItemId` | ContentItem ref | An approved base-language item shown when the item is introduced. Required. |
+| `acceptedMeaningItemIds[]` | ContentItem refs | Optional. Other approved base-language meanings accepted as answers (FR-019, FR-090). |
 | `prerequisites[]` | LearningItem refs | Each must be introduced in the same unit or an earlier one (course order). No cycles. |
 
 Learning items are course data: they hold only references, so they need no approval of their
 own. Everything they cause to be shown (forms, meanings) is an approved ContentItem.
+
+### Sentence — `sentences.json` (FR-090, FR-091; added 2026-11-30)
+
+Course data that holds references only, like a learning item. The schema is
+`content-schema/src/sentence.ts`.
+
+| Field | Type | Rules |
+|---|---|---|
+| `sentenceId` | string | Unique within the course. Stable: generated exercise IDs use it. |
+| `unitId` | UnitRef | The earliest unit that may use the sentence. |
+| `targetItemId` | ContentItem ref | The approved target-language text, with its `audioItemId` (FR-082). |
+| `meaningItemId` | ContentItem ref | The approved base-language translation. |
+| `acceptedTargetItemIds[]`, `acceptedMeaningItemIds[]` | ContentItem refs | Other approved answers in each direction (FR-019). |
+| `learningItemIds[]` | LearningItem refs | Every learning item the sentence uses (words, phrases, and any grammar point it shows), in order of appearance. |
+| `targetTileItemIds[]` | ContentItem refs | The tiles of the target sentence, in order: learning-item form items, so each tile has its own approved clip. |
+| `baseTileItemIds[]` | ContentItem refs | The tiles of the translation, in order: approved base-language text items, one per distinct token in the course, shared by every sentence that uses it. |
+
+Rules: the tiles of a side, joined with the profile's `joinWords`, equal that side's text apart from
+case and punctuation; every non-punctuation token of the target text, by the profile's tokenizer,
+falls inside a form of one of `learningItemIds` (`SENTENCE_UNKNOWN_WORD`); and no listed item is
+introduced after `unitId`.
+
+### Exercise templates — `content/templates/templates.json` (FR-092; added 2026-11-30)
+
+`{templates: [{templateId, version, approvedBy, approvedAt}]}`: the template versions the maintainer
+has approved (Principle IV: "templates" are approved components). Template code is in
+`engine/src/generate/` and contains no target- or base-language text; instructions are locale keys.
+Changing what a template produces means a new `version`, which must be approved here.
+
+| `templateId` | Exercise type | Made from |
+|---|---|---|
+| `translateToBase`, `translateToTarget` | `typeTranslation` | a sentence or phrase |
+| `wordBankToBase`, `wordBankToTarget` | `wordBankBuild` | a sentence |
+| `listenAndType` | `typeWhatYouHear`, with the meaning as its text alternative | a sentence, or an item's form |
+| `speak` | `readAloud`, with a generated non-speaking `replacementExerciseId` over the same source | a sentence or phrase |
+| `matchPairs` | `matchPairs` | 4–5 items |
+| `chooseToBase`, `chooseToTarget` | `chooseTranslation`; the introducing template | an item or sentence |
+
+The app still supports all 14 exercise types (FR-006 to FR-008). Types with no template are only
+made by hand, as the dev fixtures do.
+
+### SpotCheck — `spot-checks.json` (FR-097; added 2026-11-30)
+
+An append-only list: `{unitId, reviewerId, at, learningItemIds[], result: passed|problemsFixed,
+sameAsApprover, note?}`. `reviewerId` is pseudonymous (`rev-<code>-NN`); the note holds no personal
+data. A unit is covered when its latest check's `learningItemIds` include every item it introduces.
 
 ### Tip — `tips.json` (FR-072)
 
@@ -116,6 +230,7 @@ is withdrawn is hidden until it is corrected (FR-013).
 | `replacementExerciseId` | ExerciseRef | Speaking exercises only. **Required** for audio-dependent speaking types (`listenRepeat`, `dialogueRespond`), and optional for the others. The referenced exercise MUST NOT depend on hearing audio (for example `readAloud` or a text-based exercise for the same item) (FR-032). It is used when the learner cannot listen ("can't listen now" or listening turned off). When speech is unavailable, a non-speaking replacement is used; a speaking replacement, or a missing one, means the exercise is skipped (FR-025). |
 | `practises[]` | LearningItem refs | The learning items this exercise practises (FR-070). At least one for every exercise in a course that declares learning items. |
 | `introduces[]` | LearningItem refs | A subset of `practises`. Allowed only on a recognition-demand, `readWrite` exercise in the learning item's introducing unit (FR-071). The runner marks these items as new and shows their `meaningItemId`. |
+| `generated` | `{ templateId, templateVersion, sentenceId?, learningItemIds[] }` | Present on every generated exercise (FR-092). `exerciseId` is then `<lessonId>.<templateId>.<source>` (at most 128 characters), so it is stable. Hand-made exercises have none. |
 | `dependsOnItemIds[]` | derived | The union of all item references, including the `meaningItemId` of every introduced learning item. Used for withdrawals (FR-013). |
 
 **Exercise demand** (FR-004, FR-071). Each exercise type has a fixed demand, defined once in
@@ -131,7 +246,8 @@ exercises can be turned off or skipped (FR-027, FR-028).
 
 ### Teach-before-test check (FR-071; `content-schema/src/curriculum.ts`)
 
-`checkCurriculum(course, lessons, exercises, learningItems, tips)` is a pure function used by
+`checkCurriculum(course, lessons, exercises, learningItems, tips, {sentences, spine})` (the last
+argument added 2026-11-30) is a pure function used by
 `soro pack build` and `soro content verify` (which re-runs it over the curriculum the signed packs
 carry). It walks the course order and returns every violation, each `{code, sectionId?,
 lessonId?, exerciseId?, learningItemId?, tipId?}` (course-wide codes such as `CEFR_ORDER` and
@@ -151,6 +267,20 @@ lessonId?, exerciseId?, learningItemId?, tipId?}` (course-wide codes such as `CE
 | `CEFR_ORDER` | A section's `cefrLevel` is lower than an earlier section's. |
 | `TIP_INVALID` | A Tip's unit does not list it, a unit lists a Tip that does not exist, or it breaks the block limits. |
 | `PRACTISES_MISSING` | In a course that declares learning items, an exercise practises none (added 2026-11-29; the `practises` rule above). |
+| `SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER` | A unit names no spine unit, one another unit has, or breaks spine order; or its section's level is not the spine's (FR-087; added 2026-11-30, as are all the codes below). |
+| `PHRASES_FIRST` | The first item introduced in the course is not a phrase, or fewer than half of the first unit's introduced items are (FR-089). |
+| `GRAMMAR_FIRST_UNIT` | The first unit introduces a grammar point (FR-089). |
+| `GRAMMAR_ONLY` | A unit introduces only grammar points, or an exercise practises a grammar point and no word or phrase (FR-089). |
+| `ITEM_WITHOUT_SENTENCE` | A word is used in no sentence of the unit that introduces it (FR-089). |
+| `SENTENCE_ITEM_LATER` | A sentence uses an item introduced after its unit, or an exercise uses a sentence before all of its items are introduced (FR-091). |
+| `REVIEW_NODE_INVALID` | A unit has no review node, it is not last, or its pool introduces an item, practises another unit's items, or leaves one of the unit's items out (FR-093, FR-095). |
+| `JUMP_AHEAD_INVALID` | A section after the first has no jump-ahead test (or the first has one), or its pool introduces an item, uses an item not introduced earlier, or leaves out an earlier unit (FR-102). |
+| `GUIDEBOOK_INVALID` | `keyPhraseIds` is empty or names an item the unit does not introduce (FR-094). |
+| `SPEAKING_DEPENDENT` | With speaking exercises removed (or their non-speaking replacements used), a core lesson has under 10 exercises, a pool is under its `presentCount`, or an item has no recall exercise left (FR-096). |
+| `UNIT_SHAPE` | **Warning**: fewer than 4 or more than 6 core lessons (FR-093). |
+
+A review pool is checked at its position at the end of its unit, and a jump-ahead pool at the start
+of its section.
 
 A replacement exercise is checked at the position of the exercise it replaces. The check never
 reads a language code or a profile.
@@ -231,7 +361,8 @@ The manifest has this shape:
 - `items[]` entries are `{itemId, version, status:"approved", origin, policy: {policyId, policyVersion}}`.
 - `lesson.json` also carries the lesson's `learningItems` (every one its exercises practise, with
   their meanings) and its unit's `tips`; `course-config.json`'s outline carries the sections and
-  each unit's can-do text (contracts/lesson-pack.md). Every item those reference is listed in
+  each unit's can-do and scenario text, spine unit and points (contracts/lesson-pack.md). Every
+  item those reference is listed in
   `items[]`.
 
 `manifest.sig` is an Ed25519 signature over the canonical JSON.
@@ -283,6 +414,8 @@ All tables have RLS enabled. Roles come from `auth.jwt()->app_metadata.role`, wh
 | `content_audit_queue` | `item_id`, `version`, `language_code`, `content_type`, `sampled_at`, `assigned_to`, `decided_at`, `decision` | Read: reviewer (own language), admin. Write: functions only. | Sampled automated approvals awaiting human audit (FR-063). |
 | `content_revisions` | `revision` bigserial, `item_id`, `action` (`corrected`\|`withdrawn`), `new_version`, `affected_packs text[]`, `at` | Read: anyone authenticated (`content_updates` RPC). Insert: admin function. | The revision feed (FR-013). |
 | `packs` | (`pack_id`, `pack_version`), `course_id`, `lesson_id`, `storage_path`, `bytes`, `manifest_sha256`, `released_at` | Read: authenticated | Download sizes are shown before download (FR-059); `bytes` counts every file, manifest and signature included. `course_id` added for `list_packs(courseId)`. |
+| `content_problem_reports` | `report_id` (UUIDv7) PK, `language_code`, `course_id`, `lesson_id`, `pack_version`, `exercise_id`, `item_ids text[]`, `reason` (`wrongAccepted`\|`correctRejected`\|`audioWrong`\|`other`), `status` (`open`\|`resolved`), `resolved_by`, `resolution`, `at` (the date only) | Insert through `report_problem` only. Read: reviewer (own languages), admin. | Problem reports (FR-098; added 2026-11-30). No identity, device, HLC, answer text or free text from the learner. Deleted 13 months after receipt (`pg_cron`). |
+| `problem_report_quota` | (`identity_id`, `day`) PK, `count` | Function only | Rate limit for `report_problem` (50 a day). Never joined to a report. Rows are deleted after two days, and with the identity. |
 | `course_outlines` | (`course_id`, `course_version`), `storage_path`, `released_at` | Read: authenticated | The signed standalone outline files (T190; contracts/lesson-pack.md "Course outline file"). |
 | `audio_clips` | `fingerprint` PK, `item_id`, `version`, `language_code`, `approval_status`, `provenance jsonb`, `master_path`, `master_sha256`, `master_bytes`, `pack_path`, `pack_sha256`, `pack_bytes`, `created_at` | Read: reviewer, admin. Write: functions only. | One row per generated clip (decided 2026-11-29; T248). Masters (lossless) live in the private `audio-masters` Storage bucket and pack versions in Storage; the files are never in the public repository. Regenerating creates a new item version and a new row; old rows are kept for audit. |
 | `ai_calls` | `request_id`, `task`, `provider`, `model`, `prompt_id`, `prompt_version`, `cost_usd`, `latency_ms`, `env`, `at`, `actor`, `clip_fingerprint` (text-to-speech calls only), `characters` | Admin | Cost logging (A14). Contains no learner audio or text. A cache hit makes no call and is counted as a zero-cost reuse (T250). |
@@ -318,6 +451,8 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 | `event_outbox` | `id`, `name`, `props`, `client_at` | Purged when learning events are turned off (FR-055). |
 | `packs` | `pack_id`, `pack_version`, `path`, `bytes`, `installed_at` | Deleting a download removes the row and the directory, but not progress (FR-039). |
 | `item_outcomes` | `outcome_id`, `attempt_id`, `course_id`, `lesson_id`, `exercise_id`, `learning_item_id`, `outcome`, `dimension_ids`, `input_kind`, `hlc`, `synced` | Append-only per-item history (FR-073). Written in the same transaction as `attempts`. Also feeds `seenLearningItemIds` for the "new" hint (FR-071), per course. `attempt_id` groups rows into one `recordItemOutcomes` op per answer attempt, and `course_id` is that op's `courseId` (both added 2026-11-29, T203). Only `hlc` and `synced` may change after insert. |
+| `report_outbox` | `report_id`, `payload` (JSON), `sent_at?` | Problem reports waiting to be sent (FR-098; added 2026-11-30). Idempotent on `report_id`. A sent row is deleted. Removed with the identity (FR-047, FR-048). |
+| `milestones_seen` | `course_id`, `section_id`, `at` | Device-only. Stops a milestone card reappearing (FR-101). |
 | `tips_seen` | `tip_id`, `at` | Device-only. Stops a unit-start Tip reappearing. Not synced: being shown a Tip again is harmless. |
 | `withdrawn_items` | `item_id`, `revision` | Applied from the revision feed. |
 | `content_cursor` | `last_revision` | |
@@ -362,6 +497,24 @@ inProgress: answer correct|acceptedWithDifferences → remove from queue
             skip listening → audio-dependent speaking exercise → its replacement, in place
             queue empty → completed  (appends to completions + unlocks next)
 ```
+
+**Review node** (FR-095): the queue is the exercises `selectReview` picked from the pool when the
+attempt started; it is saved, so a resumed attempt keeps it. Otherwise it is a lesson as above.
+
+**Jump-ahead test** (FR-102): the queue is what `selectJumpAhead` picked. An incorrect answer also
+leaves the queue (recorded in `missed`); nothing is re-appended. When the queue is empty:
+
+```text
+answered + missed < minAnswered            → noResult (nothing recorded)
+answered / (answered + missed) ≥ passShare → passed: completeLesson for every lesson of every earlier
+                                             unit, unlockLesson for the section's first lesson, in
+                                             one transaction
+otherwise                                  → notPassed (nothing lost; may be taken again)
+```
+
+**Derived progress** (FR-100, FR-101; not stored): a unit is complete when its `reviewLessonId` is in
+`completions`; the Soro Score is the sum of the points of complete units; the band is the highest
+whose `fromScore` ≤ the score. Because completions only grow, neither can go down.
 
 A lesson always completes eventually, because skipped exercises leave the queue and the queue
 only shrinks or repeats exercises the learner answered incorrectly.

@@ -52,7 +52,11 @@
   `manifest.profile` names, and unless `outline` places the pack's lesson in its unit. `outline` is
   the whole course (sections with `order` and `cefrLevel`; units with `order`, `stage`, `canDo`,
   `tipIds` and lesson IDs in order, from `course.json`; never `cefrRef`), so the course screen
-  works offline (FR-005, FR-074). `tipIds` lets the course screen offer a unit's Tips, or say
+  works offline (FR-005, FR-074). **Amended 2026-11-30**: each outline unit also carries its
+  `scenario` (`{itemId, version, text}`, covered by the manifest like `canDo`), `spineUnitId`,
+  `points`, `keyPhraseIds` and `reviewLessonId`; each section its `jumpAheadLessonId`; and the
+  outline the spine's `bands` and `jumpAhead` settings. So the goal, scenario, score, milestone
+  card and jump-ahead entry all work offline (FR-088, FR-100 to FR-102). `tipIds` lets the course screen offer a unit's Tips, or say
   they need downloading, before any of its lessons is installed (T205; added 2026-11-29). Each unit's `canDo` is `{itemId, version, text}`, copied from its approved can-do item,
   and those items are listed in `items[]` so the one signature covers them (amended 2026-11-29). When online, a newer standalone outline may replace it
   (T190). Until T164 the build reads profiles from `content/profiles/<code>.json`
@@ -60,7 +64,11 @@
 - `lesson.json` `learningItems` holds every learning item the lesson's exercises practise, so
   the runner can show meanings and record per-item outcomes offline (FR-071, FR-073). `tips`
   holds every Tip of the lesson's unit, so Tips are available offline from any lesson of the unit
-  (FR-072). Their items are in `items` and in the manifest like any other.
+  (FR-072). Their items are in `items` and in the manifest like any other. It also holds the unit's
+  key phrases (learning items, meanings and clips), so the guidebook is available offline (FR-094).
+- **Review and jump-ahead packs** (2026-11-30): a review node and a jump-ahead test are packs like
+  any lesson. `exercises` is the whole pool; the device chooses from it. `packId` of a jump-ahead
+  test is `<courseId>.<sectionId>.<lessonId>`, and it carries no Tips. The 3 MB limit applies.
 - Pack format 1 is amended in place, because no pack has been released yet.
 - Signing keys and rotation: [docs/dev/content-signing.md](../../../docs/dev/content-signing.md)
   (R-16).
@@ -142,7 +150,13 @@ The build fails if any of these hold:
   and items approved under an earlier policy version stay packable (FR-064);
 - the target language's bundle fails to load, or has no profile or no approval policy (FR-066);
 - text is not NFC;
-- a lesson has fewer than 10 or more than 15 exercises;
+- a core lesson has fewer than 10 or more than 15 exercises, or a review or jump-ahead pool breaks
+  its limits (data-model.md "Lesson");
+- a generated exercise differs from what `soro course generate` produces from the same data
+  (`GENERATED_STALE`), or uses a template version not approved in `content/templates/templates.json`
+  (`TEMPLATE_NOT_APPROVED`) (FR-092);
+- a unit's scenario is missing, not approved, not base-language text (`SCENARIO_INVALID`) or over
+  200 grapheme clusters, or a key phrase's items are not approved (FR-088, FR-094);
 - a listening exercise has no `accessibleAlternative`;
 - an audio-dependent speaking exercise (`listenRepeat`, `dialogueRespond`) has no
   `replacementExerciseId`, or its replacement depends on hearing audio;
@@ -163,7 +177,9 @@ The build fails if any of these hold:
 - a Tip's title or explanation is not base-language text, an example is not target-language text,
   an example's audio is not an audio item, or an explanation is over 400 grapheme clusters
   (`TIP_INVALID`, counted with `Intl.Segmenter`);
-- with `--env prod`: the course is under `content/fixtures/`, an item was approved by
+- with `--env prod`: the spine or course plan is not approved as it stands
+  (`DESIGN_NOT_APPROVED`, FR-087); a unit has no covering spot check (`SPOT_CHECK_MISSING`,
+  `SPOT_CHECK_STALE`, FR-097); the course is under `content/fixtures/`, an item was approved by
   `fixture-reviewer`, the language is a `zz-*` synthetic language, the bundle uses a `testOnly`
   validator adapter, a validator references a resource whose licence audit is not `cleared`
   (FR-068), or the signing key is not an `active` key in `content/keys/release-keys.json`.

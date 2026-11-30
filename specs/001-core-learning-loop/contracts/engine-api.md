@@ -219,6 +219,9 @@ session.missedEarlier(exerciseId): boolean  // answered incorrectly earlier in t
   // it is being retried: the runner shows the "Missed earlier" marker (FR-021; T235). Saved in
   // the attempt state as `missed`; older states read as empty.
 session.submit(exerciseId, outcome): Session
+  // in a lesson of kind 'jumpAhead' (FR-102) an incorrect answer leaves the queue and is recorded in
+  // `missed`; nothing is re-appended, newItems() is empty and missedEarlier() is false. For kinds
+  // 'review' and 'jumpAhead', createLessonSession takes opts.queue (the selected exercise IDs).
 session.skipModality('listening' | 'speaking'): Session
   // listening (T106): listening exercises leave the queue (reason 'modality'); audio-dependent
   // speaking exercises are replaced in place by a presentable replacementExerciseId (reason
@@ -230,12 +233,80 @@ session.progress(): { done: number; total: number }  // answered correctly; plus
 session.serialize(): AttemptState     // persisted after every answer
 type AttemptState = { v: 1; lessonId; queue: string[]; answered: string[];
   skipped: { exerciseId; reason: 'mediaFailure' | 'withdrawn' | 'alternative' | 'modality' | 'replaced' }[];
-  skippedModalities: Modality[]; position: number };
+  skippedModalities: Modality[]; position: number;
+  seenItems?: string[]; missed?: string[] };      // the sync push accepts exactly these fields
 ```
 
 Sessions are immutable: every method that changes state returns a new session. `submit` throws
 if `exerciseId` is not the current exercise. `skipExercise` removes every queued copy of the
 exercise.
+
+## Exercise generation (FR-092, FR-095, FR-096, FR-102; added 2026-11-30)
+
+Pure and deterministic, run by `tools/` when a course is generated. The device never generates
+exercises: it plays what the signed pack holds.
+
+```ts
+generateExercises(args: {
+  lessonId: string;
+  sources: ({ kind: 'sentence'; sentence: Sentence } | { kind: 'item'; item: LearningItem })[];
+  templates: { templateId: TemplateId; version: number }[];   // approved versions only
+  pool: LearningItem[];                     // approved items distractors may come from
+  texts: Record<ItemId, string>;            // approved, non-withdrawn items only
+  profiles: { target: LanguageProfile; base: LanguageProfile };
+}): Result<Exercise[], GenerateError[]>
+
+assembleUnit(args: { unit: PlanUnit; learningItems; sentences; templates; texts; profiles; pool })
+  : Result<{ lessons: Lesson[]; exercises: Exercise[]; tiles: ItemId[] }, GenerateError[]>
+assembleJumpAhead(args: { section; earlierUnits; … }): Result<{ lesson: Lesson; exercises: Exercise[] }, GenerateError[]>
+type GenerateError = { code: 'TEMPLATE_NOT_APPROVED' | 'ITEM_NOT_APPROVED' | 'SENTENCE_NOT_READY'
+  | 'NOT_ENOUGH_DISTRACTORS' | 'NOT_ENOUGH_SOURCES' | 'SPEAKING_DEPENDENT'; … };
+```
+
+**Guarantees** (TDD, with `zz-synthetic` and a `segmentation: none` profile):
+
+- Same inputs give byte-identical output, whatever order the inputs are listed in. There is no
+  clock and no random source: every choice is keyed on a hash of stable IDs, so adding one sentence
+  does not change exercises made from others in other lessons.
+- Every ID an exercise references is in `texts`. A missing one is an error, never a blank.
+- A distractor is an approved item of the same kind whose text, after normalisation, is no accepted
+  answer for that prompt, and whose accepted meanings share none with the prompt's.
+- `assembleUnit` splits the plan's target items over its lessons in plan order. Each lesson opens
+  by introducing its new items with a `choose` template, then moves from recognition to recall
+  (FR-004). Each core lesson has 10–15 exercises and at least 10 that are not speaking. The result
+  passes `checkCurriculum`.
+- The engine reads no language code.
+
+## Weak items and pools (FR-095, FR-102; added 2026-11-30)
+
+```ts
+rankWeakItems(history: ItemOutcomeRecord[], learningItemIds: string[]): string[]   // weakest first
+selectReview(args: { pool: Exercise[]; ranked: string[]; count: number; attemptNo: number;
+  playable: (e: Exercise) => boolean }): string[]            // exercise IDs for the queue
+selectJumpAhead(args: { pool: Exercise[]; unitOf: Record<LearningItemId, UnitId>;
+  completeUnits: Set<UnitId>; count: number; attemptNo: number; playable }): string[]
+jumpAheadResult(state: AttemptState, rules: { passShare: number; minAnswered: number })
+  : 'passed' | 'notPassed' | 'noResult'
+```
+
+- An item's weakness comes from its last five non-skipped outcomes by HLC: `incorrect` 1,
+  `acceptedWithDifferences` 0.5, `correct` 0, averaged with the newest counting most. An item with
+  no outcomes is 0.5. Ties go to the older last outcome, then to teaching order. The result does
+  not depend on the order of `history`.
+- `selectReview` covers the weakest items first, one exercise each, then goes round again, choosing
+  recall over recognition where both exist. `attemptNo` only varies which exercise of an item is
+  used. Unplayable exercises (skipped modality, withdrawn) are never chosen.
+- `selectJumpAhead` spreads questions as evenly as possible over the units not yet complete.
+
+## Soro Score (FR-100; added 2026-11-30)
+
+```ts
+soroScore(args: { units: { unitId; reviewLessonId; points }[]; completed: Set<LessonId>; bands: Band[] })
+  : { score: number; band: CefrLevel; completeUnits: UnitId[] }
+```
+
+Pure. Property-tested: it never decreases as `completed` grows, and is the same for merged states
+in any order.
 
 ## Sync merge (FR-037, FR-045, FR-046)
 
