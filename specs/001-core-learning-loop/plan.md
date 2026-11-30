@@ -52,8 +52,8 @@ assumed. The largest are:
   chosen per language in configuration;
 - Yoruba text-to-speech provider choice (R-13; AI-generated audio only, no native-speaker
   recordings, decided 2026-11-29). The informal pass favours Google Gemini-TTS, with ElevenLabs
-  Eleven v3 as the fallback; a formal blind check is pending (T135). Both are paid, so no live
-  call is made before the maintainer approves the cost;
+  Eleven v3 as the fallback; a formal blind check is pending (T135). Google is approved for real
+  use within a $5 a month cap (fails closed; decided 2026-11-30); ElevenLabs is not subscribed;
 - the Supabase anonymous-to-email-code link (R-02);
 - VoiceOver and TalkBack behaviour for Yoruba text (R-18);
 - the licence audit of every external Yoruba resource (R-19), which blocks every validator and

@@ -177,13 +177,43 @@ describe('listening turned off in settings (FR-028; scenario 3)', () => {
     expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({
       text: `0 of ${READ_WRITE.length}`,
     });
+    // Nothing plays by itself with listening off (FR-083); tiles and options still play when
+    // tapped, so clips appear only once the learner answers.
+    expect(players).toHaveLength(0);
     for (const id of READ_WRITE) {
       await showing(id);
       expect(screen.queryByTestId('listen-card')).toBeNull();
       await answerCorrectly(byId.get(id)!);
     }
     completed(READ_WRITE.length);
-    expect(players).toHaveLength(0);
+  });
+});
+
+describe('audio after "Can\'t listen now" (T241; FR-083)', () => {
+  it('nothing autoplays, but target-language options still play when tapped', async () => {
+    const c = await installedContent(['l1', 'l2', 'l3']);
+    await renderScreen(<LessonRunner lessonId="l3" />, c);
+    await showing(l3.exerciseIds[0]!);
+    await fireEvent.press(screen.getByRole('button', { name: 'Got it' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Can’t listen now' }));
+    const before = players.length;
+    // The first remaining exercise with target-language options.
+    const yoText = (o: string) =>
+      items.get(o)?.kind === 'text' && items.get(o)?.languageCode === 'yo';
+    const id = READ_WRITE.find((x) => byId.get(x)!.optionItemIds.some(yoText))!;
+    for (const x of READ_WRITE.slice(0, READ_WRITE.indexOf(id))) {
+      await showing(x);
+      await answerCorrectly(byId.get(x)!);
+    }
+    await showing(id);
+    const created = players.length;
+    const option = byId.get(id)!.optionItemIds.find(yoText)!;
+    const tapped = screen.queryByTestId(`option-${option}`);
+    if (tapped) await fireEvent.press(tapped);
+    else await fireEvent.press(screen.getByRole('button', { name: `Add ${text(option)}` }));
+    await waitFor(() => expect(players.length).toBe(created + 1));
+    expect(players.at(-1)!.play).toHaveBeenCalled();
+    expect(before).toBeLessThanOrEqual(created);
   });
 });
 
@@ -193,6 +223,20 @@ describe('"I can\'t use audio" (FR-032; decided 2026-11-29)', () => {
     await showing(l3.exerciseIds[0]!);
     expect(screen.queryByRole('button', { name: 'Show as text' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Skip this exercise' })).toBeTruthy();
+  });
+
+  it('on: no tile or option plays, and none shows a speaker icon (T241)', async () => {
+    const c = await installedContent(['l1', 'l2', 'l3']);
+    await setSetting(c.db, 'cantUseAudio', true);
+    await renderScreen(<LessonRunner lessonId="l3" />, c);
+    await showing(l3.exerciseIds[0]!);
+    const option = byId.get(l3.exerciseIds[0]!)!.optionItemIds[0]!;
+    expect(
+      screen.queryByTestId(`option-${option}-audio`, { includeHiddenElements: true }),
+    ).toBeNull();
+    const before = players.length;
+    await fireEvent.press(screen.getByTestId(`option-${option}`));
+    expect(players.length).toBe(before);
   });
 
   it('on: listening exercises offer their text version', async () => {

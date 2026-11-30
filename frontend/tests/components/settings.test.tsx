@@ -8,6 +8,7 @@ import { migrate, type Db } from '../../src/db/index.ts';
 import { DbProvider } from '../../src/db/context.tsx';
 import { I18nProvider } from '../../src/i18n/index.ts';
 import {
+  AUTOPLAY_AUDIO_SETTING_KEY,
   CANT_USE_AUDIO_SETTING_KEY,
   LESSONS_SECTION,
   LISTENING_SETTING_KEY,
@@ -264,4 +265,43 @@ describe('Lessons group: speaking and microphone consent (T118; FR-024, FR-028)'
       expectAccessible(screen);
     },
   );
+});
+
+describe('Lessons group: "Autoplay audio" (T237; FR-079)', () => {
+  const lessons = <SettingsScreen sections={[LESSONS_SECTION]} />;
+  const NAME = 'Autoplay audio, Plays each sentence when an exercise opens';
+
+  it('is on by default, and turning it off is persisted as `autoplayAudio` with a sync op', async () => {
+    const db = await freshDb();
+    await setup(db, lessons);
+    const group = screen.getByTestId('settings-section-lessons');
+    const sw = await within(group).findByRole('switch', { name: NAME });
+    await waitFor(() => expect(sw.props.value).toBe(true));
+    await fireEvent(sw, 'valueChange', false);
+    expect(await getSetting(db, AUTOPLAY_AUDIO_SETTING_KEY, true)).toBe(false);
+    const ops = await db.getAllAsync<{ op: string }>('SELECT op FROM sync_outbox');
+    expect(ops.map((o) => JSON.parse(o.op))).toContainEqual(
+      expect.objectContaining({ kind: 'putSetting', key: 'autoplayAudio', value: false }),
+    );
+  });
+
+  it('shows autoplay turned off after re-opening the screen', async () => {
+    const db = await freshDb();
+    await db.runAsync("INSERT INTO settings (key, value) VALUES ('autoplayAudio', 'false')");
+    await setup(db, lessons);
+    await waitFor(() => expect(screen.getByRole('switch', { name: NAME }).props.value).toBe(false));
+  });
+
+  it('passes the accessibility check in both themes, and renders in the RTL pseudo-locale', async () => {
+    await setup(await freshDb(), lessons);
+    await screen.findByRole('switch', { name: NAME });
+    expectAccessible(screen);
+    await setup(await freshDb(), lessons, 'dark');
+    await screen.findByRole('switch', { name: NAME });
+    expectAccessible(screen);
+    await renderRtl(<DbProvider db={await freshDb()}>{lessons}</DbProvider>);
+    expect(
+      await screen.findByText(pseudo('Autoplay audio'), { includeHiddenElements: true }),
+    ).toBeTruthy();
+  });
 });

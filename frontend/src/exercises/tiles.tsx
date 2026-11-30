@@ -1,11 +1,13 @@
 // The tile answer builder shared by WordBankBuild and BuildWhatYouHear (T060, T108, T222; FR-006,
 // FR-007; screens.md 2). Tiles are joined the way the answer language's profile segments words
 // (engine joinWords), never assuming spaces. Placed tiles sit on the answer line, the most recent
-// one selected; used tiles leave a same-size ghost in the bank.
+// one selected; used tiles leave a same-size ghost in the bank. A target-language tile with a
+// clip plays it on the same tap that places or removes it (T239; FR-080).
 import type { Exercise } from '@soro/content-schema';
 import { StyleSheet, View } from 'react-native';
 import { useT } from '../i18n/index.ts';
 import type { GradeContext } from '../lesson/grade.ts';
+import { useLessonAudio } from '../lesson/item-audio.tsx';
 import { useStyles, type Theme } from '../ui/theme.tsx';
 import { WordTile, WordTileGhost } from '../ui/WordTile.tsx';
 import { profileOf } from './shared.tsx';
@@ -33,6 +35,13 @@ export function TileBuilder({
   const tiles = tileWords(exercise, ctx);
   const answerIn = profileOf(ctx, exercise.accepted[0]!.itemId);
   const lang = answerIn.screenReaderLang;
+  const audio = useLessonAudio();
+  const idOf = (i: number) => exercise.optionItemIds[i]!;
+  const target = (i: number) => ctx.items.get(idOf(i))?.languageCode === ctx.target.languageCode;
+  const audible = (i: number) => target(i) && audio.hasClip(idOf(i));
+  const hear = (i: number) => {
+    if (target(i)) audio.play(idOf(i));
+  };
   return (
     <>
       <View
@@ -50,7 +59,11 @@ export function TileBuilder({
             languageTag={lang}
             selected={n === chosen.length - 1}
             disabled={disabled}
-            onPress={() => onChange(chosen.filter((x) => x !== i))}
+            audible={audible(i)}
+            onPress={() => {
+              hear(i);
+              onChange(chosen.filter((x) => x !== i));
+            }}
           />
         ))}
       </View>
@@ -66,7 +79,11 @@ export function TileBuilder({
               label={t('exercises.addTile', { word })}
               languageTag={lang}
               disabled={disabled}
-              onPress={() => onChange([...chosen, i])}
+              audible={audible(i)}
+              onPress={() => {
+                hear(i);
+                onChange([...chosen, i]);
+              }}
             />
           ),
         )}

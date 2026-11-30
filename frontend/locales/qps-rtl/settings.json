@@ -16,6 +16,8 @@
     "downloadsSub": "‮Lessons saved on this phone‬",
     "listening": "‮Listening exercises‬",
     "listeningSub": "‮Type or tap what you hear‬",
+    "autoplayAudio": "‮Autoplay audio‬",
+    "autoplayAudioSub": "‮Plays each sentence when an exercise opens‬",
     "cantUseAudio": "‮I can’t use audio‬",
     "cantUseAudioSub": "‮Shows a text version of listening exercises‬",
     "speaking": "‮Speaking exercises‬",

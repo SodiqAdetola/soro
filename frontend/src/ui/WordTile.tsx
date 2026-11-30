@@ -1,8 +1,11 @@
 // WordTile (T221; bundle.css `.so-tile`): a word-bank tile in a target style. `selected` marks
 // the most recently placed tile. A used tile leaves a same-size ghost (WordTileGhost) so the
-// bank does not reflow.
+// bank does not reflow. An `audible` tile (T239; FR-080) shows a small speaker icon after its
+// word: the same tap that places or removes it plays its clip, so there is no separate control.
+// The icon is hidden from screen readers, which hear the label and action as before.
 import { Pressable, StyleSheet, View } from 'react-native';
 import { edge } from './edge.ts';
+import { Icon } from './Icon.tsx';
 import { Text } from './Text.tsx';
 import { useStyles, useTheme, type Theme } from './theme.tsx';
 
@@ -12,6 +15,7 @@ export function WordTile({
   languageTag,
   selected,
   disabled,
+  audible,
   onPress,
   testID,
 }: {
@@ -21,6 +25,8 @@ export function WordTile({
   languageTag: string;
   selected?: boolean;
   disabled: boolean;
+  /** The tile has a clip, played by the tap (shows the speaker icon). */
+  audible?: boolean;
   onPress: () => void;
   testID: string;
 }) {
@@ -50,6 +56,16 @@ export function WordTile({
       >
         {word}
       </Text>
+      {audible ? (
+        <View
+          testID={`${testID}-audio`}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={styles.audio}
+        >
+          <Icon name="audio" size={16} color={selected ? 'onPrimarySubtle' : 'textMuted'} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -78,9 +94,12 @@ const makeStyles = (t: Theme) =>
       minWidth: t.size.touch,
       paddingHorizontal: t.space[4],
       paddingVertical: t.space[2],
+      flexDirection: 'row',
+      alignItems: 'center',
       justifyContent: 'center',
       borderRadius: t.radius.m,
       borderWidth: 2,
     },
+    audio: { marginStart: t.space[1] },
     hidden: { opacity: 0 },
   });

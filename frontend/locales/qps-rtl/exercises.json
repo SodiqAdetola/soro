@@ -48,5 +48,9 @@
     "showText": "‮Show as text‬",
     "textLabel": "‮Text version‬",
     "skip": "‮Skip this exercise‬"
+  },
+  "hint": {
+    "close": "‮Close hint‬",
+    "word": "{word}‮, ‬{meaning}"
   }
 }

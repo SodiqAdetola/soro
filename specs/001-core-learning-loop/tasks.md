@@ -485,6 +485,18 @@ answers, check that missed exercises reappear, and check that the next lesson un
   `RetryMarker` component to `docs/design/` first, build it with the design system, record it in
   `docs/design/screens.md`, and test it in both themes in
   `frontend/tests/components/lesson-runner.test.tsx`.
+  *(2026-11-30: T237–T241 done. The lesson's audio is one provider, `frontend/src/lesson/
+  item-audio.tsx` (one clip at a time; a listen card registers its own stop), and word hints are
+  `frontend/src/lesson/word-hints.tsx` with `frontend/src/ui/WordHint.tsx`. Decided in
+  implementation: a listening exercise's listen card autoplays its own clip (so a clip that fails
+  to load is still that exercise's media failure); autoplay waits for a Tip sheet over the first
+  exercise to close; a word gets no hint when its form or its meaning is an accepted answer; the
+  hint opens under the sentence with its pointer at the word (not floating), so it never covers
+  the options; "I can't use audio" leaves a listening exercise's own Play buttons as they were in
+  Phase 6 (its "Show as text" is the way through). Tests: `tests/components/settings.test.tsx`,
+  `tests/lesson/autoplay.test.tsx`, `tests/components/tap-to-hear.test.tsx`,
+  `tests/components/word-hint.test.tsx` (yo and zz-synthetic), `cant-listen.test.tsx` and
+  `lesson-runner.test.tsx`, in both themes and the RTL pseudo-locale.)*
 
 **Checkpoint**: User Story 1 works end to end on the device with local progress. This is the MVP
 demo.
@@ -1286,17 +1298,17 @@ fixture's placeholder clips are used.
   `content-schema/tests/audio-coverage.test.ts`, `tools/tests/pack-build.test.ts` and the synthetic
   language. Update both dev fixtures with placeholder clips (as in `content/fixtures/README.md`
   "Audio") for every form and sentence, and update `content/fixtures/README.md`.
-  *(2026-11-30: done. Decided in implementation: a prompt sentence with a blank (`___`) needs no
-  clip, since playing it would give the answer away. Until T234 adds `tts.json`, the rule applies
+  *(2026-11-30: done. A prompt sentence with a blank (`___`) needs no clip, since playing it
+  would give the answer away (accepted by the maintainer 2026-11-30). Until T234 adds `tts.json`, the rule applies
   to every language. The pack builder packs each text item's clip with it; `verifyPack` applies
   the same rule as rule 3's audio coverage, so `content verify` and the device both enforce it.
   The test helpers in `tools/tests/helpers/course.ts` and `content-schema/tests/pack-helpers.ts`
   add a clip per target text item unless a test opts out.)*
-- [ ] T237 Add the "Autoplay audio" switch (`autoplayAudio`, on by default, synced) to the Lessons
+- [X] T237 Add the "Autoplay audio" switch (`autoplayAudio`, on by default, synced) to the Lessons
   group in `frontend/src/settings/Lessons.tsx`, with copy in `frontend/locales/en/settings.json`.
   Extend `frontend/tests/components/settings.test.tsx`. Built with the design system (see "Design
   system" above; FR-077, FR-078).
-- [ ] T238 Prompt autoplay (FR-079, FR-083) in `frontend/src/lesson/audio.ts` and the exercise
+- [X] T238 Prompt autoplay (FR-079, FR-083) in `frontend/src/lesson/audio.ts` and the exercise
   frame. When an exercise appears, its prompt's clip plays once, unless a screen reader is running,
   "Autoplay audio" is off, "I can't use audio" is on, listening is turned off, or listening was
   skipped in this attempt ("can't listen now"); it stops when the exercise changes or the lesson
@@ -1305,14 +1317,14 @@ fixture's placeholder clips are used.
   load does not skip a reading/writing exercise (only an audio-only exercise is skipped, as now).
   Tests in `frontend/tests/lesson/autoplay.test.tsx`, covering every suppression case, and in both
   themes.
-- [ ] T239 [P] Tap-to-hear on word-bank tiles and target-language options (FR-080, FR-083). First
+- [X] T239 [P] Tap-to-hear on word-bank tiles and target-language options (FR-080, FR-083). First
   add the affordance to `docs/design/` (README "WordTile" and "ChoiceOption": a small speaker icon
   on target-language tiles and options; the tap that selects also plays). Then update
   `frontend/src/ui/WordTile.tsx` and `frontend/src/ui/ChoiceOption.tsx`: a tap plays the item's
   clip and selects, places or removes it as before; nothing plays with "I can't use audio" on.
   Screen readers hear the label and the action as now, and the clip plays on activation. Tests in
   `frontend/tests/components/ui.test.tsx` and the exercise tests, both themes and RTL.
-- [ ] T240 [P] Word hints in sentences (FR-081). Add a `WordHint` component to `docs/design/`
+- [X] T240 [P] Word hints in sentences (FR-081). Add a `WordHint` component to `docs/design/`
   first (a small `surface` popover under the word with its meaning in `body`, pointing at the
   word; dismissed by tapping elsewhere or the close control), then build it in
   `frontend/src/ui/WordHint.tsx`. Target-language prompt sentences (`ItemText`, `BlankSentence`,
@@ -1322,13 +1334,17 @@ fixture's placeholder clips are used.
   button "word, meaning". Record it in `docs/design/screens.md`. Tests in
   `frontend/tests/components/word-hint.test.tsx`, both themes and RTL, plus the synthetic language
   (`segmentation: none`).
-- [ ] T241 [P] Pass the audio settings into the runner: autoplay is suppressed while
+- [X] T241 [P] Pass the audio settings into the runner: autoplay is suppressed while
   `skippedModalities` includes `listening`, and tap-to-hear is hidden only by "I can't use audio"
   (FR-083). Extend `frontend/tests/components/cant-listen.test.tsx` and
   `frontend/tests/components/lesson-runner.test.tsx`.
-- [ ] T242 Write the Maestro flow `frontend/tests/e2e/us2-audio-everywhere.yaml` for the
+- [X] T242 Write the Maestro flow `frontend/tests/e2e/us2-audio-everywhere.yaml` for the
   Independent Test above, and update `docs/design/screens.md` for every exercise screen's play
   control.
+  *(2026-11-30: done; screens.md section 15. Maestro cannot hear, and on iOS cannot see the
+  speaker icons, which are hidden from screen readers, so the flow checks the play controls, word
+  hints and that tapping still selects; the flow ends with a by-ear checklist for the iPhone 15,
+  including VoiceOver. It runs in CI once R-10 (T145) sets up Maestro.)*
 - [ ] T243 **(TDD)** Pronunciation input for text-to-speech (FR-084). Add an optional `g2p` entry
   (`{ adapter, format }`) to the bundle's `tts.json` (contracts/language-bundle.md; T234), resolved
   as a registered adapter like validators, never by language name. `soro content synthesize`
@@ -1428,7 +1444,8 @@ network calls.
   the file also lists every `supported` locale, as decided
   (`{ "reference", "supported", "pseudoRtl" }`); the app's supported locales come from it, and
   `soro locales lint` fails on a locale directory not listed (`LOCALE_NOT_SUPPORTED`) or a listed
-  locale with no directory (`LOCALE_MISSING`).)*
+  locale with no directory (`LOCALE_MISSING`). Keeping `pseudoRtl` in the file was accepted by
+  the maintainer on 2026-11-30.)*
 - [X] T166 [P] **(TDD)** Write tests in `tools/tests/language-add.test.ts` for
   `soro language add <code>` (contracts/tools-cli.md):
   - it scaffolds every bundle part with safe defaults: `shadow` for every kind (constitution
@@ -1577,7 +1594,9 @@ without recorded evidence.
   `ai/src/budget.ts`, `ai/src/provenance.ts` and `ai/src/tasks.ts`, with
   `ai/config/routing.json` holding the default task routing only. The router merges a bundle's
   `ai-routing.json` overrides for the request's language (contracts/ai-interface.md). T124 must
-  pass, including a case for per-language overrides.
+  pass, including a case for per-language overrides. The budget configuration includes the
+  text-to-speech cap decided 2026-11-30: `tts.synthesize` at most $5 per calendar month (UTC),
+  failing closed with `BUDGET_EXCEEDED` before the call is made; add a test for it.
 - [ ] T126 [P] Create the prompt template format, with frontmatter (`task`, `version`,
   `outputSchema`, `languageCodes`, `changelog`), in `ai/prompts/README.md`. Add the first prompts:
   - `ai/prompts/draft.sentence/1.md`
@@ -1663,6 +1682,13 @@ without recorded evidence.
   - **Phonetic input (FR-084)**: record which candidates accept phoneme or IPA input, and in which
     format. For those, rate the same items generated from the marked text and from the g2p
     adapter's tone-marked transcription (the g2p adapter only once R-19 clears it, T179).
+  - **Cost decision (2026-11-30, the maintainer)**: Google text-to-speech is **approved for real
+    use, starting with this spike**, within a **$5 a month cap** enforced by the AI layer's budget
+    guard (`ai_budgets`, and the `tools/` budget configuration, for the `tts.synthesize` task),
+    which fails closed when the cap would be exceeded (T125, T250). **ElevenLabs is not
+    subscribed**: its adapter (T246) is built and fixture-tested only, as a fallback. **Stop
+    before the first paid Google call and tell the maintainer**, who confirms the price in the
+    Google Cloud console first.
   - **Cost and terms**: the pricing, free allowance and commercial terms checked on 2026-11-29 are
     in research.md "R-13 results". Both candidates are paid for any real use (Google Gemini-TTS
     has no free allowance; ElevenLabs needs a paid plan for commercial use). **No live call to
@@ -1866,7 +1892,8 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
   (`ai/tests/fixtures/google-tts/`): the request built from a bundle, a successful response, a
   provider error, a refused phoneme input, cost in provenance, and the network guard failing any
   live call when `AI_LIVE=0`. Keys come from environment variables only.
-- [ ] T246 [P] **(TDD)** ElevenLabs adapter in `ai/src/providers/elevenlabs/tts.ts`, behind the same
+- [ ] T246 [P] **(TDD)** ElevenLabs adapter (fallback only: not subscribed, decided 2026-11-30;
+  built and tested against recorded fixtures, never called live without a new decision) in `ai/src/providers/elevenlabs/tts.ts`, behind the same
   interface, with the same kind of recorded-fixture tests in
   `ai/tests/providers/elevenlabs-tts.test.ts`. Which model supports which language is **data**
   in `ai/config/tts-providers.json` (for ElevenLabs, Yoruba is listed only for Eleven v3, as

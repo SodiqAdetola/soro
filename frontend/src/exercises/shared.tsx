@@ -8,11 +8,14 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useT, type MessageKey } from '../i18n/index.ts';
 import type { AnswerInput, GradeContext } from '../lesson/grade.ts';
+import { useLessonAudio } from '../lesson/item-audio.tsx';
+import { HintedText } from '../lesson/word-hints.tsx';
 import type { SpeechProps } from '../speech/attempt.ts';
 import { BottomBar } from '../ui/BottomBar.tsx';
 import { Button } from '../ui/Button.tsx';
 import { ChoiceOption } from '../ui/ChoiceOption.tsx';
-import { TargetText, type TargetStyle } from '../ui/TargetText.tsx';
+import { SpeakerButton } from '../ui/SpeakerButton.tsx';
+import type { TargetStyle } from '../ui/TargetText.tsx';
 import { Text } from '../ui/Text.tsx';
 import { useStyles, type Theme } from '../ui/theme.tsx';
 
@@ -56,7 +59,9 @@ const isTarget = (ctx: GradeContext, itemId: string) =>
 
 /** Text of an item in its own language, announced as that language (FR-030). Target-language
  * text is never altered (FR-011) and is always set in a target style (FR-077); base-language
- * prompts are interface copy, set in `title`, or `body` when `small`. */
+ * prompts are interface copy, set in `title`, or `body` when `small`. A target-language prompt
+ * with a clip has a play control at its start (T238; FR-079), and its learning-item words show
+ * hints when tapped (T240; FR-081). */
 export function ItemText({
   ctx,
   itemId,
@@ -68,15 +73,30 @@ export function ItemText({
   target?: TargetStyle;
   small?: boolean;
 }) {
+  const t = useT();
+  const audio = useLessonAudio();
+  const styles = useStyles(makeStyles);
   const item = ctx.items.get(itemId);
   const profile = profileOf(ctx, itemId);
   if (isTarget(ctx, itemId)) {
-    return (
-      <TargetText
+    const text = (
+      <HintedText
+        id={itemId}
         text={item?.text ?? ''}
         profile={profile}
         variant={small ? 'targetBody' : target}
       />
+    );
+    if (small || !audio.hasClip(itemId)) return text;
+    return (
+      <View style={styles.prompt}>
+        <SpeakerButton
+          testID={`play-${itemId}`}
+          accessibilityLabel={t('exercises.audio.play')}
+          onPress={() => audio.play(itemId)}
+        />
+        <View style={styles.promptText}>{text}</View>
+      </View>
     );
   }
   return (
@@ -166,6 +186,21 @@ export function BlankSentence({ ctx, itemId }: { ctx: GradeContext; itemId: stri
   const profile = profileOf(ctx, itemId);
   const text = item?.text ?? '';
   const [before, after] = text.includes('___') ? text.split('___', 2) : [text, undefined];
+  const hints = useLessonAudio().forms.size > 0;
+  if (isTarget(ctx, itemId) && hints) {
+    // With hints, each half is its own hinted text and the gap is announced as "blank".
+    return (
+      <View style={[styles.blankRow, { direction: profile.direction }]}>
+        {before ? <HintedText id={`${itemId}.before`} text={before} profile={profile} /> : null}
+        {after !== undefined && (
+          <Text variant="targetL" accessibilityLabel={t('exercises.blank')} style={styles.blank}>
+            {'   '}
+          </Text>
+        )}
+        {after ? <HintedText id={`${itemId}.after`} text={after} profile={profile} /> : null}
+      </View>
+    );
+  }
   return (
     <Text
       variant={isTarget(ctx, itemId) ? 'targetL' : 'title'}
@@ -205,6 +240,7 @@ export function OptionList({
   testIDPrefix?: string;
 }) {
   const styles = useStyles(makeStyles);
+  const audio = useLessonAudio();
   return (
     <View accessibilityRole="radiogroup" style={styles.options}>
       {options.map((o, i) => (
@@ -216,7 +252,12 @@ export function OptionList({
           languageTag={o.languageTag}
           state={o.key === selected ? 'selected' : 'idle'}
           disabled={disabled}
-          onPress={() => onSelect(o.key)}
+          // A target-language option plays its clip on the same tap that selects it (T239).
+          audible={o.target && audio.hasClip(o.key)}
+          onPress={() => {
+            if (o.target) audio.play(o.key);
+            onSelect(o.key);
+          }}
           target={o.target}
         >
           {o.content}
@@ -232,6 +273,9 @@ const makeStyles = (t: Theme) =>
     body: { paddingHorizontal: t.space[5], paddingVertical: t.space[6], gap: t.space[6] },
     blank: { textDecorationLine: 'underline', textDecorationColor: t.color.borderStrong },
     options: { gap: t.space[3] },
+    prompt: { flexDirection: 'row', alignItems: 'center', gap: t.space[3] },
+    promptText: { flex: 1 },
+    blankRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline' },
   });
 
 /** Options for text items, each announced in its own language. */

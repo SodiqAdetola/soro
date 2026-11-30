@@ -482,3 +482,26 @@ describe('LessonRunner', () => {
     });
   });
 });
+
+describe('word hints in the lesson (T240, T241; FR-081)', () => {
+  const items = new Map(fixture.items.map((i) => [i.itemId, i]));
+  const t = (id: string) => items.get(id)!.text!;
+
+  it('a target-language prompt word shows its meaning, unless that meaning is the answer', async () => {
+    const c = await installedContent(['l1', 'l2']);
+    // l1.e10: the prompt yo.wA, answered with a picture, so its meaning may be shown.
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    await screen.findByRole('header', { name: 'Choose the matching picture' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Got it' }));
+    expect(screen.getByRole('button', { name: `${t('yo.wA')}, ${t('en.wA')}` })).toBeTruthy();
+  });
+
+  it('gives no hint when the meaning is the accepted answer (l1.e08)', async () => {
+    const c = await installedContent(['l1', 'l2']);
+    await resumeAt(c.db, 'l1', 'l1.e08');
+    await renderScreen(<LessonRunner lessonId="l1" />, c);
+    await screen.findByRole('header', { name: 'Choose the correct translation' });
+    await waitFor(() => expect(screen.getAllByText(t('yo.wC')).length).toBeGreaterThan(0));
+    expect(screen.queryByRole('button', { name: new RegExp(`^${t('yo.wC')},`) })).toBeNull();
+  });
+});

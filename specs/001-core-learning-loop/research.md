@@ -740,6 +740,11 @@ Re-check them on the console before the first paid call.
 **$1**. ElevenLabs v3 would be about $0.08 per 1,000 characters, so the same unit (about 6,000
 characters) is about $0.50, but needs at least the Starter plan ($6/month) for commercial use.
 
+**Decision (2026-11-30, the maintainer)**: Google text-to-speech is approved for real use,
+starting with R-13, within a **$5 a month cap** in the AI layer's budget guard (fails closed).
+ElevenLabs is not subscribed; its adapter stays fixture-tested only, as the fallback. The
+maintainer confirms Google's price in the Cloud console before the first paid call.
+
 **Flag (CLAUDE.md "Budget")**: both are **paid**. Gemini-TTS has no free allowance, and
 ElevenLabs commercial use needs a paid plan. **No live call to either provider is made until the
 maintainer approves the cost.** All adapter tests use recorded fixtures, and CI runs with

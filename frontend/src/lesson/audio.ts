@@ -38,6 +38,8 @@ const createExpoPlayer: CreatePlayer = (uri) => createAudioPlayer({ uri }) as un
 export type Clip = {
   /** Plays the clip from the start at `speed`. Any number of times. */
   play(speed: Speed): Promise<void>;
+  /** Pauses the clip, if it is playing. */
+  stop(): void;
   /** Frees the native player. The clip does nothing afterwards. */
   release(): void;
 };
@@ -100,6 +102,14 @@ export function createClip(
         fail();
       }
     },
+    stop: () => {
+      if (!player || released) return;
+      try {
+        player.pause();
+      } catch {
+        // nothing to stop
+      }
+    },
     release: () => {
       if (released) return;
       released = true;
@@ -118,7 +128,7 @@ export function useClip(
   uri: string | undefined,
   onFailure: () => void,
   create?: CreatePlayer,
-): { play: (speed: Speed) => void; playing: boolean } {
+): { play: (speed: Speed) => void; stop: () => void; playing: boolean } {
   const [playing, setPlaying] = useState(false);
   const failure = useRef(onFailure);
   failure.current = onFailure;
@@ -136,7 +146,8 @@ export function useClip(
     };
   }, [uri, create]);
   const play = useCallback((speed: Speed) => void clip.current?.play(speed), []);
-  return { play, playing };
+  const stop = useCallback(() => clip.current?.stop(), []);
+  return { play, stop, playing };
 }
 
 /** Plays short clips on demand, one at a time, such as a Tip's examples (T107, decided

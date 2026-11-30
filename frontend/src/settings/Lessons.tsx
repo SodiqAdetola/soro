@@ -9,6 +9,9 @@
 // start with speaking skipped and speaking exercises become their replacements. Microphone
 // consent (`micConsent`, this device only, never synced; FR-024) is withdrawn here: the row shows
 // only while consent is given, and the app asks again before the next speaking exercise.
+// "Autoplay audio" is `autoplayAudio` (on by default, synced; T237, FR-079): when on, an
+// exercise's target-language prompt plays once as the exercise opens, unless a screen reader is
+// running, "I can't use audio" is on, or listening is off or skipped (FR-083).
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
@@ -24,6 +27,7 @@ import { SettingsToggle } from './SettingsToggle.tsx';
 export const WIFI_ONLY_SETTING_KEY = 'wifiOnly';
 export const LISTENING_SETTING_KEY = 'listening';
 export const CANT_USE_AUDIO_SETTING_KEY = 'cantUseAudio';
+export const AUTOPLAY_AUDIO_SETTING_KEY = 'autoplayAudio';
 
 /** Withdraws microphone consent (FR-024). Shown only while consent is given. */
 function MicConsentRow() {
@@ -75,6 +79,12 @@ function LessonsSettings({ title, testID }: SettingsSectionProps) {
         settingKey={LISTENING_SETTING_KEY}
         label={t('settings.lessons.listening')}
         sub={t('settings.lessons.listeningSub')}
+        defaultValue
+      />
+      <SettingsToggle
+        settingKey={AUTOPLAY_AUDIO_SETTING_KEY}
+        label={t('settings.lessons.autoplayAudio')}
+        sub={t('settings.lessons.autoplayAudioSub')}
         defaultValue
       />
       <SettingsToggle

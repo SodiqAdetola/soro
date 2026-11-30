@@ -29,6 +29,14 @@
 // ("Not now" just returns to the typed exercise), then the microphone permission; unavailable
 // skips speaking for the rest of the attempt, which hides the button.
 //
+// Audio for target-language text (Phase 7A, T238 to T241; FR-079 to FR-083): the runner provides
+// the lesson's audio (lesson/item-audio.tsx). A prompt with a clip plays once as its exercise
+// opens (a listen card plays its own clip), unless a screen reader is running, "Autoplay audio" is
+// off, "I can't use audio" is on, or listening is off or was skipped in this attempt ("can't
+// listen now"). Tap-to-hear (prompts, tiles, options and word hints) works in every case except
+// "I can't use audio". Each exercise gets a word-hint scope; its accepted answers are never
+// hinted (FR-081).
+//
 // Retries (T235; FR-021): an exercise shown again after an incorrect answer carries the "Missed
 // earlier" marker above it.
 //
@@ -90,7 +98,14 @@ import {
   seenLearningItemIds,
   seenTipIds,
 } from '../../src/sync/item-outcomes.ts';
-import { CANT_USE_AUDIO_SETTING_KEY, LISTENING_SETTING_KEY } from '../../src/settings/Lessons.tsx';
+import {
+  AUTOPLAY_AUDIO_SETTING_KEY,
+  CANT_USE_AUDIO_SETTING_KEY,
+  LISTENING_SETTING_KEY,
+} from '../../src/settings/Lessons.tsx';
+import { audioPromptId, useScreenReaderEnabled } from '../../src/exercises/listening.tsx';
+import { LessonAudioProvider, useAutoplay } from '../../src/lesson/item-audio.tsx';
+import { WordHintScope } from '../../src/lesson/word-hints.tsx';
 import { getSetting, setSetting } from '../../src/settings/store.ts';
 import { loadAttempt, saveAttempt } from '../../src/sync/local-progress.ts';
 import { Button } from '../../src/ui/Button.tsx';
@@ -116,6 +131,8 @@ type Ready = {
   answers: SavedAnswer[];
   /** The "I can't use audio" setting: listening exercises offer their text version (FR-032). */
   cantUseAudio: boolean;
+  /** The "Autoplay audio" setting (FR-079). */
+  autoplayAudio: boolean;
   /** The course's speech source, or null when it has none (T117). */
   speechSource: SpeechSource | null;
   /** Microphone consent on this device (FR-024; never synced). */
@@ -204,6 +221,7 @@ export function LessonRunner({
       const startTips = tips.filter((tip) => tip.showAtUnitStart && !seenTips.has(tip.tipId));
       if (!live) return;
       const cantUseAudio = await getSetting(db, CANT_USE_AUDIO_SETTING_KEY, false);
+      const autoplayAudio = await getSetting(db, AUTOPLAY_AUDIO_SETTING_KEY, true);
       const micConsent = await getSetting(db, MIC_CONSENT_SETTING_KEY, false);
       if (!live) return;
       if (s.isComplete()) return finish(s);
@@ -219,6 +237,7 @@ export function LessonRunner({
         session: s,
         answers,
         cantUseAudio,
+        autoplayAudio,
         speechSource,
         micConsent,
       });
@@ -400,6 +419,7 @@ export function LessonRunner({
 
   const packDir = state.kind === 'ready' ? state.packDir : '';
   const mediaUri = useMemo(() => mediaUriIn(packDir), [packDir]);
+  const screenReader = useScreenReaderEnabled();
 
   if (state.kind === 'loading') {
     return (
@@ -474,88 +494,126 @@ export function LessonRunner({
   const { done, total } = progressSession.progress();
   // The bottom edge is left to the exercise's bottom bar or the feedback panel: their
   // background runs under the home indicator and they pad their content by the inset (FR-076).
+  const listeningSkipped = state.session.serialize().skippedModalities.includes('listening');
   return (
-    <Screen testID="lesson-screen" edges={['top', 'left', 'right']}>
-      <View style={styles.top}>
-        <IconButton
-          icon="close"
-          accessibilityLabel={t('lesson.close')}
-          onPress={() => router.dismissTo('/course')}
-          testID="lesson-close"
-        />
-        <View style={styles.progress}>
-          <ProgressBar done={done} total={total} accessibilityLabel={t('lesson.progressLabel')} />
-        </View>
-        {state.tips.length > 0 && (
+    <LessonAudioProvider
+      items={state.ctx.items}
+      learningItems={state.learningItems.values()}
+      withdrawn={state.withdrawn}
+      mediaUri={mediaUri}
+      canPlay={!state.cantUseAudio}
+      // Never under a Tip sheet: the prompt plays once the sheet closes.
+      autoplay={state.autoplayAudio && !screenReader && !listeningSkipped && !state.openTips}
+    >
+      <Screen testID="lesson-screen" edges={['top', 'left', 'right']}>
+        <View style={styles.top}>
           <IconButton
-            icon="tip"
-            accessibilityLabel={t('tips.open')}
-            onPress={() => setState({ ...state, openTips: state.tips })}
-            testID="lesson-tips"
+            icon="close"
+            accessibilityLabel={t('lesson.close')}
+            onPress={() => router.dismissTo('/course')}
+            testID="lesson-close"
           />
-        )}
-      </View>
-      <View style={styles.body}>
-        {exercise && state.session.missedEarlier(exercise.exerciseId) ? (
-          <View style={styles.retry}>
-            <RetryMarker testID="missed-earlier" />
+          <View style={styles.progress}>
+            <ProgressBar done={done} total={total} accessibilityLabel={t('lesson.progressLabel')} />
           </View>
-        ) : null}
-        {newItems.length > 0 && (
-          <View style={styles.newItems}>
-            {newItems.map((n) => (
-              <NewItem
-                key={n.learningItemId}
-                form={n.form}
-                meaning={n.meaning}
-                profile={state.ctx.target}
-                testID={`new-${n.learningItemId}`}
+          {state.tips.length > 0 && (
+            <IconButton
+              icon="tip"
+              accessibilityLabel={t('tips.open')}
+              onPress={() => setState({ ...state, openTips: state.tips })}
+              testID="lesson-tips"
+            />
+          )}
+        </View>
+        <View style={styles.body}>
+          {exercise && state.session.missedEarlier(exercise.exerciseId) ? (
+            <View style={styles.retry}>
+              <RetryMarker testID="missed-earlier" />
+            </View>
+          ) : null}
+          {newItems.length > 0 && (
+            <View style={styles.newItems}>
+              {newItems.map((n) => (
+                <NewItem
+                  key={n.learningItemId}
+                  form={n.form}
+                  meaning={n.meaning}
+                  profile={state.ctx.target}
+                  testID={`new-${n.learningItemId}`}
+                />
+              ))}
+            </View>
+          )}
+          {exercise && (speaking || asked) && gateState === 'needsConsent' ? (
+            <MicConsent
+              onAllow={() => void onAllowConsent()}
+              // "Not now" on "Speak instead" just returns to typing; on a speaking exercise it is
+              // "can't speak now" (FR-027).
+              onNotNow={() => (speaking ? void onSpeechUnavailable() : setSpeakRequested(''))}
+            />
+          ) : exercise && Component ? (
+            <WordHintScope
+              key={gateKey}
+              hiddenTexts={answerTexts(exercise, state)}
+              baseLanguageTag={state.ctx.base.screenReaderLang}
+            >
+              {!audioPromptId(exercise, state.ctx) ? (
+                <PromptAutoplay itemId={promptToPlay(exercise, state)} />
+              ) : null}
+              <Component
+                key={`${exercise.exerciseId}#${state.session.serialize().position}`}
+                exercise={exercise}
+                ctx={state.ctx}
+                mediaUri={mediaUri}
+                disabled={!!state.feedback}
+                onAnswer={onAnswer}
+                onMediaFailure={onMediaFailure}
+                onAlternativeSkip={onAlternativeSkip}
+                cantUseAudio={state.cantUseAudio}
+                {...(isAudioDependent(exercise.type) ? { onCantListen } : {})}
+                {...(speech ? { speech } : {})}
+                {...(canSpeakInstead ? { onRequestSpeech: () => setSpeakRequested(gateKey) } : {})}
+                {...(speaking ? { onCantSpeak: () => void onSpeechUnavailable() } : {})}
               />
-            ))}
-          </View>
-        )}
-        {exercise && (speaking || asked) && gateState === 'needsConsent' ? (
-          <MicConsent
-            onAllow={() => void onAllowConsent()}
-            // "Not now" on "Speak instead" just returns to typing; on a speaking exercise it is
-            // "can't speak now" (FR-027).
-            onNotNow={() => (speaking ? void onSpeechUnavailable() : setSpeakRequested(''))}
-          />
-        ) : exercise && Component ? (
-          <Component
-            key={`${exercise.exerciseId}#${state.session.serialize().position}`}
-            exercise={exercise}
-            ctx={state.ctx}
+            </WordHintScope>
+          ) : null}
+        </View>
+        {state.feedback && <Feedback graded={state.feedback.graded} onContinue={onContinue} />}
+        {state.openTips ? (
+          <TipSheet
+            visible
+            tips={state.openTips}
+            items={state.ctx.items}
+            target={state.ctx.target}
+            base={state.ctx.base}
+            onClose={() => void closeTips()}
             mediaUri={mediaUri}
-            disabled={!!state.feedback}
-            onAnswer={onAnswer}
-            onMediaFailure={onMediaFailure}
-            onAlternativeSkip={onAlternativeSkip}
-            cantUseAudio={state.cantUseAudio}
-            {...(isAudioDependent(exercise.type) ? { onCantListen } : {})}
-            {...(speech ? { speech } : {})}
-            {...(canSpeakInstead ? { onRequestSpeech: () => setSpeakRequested(gateKey) } : {})}
-            {...(speaking ? { onCantSpeak: () => void onSpeechUnavailable() } : {})}
           />
         ) : null}
-      </View>
-      {state.feedback && <Feedback graded={state.feedback.graded} onContinue={onContinue} />}
-      {state.openTips ? (
-        <TipSheet
-          visible
-          tips={state.openTips}
-          items={state.ctx.items}
-          target={state.ctx.target}
-          base={state.ctx.base}
-          onClose={() => void closeTips()}
-          mediaUri={mediaUri}
-        />
-      ) : null}
-    </Screen>
+      </Screen>
+    </LessonAudioProvider>
   );
 }
 
 const textOf = (state: Ready, itemId: string) => state.ctx.items.get(itemId)?.text;
+
+/** The texts a word hint must not reveal: the exercise's accepted answers (FR-081). */
+const answerTexts = (exercise: Exercise, state: Ready): string[] =>
+  exercise.accepted.flatMap((a) => [a.text, textOf(state, a.itemId) ?? '']).filter(Boolean);
+
+/** The prompt that plays as the exercise opens: its first target-language prompt (T238). */
+const promptToPlay = (exercise: Exercise, state: Ready): string | undefined =>
+  exercise.promptItemIds.find(
+    (id) =>
+      state.ctx.items.get(id)?.kind === 'text' &&
+      state.ctx.items.get(id)?.languageCode === state.ctx.target.languageCode,
+  );
+
+/** Plays the exercise's prompt once as it opens, when the lesson allows autoplay (FR-079). */
+function PromptAutoplay({ itemId }: { itemId: string | undefined }) {
+  useAutoplay(itemId);
+  return null;
+}
 
 /** The text of every form of the learning items an exercise practises. */
 function formTextsOf(exercise: Exercise, state: Ready): Record<string, string> {

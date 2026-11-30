@@ -1,6 +1,8 @@
 // The dev fixture course as exercise-component context: items, both profiles and a renderer.
 import type { Exercise } from '@soro/content-schema';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { LessonAudioProvider } from '../../src/lesson/item-audio.tsx';
+import { WordHintScope } from '../../src/lesson/word-hints.tsx';
 import type { ExerciseProps } from '../../src/exercises/index.tsx';
 import {
   gradeExercise,
@@ -52,3 +54,40 @@ export const lastAnswer = (p: { onAnswer: jest.Mock }): AnswerInput =>
   p.onAnswer.mock.calls.at(-1)?.[0];
 
 export type Render = (ui: ReactElement) => Promise<unknown>;
+
+/** Wraps an exercise in the lesson's audio, as the runner does (Phase 7A): the fixture's
+ * learning items for word hints, and clip URIs inside a fake pack. Autoplay is off unless asked. */
+export function WithAudio({
+  children,
+  canPlay = true,
+  autoplay = false,
+  hints = false,
+  hiddenTexts = [],
+}: {
+  children: ReactNode;
+  canPlay?: boolean;
+  autoplay?: boolean;
+  /** Puts the exercise in a word-hint scope. */
+  hints?: boolean;
+  hiddenTexts?: string[];
+}) {
+  const inner = hints ? (
+    <WordHintScope hiddenTexts={hiddenTexts} baseLanguageTag={ctx.base.screenReaderLang}>
+      {children}
+    </WordHintScope>
+  ) : (
+    children
+  );
+  return (
+    <LessonAudioProvider
+      items={ctx.items}
+      learningItems={fx.learningItems}
+      withdrawn={new Set()}
+      mediaUri={(item) => (item.mediaPath ? `file:///pack/${item.mediaPath}` : undefined)}
+      canPlay={canPlay}
+      autoplay={autoplay}
+    >
+      {inner}
+    </LessonAudioProvider>
+  );
+}

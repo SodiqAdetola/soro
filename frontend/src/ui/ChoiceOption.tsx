@@ -1,7 +1,9 @@
 // ChoiceOption (T221; bundle.css `.so-choice`): one option of a single-choice question, as a
 // radio. It shows a number key, the option (target text in a target style, or other content such
 // as a picture), and an optional gloss. Selected, correct and incorrect states are shown with a
-// border, fill and icon as well as colour (FR-031).
+// border, fill and icon as well as colour (FR-031). An `audible` option (T239; FR-080) shows a
+// small speaker icon after its text: the tap that selects it also plays its clip. The icon is
+// hidden from screen readers.
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { edge } from './edge.ts';
@@ -31,6 +33,7 @@ export function ChoiceOption({
   children,
   gloss,
   target = true,
+  audible,
   testID,
 }: {
   /** 1-based position, shown in the key box. */
@@ -45,6 +48,8 @@ export function ChoiceOption({
   gloss?: string;
   /** Target-language text is set in `target-tile`; base-language text in `body`. */
   target?: boolean;
+  /** The option has a clip, played by the tap (shows the speaker icon). */
+  audible?: boolean;
   testID: string;
 }) {
   const { color: c } = useTheme();
@@ -102,6 +107,19 @@ export function ChoiceOption({
           </Text>
         ) : null}
       </View>
+      {audible ? (
+        <View
+          testID={`${testID}-audio`}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <Icon
+            name="audio"
+            size={16}
+            color={state === 'selected' ? 'onPrimarySubtle' : 'textMuted'}
+          />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
