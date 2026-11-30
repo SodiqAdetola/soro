@@ -104,7 +104,7 @@ export async function upload(
         'content-type': contentType,
         'x-upsert': 'true',
       },
-      body: bytes as unknown as BodyInit,
+      body: bytes as unknown as NonNullable<RequestInit['body']>,
     });
   } catch (e) {
     return { ok: false, outcome: failed('NETWORK', (e as Error).message) };
