@@ -310,11 +310,25 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         for (const id of tipItemRefs(t)) {
           if (!itemIds.has(id) && !tipItemIds.has(id)) tipItemIds.set(id, t.tipId);
         }
+      // Each packed text item's clip travels with it (FR-082; T236): one per form, reused.
+      const clipFor = new Map<string, string>(); // audio itemId → the text item that uses it
+      for (const id of [...itemIds, ...tipItemIds.keys()]) {
+        const clip = items.get(id)?.audioItemId;
+        if (typeof clip === 'string' && !itemIds.has(clip) && !tipItemIds.has(clip)) {
+          if (!clipFor.has(clip)) clipFor.set(clip, id);
+        }
+      }
       const files = new Map<string, Uint8Array>();
       const packItems: ContentItem[] = [];
-      for (const itemId of [...itemIds, ...tipItemIds.keys()].sort()) {
+      for (const itemId of [...itemIds, ...tipItemIds.keys(), ...clipFor.keys()].sort()) {
         const tipId = tipItemIds.get(itemId);
-        const where = { ...ctx, itemId, ...(tipId ? { tipId } : {}) };
+        const usedBy = clipFor.get(itemId);
+        const where = {
+          ...ctx,
+          itemId,
+          ...(tipId ? { tipId } : {}),
+          ...(usedBy ? { message: `the clip of ${usedBy}` } : {}),
+        };
         const item = checkItem(itemId, items, itemCheck, where, errors);
         if (!item) continue;
         if (item.kind === 'text') {
@@ -326,6 +340,32 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         const packPath = `media/${item.sha256}${path.extname(item.mediaPath!)}`;
         files.set(packPath, media);
         packItems.push({ ...item, mediaPath: packPath });
+      }
+
+      // Audio coverage (FR-082; T236). Until T234 adds `tts.json`, every language has a
+      // text-to-speech provider, so the rule always applies.
+      const packed = new Map(packItems.map((i) => [i.itemId, i]));
+      const blockClips = new Map(
+        lessonTips.flatMap((t) =>
+          t.blocks.flatMap((b) => (b.audioItemId ? [[b.itemId, b.audioItemId] as const] : [])),
+        ),
+      );
+      if (packItems.length === itemIds.size + tipItemIds.size + clipFor.size) {
+        const required = audioRequiredItemIds(
+          { exercises: exerciseList, learningItems: lessonLearningItems, tips: lessonTips },
+          packed,
+          targetLanguage,
+        );
+        for (const issue of checkAudioCoverage(packed, required, blockClips)) {
+          errors.push({
+            code: issue.code,
+            ...ctx,
+            itemId: issue.itemId,
+            ...(issue.audioItemId || issue.message
+              ? { message: [issue.audioItemId, issue.message].filter(Boolean).join(': ') }
+              : {}),
+          });
+        }
       }
 
       const packLesson = packLessonSchema.safeParse({

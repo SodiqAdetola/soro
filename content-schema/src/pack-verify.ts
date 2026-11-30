@@ -19,6 +19,7 @@ import {
   type PackLesson,
   type PackManifest,
 } from './pack.ts';
+import { audioRequiredItemIds, checkAudioCoverage } from './audio-coverage.ts';
 import { tipItemRefs } from './tip.ts';
 
 ed.hashes.sha512 = sha512;
@@ -39,7 +40,10 @@ export type PackErrorCode =
   | 'ITEM_NOT_APPROVED'
   | 'ITEM_NOT_IN_MANIFEST'
   | 'APPROVAL_RECORD_MISSING'
-  | 'APPROVAL_RECORD_MISMATCH';
+  | 'APPROVAL_RECORD_MISMATCH'
+  | 'AUDIO_MISSING'
+  | 'AUDIO_INVALID'
+  | 'AUDIO_DUPLICATE';
 
 export type PackError = { code: PackErrorCode; path?: string; itemId?: string };
 
@@ -220,6 +224,21 @@ export function verifyPack(
       return fail({ code: 'APPROVAL_RECORD_MISMATCH', itemId: item.itemId });
     }
   }
+
+  // Rule 4 (FR-082): every form and target-language sentence shown has its one matching clip in
+  // the pack, as the builder required. The target language is the one the manifest names.
+  const byId = new Map(lesson.items.map((i) => [i.itemId, i]));
+  const blockClips = new Map(
+    lesson.tips.flatMap((t) =>
+      t.blocks.flatMap((b) => (b.audioItemId ? [[b.itemId, b.audioItemId] as const] : [])),
+    ),
+  );
+  const [audioIssue] = checkAudioCoverage(
+    byId,
+    audioRequiredItemIds(lesson, byId, manifest.profile.languageCode),
+    blockClips,
+  );
+  if (audioIssue) return fail({ code: audioIssue.code, itemId: audioIssue.itemId });
 
   const packItemIds = new Set(lesson.items.map((i) => i.itemId));
   const withdrawn = [...withdrawnItemIds].filter((id) => packItemIds.has(id)).sort();

@@ -6,6 +6,7 @@ export * from './exercise.ts';
 export * from './item.ts';
 export * from './learning-item.ts';
 export * from './tip.ts';
+export * from './audio-coverage.ts';
 export * from './curriculum.ts';
 export * from './pack.ts';
 export * from './policy.ts';

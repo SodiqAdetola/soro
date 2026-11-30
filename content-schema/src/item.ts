@@ -151,6 +151,10 @@ export const contentItemSchema = z
     /** Required for text items; a transcript or caption for media. Always NFC. */
     text: nfcStringSchema.min(1).optional(),
     mediaPath: z.string().min(1).optional(),
+    /** Target-language text items only (FR-082): the approved `audio` item that speaks this
+     * text, one per learning-item form, reused everywhere it appears. Its `text` equals this
+     * item's text (checked by `checkAudioCoverage`). */
+    audioItemId: idSchema.optional(),
     sha256: sha256HexSchema.optional(),
     bytes: z.int().min(1).optional(),
     provenance: provenanceSchema,
@@ -167,6 +171,9 @@ export const contentItemSchema = z
           ctx.addIssue({ code: 'custom', message: 'mediaFieldRequired', path: [key] });
         }
       }
+    }
+    if (item.audioItemId !== undefined && item.kind !== 'text') {
+      ctx.addIssue({ code: 'custom', message: 'audioOnTextOnly', path: ['audioItemId'] });
     }
     if (item.approval.status === 'withdrawn' && !item.withdrawn) {
       ctx.addIssue({ code: 'custom', message: 'withdrawnFlagRequired', path: ['withdrawn'] });
