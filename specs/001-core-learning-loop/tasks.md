@@ -1661,6 +1661,11 @@ without recorded evidence.
   every language. Then implement the chosen text adapter in
   `ai/src/providers/<name>/text.ts`, with fixture tests.
   - *Progress (2026-11-30)*: harness built and fixture-tested (`tools/src/eval-harness/text.ts`, `soro eval run`, `evals/text/`; synthetic proof suite `synthetic-text-drafting`). Open: the candidate providers (a cost decision), the ~300-item set verified by `rev-yo-01`, the live runs, recording R-12 and the chosen adapter.
+  - *Deferred until after Phase 8c (decided 2026-11-30)*: the text providers and the drafting
+    budget are chosen once the approved Yoruba syllabus gives real items to test with, and the
+    eval set is built from that syllabus. **Drafting stays blocked until then**: no provider is
+    routed (`ai/config/routing.json`) and no drafting task has a budget (`ai/config/budgets.json`),
+    so every drafting call fails closed.
 - [ ] T135 **SPIKE R-13**: the Yoruba text-to-speech eval in `evals/tts/yo/`. Soro does not use
   native-speaker recordings (decided 2026-11-29), so this compares **AI text-to-speech providers
   only**.
@@ -1700,7 +1705,11 @@ without recorded evidence.
     `content/languages/yo/tts.json` (T244). The adapters are T245 and T246. If no candidate
     passes, set `provider: "none"` (T234): Yoruba then ships with audio-dependent exercises
     turned off until a provider passes.
-  - *Progress (2026-11-30)*: blind-check tooling built and fixture-tested (`tools/src/eval-harness/tts-blind.ts`, `soro eval run|score tts-blind`); `evals/tts/yo/` has the candidates (voice names to confirm), an unverified starter test set and a **proposed** pass bar. Open: fixing the bar, verifying the test set, generating clips (needs T244–T247 and the first paid Google call), rating and recording R-13.
+  - *Progress (2026-11-30)*: blind-check tooling built and fixture-tested (`tools/src/eval-harness/tts-blind.ts`, `soro eval run|score tts-blind`); `evals/tts/yo/` has the candidates (voice names to confirm), an unverified starter test set and the pass bar. Open: the test set, generating clips (needs T244–T247 and the first paid Google call), rating and recording R-13.
+  - *Decided 2026-11-30*: the pass bar is **fixed** (`evals/tts/yo/bar.json`): tone and vowel
+    accuracy ≥ 0.95, naturalness ≥ 3.5, clarity at 0.7× ≥ 4.0, plus the minimal-pair hard gate.
+    The test set is built from the approved syllabus **after Phase 8c**, not now. **TODO
+    (maintainer)**: supply the voice names (`voiceName` is `TO_CONFIRM` for both candidates).
 - [ ] T233 **(TDD)** Audio provenance (data-model.md `ContentItem.provenance`; FR-010, FR-012).
   Add the `aiSynthesized` origin to `provenanceSchema` in `content-schema/src/item.ts`, with
   `provider`, `model`, `voiceId`, `settings`, `speechInput` (`{ kind: "text" }` by default;

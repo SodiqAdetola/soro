@@ -236,6 +236,9 @@ describe('the blind text-to-speech check', () => {
 
   it('soro eval score refuses while the bar is only proposed', async () => {
     const s = setup();
+    const barFile = path.join(s.root, 'evals/tts/yo/bar.json');
+    const bar = JSON.parse(readFileSync(barFile, 'utf8'));
+    writeFileSync(barFile, JSON.stringify({ ...bar, status: 'proposed' }));
     const code = await s.run([
       'eval',
       'score',

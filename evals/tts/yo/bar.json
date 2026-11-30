@@ -1,6 +1,8 @@
 {
-  "$comment": "PROPOSED by the implementation, not yet fixed. The maintainer fixes it (status: fixed, fixedAt, fixedBy) before rating starts; scoring refuses an unfixed bar. Tone and vowel are rated right (1) or wrong (0) per clip; naturalness and clarity at 0.7x are 1-5.",
-  "status": "proposed",
+  "$comment": "Fixed by the maintainer on 2026-11-30, before rating starts. Tone and vowel are rated right (1) or wrong (0) per clip; naturalness and clarity at 0.7x are 1-5. The hard gate applies on top: a candidate that gets any minimal-pair item wrong fails, whatever its averages.",
+  "status": "fixed",
+  "fixedAt": "2026-11-30",
+  "fixedBy": "maintainer",
   "minToneAccuracy": 0.95,
   "minVowelAccuracy": 0.95,
   "minNaturalness": 3.5,

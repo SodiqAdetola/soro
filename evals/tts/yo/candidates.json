@@ -1,5 +1,5 @@
 {
-  "$comment": "R-13 candidates (research.md \"R-13 results\"), each in the tts.json shape (T244) so either can become content/languages/yo/tts.json by copying. voiceName is to be confirmed by the maintainer (the voice used in the informal pass is not recorded).",
+  "$comment": "R-13 candidates (research.md \"R-13 results\"), each in the tts.json shape (T244) so either can become content/languages/yo/tts.json by copying. TODO(maintainer): supply voiceName for both candidates (the voice used in the informal pass is not recorded); TO_CONFIRM is a placeholder and must never be synthesised with.",
   "candidates": [
     {
       "id": "google-gemini-tts",
