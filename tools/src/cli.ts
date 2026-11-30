@@ -6,11 +6,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { a11yContrastCommand } from './commands/a11y-contrast.ts';
+import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
+import { defaultDraftDeps, draftCommand } from './commands/draft.ts';
 import { languageAddCommand, languageExportCommand } from './commands/language-add.ts';
 import { localesLintCommand, localesPseudoCommand } from './commands/locales-lint.ts';
 import { packBuildCommand } from './commands/pack-build.ts';
+import { packPublishCommand } from './commands/pack-publish.ts';
 import { policyCommands } from './commands/policy.ts';
+import { reviewCommands } from './commands/review.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
 import { UsageError, type Command, type Context, type Outcome } from './lib/command.ts';
@@ -28,6 +32,10 @@ export const COMMANDS: Command[] = [
   supportOpenCommand(),
   supportRecoverCommand(),
   ...policyCommands(),
+  draftCommand(defaultDraftDeps()),
+  ...reviewCommands((u, i) => fetch(u, i)),
+  ...contentLifecycleCommands((u, i) => fetch(u, i)),
+  packPublishCommand((u, i) => fetch(u, i)),
 ];
 
 export type Io = { out: (s: string) => void; err: (s: string) => void };

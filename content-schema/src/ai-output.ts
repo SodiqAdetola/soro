@@ -2,9 +2,13 @@
 // A prompt's frontmatter names one of these as `outputSchema`; the `ai/` client validates every
 // response against it and retries at most twice. Every target-language string must be NFC.
 import { z } from 'zod';
-import { nfcStringSchema } from './common.ts';
 
-const text = nfcStringSchema.pipe(z.string().trim().min(1));
+/** Normalised to NFC on the way in: providers do not reliably emit NFC (Principle II). */
+const text = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((s) => s.normalize('NFC'));
 
 /** `draft.sentence`: target-language sentences with their base-language meaning. */
 export const draftSentenceOutputSchema = z.strictObject({

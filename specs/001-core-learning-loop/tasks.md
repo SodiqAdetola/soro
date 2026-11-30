@@ -1626,7 +1626,7 @@ without recorded evidence.
   the functions `content_submit_drafts`, `content_record_checks`, `content_assign_review`,
   `content_review_decision`, `content_correct`, `content_withdraw` and `content_audit`, following
   contracts/backend-api.md "Content review and administration". T127 must pass.
-- [ ] T129 [P] Implement `soro draft` in `tools/src/commands/draft.ts`. It drafts through `ai/`,
+- [X] T129 [P] Implement `soro draft` in `tools/src/commands/draft.ts`. It drafts through `ai/`,
   validates against content-schema, writes to `content/drafts/` with provenance (data-model.md
   `ContentItem.provenance`), then calls `content_submit_drafts`. Add a fixture test in
   `tools/tests/draft.test.ts`.
@@ -1638,15 +1638,15 @@ without recorded evidence.
   `auto_with_audit` and the verdict is `approve` does it call `content_auto_approve` (T182).
   Under `human` and `shadow` it never requests approval. Add a test in
   `tools/tests/check.test.ts` covering all three modes with recorded fixtures. It depends on T177.
-- [ ] T131 [P] **Blocked by T159 for real items** (no real content item may be approved before
+- [X] T131 [P] **Blocked by T159 for real items** (no real content item may be approved before
   the Yoruba profile review). Implement `soro review assign` and `soro review decide` in
   `tools/src/commands/review.ts`, calling the backend functions (contracts/tools-cli.md). The
   reviewer sees the validation result next to the item. The decision records the policy in force,
   and the backend records agreement (T127). Add a test in `tools/tests/review.test.ts`.
-- [ ] T132 [P] Implement `soro content correct` and `soro content withdraw` in
+- [X] T132 [P] Implement `soro content correct` and `soro content withdraw` in
   `tools/src/commands/content-lifecycle.ts`, calling `content_correct` and `content_withdraw` with
   a reason. Add a test in `tools/tests/content-lifecycle.test.ts`.
-- [ ] T133 **Blocked by T159** for any non-dev publish. Implement `soro pack publish` in
+- [X] T133 **Blocked by T159** for any non-dev publish. Implement `soro pack publish` in
   `tools/src/commands/pack-publish.ts`. It requires
   `content verify` to pass, uploads to Storage, and updates `packs`. Add tests in
   `tools/tests/pack-publish.test.ts` (it refuses when verify fails, it refuses fixtures with

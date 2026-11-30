@@ -38,6 +38,10 @@ export const ALLOWED_SHORT_WORDS = new Set([
   'cmd',
   'to',
   'yes',
+  // The ai/ package and its periods and task kinds (T125).
+  'ai',
+  'day',
+  'tts',
 ]);
 
 const stripComments = (code: string) =>

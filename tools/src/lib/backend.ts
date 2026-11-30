@@ -81,3 +81,37 @@ export async function get(
     ),
   };
 }
+
+/** Uploads one file to a private Storage bucket with the admin's own session (RLS applies:
+ * only an admin may write the `packs` bucket). Overwrites an unreleased object. */
+export async function upload(
+  fetchFn: FetchFn,
+  ctx: Context,
+  bucket: string,
+  objectPath: string,
+  bytes: Uint8Array,
+  contentType: string,
+): Promise<{ ok: true } | { ok: false; outcome: Outcome }> {
+  const b = backendFrom(ctx);
+  const url = `${b.url}/storage/v1/object/${bucket}/${objectPath.split('/').map(encodeURIComponent).join('/')}`;
+  let res: Response;
+  try {
+    res = await fetchFn(url, {
+      method: 'POST',
+      headers: {
+        apikey: b.key,
+        authorization: `Bearer ${b.token}`,
+        'content-type': contentType,
+        'x-upsert': 'true',
+      },
+      body: bytes as unknown as BodyInit,
+    });
+  } catch (e) {
+    return { ok: false, outcome: failed('NETWORK', (e as Error).message) };
+  }
+  if (res.ok) return { ok: true };
+  return {
+    ok: false,
+    outcome: failed('UPLOAD_FAILED', `${bucket}/${objectPath} was refused (${res.status})`),
+  };
+}

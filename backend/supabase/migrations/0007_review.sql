@@ -556,3 +556,82 @@ grant execute on function public.content_review_decision(text, integer, text, te
 grant execute on function public.content_correct(text, text, text, jsonb) to authenticated;
 grant execute on function public.content_withdraw(text, text) to authenticated;
 grant execute on function public.content_audit(text) to authenticated;
+
+-- Publishing (T133; `soro pack publish`): registers a pack version or course outline after its
+-- files are uploaded to the private `packs` bucket. Admin only. Publishing the same version again
+-- with the same manifest is a no-op; a different manifest for a released version is a CONFLICT
+-- (a released pack version never changes).
+create function public.content_publish_pack(pack jsonb)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  existing public.packs;
+begin
+  perform public.content_require_admin();
+  if jsonb_typeof(pack) <> 'object'
+    or coalesce(pack ->> 'packId', '') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,191}$'
+    or jsonb_typeof(pack -> 'packVersion') <> 'number' or (pack ->> 'packVersion')::numeric < 1
+    or coalesce(pack ->> 'courseId', '') = '' or coalesce(pack ->> 'lessonId', '') = ''
+    or coalesce(pack ->> 'storagePath', '') <> (pack ->> 'packId') || '@' || (pack ->> 'packVersion')
+    or jsonb_typeof(pack -> 'bytes') <> 'number' or (pack ->> 'bytes')::numeric < 0
+    or coalesce(pack ->> 'manifestSha256', '') !~ '^[0-9a-f]{64}$' then
+    perform public.sync_fail('VALIDATION');
+  end if;
+  select * into existing from public.packs p
+    where p.pack_id = pack ->> 'packId' and p.pack_version = (pack ->> 'packVersion')::integer;
+  if found then
+    if existing.manifest_sha256 <> pack ->> 'manifestSha256' then
+      perform public.sync_fail('CONFLICT');
+    end if;
+    return false;
+  end if;
+  insert into public.packs (pack_id, pack_version, course_id, lesson_id, storage_path, bytes,
+    manifest_sha256)
+  values (pack ->> 'packId', (pack ->> 'packVersion')::integer, pack ->> 'courseId',
+    pack ->> 'lessonId', pack ->> 'storagePath', (pack ->> 'bytes')::integer,
+    pack ->> 'manifestSha256');
+  return true;
+end
+$$;
+
+create function public.content_publish_outline(course_id text, course_version text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.content_require_admin();
+  if coalesce(course_id, '') !~ '^[A-Za-z0-9][A-Za-z0-9._-]*$'
+    or coalesce(course_version, '') !~ '^\d+\.\d+\.\d+$' then
+    perform public.sync_fail('VALIDATION');
+  end if;
+  insert into public.course_outlines (course_id, course_version, storage_path)
+    values (course_id, course_version, 'outlines/' || course_id || '@' || course_version)
+    on conflict do nothing;
+  return found;
+end
+$$;
+
+grant execute on function public.content_publish_pack(jsonb) to authenticated;
+grant execute on function public.content_publish_outline(text, text) to authenticated;
+
+-- The maintainer's own session uploads pack files to the private bucket (no service-role key on
+-- developer machines). Learners never read it directly: `pack-download-url` signs URLs.
+do $$
+begin
+  if to_regclass('storage.objects') is not null then
+    execute $p$
+      create policy packs_insert_admin on storage.objects for insert to authenticated
+        with check (bucket_id = 'packs' and (select public.auth_role()) = 'admin')
+    $p$;
+    execute $p$
+      create policy packs_update_admin on storage.objects for update to authenticated
+        using (bucket_id = 'packs' and (select public.auth_role()) = 'admin')
+    $p$;
+  end if;
+end
+$$;
