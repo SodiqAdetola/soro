@@ -1276,7 +1276,7 @@ autoplay but tap-to-hear works; with "I can't use audio" on, nothing plays and n
 pipeline and depends on T233. Live clips for Yoruba wait on R-13 (T135); until then the dev
 fixture's placeholder clips are used.
 
-- [ ] T236 **(TDD)** Audio coverage in content-schema and the pack builder (FR-082;
+- [X] T236 **(TDD)** Audio coverage in content-schema and the pack builder (FR-082;
   data-model.md `ContentItem.audioItemId`). Add `audioItemId` to text content items; the referenced
   item must be an approved `audio` item whose `text` equals the text item's. The pack build fails
   (`AUDIO_MISSING`) when a learning-item form, or a target-language sentence shown as a prompt,
@@ -1286,6 +1286,12 @@ fixture's placeholder clips are used.
   `content-schema/tests/audio-coverage.test.ts`, `tools/tests/pack-build.test.ts` and the synthetic
   language. Update both dev fixtures with placeholder clips (as in `content/fixtures/README.md`
   "Audio") for every form and sentence, and update `content/fixtures/README.md`.
+  *(2026-11-30: done. Decided in implementation: a prompt sentence with a blank (`___`) needs no
+  clip, since playing it would give the answer away. Until T234 adds `tts.json`, the rule applies
+  to every language. The pack builder packs each text item's clip with it; `verifyPack` applies
+  the same rule as rule 3's audio coverage, so `content verify` and the device both enforce it.
+  The test helpers in `tools/tests/helpers/course.ts` and `content-schema/tests/pack-helpers.ts`
+  add a clip per target text item unless a test opts out.)*
 - [ ] T237 Add the "Autoplay audio" switch (`autoplayAudio`, on by default, synced) to the Lessons
   group in `frontend/src/settings/Lessons.tsx`, with copy in `frontend/locales/en/settings.json`.
   Extend `frontend/tests/components/settings.test.tsx`. Built with the design system (see "Design
@@ -1418,7 +1424,11 @@ network calls.
   still keys speech by a literal. Fix any hits.
   *(2026-11-29: done. The engine-only copy (`engine/tests/unit/no-language-literals.test.ts`) is
   folded into this test. The only real hits were UI-locale codes; as decided by the maintainer,
-  the reference and pseudo-locales are now data in `frontend/locales/locales.json`.)*
+  the reference and pseudo-locales are now data in `frontend/locales/locales.json`. 2026-11-30:
+  the file also lists every `supported` locale, as decided
+  (`{ "reference", "supported", "pseudoRtl" }`); the app's supported locales come from it, and
+  `soro locales lint` fails on a locale directory not listed (`LOCALE_NOT_SUPPORTED`) or a listed
+  locale with no directory (`LOCALE_MISSING`).)*
 - [X] T166 [P] **(TDD)** Write tests in `tools/tests/language-add.test.ts` for
   `soro language add <code>` (contracts/tools-cli.md):
   - it scaffolds every bundle part with safe defaults: `shadow` for every kind (constitution

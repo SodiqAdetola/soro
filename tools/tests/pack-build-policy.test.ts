@@ -228,7 +228,9 @@ describe('pack build: approval records (Principle IV)', () => {
     enableAuto(root, 'en');
     const human = await build(() => {}, root);
     const automated = await build((c) => {
-      for (const i of c.items) automate(i);
+      // Audio stays under human review here (enableAuto covers text), so the clip keeps its
+      // human approval in both builds.
+      for (const i of c.items) if (i.kind !== 'audio') automate(i);
     }, root);
     expect([human.result.errors, automated.result.errors]).toEqual([[], []]);
     const strip = (lesson: Json) => ({
@@ -240,7 +242,7 @@ describe('pack build: approval records (Principle IV)', () => {
     expect(strip(b)).toEqual(strip(a));
     expect(b.exercises).toEqual(a.exercises);
     expect(b.items.map((i: Json) => i.approval.approver.kind)).toEqual(
-      b.items.map(() => 'automated'),
+      b.items.map((i: Json) => (i.kind === 'audio' ? 'human' : 'automated')),
     );
     expect(packFiles(automated.outDir).get('course-config.json')).toEqual(
       packFiles(human.outDir).get('course-config.json'),

@@ -17,12 +17,48 @@ export const trusted = (k: { keyId: string; publicKey: string }) => ({
   publicKey: k.publicKey,
 });
 
+type Raw = Record<string, unknown>;
+
+/** Gives every target-language text item (`xx-test`, the manifest's language) without a blank
+ * its own clip, as the pack builder requires (FR-082; T236). A test of missing audio passes
+ * `clips: false`. */
+export function withClips(items: unknown[], languageCode = 'xx-test'): unknown[] {
+  const out: unknown[] = [];
+  for (const raw of items as Raw[]) {
+    const needs =
+      raw.kind === 'text' &&
+      raw.languageCode === languageCode &&
+      raw.audioItemId === undefined &&
+      !String(raw.text).includes('___');
+    if (!needs) {
+      out.push(raw);
+      continue;
+    }
+    const clipId = `${String(raw.itemId)}.clip`;
+    out.push({ ...raw, audioItemId: clipId });
+    out.push({
+      ...raw,
+      itemId: clipId,
+      kind: 'audio',
+      mediaPath: `media/${clipId}.m4a`,
+      sha256: 'a'.repeat(64),
+      bytes: 4,
+      approval: {
+        ...(raw.approval as Raw),
+        policy: { ...((raw.approval as Raw).policy as Raw), contentType: 'audio' },
+      },
+    });
+  }
+  return out;
+}
+
 export function lessonJson(
   overrides: {
     items?: unknown[];
     exercises?: unknown[];
     learningItems?: unknown[];
     tips?: unknown[];
+    clips?: boolean;
   } = {},
 ) {
   const ids = exerciseIds(10);
@@ -44,7 +80,7 @@ export function lessonJson(
   return {
     lesson: { lessonId: 'l1', unitId: 'u1', order: 1, exerciseIds: ids },
     exercises,
-    items,
+    items: overrides.clips === false ? items : withClips(items),
     learningItems: overrides.learningItems ?? [],
     tips: overrides.tips ?? [],
   };

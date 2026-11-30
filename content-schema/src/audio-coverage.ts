@@ -25,7 +25,10 @@ export type AudioCoverageIssue = {
 };
 
 type LessonRefs = {
-  exercises: readonly { promptItemIds: readonly string[]; optionItemIds?: readonly string[] | undefined }[];
+  exercises: readonly {
+    promptItemIds: readonly string[];
+    optionItemIds?: readonly string[] | undefined;
+  }[];
   learningItems: readonly { formItemIds?: readonly string[] | undefined; meaningItemId: string }[];
   tips: readonly { blocks: readonly { kind: string; itemId: string }[] }[];
 };
@@ -42,7 +45,9 @@ export function audioRequiredItemIds(
   const candidates = [
     ...lesson.learningItems.flatMap((l) => l.formItemIds ?? []),
     ...lesson.exercises.flatMap((e) => [...e.promptItemIds, ...(e.optionItemIds ?? [])]),
-    ...lesson.tips.flatMap((t) => t.blocks.filter((b) => b.kind === 'example').map((b) => b.itemId)),
+    ...lesson.tips.flatMap((t) =>
+      t.blocks.filter((b) => b.kind === 'example').map((b) => b.itemId),
+    ),
   ];
   const out = new Set<string>();
   for (const id of candidates) {
@@ -85,7 +90,12 @@ export function checkAudioCoverage(
     if (!clip) {
       issues.push({ code: 'AUDIO_MISSING', itemId, ...(audioItemId ? { audioItemId } : {}) });
     } else if (clip.kind !== 'audio') {
-      issues.push({ code: 'AUDIO_INVALID', itemId, audioItemId: audioItemId!, message: 'notAudio' });
+      issues.push({
+        code: 'AUDIO_INVALID',
+        itemId,
+        audioItemId: audioItemId!,
+        message: 'notAudio',
+      });
     } else if (nfc(clip.text) !== nfc(item.text)) {
       issues.push({
         code: 'AUDIO_INVALID',

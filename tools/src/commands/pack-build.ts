@@ -8,6 +8,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import path from 'node:path';
 import {
   AUDIO_DEPENDENT_SPEAKING_TYPES,
+  audioRequiredItemIds,
+  checkAudioCoverage,
   PACK_FORMAT,
   TIP_EXPLANATION_MAX_GRAPHEMES,
   PACK_MAX_BYTES,

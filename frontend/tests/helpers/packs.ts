@@ -91,6 +91,8 @@ export function buildLessonPack(
     ...learningItems.flatMap((l) => [l.meaningItemId, ...(l.formItemIds ?? [])]),
     ...tips.flatMap(tipItemRefs),
   ]);
+  // Each text item's clip travels with it, as `soro pack build` packs it (FR-082; T236).
+  for (const i of fx.items) if (used.has(i.itemId) && i.audioItemId) used.add(i.audioItemId);
   const items = fx.items.filter((i) => used.has(i.itemId));
   const byId = new Map(fx.items.map((i) => [i.itemId, i]));
   const outline = fixtureOutline(fx, opts.courseVersion);

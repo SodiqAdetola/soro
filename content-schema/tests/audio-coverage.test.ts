@@ -55,7 +55,14 @@ for (const L of LANGS) {
         lesson({
           exercises: [{ promptItemIds: ['s', 'blank'], optionItemIds: ['o', 'm'] }],
           learningItems: [{ formItemIds: ['w'], meaningItemId: 'm' }],
-          tips: [{ blocks: [{ kind: 'example', itemId: 'ex' }, { kind: 'explanation', itemId: 'm' }] }],
+          tips: [
+            {
+              blocks: [
+                { kind: 'example', itemId: 'ex' },
+                { kind: 'explanation', itemId: 'm' },
+              ],
+            },
+          ],
         }),
         items,
         L.target,

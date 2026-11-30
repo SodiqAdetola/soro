@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPacks, type BuildOptions } from '../src/commands/pack-build.ts';
 import { readPackDir } from '../src/lib/pack-files.ts';
 import {
+  addClip,
   addImage,
   addTip,
   defaultCourse,
@@ -136,12 +137,14 @@ describe('soro pack build', () => {
         cefrLevel: 'A1',
         units: [{ unitId: 'u1', lessons: ['l1'] }],
       });
-      // Only items the lesson uses are packed (the can-do item travels in the outline).
+      // Only items the lesson uses are packed (the can-do item travels in the outline), with the
+      // clip of each target-language text item (FR-082).
       expect(verified.value.lesson.items.map((i) => i.itemId).sort()).toEqual([
         'en.w1',
         'en.w2',
         'yo.pic1',
         'yo.w1',
+        'yo.w1.clip',
       ]);
     }
     expect(readdirSync(outDir).sort()).toEqual(['outlines', 'yo-from-en-test.u1.l1@1']);
@@ -157,6 +160,74 @@ describe('soro pack build', () => {
     });
     expect(codes(result.errors)).toContain('ITEM_NOT_APPROVED');
     expect(result.errors.find((e) => e.code === 'ITEM_NOT_APPROVED')?.itemId).toBe('yo.w1');
+  });
+
+  describe('audio for target-language text (FR-082; T236)', () => {
+    const errs = (r: { errors: { code: string; itemId?: string }[] }) =>
+      r.errors.map((e) => [e.code, e.itemId]);
+
+    it('fails with AUDIO_MISSING when a form or prompt has no clip', async () => {
+      const { result } = await build((c) => {
+        c.clips = false;
+      });
+      expect(errs(result)).toEqual([['AUDIO_MISSING', 'yo.w1']]);
+    });
+
+    it('fails with AUDIO_INVALID when the clip says something else', async () => {
+      const { result } = await build((c) => {
+        addClip(c, 'yo.w1');
+        c.items.find((i) => i.itemId === 'yo.w1.clip')!.text = 'b\u00E0s\u1ECD\u0301';
+      });
+      expect(errs(result)).toEqual([['AUDIO_INVALID', 'yo.w1']]);
+    });
+
+    it('fails with AUDIO_DUPLICATE when one form has two different clips', async () => {
+      const { result } = await build((c) => {
+        c.items.push(textItem('yo.w1b', c.items[0]!.text));
+        c.exercises[1]!.optionItemIds = ['yo.w1b', 'en.w2'];
+        c.exercises[1]!.dependsOnItemIds = ['yo.w1', 'yo.w1b', 'en.w1', 'en.w2'];
+        addClip(c, 'yo.w1');
+        addClip(c, 'yo.w1b');
+      });
+      expect(errs(result)).toEqual(
+        expect.arrayContaining([
+          ['AUDIO_DUPLICATE', 'yo.w1'],
+          ['AUDIO_DUPLICATE', 'yo.w1b'],
+        ]),
+      );
+    });
+
+    it('packs one clip for a form used twice, and needs none for a sentence with a blank', async () => {
+      const { result, outDir } = await build((c) => {
+        c.items.push(textItem('yo.w1b', c.items[0]!.text), textItem('yo.blank', '___ b\u00E0'));
+        c.exercises[1]!.optionItemIds = ['yo.w1b', 'en.w2'];
+        c.exercises[2]!.promptItemIds = ['yo.blank'];
+        c.exercises[1]!.dependsOnItemIds = ['yo.w1', 'yo.w1b', 'en.w1', 'en.w2'];
+        c.exercises[2]!.dependsOnItemIds = ['yo.blank', 'en.w1', 'en.w2'];
+      });
+      expect(result.errors).toEqual([]);
+      const lesson = JSON.parse(
+        readFileSync(path.join(outDir, 'yo-from-en-test.u1.l1@1', 'lesson.json'), 'utf8'),
+      );
+      const clips = lesson.items.filter((i: { kind: string }) => i.kind === 'audio');
+      expect(clips.map((i: { itemId: string }) => i.itemId)).toEqual(['yo.w1.clip']);
+    });
+
+    it('requires the clip itself to be approved', async () => {
+      const { result } = await build((c) => {
+        addClip(c, 'yo.w1');
+        c.items.find((i) => i.itemId === 'yo.w1.clip')!.approval = {
+          status: 'drafted',
+          baseline: 'Standard Yoruba',
+        };
+      });
+      expect(errs(result)).toContainEqual(['ITEM_NOT_APPROVED', 'yo.w1.clip']);
+    });
+
+    it('needs no clip for base-language text', async () => {
+      const { result } = await build();
+      expect(codes(result.errors)).not.toContain('AUDIO_MISSING');
+    });
   });
 
   it('fails on a withdrawn item', async () => {

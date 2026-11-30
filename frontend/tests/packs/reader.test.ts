@@ -67,6 +67,19 @@ const item = (itemId: string, text: string, languageCode = 'zz-synthetic') => ({
   withdrawn: false,
 });
 
+/** An approved audio item with transcript `text` (its file is not read by the reader). */
+const clip = (itemId: string, text: string) => {
+  const base = item(itemId, text);
+  return {
+    ...base,
+    kind: 'audio',
+    mediaPath: 'media/x.webp',
+    sha256: sha('img'),
+    bytes: 3,
+    approval: { ...base.approval, policy: { ...base.approval.policy, contentType: 'audio' } },
+  };
+};
+
 function writePack(): string {
   const ids = Array.from({ length: 10 }, (_, i) => `ex${i}`);
   const lesson = {
@@ -80,7 +93,14 @@ function writePack(): string {
       accepted: [{ text: 'test', itemId: 'en.a' }],
       dependsOnItemIds: [i === 0 ? 'zz.gone' : 'zz.a', 'en.a'],
     })),
-    items: [item('en.a', 'test', 'en'), item('zz.a', '\u05D1'), item('zz.gone', '\u05DB')],
+    // Each target-language prompt has its clip (FR-082; T236).
+    items: [
+      item('en.a', 'test', 'en'),
+      { ...item('zz.a', '\u05D1'), audioItemId: 'zz.a.clip' },
+      { ...item('zz.gone', '\u05DB'), audioItemId: 'zz.gone.clip' },
+      clip('zz.a.clip', '\u05D1'),
+      clip('zz.gone.clip', '\u05DB'),
+    ],
     learningItems: [],
     tips: [],
   };
@@ -128,7 +148,13 @@ describe('readInstalledPack', () => {
     if (r.ok) {
       expect(r.pack.lesson.lesson.lessonId).toBe('l1');
       expect(r.pack.lesson.exercises).toHaveLength(10);
-      expect(r.pack.lesson.items.map((i) => i.itemId)).toEqual(['en.a', 'zz.a', 'zz.gone']);
+      expect(r.pack.lesson.items.map((i) => i.itemId)).toEqual([
+        'en.a',
+        'zz.a',
+        'zz.gone',
+        'zz.a.clip',
+        'zz.gone.clip',
+      ]);
     }
   });
 

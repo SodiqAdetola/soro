@@ -1,13 +1,18 @@
 // Writes a small valid course to a temporary directory for pack-build tests. Each test changes
 // one thing. Target-language strings are made-up test words, never real course content.
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 export const sha256 = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');
+
+/** A short placeholder clip (the dev fixture's, an English voice; content/fixtures/README.md). */
+export const TEST_CLIP = readFileSync(
+  path.resolve(import.meta.dirname, '../../../content/fixtures/yo-from-en-dev/media/clipA.m4a'),
+);
 
 /** A 1x1 lossless WebP. */
 export const TINY_WEBP = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
@@ -73,7 +78,45 @@ export type CourseFiles = {
   learningItems: Json[];
   tips: Json[];
   media: Record<string, Uint8Array>;
+  /** False: write the items as they are, without adding clips (tests of missing audio). */
+  clips?: boolean;
 };
+
+/** Adds a clip for `textItemId` (an approved `audio` item with the same text) and links it. */
+export function addClip(c: CourseFiles, textItemId: string, clipId = `${textItemId}.clip`): void {
+  const item = c.items.find((i) => i.itemId === textItemId)!;
+  const mediaPath = `media/${clipId}.m4a`;
+  c.media[mediaPath] = TEST_CLIP;
+  item.audioItemId = clipId;
+  if (c.items.some((i) => i.itemId === clipId)) return;
+  c.items.push({
+    itemId: clipId,
+    version: 1,
+    languageCode: item.languageCode,
+    kind: 'audio',
+    text: item.text,
+    mediaPath,
+    sha256: sha256(TEST_CLIP),
+    bytes: TEST_CLIP.length,
+    provenance,
+    approval: approval(clipId, item.languageCode, 'audio'),
+    withdrawn: false,
+  });
+}
+
+/** Every target-language text item gets its clip, as the pack builder requires (FR-082; T236),
+ * except a sentence with a blank, which is not spoken. Items that share a text share one clip. */
+function withClips(c: CourseFiles): void {
+  if (c.clips === false) return;
+  const byText = new Map<string, string>();
+  for (const i of [...c.items]) {
+    if (i.kind !== 'text' || i.languageCode !== c.course.targetLanguage) continue;
+    if (i.audioItemId !== undefined || String(i.text).includes('___')) continue;
+    const key = String(i.text).normalize('NFC');
+    addClip(c, i.itemId, byText.get(key));
+    byText.set(key, i.audioItemId);
+  }
+}
 
 export function defaultCourse(n = 10): CourseFiles {
   const ids = Array.from({ length: n }, (_, i) => `ex${i + 1}`);
@@ -146,6 +189,7 @@ export function writeCourse(
   c: CourseFiles,
   root = mkdtempSync(path.join(tmpdir(), 'soro-course-')),
 ): string {
+  withClips(c);
   const dir = path.join(root, c.course.courseId);
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'course.json'), JSON.stringify(c.course, null, 2));

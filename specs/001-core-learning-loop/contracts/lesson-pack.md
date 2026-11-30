@@ -76,11 +76,18 @@
    manifest at the same version. The device never branches on the approver's kind (FR-064). Items in the
    local `withdrawn_items` are never presented, and exercises that depend on them are skipped
    (FR-013); the pack itself is still installed.
+   **Audio coverage (FR-082; T236)**: every learning-item form, and every target-language prompt,
+   option (tiles included) and Tip example, has its clip in the pack: an `audio` item named by
+   the text item's `audioItemId` (or a Tip example block's `audioItemId`), whose text equals the
+   text item's after NFC. One form has one clip. A prompt with a blank (`___`) is not spoken and
+   needs none (`audioRequiredItemIds`, `checkAudioCoverage` in `content-schema/src/audio-coverage.ts`).
 
 `verifyPack` (`content-schema/src/pack-verify.ts`) implements rules 1–3 and returns one of these
 error codes: `MANIFEST_INVALID`, `UNKNOWN_KEY`, `SIGNATURE_INVALID`, `FILE_MISSING`,
 `UNLISTED_FILE`, `SIZE_MISMATCH`, `HASH_MISMATCH`, `LESSON_INVALID`, `COURSE_CONFIG_INVALID`,
-`ITEM_NOT_APPROVED`, `ITEM_NOT_IN_MANIFEST`, `APPROVAL_RECORD_MISSING`. `LESSON_INVALID` also
+`ITEM_NOT_APPROVED`, `ITEM_NOT_IN_MANIFEST`, `APPROVAL_RECORD_MISSING`, `APPROVAL_RECORD_MISMATCH`,
+`AUDIO_MISSING`, `AUDIO_INVALID` (the clip is not audio, or says other text) and
+`AUDIO_DUPLICATE` (one form with two clips). `LESSON_INVALID` also
 covers a `lesson.json` whose exercises practise a learning item it does not carry, that lacks a
 Tip its unit lists in the outline, or whose learning items or Tips reference an item not in
 `items`; `COURSE_CONFIG_INVALID` covers an outline `canDo` item missing from the manifest or
@@ -141,6 +148,11 @@ The build fails if any of these hold:
   `replacementExerciseId`, or its replacement depends on hearing audio;
 - the pack's `totalBytes` is over 3 MB (a warning above 2.5 MB);
 - an item has no provenance;
+- a learning-item form, or a target-language prompt, option, tile or Tip example, has no approved
+  clip with matching text (`AUDIO_MISSING`, `AUDIO_INVALID`), or one form has two different clips
+  (`AUDIO_DUPLICATE`) (FR-082; T236). Each packed text item's clip is packed with it. A prompt
+  with a blank needs none. A language with no text-to-speech provider (`tts.json`
+  `provider: "none"`, T234) will be exempt once T234 lands;
 - the course breaks the curriculum structure or teach before test: any violation returned by
   `checkCurriculum` (data-model.md "Teach-before-test check"; FR-069 to FR-072). Each is reported
   with its code, lesson, exercise and learning item. A unit with no `canDoItemId`, or whose

@@ -5,6 +5,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "z\u1ecd\u0301k\u1eb9\u0300",
+    "audioItemId": "yo.aA",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -71,6 +72,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "z\u1ecd\u0300k\u1eb9\u0300",
+    "audioItemId": "yo.aAlow",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -203,6 +205,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "v\u00e0\u1e63\u00ed",
+    "audioItemId": "yo.aB",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -335,6 +338,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "q\u1eb9\u0301l\u1ecd\u0300",
+    "audioItemId": "yo.aC",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -467,6 +471,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "x\u1ecd\u0301\u1ecd\u0300",
+    "audioItemId": "yo.aD",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -599,6 +604,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "\u0144z\u00e0",
+    "audioItemId": "yo.aE",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -731,6 +737,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "c\u1eb9\u0300\u1e63\u1ecd\u0301",
+    "audioItemId": "yo.aF",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -863,6 +870,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "z\u00ecv\u1ecd\u0300",
+    "audioItemId": "yo.aG",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -995,6 +1003,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "\u1e63\u00e1z\u1eb9\u0301",
+    "audioItemId": "yo.aH",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -1127,6 +1136,7 @@
     "languageCode": "yo",
     "kind": "text",
     "text": "z\u1ecd\u0301k\u1eb9\u0300 v\u00e0\u1e63\u00ed",
+    "audioItemId": "yo.aP1",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -2122,6 +2132,7 @@
     "version": 1,
     "languageCode": "yo",
     "kind": "audio",
+    "text": "z\u1ecd\u0301k\u1eb9\u0300",
     "mediaPath": "media/clipA.m4a",
     "sha256": "998b6400c1f6bcf3270c84a93879587cf770abf9927832d4e514a4da0baa4536",
     "bytes": 10178,
@@ -2190,6 +2201,7 @@
     "version": 1,
     "languageCode": "yo",
     "kind": "audio",
+    "text": "q\u1eb9\u0301l\u1ecd\u0300",
     "mediaPath": "media/clipC.m4a",
     "sha256": "93dae5b9db8977b29dc6e7445b0819692c1845910fba9e856b91798f71274319",
     "bytes": 10568,
@@ -2258,6 +2270,7 @@
     "version": 1,
     "languageCode": "yo",
     "kind": "audio",
+    "text": "x\u1ecd\u0301\u1ecd\u0300",
     "mediaPath": "media/clipD.m4a",
     "sha256": "3865a99bb88b8da63b4a126c5e0984bdc1d83c2f3200c046779ac1105843b2a3",
     "bytes": 10236,
@@ -2326,6 +2339,7 @@
     "version": 1,
     "languageCode": "yo",
     "kind": "audio",
+    "text": "\u0144z\u00e0",
     "mediaPath": "media/clipE.m4a",
     "sha256": "67c8ada519b1984ed09ed795d7febc327c32ed1d0bedd63d0afc0f687de59f14",
     "bytes": 9965,
@@ -2394,6 +2408,7 @@
     "version": 1,
     "languageCode": "yo",
     "kind": "audio",
+    "text": "z\u1ecd\u0301k\u1eb9\u0300 v\u00e0\u1e63\u00ed",
     "mediaPath": "media/clipP1.m4a",
     "sha256": "f56c5bfd8c480d05c6689cdba6cd14e3f54b329e4acafec64decbad3b6d97eec",
     "bytes": 15736,
@@ -2408,6 +2423,351 @@
       "validation": {
         "runId": "fixture.yo.aP1.v1",
         "itemId": "yo.aP1",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "yo.approval",
+        "policyVersion": 1,
+        "contentType": "audio",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.aAlow",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "text": "z\u1ecd\u0300k\u1eb9\u0300",
+    "mediaPath": "media/clipAlow.m4a",
+    "sha256": "eefe27e86f2c06176e84d5ce3ac0a931053f1cd3f7758a70a293a5494688077d",
+    "bytes": 11816,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.yo.aAlow.v1",
+        "itemId": "yo.aAlow",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "yo.approval",
+        "policyVersion": 1,
+        "contentType": "audio",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.aB",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "text": "v\u00e0\u1e63\u00ed",
+    "mediaPath": "media/clipB.m4a",
+    "sha256": "00fa14154b712df43a84cc30ce755801bf68ff9a55d4839ecb8c709fb23fe617",
+    "bytes": 10145,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.yo.aB.v1",
+        "itemId": "yo.aB",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "yo.approval",
+        "policyVersion": 1,
+        "contentType": "audio",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.aF",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "text": "c\u1eb9\u0300\u1e63\u1ecd\u0301",
+    "mediaPath": "media/clipF.m4a",
+    "sha256": "9c40cdb50e7c8cb28869aa9d79ec00e4f272454f5c8f7471755fa0af572f156e",
+    "bytes": 10529,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.yo.aF.v1",
+        "itemId": "yo.aF",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "yo.approval",
+        "policyVersion": 1,
+        "contentType": "audio",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.aG",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "text": "z\u00ecv\u1ecd\u0300",
+    "mediaPath": "media/clipG.m4a",
+    "sha256": "e806b7c9059995a9d8783a0589cd026e090fea918e9d2dcfda95f698bf369cdd",
+    "bytes": 10594,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.yo.aG.v1",
+        "itemId": "yo.aG",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "yo.approval",
+        "policyVersion": 1,
+        "contentType": "audio",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "yo.aH",
+    "version": 1,
+    "languageCode": "yo",
+    "kind": "audio",
+    "text": "\u1e63\u00e1z\u1eb9\u0301",
+    "mediaPath": "media/clipH.m4a",
+    "sha256": "739e9b2d0b08600514bdd41b91b1d572dfe752476a9c59f3b681424b7d933568",
+    "bytes": 11051,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.yo.aH.v1",
+        "itemId": "yo.aH",
         "itemVersion": 1,
         "at": "2026-11-28T12:00:00Z",
         "score": 1,

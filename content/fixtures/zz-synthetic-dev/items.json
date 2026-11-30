@@ -5,6 +5,7 @@
     "languageCode": "zz-synthetic",
     "kind": "text",
     "text": "\u05d1\u05b8\u05bc\u05db",
+    "audioItemId": "zz.aA",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -137,6 +138,7 @@
     "languageCode": "zz-synthetic",
     "kind": "text",
     "text": "\u05db\u05bc\u05e4\u05b8",
+    "audioItemId": "zz.aB",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -269,6 +271,7 @@
     "languageCode": "zz-synthetic",
     "kind": "text",
     "text": "\u05e4\u05d1\u05b8\u05bc",
+    "audioItemId": "zz.aC",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -401,6 +404,7 @@
     "languageCode": "zz-synthetic",
     "kind": "text",
     "text": "\u05d1\u05db\u05bc",
+    "audioItemId": "zz.aD",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -533,6 +537,7 @@
     "languageCode": "zz-synthetic",
     "kind": "text",
     "text": "\u05db\u05b8\u05e4\u05bc",
+    "audioItemId": "zz.aE",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -665,6 +670,7 @@
     "languageCode": "zz-synthetic",
     "kind": "text",
     "text": "\u05e4\u05b8\u05bc\u05d1",
+    "audioItemId": "zz.aF",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -797,6 +803,7 @@
     "languageCode": "zz-synthetic",
     "kind": "text",
     "text": "\u05d1\u05b8\u05db\u05b8",
+    "audioItemId": "zz.aG",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -929,6 +936,7 @@
     "languageCode": "zz-synthetic",
     "kind": "text",
     "text": "\u05db\u05bc\u05e4\u05bc",
+    "audioItemId": "zz.aH",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -1061,6 +1069,7 @@
     "languageCode": "zz-synthetic",
     "kind": "text",
     "text": "\u05d1\u05b8\u05bc\u05db\u05db\u05bc\u05e4\u05b8",
+    "audioItemId": "zz.aP1",
     "provenance": {
       "origin": "humanAuthored",
       "author": "fixture-author",
@@ -2056,6 +2065,7 @@
     "version": 1,
     "languageCode": "zz-synthetic",
     "kind": "audio",
+    "text": "\u05d1\u05b8\u05bc\u05db",
     "mediaPath": "media/clipA.m4a",
     "sha256": "998b6400c1f6bcf3270c84a93879587cf770abf9927832d4e514a4da0baa4536",
     "bytes": 10178,
@@ -2124,6 +2134,7 @@
     "version": 1,
     "languageCode": "zz-synthetic",
     "kind": "audio",
+    "text": "\u05e4\u05d1\u05b8\u05bc",
     "mediaPath": "media/clipC.m4a",
     "sha256": "93dae5b9db8977b29dc6e7445b0819692c1845910fba9e856b91798f71274319",
     "bytes": 10568,
@@ -2192,6 +2203,7 @@
     "version": 1,
     "languageCode": "zz-synthetic",
     "kind": "audio",
+    "text": "\u05d1\u05db\u05bc",
     "mediaPath": "media/clipD.m4a",
     "sha256": "3865a99bb88b8da63b4a126c5e0984bdc1d83c2f3200c046779ac1105843b2a3",
     "bytes": 10236,
@@ -2260,6 +2272,7 @@
     "version": 1,
     "languageCode": "zz-synthetic",
     "kind": "audio",
+    "text": "\u05db\u05b8\u05e4\u05bc",
     "mediaPath": "media/clipE.m4a",
     "sha256": "67c8ada519b1984ed09ed795d7febc327c32ed1d0bedd63d0afc0f687de59f14",
     "bytes": 9965,
@@ -2328,6 +2341,7 @@
     "version": 1,
     "languageCode": "zz-synthetic",
     "kind": "audio",
+    "text": "\u05d1\u05b8\u05bc\u05db\u05db\u05bc\u05e4\u05b8",
     "mediaPath": "media/clipP1.m4a",
     "sha256": "f56c5bfd8c480d05c6689cdba6cd14e3f54b329e4acafec64decbad3b6d97eec",
     "bytes": 15736,
@@ -2342,6 +2356,282 @@
       "validation": {
         "runId": "fixture.zz.aP1.v1",
         "itemId": "zz.aP1",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "zz-synthetic.approval",
+        "policyVersion": 1,
+        "contentType": "audio",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "zz.aB",
+    "version": 1,
+    "languageCode": "zz-synthetic",
+    "kind": "audio",
+    "text": "\u05db\u05bc\u05e4\u05b8",
+    "mediaPath": "media/clipB.m4a",
+    "sha256": "00fa14154b712df43a84cc30ce755801bf68ff9a55d4839ecb8c709fb23fe617",
+    "bytes": 10145,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.zz.aB.v1",
+        "itemId": "zz.aB",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "zz-synthetic.approval",
+        "policyVersion": 1,
+        "contentType": "audio",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "zz.aF",
+    "version": 1,
+    "languageCode": "zz-synthetic",
+    "kind": "audio",
+    "text": "\u05e4\u05b8\u05bc\u05d1",
+    "mediaPath": "media/clipF.m4a",
+    "sha256": "9c40cdb50e7c8cb28869aa9d79ec00e4f272454f5c8f7471755fa0af572f156e",
+    "bytes": 10529,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.zz.aF.v1",
+        "itemId": "zz.aF",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "zz-synthetic.approval",
+        "policyVersion": 1,
+        "contentType": "audio",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "zz.aG",
+    "version": 1,
+    "languageCode": "zz-synthetic",
+    "kind": "audio",
+    "text": "\u05d1\u05b8\u05db\u05b8",
+    "mediaPath": "media/clipG.m4a",
+    "sha256": "e806b7c9059995a9d8783a0589cd026e090fea918e9d2dcfda95f698bf369cdd",
+    "bytes": 10594,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.zz.aG.v1",
+        "itemId": "zz.aG",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "zz-synthetic.approval",
+        "policyVersion": 1,
+        "contentType": "audio",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "zz.aH",
+    "version": 1,
+    "languageCode": "zz-synthetic",
+    "kind": "audio",
+    "text": "\u05db\u05bc\u05e4\u05bc",
+    "mediaPath": "media/clipH.m4a",
+    "sha256": "739e9b2d0b08600514bdd41b91b1d572dfe752476a9c59f3b681424b7d933568",
+    "bytes": 11051,
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.zz.aH.v1",
+        "itemId": "zz.aH",
         "itemVersion": 1,
         "at": "2026-11-28T12:00:00Z",
         "score": 1,

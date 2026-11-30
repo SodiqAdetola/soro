@@ -26,6 +26,13 @@ start and `l3` plays its ten exercises as before; with "can't listen now" and a 
   ("test clip A", "test clip, phrase A B"), generated with macOS `say -v Samantha` and encoded with
   `afconvert -f m4af -d aac -b 48000 -c 1` (AAC-LC, 48 kbps, mono; research R-08). They are
   obviously not Yoruba. The words they stand for are in the exercise's `accepted` answer.
+- **Audio for every target-language word (T236, FR-082)**: every target-language form and
+  prompt sentence has a clip, linked by its `audioItemId`, and each audio item's `text` is the
+  transcript it stands for (the same text as the item it speaks). `clipA`, `clipC`, `clipD`,
+  `clipE` and `clipP1` serve `wA`, `wC`, `wD`, `wE` and `p1`; `clipAlow`, `clipB`, `clipF`,
+  `clipG` and `clipH` (`yo.aAlow` … `yo.aH`, and `zz.aB` … `zz.aH`) were made the same way for
+  `wAlow`, `wB`, `wF`, `wG` and `wH`, saying "test clip A low", "test clip B" and so on. The
+  blank sentences (`blank1`, `blank2`) have no clip: a sentence with a blank is never spoken.
 - Accessible alternatives (FR-032): `e01`, `e03` and `e07` offer the base-language meaning as a
   text version (shown only with a screen reader running or "I can't use audio" on; otherwise a
   skip); `e05` and `e10` offer a skip.

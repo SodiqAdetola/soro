@@ -7,6 +7,7 @@ import {
   automatedApproval,
   humanApproval,
   validCourseConfig,
+  exerciseIds,
   validExercise,
   validItem,
   validLearningItem,
@@ -236,7 +237,8 @@ describe('verifyPack', () => {
         promptItemIds: ['en.p3', 'xx.gone'],
         dependsOnItemIds: ['en.p3', 'xx.gone', 'xx.word.one'],
       });
-      lesson.items.push(validItem({ itemId: 'xx.gone' }));
+      // The same form as xx.word.one, so it reuses that clip (one clip per form, FR-082).
+      lesson.items.push(validItem({ itemId: 'xx.gone', audioItemId: 'xx.word.one.clip' }));
       const { manifest, sig, files } = buildPack(key, lesson);
       const r = verifyPack(manifest, sig, files, keys, new Set(['xx.gone', 'not-in-pack']));
       expect(r.ok).toBe(true);
@@ -250,6 +252,45 @@ describe('verifyPack', () => {
       const { manifest, sig, files } = buildPack(key);
       const r = verifyPack(manifest, sig, files, keys, new Set(['xx.word.one']));
       expect(r.ok && r.value.withdrawnExerciseIds.length).toBe(10);
+    });
+  });
+
+  describe('rule 4: audio coverage (FR-082; T236)', () => {
+    const targetPrompts = (clips: boolean, over: Record<string, unknown> = {}) =>
+      lessonJson({
+        clips,
+        exercises: exerciseIds(10).map((id) =>
+          validExercise({
+            exerciseId: id,
+            promptItemIds: ['xx.word.one'],
+            dependsOnItemIds: ['xx.word.one'],
+          }),
+        ),
+        items: [validItem(over)],
+      });
+
+    it('accepts a pack whose target-language prompts each have their clip', () => {
+      const { manifest, sig, files } = buildPack(key, targetPrompts(true));
+      expect(verifyPack(manifest, sig, files, keys, new Set()).ok).toBe(true);
+    });
+
+    it('rejects a target-language prompt with no clip (AUDIO_MISSING)', () => {
+      const { manifest, sig, files } = buildPack(key, targetPrompts(false));
+      expect(verifyPack(manifest, sig, files, keys, new Set())).toEqual({
+        ok: false,
+        error: { code: 'AUDIO_MISSING', itemId: 'xx.word.one' },
+      });
+    });
+
+    it('rejects a clip that says different text (AUDIO_INVALID)', () => {
+      const lesson = targetPrompts(true);
+      const clip = (lesson.items as Record<string, unknown>[]).find((i) => i.kind === 'audio')!;
+      clip.text = 'b\u1ECD\u0300'; // another tone is another word
+      const { manifest, sig, files } = buildPack(key, lesson);
+      expect(verifyPack(manifest, sig, files, keys, new Set())).toEqual({
+        ok: false,
+        error: { code: 'AUDIO_INVALID', itemId: 'xx.word.one' },
+      });
     });
   });
 
