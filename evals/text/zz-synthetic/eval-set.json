@@ -1,0 +1,40 @@
+{
+  "languageCode": "zz-synthetic",
+  "verifiedBy": ["fixture-reviewer"],
+  "items": [
+    {
+      "evalId": "mark-1",
+      "task": "check.toneDiacritics",
+      "input": {
+        "text": "בכ",
+        "meaning": "test word A"
+      },
+      "reference": "בָּכ"
+    },
+    {
+      "evalId": "mark-2",
+      "task": "check.toneDiacritics",
+      "input": {
+        "text": "בכ",
+        "meaning": "test word A, again"
+      },
+      "reference": "בָּכ"
+    },
+    {
+      "evalId": "draft-1",
+      "task": "draft.sentence",
+      "input": {
+        "canDo": "test can-do",
+        "learningItems": [
+          {
+            "forms": ["בָּכ"],
+            "meaning": "test word A"
+          }
+        ],
+        "knownItems": [],
+        "count": 1,
+        "baseline": "Synthetic Standard"
+      }
+    }
+  ]
+}

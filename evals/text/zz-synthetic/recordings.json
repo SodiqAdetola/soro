@@ -1,0 +1,17 @@
+[
+  {
+    "task": "check.toneDiacritics",
+    "response": "{\"verdict\": \"suspect\", \"words\": [{\"index\": 0, \"word\": \"ב\", \"ok\": false, \"suggestion\": \"בָּ\"}, {\"index\": 1, \"word\": \"כ\", \"ok\": true}]}",
+    "costUsd": 0.001
+  },
+  {
+    "task": "check.toneDiacritics",
+    "response": "{\"verdict\": \"suspect\", \"words\": [{\"index\": 0, \"word\": \"ב\", \"ok\": false, \"suggestion\": \"בָ\"}]}",
+    "costUsd": 0.001
+  },
+  {
+    "task": "draft.sentence",
+    "response": "{\"sentences\": [{\"text\": \"בָּכ\", \"meaning\": \"test word A\"}]}",
+    "costUsd": 0.002
+  }
+]

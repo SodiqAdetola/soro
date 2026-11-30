@@ -1,0 +1,8 @@
+{
+  "$comment": "PROPOSED by the implementation, not yet fixed. The maintainer fixes it (status: fixed, fixedAt, fixedBy) before rating starts; scoring refuses an unfixed bar. Tone and vowel are rated right (1) or wrong (0) per clip; naturalness and clarity at 0.7x are 1-5.",
+  "status": "proposed",
+  "minToneAccuracy": 0.95,
+  "minVowelAccuracy": 0.95,
+  "minNaturalness": 3.5,
+  "minClarity": 4.0
+}

@@ -1721,7 +1721,7 @@ without recorded evidence.
   replacements by the existing modality rules, and the listening setting is hidden. Tests in
   `tools/tests/pack-build.test.ts`, `frontend/tests/components/lesson-runner.test.tsx` and the
   synthetic language.
-- [ ] T136 Implement `soro eval run <suite>` in `tools/src/commands/eval.ts`. It requires
+- [X] T136 Implement `soro eval run <suite>` in `tools/src/commands/eval.ts`. It requires
   `AI_LIVE=1`, runs only on demand, and is wired into `.github/workflows/evals.yml`.
 - [ ] T157 Before any approved course content is committed, move approved course content into a
   separate **private** repository (for example `soro-content`), because this repository is

@@ -1,17 +1,23 @@
-# Evals run on demand only, never on pull requests (research A16).
-# STUB until the eval command exists (Phase 8, `pnpm soro eval`).
+# Evals run on demand only, never on pull requests (research A16; T136). A live run calls paid
+# AI providers: start one only after the maintainer has approved the cost (CLAUDE.md "Budget").
+# Provider keys come from Actions secrets, never the repository; the budget guard in `ai/`
+# fails closed at each suite's `budgetUsdPerTask`.
 name: Evals
 
 on:
   workflow_dispatch:
     inputs:
-      task:
-        description: Eval task to run (for example speech, drafting, tts)
+      suite:
+        description: Suite ID (evals/text/<code>/suite.json `suiteId`), e.g. yoruba-text-drafting
         required: true
-      language:
-        description: Language code
-        required: true
-        default: yo
+      candidate:
+        description: Only this candidate ID (optional)
+        required: false
+        default: ''
+      live:
+        description: Call the providers (paid). Off replays the suite's recorded fixtures.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,8 +26,31 @@ jobs:
   evals:
     runs-on: ubuntu-latest
     steps:
-      - name: Stub until the eval command exists
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run the suite
         env:
-          EVAL_TASK: ${{ inputs.task }}
-          EVAL_LANGUAGE: ${{ inputs.language }}
-        run: echo "Evals are not set up yet (task=$EVAL_TASK, language=$EVAL_LANGUAGE)."
+          SUITE: ${{ inputs.suite }}
+          CANDIDATE: ${{ inputs.candidate }}
+          AI_LIVE: ${{ inputs.live && '1' || '0' }}
+          SORO_COST_LOG: ${{ runner.temp }}/ai-calls.jsonl
+          # Provider keys are added here, from Actions secrets, once R-12 chooses providers.
+        run: |
+          set -euo pipefail
+          args=(eval run "$SUITE" --out "$GITHUB_WORKSPACE/build/evals")
+          if [ -n "$CANDIDATE" ]; then args+=(--candidate "$CANDIDATE"); fi
+          if [ "$AI_LIVE" != "1" ]; then
+            dir=$(grep -l "\"suiteId\": \"$SUITE\"" evals/text/*/suite.json | xargs dirname)
+            args+=(--fixtures "$GITHUB_WORKSPACE/$dir/recordings.json")
+          fi
+          pnpm soro "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: evals-${{ inputs.suite }}
+          path: build/evals/

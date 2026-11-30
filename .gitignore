@@ -52,3 +52,9 @@ evals/**/*.webm
 
 # Text-to-speech masters live in private Storage, never in this public repository (T248)
 **/audio-masters/
+
+# Eval outputs and blind-check clips and keys (never committed; T134, T135)
+build/evals/
+evals/**/*.wav
+evals/**/*.flac
+evals/**/key*.json
