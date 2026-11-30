@@ -1581,14 +1581,14 @@ without recorded evidence.
 ### 8b. AI layer, drafting, review and release
 
 
-- [ ] T124 [P] **(TDD)** Write tests in `ai/tests/router.test.ts`, `ai/tests/budget.test.ts` and
+- [X] T124 [P] **(TDD)** Write tests in `ai/tests/router.test.ts`, `ai/tests/budget.test.ts` and
   `ai/tests/tasks.test.ts`, covering contracts/ai-interface.md "Rules":
   - routing is resolved from configuration;
   - the budget guard fails closed with `BUDGET_EXCEEDED`;
   - the task registry refuses a task that is both `learnerFacing` and `producesTargetLanguage`;
   - every result carries provenance;
   - a network guard fails any live call when `AI_LIVE=0`.
-- [ ] T125 Implement the `ai/` core. `ai/src/interfaces.ts` already exists with the speech types
+- [X] T125 Implement the `ai/` core. `ai/src/interfaces.ts` already exists with the speech types
   (`SpeechToText`, `SpeechSource`, `AiResult`; created early by T117, decided 2026-11-29): this
   task extends it with `TextGenerator` and `TextToSpeech`, and no other task creates it. The other files are `ai/src/router.ts`,
   `ai/src/budget.ts`, `ai/src/provenance.ts` and `ai/src/tasks.ts`, with
@@ -1597,7 +1597,7 @@ without recorded evidence.
   pass, including a case for per-language overrides. The budget configuration includes the
   text-to-speech cap decided 2026-11-30: `tts.synthesize` at most $5 per calendar month (UTC),
   failing closed with `BUDGET_EXCEEDED` before the call is made; add a test for it.
-- [ ] T126 [P] Create the prompt template format, with frontmatter (`task`, `version`,
+- [X] T126 [P] Create the prompt template format, with frontmatter (`task`, `version`,
   `outputSchema`, `languageCodes`, `changelog`), in `ai/prompts/README.md`. Add the first prompts:
   - `ai/prompts/draft.sentence/1.md`
   - `ai/prompts/draft.distractors/1.md`
@@ -1606,7 +1606,7 @@ without recorded evidence.
 
   Add a test in `ai/tests/prompts.test.ts` that fails if a prompt version that has been used is
   edited (immutable versions).
-- [ ] T127 **(TDD)** Write pgTAP tests in `backend/tests/pgtap/review.test.sql` for the approval
+- [X] T127 **(TDD)** Write pgTAP tests in `backend/tests/pgtap/review.test.sql` for the approval
   state machine (data-model.md "Approval state machine"; `content_items`, `content_review_events`):
   - only an assigned reviewer can make a human approval, and only for their language;
   - `content_record_checks` never sets `approved`. It stores the validation result (score,
@@ -1619,7 +1619,7 @@ without recorded evidence.
   - `content_withdraw` appends a `withdrawn` revision.
 
   Automatic approval, audit and reversion are covered by T181.
-- [ ] T128 Create the migration `backend/supabase/migrations/0007_review.sql`. It covers
+- [X] T128 Create the migration `backend/supabase/migrations/0007_review.sql`. It covers
   data-model.md tables `content_items` (with `approval_status` and `approval jsonb`) and
   `content_review_events` (with the actor kind, policy, validation and agreement columns), with
   `ai_calls` and `ai_budgets` already created in T051. It also covers

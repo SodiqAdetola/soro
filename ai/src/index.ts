@@ -1,3 +1,9 @@
-// Package entry point (contracts/ai-interface.md). T117 adds the speech types; T125 adds the
-// rest of the `ai/` core.
+// Package entry point (contracts/ai-interface.md).
 export type * from './interfaces.ts';
+export * from './tasks.ts';
+export * from './router.ts';
+export * from './budget.ts';
+export * from './provenance.ts';
+export * from './network-guard.ts';
+export * from './prompts.ts';
+export * from './client.ts';

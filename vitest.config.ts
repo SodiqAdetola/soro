@@ -8,6 +8,8 @@ const project = (name: string) => ({
     root: `./${name}`,
     include: ['tests/**/*.test.ts'],
     environment: 'node' as const,
+    // ai/: refuse every network call unless AI_LIVE=1 (contracts/ai-interface.md "Tests").
+    ...(name === 'ai' ? { setupFiles: ['./tests/setup.ts'] } : {}),
   },
 });
 

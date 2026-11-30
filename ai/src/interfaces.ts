@@ -1,6 +1,6 @@
 // The provider-agnostic AI interfaces (contracts/ai-interface.md). Created early by T117 for the
-// speech types only (decided 2026-11-29); T125 extends this file with TextGenerator, TextToSpeech
-// and the router, budget and task registry around them.
+// speech types only (decided 2026-11-29); T125 extended it with TextGenerator and TextToSpeech;
+// the router, budget and task registry around them are in their own files.
 //
 // The frontend imports only types from here (`import type`), never provider adapters.
 
@@ -99,4 +99,60 @@ export interface SpeechSource {
     capture: SpeechCapture,
     req: { expectedPhrases: string[]; languageCode: string },
   ): Promise<SpeechCheck>;
+}
+
+// --- Text generation and text-to-speech (T125; contracts/ai-interface.md) -----------------
+
+/** Any schema with zod's `safeParse` shape. Output is validated against it. */
+export type OutputSchema<T> = {
+  safeParse(value: unknown): { success: true; data: T } | { success: false };
+};
+
+/** Drafting and checking for the content pipeline (`tools/` only). */
+export interface TextGenerator {
+  generate<T>(req: {
+    task: string;
+    /** The file `ai/prompts/<id>/<version>.md`. */
+    promptRef: { id: string; version: string };
+    input: Record<string, unknown>;
+    /** Output is validated against it and retried at most twice, else SCHEMA_INVALID. */
+    schema: OutputSchema<T>;
+    languageCode: string;
+  }): Promise<AiResult<T>>;
+}
+
+/** The voice settings from a language bundle's `tts.json`, minus `languageCode` and `g2p`. */
+export type TtsVoiceConfig = {
+  provider: string;
+  model: string;
+  voiceName: string;
+  voiceLocale: string;
+  styleInstruction: string | null;
+  speakingRate: number;
+  pitch: number;
+  sampleRateHz: number;
+  phoneticInput: { supported: boolean; formats: string[] };
+};
+
+/** What the provider is given (FR-084): the fully marked displayed text, or a phonetic
+ * transcription. The displayed text itself never changes. */
+export type SpeechInput = { kind: 'text' } | { kind: 'phonemes'; format: string; value: string };
+
+export type SynthesizedAudio = {
+  audio: Uint8Array;
+  /** The master is uncompressed or lossless; `tools/` encodes the pack version. */
+  mimeType: 'audio/wav' | 'audio/flac';
+  sampleRateHz: number;
+  characters: number;
+};
+
+/** `tools/` only: registered with `allowedCallers: ['tools']`, refused by the gateway. */
+export interface TextToSpeech {
+  synthesize(req: {
+    /** The displayed text, NFC; never changed. */
+    text: string;
+    speechInput: SpeechInput;
+    languageCode: string;
+    voice: TtsVoiceConfig;
+  }): Promise<AiResult<SynthesizedAudio>>;
 }
