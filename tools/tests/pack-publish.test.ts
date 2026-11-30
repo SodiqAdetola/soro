@@ -2,7 +2,7 @@
 // `content verify` fails, and refuses fixtures with `--env prod` (contracts/tools-cli.md).
 // The backend is a fake (no network); the SQL side is tested in
 // backend/tests/pgtap/pack-publish.test.sql against the local stack.
-import { appendFileSync, mkdtempSync, readdirSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +28,9 @@ async function setup(opts: { course?: 'fixture' | 'temp'; released?: (c: Call) =
     addImage(c, 'yo.pic1');
     courseDir = writeCourse(c);
   } else {
-    courseDir = path.join(content, 'fixtures/zz-synthetic-dev');
+    // A copy, so building never touches the repository's fixture (its pack-versions.json).
+    courseDir = path.join(tmp, 'zz-synthetic-dev');
+    cpSync(path.join(content, 'fixtures/zz-synthetic-dev'), courseDir, { recursive: true });
   }
   const built = await buildPacks({
     courseDir,

@@ -20,9 +20,24 @@ export function readReleaseKeys(root: string): ReleaseKeys {
   );
 }
 
-/** Finds a course by ID under `<content>/courses/` or `<content>/fixtures/`. */
-export function findCourseDir(root: string, courseId: string): string | undefined {
-  return ['courses', 'fixtures']
-    .map((d) => path.join(root, d, courseId))
-    .find((d) => existsSync(path.join(d, 'course.json')));
+/** Where approved courses live (T157): the private content repository's `content/courses/`,
+ * given by `--courses <dir>` or `SORO_COURSES_ROOT`. This public repository never holds them;
+ * it keeps bundles, policy, keys and dev fixtures. */
+export const coursesRoot = (values: Values, ctx: Context): string | undefined => {
+  const v = typeof values.courses === 'string' ? values.courses : ctx.env.SORO_COURSES_ROOT;
+  return v ? path.resolve(v) : undefined;
+};
+
+/** Finds a course by ID: in the private courses root first, then under `<content>/courses/`
+ * (a local checkout laid out the same way) and `<content>/fixtures/`. */
+export function findCourseDir(
+  root: string,
+  courseId: string,
+  courses?: string,
+): string | undefined {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(courseId)) return undefined;
+  return [
+    ...(courses ? [path.join(courses, courseId)] : []),
+    ...['courses', 'fixtures'].map((d) => path.join(root, d, courseId)),
+  ].find((d) => existsSync(path.join(d, 'course.json')));
 }

@@ -1,0 +1,81 @@
+# The private content repository
+
+This repository (`soro`) is **public**. Approved course content is not: it lives in a separate
+**private** repository, `soro-content` (tasks T157). Nothing approved for learners is ever
+committed here.
+
+## What lives where
+
+| Where                    | What                                                                                                                                                                                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `soro` (public)          | `content/languages/` (every language bundle, including `zz-synthetic`), `content/policy/`, `content/keys/` (public release keys only), `content/fixtures/` (dev and test courses, never shipped), `content/drafts/` (AI drafts awaiting review), every schema in `content-schema/`, and all code. |
+| `soro-content` (private) | `content/courses/<courseId>/`: the approved courses (`course.json`, `lessons.json`, `exercises.json`, `items.json`, `learning-items.json`, `tips.json`, `pack-versions.json`, `media/`). Also the R-05 speech-eval recordings (`evals/speech/<code>/recordings/`, see `evals/speech/README.md`).  |
+
+`content/courses/` is in this repository's `.gitignore`, and a test
+(`tools/tests/content-repository.test.ts`) fails if a course appears there.
+
+## How the tools find courses
+
+Every command that reads a course takes the private courses root as a parameter:
+
+```sh
+# Either pass it each time…
+pnpm soro pack build --course yo-from-en --env prod --courses /path/to/soro-content/content/courses
+# …or set it once for the shell.
+export SORO_COURSES_ROOT=/path/to/soro-content/content/courses
+```
+
+A course is looked up in the courses root first, then in `content/courses/` and
+`content/fixtures/` of this repository. Bundles, policy and keys always come from this
+repository's `content/` (`--content` overrides it). `soro content verify` needs no courses root:
+it checks built packs against the bundles. `soro draft`, `soro pack build` and
+`soro pack publish` accept `--courses`. Use absolute paths: `pnpm soro` runs inside `tools/`.
+
+## CI access
+
+The `checks` job in `.github/workflows/ci.yml` checks `soro-content` out read-only with a deploy
+key, builds every course in it with a throwaway dev key, and runs `content verify` on the result.
+Pull requests from forks cannot read secrets, so there the private-content steps are skipped with
+a notice, not failed. The key is never stored in either repository.
+
+## Setting it up (the maintainer, once)
+
+1. **Create the private repository.** On GitHub: New repository, owner `SodiqAdetola`, name
+   `soro-content`, **Private**, with a README. Then add the layout:
+
+   ```sh
+   git clone git@github.com:SodiqAdetola/soro-content.git
+   cd soro-content
+   mkdir -p content/courses evals/speech
+   touch content/courses/.gitkeep evals/speech/.gitkeep
+   git add -A && git commit -m "Layout for approved content" && git push
+   ```
+
+2. **Create a deploy key pair** (on your machine; no passphrase, since CI uses it unattended):
+
+   ```sh
+   ssh-keygen -t ed25519 -N "" -C "soro CI read-only" -f ~/.ssh/soro_content_deploy
+   ```
+
+3. **Add the public half to `soro-content`** as a **read-only** deploy key: `soro-content` →
+   Settings → Deploy keys → Add deploy key. Title `soro CI (read-only)`, paste the contents of
+   `~/.ssh/soro_content_deploy.pub`, and leave **Allow write access unticked**.
+
+4. **Add the private half to `soro`** as an Actions secret: `soro` → Settings → Secrets and
+   variables → Actions → Secrets → New repository secret. Name `SORO_CONTENT_DEPLOY_KEY`, value:
+   the whole contents of `~/.ssh/soro_content_deploy` (including the `BEGIN` and `END` lines).
+
+5. **Name the repository for CI**: on the same page, Variables → New repository variable. Name
+   `SORO_CONTENT_REPO`, value `SodiqAdetola/soro-content`.
+
+6. **Delete the private key from your machine** once the secret is saved (`rm
+~/.ssh/soro_content_deploy`); a new pair can be made if it is ever needed again.
+
+The next CI run on this repository shows the "check out private content" and "private content
+verify" steps running instead of "private content skipped".
+
+## Moving content in
+
+When review approves content for a course, it is written to `soro-content`'s
+`content/courses/<courseId>/` (never to this repository), committed there, and built from there.
+The first real course is `yo-from-en` (T137), which waits for the Yoruba profile review (T159).

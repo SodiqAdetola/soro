@@ -13,7 +13,7 @@ import { isSyntheticLanguageCode } from '@soro/content-schema';
 import { get, post, upload, type FetchFn } from '../lib/backend.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
-import { contentRoot, findCourseDir, packsOutDir } from '../lib/paths.ts';
+import { contentRoot, coursesRoot, findCourseDir, packsOutDir } from '../lib/paths.ts';
 import { trustedKeysForEnv, verifyPacks } from './content-verify.ts';
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -42,6 +42,7 @@ export function packPublishCommand(fetchFn: FetchFn): Command {
       env: { type: 'string', default: 'prod' },
       packs: { type: 'string' },
       content: { type: 'string' },
+      courses: { type: 'string' },
       'dry-run': { type: 'boolean' },
     },
     async run(values, ctx): Promise<Outcome> {
@@ -72,7 +73,7 @@ export function packPublishCommand(fetchFn: FetchFn): Command {
       if (env === 'prod') {
         const errors: Issue[] = [];
         for (const [d, m] of manifests) {
-          const courseDir = findCourseDir(root, m.courseId);
+          const courseDir = findCourseDir(root, m.courseId, coursesRoot(values, ctx));
           const config = JSON.parse(
             readFileSync(path.join(packsDir, d, 'course-config.json'), 'utf8'),
           ) as { language?: { profile?: { languageCode?: string } } };

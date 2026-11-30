@@ -52,7 +52,7 @@ export const packItemSchema = z.strictObject({
   version: z.int().min(1),
   /** Only approved items can be in a pack (Principle IV). */
   status: z.literal('approved'),
-  origin: z.enum(['aiDrafted', 'humanAuthored']),
+  origin: z.enum(['aiDrafted', 'humanAuthored', 'aiSynthesized']),
   /** The policy version the item was approved under (FR-064). */
   policy: z.strictObject({ policyId: z.string().min(1), policyVersion: z.int().min(1) }),
 });

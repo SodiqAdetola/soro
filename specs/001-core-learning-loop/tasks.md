@@ -1638,6 +1638,7 @@ without recorded evidence.
   `auto_with_audit` and the verdict is `approve` does it call `content_auto_approve` (T182).
   Under `human` and `shadow` it never requests approval. Add a test in
   `tools/tests/check.test.ts` covering all three modes with recorded fixtures. It depends on T177.
+  - *Not started (2026-11-30)*: depends on T177 (Phase 8c validator registry) and T182 (`content_auto_approve`), which are outside 8b.
 - [X] T131 [P] **Blocked by T159 for real items** (no real content item may be approved before
   the Yoruba profile review). Implement `soro review assign` and `soro review decide` in
   `tools/src/commands/review.ts`, calling the backend functions (contracts/tools-cli.md). The
@@ -1659,6 +1660,7 @@ without recorded evidence.
   `content/languages/yo/ai-routing.json`, or in `ai/config/routing.json` if it is the default for
   every language. Then implement the chosen text adapter in
   `ai/src/providers/<name>/text.ts`, with fixture tests.
+  - *Progress (2026-11-30)*: harness built and fixture-tested (`tools/src/eval-harness/text.ts`, `soro eval run`, `evals/text/`; synthetic proof suite `synthetic-text-drafting`). Open: the candidate providers (a cost decision), the ~300-item set verified by `rev-yo-01`, the live runs, recording R-12 and the chosen adapter.
 - [ ] T135 **SPIKE R-13**: the Yoruba text-to-speech eval in `evals/tts/yo/`. Soro does not use
   native-speaker recordings (decided 2026-11-29), so this compares **AI text-to-speech providers
   only**.
@@ -1698,6 +1700,7 @@ without recorded evidence.
     `content/languages/yo/tts.json` (T244). The adapters are T245 and T246. If no candidate
     passes, set `provider: "none"` (T234): Yoruba then ships with audio-dependent exercises
     turned off until a provider passes.
+  - *Progress (2026-11-30)*: blind-check tooling built and fixture-tested (`tools/src/eval-harness/tts-blind.ts`, `soro eval run|score tts-blind`); `evals/tts/yo/` has the candidates (voice names to confirm), an unverified starter test set and a **proposed** pass bar. Open: fixing the bar, verifying the test set, generating clips (needs T244–T247 and the first paid Google call), rating and recording R-13.
 - [ ] T233 **(TDD)** Audio provenance (data-model.md `ContentItem.provenance`; FR-010, FR-012).
   Add the `aiSynthesized` origin to `provenanceSchema` in `content-schema/src/item.ts`, with
   `provider`, `model`, `voiceId`, `settings`, `speechInput` (`{ kind: "text" }` by default;
@@ -1711,6 +1714,7 @@ without recorded evidence.
   settings or voice; there is no command or workflow for recording audio. Tests in
   `content-schema/tests/provenance.test.ts` and `tools/tests/synthesize.test.ts`. Depends on T125,
   T244 and T247; live clips also wait on T135.
+  - *Progress (2026-11-30)*: the `aiSynthesized` provenance and the audio-must-be-synthesised rule are done (`content-schema/tests/provenance.test.ts`; fixtures and helpers migrated). Open: `soro content synthesize`, which needs T244 (`tts.json`) and T247 (the generation cache) from 8d.
 - [ ] T234 **(TDD)** A language with no text-to-speech provider (FR-010, FR-028, FR-032).
   `content/languages/<code>/tts.json` is defined by T244 (contracts/language-bundle.md
   "`tts.json`"); `soro language add` scaffolds `provider: "none"`. With
@@ -1721,6 +1725,7 @@ without recorded evidence.
   replacements by the existing modality rules, and the listening setting is hidden. Tests in
   `tools/tests/pack-build.test.ts`, `frontend/tests/components/lesson-runner.test.tsx` and the
   synthetic language.
+  - *Not started (2026-11-30)*: `tts.json` is defined by T244 (8d); this follows it.
 - [X] T136 Implement `soro eval run <suite>` in `tools/src/commands/eval.ts`. It requires
   `AI_LIVE=1`, runs only on demand, and is wired into `.github/workflows/evals.yml`.
 - [ ] T157 Before any approved course content is committed, move approved course content into a
@@ -1736,6 +1741,7 @@ without recorded evidence.
   - the pack builder and `content verify` take the content root as a parameter, and pull-request
     CI from forks (which cannot read secrets) skips the private-content steps rather than failing;
   - document the layout and access in `docs/dev/content-repository.md`.
+  - *Progress (2026-11-30)*: code, CI and docs done (`--courses`/`SORO_COURSES_ROOT`, CI checkout gated on `SORO_CONTENT_DEPLOY_KEY`, `docs/dev/content-repository.md`, `content/courses/` ignored and tested). Open: the maintainer creates `soro-content` and adds the deploy key (steps in the doc).
 
   This depends on T033 and T034, and blocks T137.
 - [ ] T137 **Blocked by T159.** Produce the launch content for at least one unit (5–8 lessons) of `yo-from-en` in

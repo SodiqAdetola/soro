@@ -21,6 +21,11 @@ jobs:
   checks:
     name: typecheck, lint, test, a11y
     runs-on: ubuntu-latest
+    env:
+      # True only where the read-only deploy key for the private content repository is available
+      # (T157). Pull requests from forks cannot read secrets: the private-content steps are then
+      # skipped, not failed.
+      HAS_CONTENT_KEY: ${{ secrets.SORO_CONTENT_DEPLOY_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,6 +77,40 @@ jobs:
           pnpm soro pack build --course yo-from-en-dev --env dev
           pnpm soro pack build --course zz-synthetic-dev --env dev
           pnpm soro content verify --env dev
+      # Approved courses live in the private content repository (T157;
+      # docs/dev/content-repository.md), checked out read-only with a deploy key. Each course is
+      # built with a throwaway dev key and every pack re-verified: approval records, policy
+      # history, curriculum and audio coverage. Production packs are signed by the release job.
+      - name: check out private content
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && env.HAS_CONTENT_KEY == 'true' }}
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.SORO_CONTENT_REPO }}
+          ssh-key: ${{ secrets.SORO_CONTENT_DEPLOY_KEY }}
+          path: private-content
+          persist-credentials: false
+      - name: private content verify
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && env.HAS_CONTENT_KEY == 'true' }}
+        env:
+          SORO_DEV_KEY_FILE: ${{ runner.temp }}/soro-dev-signing-key.json
+        run: |
+          set -euo pipefail
+          courses="$GITHUB_WORKSPACE/private-content/content/courses"
+          out="$RUNNER_TEMP/private-packs"
+          built=0
+          for d in "$courses"/*/; do
+            [ -f "$d/course.json" ] || continue
+            pnpm soro pack build --course "$(basename "$d")" --env dev --courses "$courses" --out "$out"
+            built=$((built + 1))
+          done
+          if [ "$built" -gt 0 ]; then
+            pnpm soro content verify --env dev --packs "$out"
+          else
+            echo "::notice::The private content repository has no courses yet."
+          fi
+      - name: private content skipped
+        if: ${{ env.HAS_CONTENT_KEY != 'true' }}
+        run: echo "::notice::No content deploy key here (for example a fork's pull request); private content checks skipped."
 
   backend:
     name: backend tests (pgTAP, Deno)

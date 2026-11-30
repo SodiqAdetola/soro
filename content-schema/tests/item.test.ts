@@ -20,7 +20,26 @@ describe('contentItemSchema', () => {
   it.each(['text', 'audio', 'image'])('accepts kind %s', (kind) => {
     const media = kind === 'text' ? {} : { mediaPath: 'media/a', sha256: sha('c'), bytes: 10 };
     const approval = humanApproval('xx.word.one', 'xx-test', kind);
-    expect(parse(validItem({ kind, ...media, approval })).success).toBe(true);
+    // Audio is always AI-synthesised (T233; content-schema/tests/provenance.test.ts).
+    const provenance =
+      kind === 'audio'
+        ? {
+            origin: 'aiSynthesized',
+            provider: 'p',
+            model: 'm',
+            voiceId: 'v',
+            voiceName: 'V',
+            voiceLocale: 'und',
+            settings: {},
+            sourceItemId: 'xx.word.one',
+            sourceItemVersion: 1,
+            fingerprint: sha('d'),
+            createdAt: '2026-11-28T12:00:00Z',
+          }
+        : undefined;
+    expect(
+      parse(validItem({ kind, ...media, approval, ...(provenance ? { provenance } : {}) })).success,
+    ).toBe(true);
   });
 
   it('rejects text that is not NFC', () => {

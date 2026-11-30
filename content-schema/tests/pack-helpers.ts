@@ -43,6 +43,21 @@ export function withClips(items: unknown[], languageCode = 'xx-test'): unknown[]
       mediaPath: `media/${clipId}.m4a`,
       sha256: 'a'.repeat(64),
       bytes: 4,
+      // Audio is always AI-synthesised from its text item (T233).
+      provenance: {
+        origin: 'aiSynthesized',
+        provider: 'fixture',
+        model: 'fixture-tts',
+        voiceId: 'fixture-voice',
+        voiceName: 'Fixture Voice',
+        voiceLocale: 'und',
+        settings: {},
+        speechInput: { kind: 'text' },
+        sourceItemId: raw.itemId,
+        sourceItemVersion: raw.version,
+        fingerprint: 'f'.repeat(64),
+        createdAt: '2026-11-28T12:00:00Z',
+      },
       approval: {
         ...(raw.approval as Raw),
         policy: { ...((raw.approval as Raw).policy as Raw), contentType: 'audio' },

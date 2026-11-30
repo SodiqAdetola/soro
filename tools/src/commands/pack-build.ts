@@ -52,7 +52,13 @@ import { UsageError, failed, type Command } from '../lib/command.ts';
 import type { Issue, Where } from '../lib/issues.ts';
 import { formatBundleError, loadBundle, type LoadedBundle } from '../lib/bundle.ts';
 import { defaultRegistry, type AdapterRegistry } from '../validators/registry.ts';
-import { contentRoot, findCourseDir, packsOutDir, readReleaseKeys } from '../lib/paths.ts';
+import {
+  contentRoot,
+  coursesRoot,
+  findCourseDir,
+  packsOutDir,
+  readReleaseKeys,
+} from '../lib/paths.ts';
 import { devSigningKey, releaseSigningKey } from '../lib/signing-key.ts';
 
 export type BuildEnv = 'dev' | 'prod';
@@ -833,19 +839,21 @@ function isInside(child: string, parent: string): boolean {
 export const packBuildCommand: Command = {
   name: 'pack build',
   summary: 'Build signed lesson packs from approved items only.',
-  usage: 'soro pack build --course <id> [--env dev|prod] [--out <dir>] [--content <dir>]',
+  usage:
+    'soro pack build --course <id> [--env dev|prod] [--out <dir>] [--content <dir>] [--courses <dir>]',
   options: {
     course: { type: 'string' },
     env: { type: 'string', default: 'dev' },
     out: { type: 'string' },
     content: { type: 'string' },
+    courses: { type: 'string' },
   },
   async run(values, ctx) {
     const env = values.env;
     if (env !== 'dev' && env !== 'prod') throw new UsageError('--env must be dev or prod');
     if (typeof values.course !== 'string') throw new UsageError('--course is required');
     const root = contentRoot(values, ctx);
-    const courseDir = findCourseDir(root, values.course);
+    const courseDir = findCourseDir(root, values.course, coursesRoot(values, ctx));
     if (!courseDir) return failed('COURSE_NOT_FOUND', `no course ${values.course} under ${root}`);
 
     const signingKey = env === 'prod' ? releaseSigningKey(ctx) : devSigningKey(ctx, true);

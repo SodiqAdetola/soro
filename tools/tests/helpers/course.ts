@@ -46,6 +46,22 @@ const provenance = {
   createdAt: '2026-11-28T12:00:00Z',
 };
 
+/** Audio is always AI-synthesised from its text item (T233; no recordings). */
+export const synthesizedProvenance = (sourceItemId: string, text: string): Json => ({
+  origin: 'aiSynthesized',
+  provider: 'fixture',
+  model: 'fixture-tts',
+  voiceId: 'fixture-voice',
+  voiceName: 'Fixture Voice',
+  voiceLocale: 'und',
+  settings: {},
+  speechInput: { kind: 'text' },
+  sourceItemId,
+  sourceItemVersion: 1,
+  fingerprint: sha256(`fixture-tts\u0000${text}`),
+  createdAt: '2026-11-28T12:00:00Z',
+});
+
 export const textItem = (itemId: string, text: string, languageCode = 'yo'): Json => ({
   itemId,
   version: 1,
@@ -98,7 +114,7 @@ export function addClip(c: CourseFiles, textItemId: string, clipId = `${textItem
     mediaPath,
     sha256: sha256(TEST_CLIP),
     bytes: TEST_CLIP.length,
-    provenance,
+    provenance: synthesizedProvenance(textItemId, String(item.text)),
     approval: approval(clipId, item.languageCode, 'audio'),
     withdrawn: false,
   });

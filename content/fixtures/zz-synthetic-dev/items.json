@@ -2070,8 +2070,19 @@
     "sha256": "998b6400c1f6bcf3270c84a93879587cf770abf9927832d4e514a4da0baa4536",
     "bytes": 10178,
     "provenance": {
-      "origin": "humanAuthored",
-      "author": "fixture-author",
+      "origin": "aiSynthesized",
+      "provider": "fixture",
+      "model": "fixture-tts",
+      "voiceId": "fixture-voice",
+      "voiceName": "Fixture Voice",
+      "voiceLocale": "und",
+      "settings": {},
+      "speechInput": {
+        "kind": "text"
+      },
+      "sourceItemId": "zz.wA",
+      "sourceItemVersion": 1,
+      "fingerprint": "66afb4e1e6a294010d78ccd61caa8d799afb858ca75684c6fa8fe0ddc502b832",
       "createdAt": "2026-11-28T12:00:00Z"
     },
     "approval": {
@@ -2139,8 +2150,19 @@
     "sha256": "93dae5b9db8977b29dc6e7445b0819692c1845910fba9e856b91798f71274319",
     "bytes": 10568,
     "provenance": {
-      "origin": "humanAuthored",
-      "author": "fixture-author",
+      "origin": "aiSynthesized",
+      "provider": "fixture",
+      "model": "fixture-tts",
+      "voiceId": "fixture-voice",
+      "voiceName": "Fixture Voice",
+      "voiceLocale": "und",
+      "settings": {},
+      "speechInput": {
+        "kind": "text"
+      },
+      "sourceItemId": "zz.wC",
+      "sourceItemVersion": 1,
+      "fingerprint": "5407b85aa935b54ffab1c18a13b7f0db29a473ead570dc7a4f4143c458f3a0a2",
       "createdAt": "2026-11-28T12:00:00Z"
     },
     "approval": {
@@ -2208,8 +2230,19 @@
     "sha256": "3865a99bb88b8da63b4a126c5e0984bdc1d83c2f3200c046779ac1105843b2a3",
     "bytes": 10236,
     "provenance": {
-      "origin": "humanAuthored",
-      "author": "fixture-author",
+      "origin": "aiSynthesized",
+      "provider": "fixture",
+      "model": "fixture-tts",
+      "voiceId": "fixture-voice",
+      "voiceName": "Fixture Voice",
+      "voiceLocale": "und",
+      "settings": {},
+      "speechInput": {
+        "kind": "text"
+      },
+      "sourceItemId": "zz.wD",
+      "sourceItemVersion": 1,
+      "fingerprint": "42c339f68967ef580464d3705dbac032943fe46eee898974d131d10243ccf24a",
       "createdAt": "2026-11-28T12:00:00Z"
     },
     "approval": {
@@ -2277,8 +2310,19 @@
     "sha256": "67c8ada519b1984ed09ed795d7febc327c32ed1d0bedd63d0afc0f687de59f14",
     "bytes": 9965,
     "provenance": {
-      "origin": "humanAuthored",
-      "author": "fixture-author",
+      "origin": "aiSynthesized",
+      "provider": "fixture",
+      "model": "fixture-tts",
+      "voiceId": "fixture-voice",
+      "voiceName": "Fixture Voice",
+      "voiceLocale": "und",
+      "settings": {},
+      "speechInput": {
+        "kind": "text"
+      },
+      "sourceItemId": "zz.wE",
+      "sourceItemVersion": 1,
+      "fingerprint": "4a8a7a39d45c029ba25ad6b12ee7a4da1f400b89d5af722ac3ddfae634cb053b",
       "createdAt": "2026-11-28T12:00:00Z"
     },
     "approval": {
@@ -2346,8 +2390,19 @@
     "sha256": "f56c5bfd8c480d05c6689cdba6cd14e3f54b329e4acafec64decbad3b6d97eec",
     "bytes": 15736,
     "provenance": {
-      "origin": "humanAuthored",
-      "author": "fixture-author",
+      "origin": "aiSynthesized",
+      "provider": "fixture",
+      "model": "fixture-tts",
+      "voiceId": "fixture-voice",
+      "voiceName": "Fixture Voice",
+      "voiceLocale": "und",
+      "settings": {},
+      "speechInput": {
+        "kind": "text"
+      },
+      "sourceItemId": "zz.p1",
+      "sourceItemVersion": 1,
+      "fingerprint": "f331e348b3d20c1a200d5091ad305126998d0b4c91bb573c03764bd6859c215c",
       "createdAt": "2026-11-28T12:00:00Z"
     },
     "approval": {
@@ -2415,8 +2470,19 @@
     "sha256": "00fa14154b712df43a84cc30ce755801bf68ff9a55d4839ecb8c709fb23fe617",
     "bytes": 10145,
     "provenance": {
-      "origin": "humanAuthored",
-      "author": "fixture-author",
+      "origin": "aiSynthesized",
+      "provider": "fixture",
+      "model": "fixture-tts",
+      "voiceId": "fixture-voice",
+      "voiceName": "Fixture Voice",
+      "voiceLocale": "und",
+      "settings": {},
+      "speechInput": {
+        "kind": "text"
+      },
+      "sourceItemId": "zz.wB",
+      "sourceItemVersion": 1,
+      "fingerprint": "8f3efd2acc8705b989b94bb28fb13ed27fe913140b7a949070105521cfbc91ed",
       "createdAt": "2026-11-28T12:00:00Z"
     },
     "approval": {
@@ -2484,8 +2550,19 @@
     "sha256": "9c40cdb50e7c8cb28869aa9d79ec00e4f272454f5c8f7471755fa0af572f156e",
     "bytes": 10529,
     "provenance": {
-      "origin": "humanAuthored",
-      "author": "fixture-author",
+      "origin": "aiSynthesized",
+      "provider": "fixture",
+      "model": "fixture-tts",
+      "voiceId": "fixture-voice",
+      "voiceName": "Fixture Voice",
+      "voiceLocale": "und",
+      "settings": {},
+      "speechInput": {
+        "kind": "text"
+      },
+      "sourceItemId": "zz.wF",
+      "sourceItemVersion": 1,
+      "fingerprint": "5686d723c94b4bf49c5d5ebb7167e70bafe76a35d4dec66d6230b7d0c7dadd0c",
       "createdAt": "2026-11-28T12:00:00Z"
     },
     "approval": {
@@ -2553,8 +2630,19 @@
     "sha256": "e806b7c9059995a9d8783a0589cd026e090fea918e9d2dcfda95f698bf369cdd",
     "bytes": 10594,
     "provenance": {
-      "origin": "humanAuthored",
-      "author": "fixture-author",
+      "origin": "aiSynthesized",
+      "provider": "fixture",
+      "model": "fixture-tts",
+      "voiceId": "fixture-voice",
+      "voiceName": "Fixture Voice",
+      "voiceLocale": "und",
+      "settings": {},
+      "speechInput": {
+        "kind": "text"
+      },
+      "sourceItemId": "zz.wG",
+      "sourceItemVersion": 1,
+      "fingerprint": "1e421b620428a934b7e2f3d4fc8829ff9695efb5ff67a401aaeae39809a6ea81",
       "createdAt": "2026-11-28T12:00:00Z"
     },
     "approval": {
@@ -2622,8 +2710,19 @@
     "sha256": "739e9b2d0b08600514bdd41b91b1d572dfe752476a9c59f3b681424b7d933568",
     "bytes": 11051,
     "provenance": {
-      "origin": "humanAuthored",
-      "author": "fixture-author",
+      "origin": "aiSynthesized",
+      "provider": "fixture",
+      "model": "fixture-tts",
+      "voiceId": "fixture-voice",
+      "voiceName": "Fixture Voice",
+      "voiceLocale": "und",
+      "settings": {},
+      "speechInput": {
+        "kind": "text"
+      },
+      "sourceItemId": "zz.wH",
+      "sourceItemVersion": 1,
+      "fingerprint": "b74707e981093d2fb89a688b66888bb8c23b8bdf5337d15b5fe9678be6168f3c",
       "createdAt": "2026-11-28T12:00:00Z"
     },
     "approval": {

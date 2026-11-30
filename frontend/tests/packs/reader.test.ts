@@ -76,6 +76,21 @@ const clip = (itemId: string, text: string) => {
     mediaPath: 'media/x.webp',
     sha256: sha('img'),
     bytes: 3,
+    // Audio is always AI-synthesised from its text item (T233).
+    provenance: {
+      origin: 'aiSynthesized',
+      provider: 'fixture',
+      model: 'fixture-tts',
+      voiceId: 'fixture-voice',
+      voiceName: 'Fixture Voice',
+      voiceLocale: 'und',
+      settings: {},
+      speechInput: { kind: 'text' },
+      sourceItemId: itemId,
+      sourceItemVersion: 1,
+      fingerprint: sha(`tts:${text}`),
+      createdAt: '2026-11-28T12:00:00Z',
+    },
     approval: { ...base.approval, policy: { ...base.approval.policy, contentType: 'audio' } },
   };
 };
@@ -128,7 +143,7 @@ function writePack(): string {
       itemId: i.itemId,
       version: 1,
       status: 'approved',
-      origin: 'humanAuthored',
+      origin: i.provenance.origin,
       policy: { policyId: i.approval.policy.policyId, policyVersion: 1 },
     })),
   };
