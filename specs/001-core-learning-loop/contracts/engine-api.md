@@ -253,6 +253,8 @@ generateExercises(args: {
   templates: { templateId: TemplateId; version: number }[];   // approved versions only
   pool: LearningItem[];                     // approved items distractors may come from
   texts: Record<ItemId, string>;            // approved, non-withdrawn items only
+  clips: Record<ItemId, ItemId>;            // target text item → its approved audio item (FR-082;
+                                            // added 2026-12-04, T253: listenAndType plays it)
   profiles: { target: LanguageProfile; base: LanguageProfile };
   audio: boolean;                           // false when the target bundle's tts.json provider is
                                             // "none": no listenAndType is made (FR-010, T234)
@@ -270,7 +272,15 @@ type GenerateError = { code: 'TEMPLATE_NOT_APPROVED' | 'ITEM_NOT_APPROVED' | 'SE
 - Same inputs give byte-identical output, whatever order the inputs are listed in. There is no
   clock and no random source: every choice is keyed on a hash of stable IDs, so adding one sentence
   does not change exercises made from others in other lessons.
-- Every ID an exercise references is in `texts`. A missing one is an error, never a blank.
+- Every ID an exercise references is in `texts` (or, for a clip, in `clips`). A missing one is an
+  error, never a blank.
+- `sources` is in teaching order: `matchPairs` groups follow it, and the output follows it, source
+  by source, templates in a fixed order. Every other input (templates, pool, texts, clips) may be
+  in any order (amended 2026-12-04, T253).
+- Translate and speak are made from sentences and phrases; choose and listen-and-type from
+  sentences and from items with a form; a `choose` has three options, the answer and two
+  distractors of the same kind (for a sentence, other sentences of the lesson); a word bank adds
+  at most two tiles that belong to no accepted answer (T253).
 - **Exercise IDs** are `<lessonId>.<templateId>.<hash>` (data-model.md `Exercise.generated`): `hash`
   is 16 hex digits of a 64-bit hash of the source IDs, in order, and of how many times this lesson
   already used this template on those sources. Two exercises with the same ID fail generation

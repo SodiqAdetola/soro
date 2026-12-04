@@ -1888,7 +1888,7 @@ T177, so those finish during 8c. No task here calls a live provider.
     `LearningItem.acceptedMeaningItemIds` (optional, so existing packs are unchanged),
     `Exercise.generated` with `isGeneratedExerciseId`, the JSON Schema export, and an empty
     `content/templates/templates.json`. `soro pack build` validates `sentences.json` when present.
-- [ ] T253 **(TDD)** The exercise generator in `engine/src/generate/` (contracts/engine-api.md
+- [X] T253 **(TDD)** The exercise generator in `engine/src/generate/` (contracts/engine-api.md
   "Exercise generation"; FR-092). One pure function per template: translate both ways, word bank
   both ways, listen and type, speak, match pairs, choose both ways. Tests first, in
   `engine/tests/unit/generate.test.ts`, `property/generate.test.ts` and `synthetic/generate.test.ts`:
@@ -1906,12 +1906,21 @@ T177, so those finish during 8c. No task here calls a live provider.
   - **word banks** need at least 3 tiles on the side being built (data-model.md "Exercise
     templates"); with fewer, the `choose` template in the same direction is used instead;
   - **the `audio` flag**: with `audio: false` no `listenAndType` exercise is made (FR-010, T234).
-- [ ] T254 **(TDD)** Accepted answers in generation: an exercise's `accepted` list is the sentence's
+  - *Done (2026-12-04)*: `engine/src/generate/` (`generateExercises`, a 64-bit FNV-1a in
+    `hash.ts` with no BigInt, so it matches in Hermes). Decided in the code and the contract:
+    the generator also takes `clips` (text item → approved audio item), since `listenAndType`
+    prompts with the clip; `sources` is teaching order (matchPairs and output follow it) while
+    every other input may be in any order; `choose` has three options; a word bank adds at most two
+    extra tiles; a sentence's distractors are the lesson's other sentences; a grammar item with no
+    form makes no exercise on its own. The speak replacement is `typeTranslation` to target.
+- [X] T254 **(TDD)** Accepted answers in generation: an exercise's `accepted` list is the sentence's
   or item's approved answers for its direction (data-model.md `Sentence.acceptedTargetItemIds`,
   `Sentence.acceptedMeaningItemIds`, `LearningItem.acceptedMeaningItemIds`,
   forms and meanings), de-duplicated after normalisation, main answer first. Tests in
   `engine/tests/unit/generate-accepted.test.ts`, graded end to end with `validateAnswer` for the
   Yoruba fixture profile and `zz-synthetic`.
+  - *Done (2026-12-04)*: built inside the T253 generator, so its tests were written after the code
+    and passed first time; a mutation check (de-duplication removed) made them fail, as it should.
 - [ ] T255 **(TDD)** `assembleUnit` in `engine/src/generate/assemble.ts` (contracts/engine-api.md):
   splits a plan unit's items and sentences over its core lessons in plan order; introductions first,
   then recognition to recall (FR-004, FR-071); 10–15 exercises a lesson, at least 10 of them not

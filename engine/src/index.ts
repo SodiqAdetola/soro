@@ -68,3 +68,16 @@ export {
   type ItemOutcomeValue,
   type WordResult,
 } from './session/item-outcomes.ts';
+export {
+  CHOOSE_OPTIONS,
+  comparableText,
+  generateExercises,
+  TEMPLATE_CODE_VERSIONS,
+  WORD_BANK_EXTRA_TILES,
+  WORD_BANK_MIN_TILES,
+  type GenerateArgs,
+  type GenerateError,
+  type GenerateErrorCode,
+  type GenerateSource,
+} from './generate/index.ts';
+export { fnv1a64 } from './generate/hash.ts';
