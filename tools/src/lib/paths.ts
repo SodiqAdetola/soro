@@ -41,3 +41,43 @@ export function findCourseDir(
     ...['courses', 'fixtures'].map((d) => path.join(root, d, courseId)),
   ].find((d) => existsSync(path.join(d, 'course.json')));
 }
+
+export type DraftsRoot =
+  | { ok: true; dir: string }
+  | { ok: false; code: 'DRAFTS_ROOT_REQUIRED' | 'PUBLIC_REPOSITORY'; message: string };
+
+const isInside = (dir: string, parent: string) => {
+  const rel = path.relative(parent, dir);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+};
+
+/** Where drafts go (T290; contracts/tools-cli.md "Private content"): `--drafts <dir>`, else
+ * `SORO_DRAFTS_ROOT`, else `../drafts/` beside the courses root. Drafts are private, so any
+ * directory inside this public repository is refused, except under `content/fixtures/` (tests
+ * and dev fixtures). */
+export function draftsRoot(values: Values, ctx: Context): DraftsRoot {
+  const given =
+    typeof values.drafts === 'string' ? values.drafts : ctx.env.SORO_DRAFTS_ROOT || undefined;
+  const courses = coursesRoot(values, ctx);
+  const dir = given
+    ? path.resolve(given)
+    : courses
+      ? path.resolve(courses, '..', 'drafts')
+      : undefined;
+  if (!dir) {
+    return {
+      ok: false,
+      code: 'DRAFTS_ROOT_REQUIRED',
+      message: 'give --drafts, SORO_DRAFTS_ROOT or a courses root (drafts live in soro-content)',
+    };
+  }
+  const repo = path.resolve(ctx.repoRoot);
+  if (isInside(dir, repo) && !isInside(dir, path.join(repo, 'content', 'fixtures'))) {
+    return {
+      ok: false,
+      code: 'PUBLIC_REPOSITORY',
+      message: `${dir} is inside this public repository; drafts are private`,
+    };
+  }
+  return { ok: true, dir };
+}

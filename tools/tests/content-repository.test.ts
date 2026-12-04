@@ -8,7 +8,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { main } from '../src/cli.ts';
 import { packBuildCommand } from '../src/commands/pack-build.ts';
-import { coursesRoot, findCourseDir } from '../src/lib/paths.ts';
+import { coursesRoot, draftsRoot, findCourseDir } from '../src/lib/paths.ts';
 import { repoRoot } from './helpers/bundle.ts';
 import { captureIo } from './helpers/fake-backend.ts';
 
@@ -91,5 +91,45 @@ describe('this public repository', () => {
     expect(ci).toContain('SORO_CONTENT_DEPLOY_KEY');
     expect(ci).toMatch(/if: \$\{\{[^}]*env\.HAS_CONTENT_KEY == 'true'/);
     expect(ci).toContain('--courses');
+  });
+});
+
+// T290: drafts are private (contracts/tools-cli.md "Private content").
+describe('the drafts root', () => {
+  const ctx = (env: Record<string, string> = {}) => ({ repoRoot, env, homeDir: '/h' });
+  const outside = mkdtempSync(path.join(tmpdir(), 'soro-drafts-'));
+
+  it('comes from --drafts, else SORO_DRAFTS_ROOT, else ../drafts beside the courses root', () => {
+    expect(draftsRoot({ drafts: outside }, ctx())).toEqual({ ok: true, dir: outside });
+    expect(draftsRoot({}, ctx({ SORO_DRAFTS_ROOT: outside }))).toEqual({ ok: true, dir: outside });
+    const courses = path.join(outside, 'content', 'courses');
+    expect(draftsRoot({ courses }, ctx())).toEqual({
+      ok: true,
+      dir: path.join(outside, 'content', 'drafts'),
+    });
+  });
+
+  it('is required when nothing names it', () => {
+    expect(draftsRoot({}, ctx())).toMatchObject({ ok: false, code: 'DRAFTS_ROOT_REQUIRED' });
+  });
+
+  it('refuses this repository, except under content/fixtures/', () => {
+    for (const dir of [
+      repoRoot,
+      path.join(repoRoot, 'content/drafts'),
+      path.join(repoRoot, 'content/fixturesX'),
+    ]) {
+      expect(draftsRoot({ drafts: dir }, ctx())).toMatchObject({
+        ok: false,
+        code: 'PUBLIC_REPOSITORY',
+      });
+    }
+    const fixtures = path.join(repoRoot, 'content/fixtures/drafts');
+    expect(draftsRoot({ drafts: fixtures }, ctx())).toEqual({ ok: true, dir: fixtures });
+    // A courses root inside the repository does not make its drafts public.
+    expect(draftsRoot({ courses: path.join(repoRoot, 'content/courses') }, ctx())).toMatchObject({
+      ok: false,
+      code: 'PUBLIC_REPOSITORY',
+    });
   });
 });

@@ -1,5 +1,5 @@
 // `soro draft` (T129; contracts/tools-cli.md): AI-drafts content items through `ai/`, validates
-// them against content-schema, writes them to `content/drafts/` with provenance (data-model.md
+// them against content-schema, writes them to the private drafts directory (T290) with provenance (data-model.md
 // `ContentItem.provenance`), then submits them for review with `content_submit_drafts`.
 //
 //   soro draft --course <id> --unit <id> --task draft.sentence [--count 5]
@@ -23,12 +23,12 @@ import { latestPromptVersion, toolsAi, type TextProviders } from '../lib/ai.ts';
 import { post, type FetchFn } from '../lib/backend.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
-import { contentRoot, coursesRoot, findCourseDir } from '../lib/paths.ts';
+import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 
 export const DRAFT_TASKS = ['draft.sentence', 'draft.distractors', 'draft.alternatives'] as const;
 type DraftTask = (typeof DRAFT_TASKS)[number];
 
-/** The shape of one draft run file in `content/drafts/<courseId>/<runId>.json`. */
+/** The shape of one draft run file in `<drafts>/<courseId>/<runId>.json`. */
 export type DraftRun = {
   runId: string;
   courseId: string;
@@ -152,9 +152,9 @@ export function draftCommand(deps: DraftDeps): Command {
   return {
     name: 'draft',
     summary:
-      'AI-draft content items, validate them, write them to content/drafts/ and submit them for review.',
+      'AI-draft content items, validate them, write them to the private drafts directory and submit them for review.',
     usage:
-      'soro draft --course <id> (--unit <id> | --exercise <id>) --task <task> [--count <n>] [--prompt-version <v>] [--env dev|prod] [--local-only] [--content <dir>] [--out <dir>]',
+      'soro draft --course <id> (--unit <id> | --exercise <id>) --task <task> [--count <n>] [--prompt-version <v>] [--env dev|prod] [--local-only] [--content <dir>] [--drafts <dir>]',
     options: {
       course: { type: 'string' },
       unit: { type: 'string' },
@@ -166,7 +166,7 @@ export function draftCommand(deps: DraftDeps): Command {
       'local-only': { type: 'boolean' },
       content: { type: 'string' },
       courses: { type: 'string' },
-      out: { type: 'string' },
+      drafts: { type: 'string' },
     },
     async run(values, ctx): Promise<Outcome> {
       const task = values.task as DraftTask;
@@ -185,6 +185,9 @@ export function draftCommand(deps: DraftDeps): Command {
         throw new UsageError(byUnit ? '--unit is required' : '--exercise is required');
       }
 
+      // Drafts are private (T290): resolved, and refused inside this repository, before any call.
+      const drafts = draftsRoot(values, ctx);
+      if (!drafts.ok) return failed(drafts.code, drafts.message);
       const root = contentRoot(values, ctx);
       const courseDir = findCourseDir(root, values.course, coursesRoot(values, ctx));
       if (!courseDir) return failed('COURSE_NOT_FOUND', values.course);
@@ -339,10 +342,7 @@ export function draftCommand(deps: DraftDeps): Command {
         items,
         links,
       };
-      const outDir = path.resolve(
-        typeof values.out === 'string' ? values.out : path.join(ctx.repoRoot, 'content/drafts'),
-        l.course.courseId,
-      );
+      const outDir = path.join(drafts.dir, l.course.courseId);
       mkdirSync(outDir, { recursive: true });
       const file = path.join(outDir, `${runId}.json`);
       writeFileSync(file, JSON.stringify(run, null, 2) + '\n');

@@ -1989,7 +1989,7 @@ T177, so those finish during 8c. No task here calls a live provider.
   that would make a distractor correct (flag). Language-agnostic; tests in
   `tools/tests/validators/core.test.ts` with `zz-synthetic` and `segmentation: none`. `soro check`
   (T130) runs them. Depends on T177 and T252.
-- [ ] T290 **(TDD)** Drafts are private (FR-090; contracts/tools-cli.md "Private content"; decided
+- [X] T290 **(TDD)** Drafts are private (FR-090; contracts/tools-cli.md "Private content"; decided
   2026-11-30). **Before T259.** Add `content/drafts/` to `.gitignore`, with a test beside the existing
   `content/courses/` one that a file there is ignored. Change `soro draft` (`tools/src/commands/draft.ts`)
   to write to the private drafts directory: `--drafts <dir>`, else `SORO_DRAFTS_ROOT`, else `../drafts/`
@@ -1999,6 +1999,14 @@ T177, so those finish during 8c. No task here calls a live provider.
   (contracts/language-bundle.md). Update `docs/dev/content-repository.md` (drafts move to
   `soro-content`). Tests in `tools/tests/draft.test.ts`, `tools/tests/policy-lint.test.ts` and
   `tools/tests/gitignore.test.ts`. Depends on T157's code part (done).
+  - *Done (2026-12-04)*: `content/drafts/` is ignored (`tools/tests/gitignore.test.ts`, with
+    `git check-ignore`); `draftsRoot` in `tools/src/lib/paths.ts` resolves `--drafts`, then
+    `SORO_DRAFTS_ROOT`, then `../drafts/` beside the courses root, and refuses the repository
+    outside `content/fixtures/` (`PUBLIC_REPOSITORY`) or no root at all (`DRAFTS_ROOT_REQUIRED`),
+    before any provider call. `soro draft` and `soro content synthesize` use it (`--out` is now
+    `--drafts`). `soro policy lint` checks fixtures only. **Not done here**: `soro check` checking
+    drafts for declared content types, because `soro check` does not exist yet (T130, which waits
+    on T177); T130 must include it.
 
 **Checkpoint**: text-to-speech settings are bundle data, and an approved plan plus approved items and
 sentences become a playable course with no exercise written or reviewed by hand, for the synthetic

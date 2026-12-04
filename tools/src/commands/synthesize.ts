@@ -29,7 +29,7 @@ import { post, type FetchFn } from '../lib/backend.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
-import { contentRoot, coursesRoot, findCourseDir } from '../lib/paths.ts';
+import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import type { TtsProviders } from '../lib/tts.ts';
 
 export const TTS_TASK = 'tts.synthesize';
@@ -88,7 +88,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
     summary:
       'Generate audio clips for approved text items with the language’s tts.json, through the generation cache, and queue them for review.',
     usage:
-      'soro content synthesize --course <id> --items <id,…> [--input text|phonemes] [--env dev|prod] [--local-only] [--cache <dir>] [--content <dir>] [--courses <dir>] [--out <dir>]',
+      'soro content synthesize --course <id> --items <id,…> [--input text|phonemes] [--env dev|prod] [--local-only] [--cache <dir>] [--content <dir>] [--courses <dir>] [--drafts <dir>]',
     options: {
       course: { type: 'string' },
       items: { type: 'string' },
@@ -98,7 +98,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       cache: { type: 'string' },
       content: { type: 'string' },
       courses: { type: 'string' },
-      out: { type: 'string' },
+      drafts: { type: 'string' },
     },
     async run(values, ctx): Promise<Outcome> {
       if (typeof values.course !== 'string') throw new UsageError('--course is required');
@@ -120,6 +120,9 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         ),
       ];
 
+      // Drafts are private (T290): resolved, and refused inside this repository, before any call.
+      const drafts = draftsRoot(values, ctx);
+      if (!drafts.ok) return failed(drafts.code, drafts.message);
       const root = contentRoot(values, ctx);
       const courseDir = findCourseDir(root, values.course, coursesRoot(values, ctx));
       if (!courseDir) return failed('COURSE_NOT_FOUND', values.course);
@@ -178,10 +181,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       const providers = deps.providers(ctx);
       const speechInput = { kind: 'text' as const };
       const runId = deps.newRunId(now);
-      const outDir = path.resolve(
-        typeof values.out === 'string' ? values.out : path.join(ctx.repoRoot, 'content/drafts'),
-        course.courseId,
-      );
+      const outDir = path.join(drafts.dir, course.courseId);
 
       const drafted: ContentItem[] = [];
       const unchanged: string[] = [];

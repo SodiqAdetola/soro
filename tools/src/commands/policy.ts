@@ -432,27 +432,16 @@ export type LintOptions = {
   baseChangelog?: (languageCode: string) => unknown[] | undefined;
 };
 
-/** Item files the lint checks for undeclared content types: every course's and fixture's
- * `items.json`, and every draft file under `drafts/`. */
+/** Item files the lint checks for undeclared content types: every fixture's `items.json`. Courses
+ * and drafts are private (T157, T290), so `soro check` checks drafts where they live. */
 function itemFiles(root: string): string[] {
   const out: string[] = [];
-  for (const d of ['courses', 'fixtures']) {
-    const dir = path.join(root, d);
-    if (!existsSync(dir)) continue;
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const f = path.join(dir, e.name, 'items.json');
-      if (e.isDirectory() && existsSync(f)) out.push(f);
-    }
+  const dir = path.join(root, 'fixtures');
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const f = path.join(dir, e.name, 'items.json');
+    if (e.isDirectory() && existsSync(f)) out.push(f);
   }
-  const walk = (dir: string): void => {
-    if (!existsSync(dir)) return;
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, e.name);
-      if (e.isDirectory()) walk(p);
-      else if (e.name.endsWith('.json')) out.push(p);
-    }
-  };
-  walk(path.join(root, 'drafts'));
   return out.sort();
 }
 

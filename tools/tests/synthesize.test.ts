@@ -3,7 +3,8 @@
 // through the generation cache (T247), records `aiSynthesized` provenance with the fingerprint, and
 // queues the clip for review as a drafted `audio` item. Recorded-fixture providers and a fake
 // backend only: no network, no paid call.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createFixtureTts } from '@soro/ai';
 import { contentItemSchema, type ContentItem } from '@soro/content-schema';
@@ -39,6 +40,8 @@ function setup(opts: { budget?: boolean; tts?: Json | null } = {}) {
       ),
     );
   }
+  // Drafts are private (T290): outside the (temporary) repository.
+  const draftsDir = mkdtempSync(path.join(tmpdir(), 'soro-drafts-'));
   const google = createFixtureTts('google');
   const elevenlabs = createFixtureTts('elevenlabs');
   const calls: { url: string; body: Json }[] = [];
@@ -63,16 +66,7 @@ function setup(opts: { budget?: boolean; tts?: Json | null } = {}) {
   const io: Io = { out: (s) => out.push(s), err: () => {} };
   const run = (args: string[]) =>
     main(
-      [
-        'content',
-        'synthesize',
-        '--course',
-        COURSE,
-        '--out',
-        path.join(root, 'drafts'),
-        ...args,
-        '--json',
-      ],
+      ['content', 'synthesize', '--course', COURSE, '--drafts', draftsDir, ...args, '--json'],
       ctx,
       io,
       [synthesizeCommand(deps)],
@@ -82,10 +76,10 @@ function setup(opts: { budget?: boolean; tts?: Json | null } = {}) {
   const courseFile = (f: string) => path.join(root, 'content/fixtures', COURSE, f);
   const items = () => JSON.parse(readFileSync(courseFile('items.json'), 'utf8')) as Json[];
   const runFile = () =>
-    JSON.parse(readFileSync(path.join(root, 'drafts', COURSE, 'run1.json'), 'utf8')) as {
+    JSON.parse(readFileSync(path.join(draftsDir, COURSE, 'run1.json'), 'utf8')) as {
       items: ContentItem[];
     };
-  return { root, google, elevenlabs, calls, run, result, items, courseFile, runFile };
+  return { root, draftsDir, google, elevenlabs, calls, run, result, items, courseFile, runFile };
 }
 
 describe('soro content synthesize (T233)', () => {
@@ -106,7 +100,7 @@ describe('soro content synthesize (T233)', () => {
       expect(contentItemSchema.safeParse(c).success).toBe(true);
       expect(c).toMatchObject({ kind: 'audio', languageCode: 'zz-synthetic', withdrawn: false });
       expect(c.approval.status).toBe('drafted');
-      const media = path.join(s.root, 'drafts', COURSE, c.mediaPath!);
+      const media = path.join(s.draftsDir, COURSE, c.mediaPath!);
       expect(existsSync(media)).toBe(true);
       expect(readFileSync(media).length).toBe(c.bytes);
     }
@@ -224,7 +218,11 @@ describe('soro content synthesize (T233)', () => {
       ['content', 'synthesize', '--course', COURSE, '--items', 'zz.wA', '--json'],
       {
         repoRoot: s.root,
-        env: { ...backendEnv, SORO_AUDIO_CACHE: path.join(s.root, 'c') },
+        env: {
+          ...backendEnv,
+          SORO_AUDIO_CACHE: path.join(s.root, 'c'),
+          SORO_DRAFTS_ROOT: s.draftsDir,
+        },
         homeDir: s.root,
       },
       { out: (x) => out.push(x), err: () => {} },

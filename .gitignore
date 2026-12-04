@@ -61,3 +61,5 @@ evals/**/key*.json
 
 # Approved course content lives only in the private content repository (T157)
 content/courses/
+# Drafts are private too (T290): they live in soro-content.
+content/drafts/

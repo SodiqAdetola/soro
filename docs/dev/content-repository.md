@@ -8,11 +8,12 @@ committed here.
 
 | Where                    | What                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `soro` (public)          | `content/languages/` (every language bundle, including `zz-synthetic`), `content/policy/`, `content/keys/` (public release keys only), `content/fixtures/` (dev and test courses, never shipped), `content/drafts/` (AI drafts awaiting review), every schema in `content-schema/`, and all code.                                                                                           |
+| `soro` (public)          | `content/languages/` (every language bundle, including `zz-synthetic`), `content/policy/`, `content/keys/` (public release keys only), `content/fixtures/` (dev and test courses, never shipped), every schema in `content-schema/`, and all code.                                                                                                                                          |
 | `soro-content` (private) | `content/courses/<courseId>/`: the approved courses (`course.json`, `lessons.json`, `exercises.json`, `items.json`, `learning-items.json`, `tips.json`, `pack-versions.json`, `media/`). Also the spine (`content/spine/spine.json`), the drafts awaiting review (`content/drafts/`) and the R-05 speech-eval recordings (`evals/speech/<code>/recordings/`, see `evals/speech/README.md`). |
 
-`content/courses/` is in this repository's `.gitignore`, and a test
-(`tools/tests/content-repository.test.ts`) fails if a course appears there.
+`content/courses/` and `content/drafts/` are in this repository's `.gitignore`
+(`tools/tests/gitignore.test.ts`), and a test (`tools/tests/content-repository.test.ts`) fails if a
+course appears there.
 
 ## How the tools find courses
 
@@ -30,6 +31,15 @@ A course is looked up in the courses root first, then in `content/courses/` and
 repository's `content/` (`--content` overrides it). `soro content verify` needs no courses root:
 it checks built packs against the bundles. `soro draft`, `soro pack build` and
 `soro pack publish` accept `--courses`. Use absolute paths: `pnpm soro` runs inside `tools/`.
+
+## Drafts are private
+
+AI drafts (`soro draft`) and generated clips awaiting review (`soro content synthesize`) are
+written to the private drafts directory, never to this repository (T290): `--drafts <dir>`, else
+`SORO_DRAFTS_ROOT`, else `../drafts/` beside the courses root, which with the layout above is
+`soro-content/content/drafts/`. A directory inside this repository is refused
+(`PUBLIC_REPOSITORY`), except under `content/fixtures/` for tests. `soro policy lint` checks only
+the fixtures here; `soro check` (T130) checks drafts where they live.
 
 ## CI access
 

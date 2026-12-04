@@ -1,7 +1,8 @@
 // T129: `soro draft` drafts through `ai/` with a recorded-fixture provider, validates against
-// content-schema, writes `content/drafts/` with provenance and submits with
+// content-schema, writes the private drafts directory (T290) with provenance and submits with
 // `content_submit_drafts` (contracts/tools-cli.md). No network: the backend is a fake fetch.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contentItemSchema } from '@soro/content-schema';
@@ -60,14 +61,20 @@ function setup(recordings: TextRecording[], opts: { route?: boolean; budget?: bo
     now: () => NOW,
     newRunId: () => 'run1',
   };
-  const env = { ...backendEnv, SORO_COST_LOG: path.join(root, 'cost.jsonl') };
+  // Drafts are private (T290): outside the (temporary) repository.
+  const draftsDir = mkdtempSync(path.join(tmpdir(), 'soro-drafts-'));
+  const env = {
+    ...backendEnv,
+    SORO_COST_LOG: path.join(root, 'cost.jsonl'),
+    SORO_DRAFTS_ROOT: draftsDir,
+  };
   const ctx = { repoRoot: root, env, homeDir: root };
   const out: string[] = [];
   const io: Io = { out: (s) => out.push(s), err: () => {} };
   const run = (args: string[]) => main([...args, '--json'], ctx, io, [draftCommand(deps)]);
   const result = () =>
     JSON.parse(out[out.length - 1]!) as { ok: boolean; data?: any; errors: any[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
-  return { root, provider, calls, run, result };
+  return { root, draftsDir, provider, calls, run, result, ctx, deps, io, out };
 }
 
 const unitArgs = [
@@ -86,7 +93,7 @@ describe('soro draft', () => {
   it('drafts, validates, writes the run with provenance, and submits the items', async () => {
     const s = setup([sentenceRecording]);
     expect(await s.run(unitArgs)).toBe(0);
-    const file = path.join(s.root, 'content/drafts/zz-synthetic-dev/run1.json');
+    const file = path.join(s.draftsDir, 'zz-synthetic-dev/run1.json');
     const run = JSON.parse(readFileSync(file, 'utf8')) as DraftRun;
     expect(run).toMatchObject({
       runId: 'run1',
@@ -207,7 +214,7 @@ describe('soro draft', () => {
     ]);
     expect(code).toBe(0);
     const run = JSON.parse(
-      readFileSync(path.join(s.root, 'content/drafts/zz-synthetic-dev/run1.json'), 'utf8'),
+      readFileSync(path.join(s.draftsDir, 'zz-synthetic-dev/run1.json'), 'utf8'),
     ) as DraftRun;
     expect(run.items).toHaveLength(1);
     expect(run.links[0]!.note).toBe('different word');
@@ -244,3 +251,44 @@ function firstExercise(root: string): string {
   ) as { exerciseId: string }[];
   return ex[0]!.exerciseId;
 }
+
+// T290: drafts are private (contracts/tools-cli.md "Private content").
+describe('soro draft: the private drafts directory (T290)', () => {
+  it('refuses a directory inside this repository, before any provider call', async () => {
+    const s = setup([sentenceRecording]);
+    expect(await s.run([...unitArgs, '--drafts', path.join(s.root, 'content/drafts')])).toBe(1);
+    expect(s.result().errors[0].code).toBe('PUBLIC_REPOSITORY');
+    expect(s.provider.calls).toHaveLength(0);
+    expect(existsSync(path.join(s.root, 'content/drafts'))).toBe(false);
+  });
+
+  it('needs a drafts root when nothing names one', async () => {
+    const s = setup([sentenceRecording]);
+    const { SORO_DRAFTS_ROOT: _d, ...env } = s.ctx.env;
+    const code = await main([...unitArgs, '--json'], { ...s.ctx, env }, s.io, [
+      draftCommand(s.deps),
+    ]);
+    expect(code).toBe(1);
+    expect(JSON.parse(s.out.at(-1)!).errors[0].code).toBe('DRAFTS_ROOT_REQUIRED');
+    expect(s.provider.calls).toHaveLength(0);
+  });
+
+  it('writes beside the courses root by default', async () => {
+    const s = setup([sentenceRecording]);
+    const courses = path.join(
+      mkdtempSync(path.join(tmpdir(), 'soro-private-')),
+      'content',
+      'courses',
+    );
+    const { SORO_DRAFTS_ROOT: _d, ...env } = s.ctx.env;
+    await main(
+      [...unitArgs, '--courses', courses, '--local-only', '--json'],
+      { ...s.ctx, env },
+      s.io,
+      [draftCommand(s.deps)],
+    );
+    expect(existsSync(path.join(courses, '..', 'drafts', 'zz-synthetic-dev', 'run1.json'))).toBe(
+      true,
+    );
+  });
+});

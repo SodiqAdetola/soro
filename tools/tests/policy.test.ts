@@ -611,9 +611,14 @@ describe('soro policy lint (repository only; no network, no credentials)', () =>
       JSON.stringify([item('a'), item('b', 'text.sentnce')]),
     );
     expect(lint(root)).toEqual(['UNDECLARED_CONTENT_TYPE']);
-    const drafts = path.join(root, 'drafts');
-    mkdirSync(drafts, { recursive: true });
-    writeFileSync(path.join(drafts, 'batch-1.json'), JSON.stringify([item('c', 'text.word')]));
-    expect(lint(root)).toEqual(['UNDECLARED_CONTENT_TYPE', 'UNDECLARED_CONTENT_TYPE']);
+    // T290: drafts and courses are private, so the repository lint checks fixtures only; drafts
+    // are checked by `soro check` where the private repository is.
+    for (const d of ['drafts', 'courses/course-y']) {
+      const dir2 = path.join(root, d);
+      mkdirSync(dir2, { recursive: true });
+      const f = d === 'drafts' ? 'batch-1.json' : 'items.json';
+      writeFileSync(path.join(dir2, f), JSON.stringify([item('c', 'text.word')]));
+    }
+    expect(lint(root)).toEqual(['UNDECLARED_CONTENT_TYPE']);
   });
 });
