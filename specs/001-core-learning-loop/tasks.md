@@ -1717,7 +1717,7 @@ without recorded evidence.
     (maintainer)**: supply the voice names (`voiceName` is `TO_CONFIRM` for both candidates).
 - [X] T136 Implement `soro eval run <suite>` in `tools/src/commands/eval.ts`. It requires
   `AI_LIVE=1`, runs only on demand, and is wired into `.github/workflows/evals.yml`.
-- [ ] T157 Before any approved course content is committed, move approved course content into a
+- [X] T157 Before any approved course content is committed, move approved course content into a
   separate **private** repository (for example `soro-content`), because this repository is
   public:
   - `content/courses/<course>/` holds only approved items, and lives in the private repository;
@@ -1745,6 +1745,9 @@ without recorded evidence.
     and SSH with it is refused), so CI's private checkout cannot work yet. The maintainer adds the
     public half as a read-only deploy key and, if unsure which private key the secret holds, sets the
     secret again from the same pair; then CI is confirmed on a pull request.
+  - *Done (2026-12-04)*: the maintainer made a new read-only deploy key for `soro-content` and set
+    the `SORO_CONTENT_DEPLOY_KEY` secret from it. On pull request #1 the rerun of CI run
+    47378240280 checked the private repository out and ran "private content verify", both green.
 
   This depends on T033 and T034, and blocks T137.
 - [ ] T137 **Blocked by T159 and T269.** Produce the launch content of `yo-from-en`: its **first two
