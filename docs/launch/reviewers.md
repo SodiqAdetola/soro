@@ -89,6 +89,26 @@ notes. A confirmed error is fixed with `soro content correct` (or withdrawn), an
 unit's items of the same kind are re-read by `rev-yo-01`. Spot-check results feed the agreement
 figures for Shadow Mode only as an extra human signal; they are not the automated verdict.
 
+## Shadow Mode (T187; FR-061 to FR-063)
+
+Every language starts in `shadow` for every content type. In Shadow Mode:
+
+- **You see the validation results** for each item in `soro review queue`: each check's verdict,
+  its details and the overall automated verdict (`approve` or `review`).
+- **You decide independently.** The automated verdict is evidence to measure, not advice to
+  follow. Read the item as if no check had run; if a check flags something, look at it, but approve
+  or request changes on your own judgement. Never approve an item because the checks passed.
+- **Your decision is the only approval.** Nothing is approved automatically under `shadow` or
+  `human`. Each decision is recorded with the automated verdict beside it, so the agreement between
+  you and the checks can be measured (`soro report agreement`).
+- **Audit duties begin only if a content type moves to `auto_with_audit`.** That move needs
+  evidence that meets the type's bar and is published by the maintainer (`policy_publish`). From
+  then on, a sample of the automatic approvals for that type appears in `soro review audit list`:
+  confirm or reject each one (`soro review audit decide --item … --version … --confirm|--reject
+--note …`). A rejection is followed by `soro content correct` or `soro content withdraw`. If
+  agreement over the audit window falls below the bar, the server moves the type back to `shadow`
+  by itself, and everything returns to human review.
+
 ## Pending reviews
 
 | Task       | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Status                                                                                   | Blocks                                                             |

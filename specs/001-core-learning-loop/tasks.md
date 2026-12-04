@@ -2291,7 +2291,7 @@ reopen.
   in `docs/languages/yo/shadow-baseline.md`. Propose the real `bar` values for
   `content/languages/yo/approval-policy.json`, with a rationale. This task does **not** enable
   `auto_with_audit`; that is a separate, evidence-gated decision (FR-063).
-- [ ] T187 [P] Update `docs/launch/reviewers.md` and the release checklist (T150) for Shadow Mode:
+- [X] T187 [P] Update `docs/launch/reviewers.md` and the release checklist (T150) for Shadow Mode:
   reviewers see validation results but decide independently, and audit duties begin only if a
   kind moves to `auto_with_audit`.
 
