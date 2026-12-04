@@ -350,7 +350,10 @@ earlier units complete on the first, and report a problem and see it in the revi
   The earlier section can still be built, corrected and released (FR-087).
 - A withdrawal leaves a unit with too few sources to generate all its exercises. The withdrawal
   still reaches devices; the unit's released packs stay as they are until replacements are approved,
-  and other units are released as usual (FR-092).
+  and other units are released as usual. A unit in this state that was never released fails the
+  build (FR-092).
+- A learner tries to type more than 200 characters into an answer. The answer field stops accepting
+  more, so a problem report never needs cutting (FR-098).
 - A unit's content changes after a learner completed it (a lesson is added, or an exercise is
   regenerated). Their unit stays complete and their score never goes down (FR-100).
 - A jump-ahead test or review node is not downloaded and the device is offline. The learner is told
@@ -913,6 +916,8 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   - **Approval is per section**, for the spine and for plans (the spine's score bands and jump-ahead
     settings are approved as one part of their own). An approval MUST be bound to the exact content
     approved: editing a section makes that section unapproved again, and no other.
+  - Changing a section's reasoning in the spine rationale means the maintainer re-approves that
+    section. This is a manual rule; no check enforces it (decided 2026-12-04).
   - Drafting (FR-090) and generation (FR-092) MUST refuse an unapproved section. A section already
     generated from an approved design stays buildable, correctable and releasable from that approved
     version while it, or any other section, is being edited.
@@ -958,7 +963,9 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   reproduce. Generation leaves out listening exercises for a language with no audio (FR-010), makes a
   word bank only where it has at least three tiles, and, when a unit no longer has enough approved
   sources, keeps that unit's last generated exercises and stops only that unit's packs from being
-  rebuilt.
+  rebuilt; such a unit that was never released fails the build instead (decided 2026-12-04). A
+  section whose design is being edited is rebuilt from its last approved version, taken from the
+  private content repository's history (FR-087).
 
 **Unit shape and quality loop (decided 2026-11-30)**
 
@@ -993,12 +1000,15 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   items, sentences or clips since its check (a correction of a covered one does not count). Problems
   found are corrected or withdrawn (FR-013) first. The primary reviewer may be the checker until a
   second fluent speaker is found; the record MUST then show that checker and approver are the same
-  person.
+  person. Finding a second fluent speaker is a goal before launch, not a release gate (decided
+  2026-12-04).
 - **FR-098**: Every exercise MUST offer **Report a problem**, with four reasons: wrong answer
   accepted, correct answer rejected, audio wrong, other.
   - A report contains only the reason, the course, lesson, pack version, exercise, the exercise's
-    content items and, where the learner typed an answer to that exercise, that answer, at most 200
-    characters. It MUST NOT contain recordings, what was spoken, a separate comment, or anything else
+    content items and, where the learner typed an answer to that exercise, that answer as typed.
+  - Every typed exercise's answer field MUST accept at most 200 characters and simply stop accepting
+    more (decided 2026-12-04), so a typed answer, and a report, is never longer and is never cut. No
+    typed exercise may expect an answer longer than 200 characters; the pack build MUST reject one. It MUST NOT contain recordings, what was spoken, a separate comment, or anything else
     that identifies the learner or device.
   - It MUST NOT be stored with, or be linkable to, an account, identity or device. Its ID MUST NOT
     encode a time, only its date is kept, and rate limiting MUST NOT record who sent which report.
@@ -1524,3 +1534,10 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   - Spot checks cover sentences and clips (FR-097). Launch scope is two short A1 sections.
 - Revision 2026-12-04: a word-bank tile plays its audio only when added to the answer line, never
   when returned to the bank (FR-080).
+- Revision 2026-12-04 (maintainer decisions after the remediation):
+  - A second fluent speaker for spot checks is a goal before launch, not a release gate (FR-097).
+  - Typed answer fields stop at 200 characters, so reports are never cut; no typed exercise may
+    expect a longer answer (FR-098).
+  - A section being edited is rebuilt from its last approved version in the private repository's
+    history; a held unit that was never released fails the build (FR-092).
+  - Re-approving a section after its rationale changes is a manual rule, not enforced (FR-087).

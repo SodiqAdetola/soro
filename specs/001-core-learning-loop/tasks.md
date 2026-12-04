@@ -1891,6 +1891,10 @@ T177, so those finish during 8c. No task here calls a live provider.
   (contracts/tools-cli.md). Synthetic proof in `tools/tests/e2e/synthetic-course-generate.test.ts`: a
   `zz-synthetic` plan, items and sentences become a course that builds, verifies and plays to the end;
   editing the second section leaves the first buildable; withdrawing a source holds only its unit.
+  **Decided 2026-12-04**: the earlier approved design of a section being edited is retrieved from the
+  `soro-content` git history (the plan and spine versions whose hashes match the section's
+  `designHash`); how is left to this task. A held unit that was released keeps its existing packs; a
+  held unit that was never released fails `pack build`.
   T272 extends this proof to review nodes and the jump-ahead test. Depends on T255, T261, T262 and
   T263.
 - [ ] T257 [P] **(TDD)** Review by item and sentence, in two passes (FR-090; contracts/tools-cli.md):
@@ -2026,7 +2030,8 @@ reopen.
   with approval**: once the rationale is written, the maintainer approves the spine together with it,
   each spine section and the settings with `soro spine approve` (data-model.md
   `SpineSection.approvals`). A later edit to the rationale's reasoning for a section means re-approving
-  that section. Depends on T266.
+  that section: a manual rule for the maintainer, not enforced by any check (decided 2026-12-04).
+  Depends on T266.
 - [ ] T268 **Maintainer decides.** Write the structure of the Yoruba course plan,
   `courses/yo-from-en/plan.json`, in the private repository (FR-087): sections in spine order, each
   naming one spine section (at least the two launch sections), with can-do goals, scenarios, stages
@@ -2228,7 +2233,8 @@ content, and show progress on the spine. It follows 8c and does not wait for 8d.
 
 **Order**: T270 has moved to the front of the 8b follow-up and is done before anything here. T271 →
 T272 → T273. T274 before any UI task. Then (T275 → T276, T277), (T278), (T279 → T280, T281), (T282 →
-T283), (T284 → T285) and (T286 → T287) in parallel, then T288 and T289. T282 also needs T141.
+T283), (T284 → T285) and (T286 → T287) in parallel, then T288 and T289. T282 also needs T141. T292 any time, before T280
+ships.
 
 **Schema and engine**
 
@@ -2314,15 +2320,25 @@ T283), (T284 → T285) and (T286 → T287) in parallel, then T288 and T289. T282
   migration; data-model.md `report_outbox.payload`, `report_outbox.day`) and sending from the existing
   background sync, in `frontend/src/lesson/ReportProblem.tsx` and `frontend/src/sync/reports.ts`. Four
   reasons and no comment field. For a typed exercise the report includes the learner's typed answer
-  (NFC, cut to 200 characters); for tiles, choices and speech it includes none. **The sheet shows
+  as typed (NFC), which is never over 200 characters because the answer field stops there (T292), so
+  nothing is cut; for tiles, choices and speech it includes none. **The sheet shows
   exactly what will be sent**, the typed answer included, before the learner sends or cancels, and
   says that a sent report cannot be linked to them, so deleting the account cannot remove it. The
   `reportId` is a fresh UUIDv4; no identity, device ID or HLC is sent. At most 20 sent a day, counted
   on the device only; once sent, the payload is cleared and the ID replaced. Works offline and for
   every exercise type and lesson kind, never changes the attempt. Tests: the payload equals what the
-  sheet showed, cancel sends nothing, the 200-character cut, no typed answer for non-typed exercises,
+  sheet showed, cancel sends nothing, a 200-character answer sent whole, no typed answer for non-typed exercises,
   UUIDv4, offline queue, sent once, the daily device count, screen-reader labels, both themes and RTL.
   Depends on T274 and T279. Built with the design system (see "Design system" above; FR-077, FR-078).
+- [ ] T292 **(TDD)** Cap typed answers at 200 characters (FR-098; decided 2026-12-04). In
+  `frontend/src/ui/AnswerField.tsx`, every typed exercise's answer field accepts at most 200
+  characters (counted as the report counts them, after NFC) and simply stops accepting more, including
+  on paste; no message, no cutting later. Add `ANSWER_TOO_LONG` to `soro pack build`
+  (contracts/lesson-pack.md "Build-time rules"): a typed exercise with an accepted answer over 200
+  characters fails (data-model.md `Exercise.accepted`). Tests in
+  `frontend/tests/components/answer-field.test.tsx` (typing and pasting past 200, Yoruba text with
+  combining marks) and `tools/tests/pack-build.test.ts`. Built with the design system (see "Design
+  system" above; FR-077, FR-078). Any time; T280 relies on it.
 - [ ] T281 `soro review reports list|resolve` in `tools/src/commands/review.ts`, next to `review
   queue` (not parallel with T278, which edits the same file), showing each report's reason and typed
   answer, with a recorded-fixture test in `tools/tests/review-reports.test.ts`. Resolving as corrected or
@@ -2491,7 +2507,8 @@ speaking off, takes problem reports back to the reviewer, and shows the same sco
 - [ ] T152 Validate the whole of quickstart.md: run every automated gate, every end-to-end
   scenario from 1 to 13, and the manual checks. Record the results in `docs/launch/quickstart-run.md`.
 - [ ] T291 **Maintainer.** Find a second fluent Standard Yoruba speaker for spot checks (FR-097)
-  before launch, and record them pseudonymously as `rev-yo-02` in `docs/launch/reviewers.md` (no
+  before launch. This is a goal, **not a release gate** (decided 2026-12-04). Record them
+  pseudonymously as `rev-yo-02` in `docs/launch/reviewers.md` (no
   personal data in the repository). Until then `rev-yo-01` records spot checks and the records show
   that checker and approver are the same person (T278). Once found, `rev-yo-02` spot-checks the
   launch units; checks already recorded by `rev-yo-01` stay valid.

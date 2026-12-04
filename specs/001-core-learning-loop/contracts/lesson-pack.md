@@ -159,6 +159,8 @@ The build fails if any of these hold:
 - a unit's scenario is missing, not approved, not base-language text (`SCENARIO_INVALID`) or over
   200 grapheme clusters, or a key phrase's items are not approved (FR-088, FR-094);
 - a listening exercise has no `accessibleAlternative`;
+- a typed exercise has an accepted answer longer than 200 characters, which the answer field could
+  not take (`ANSWER_TOO_LONG`, FR-098; decided 2026-12-04);
 - an audio-dependent speaking exercise (`listenRepeat`, `dialogueRespond`) has no
   `replacementExerciseId`, or its replacement depends on hearing audio;
 - the pack's `totalBytes` is over 3 MB (a warning above 2.5 MB);
