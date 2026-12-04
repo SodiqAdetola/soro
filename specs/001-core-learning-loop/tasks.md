@@ -1950,7 +1950,7 @@ T177, so those finish during 8c. No task here calls a live provider.
   held unit that was never released fails `pack build`.
   T272 extends this proof to review nodes and the jump-ahead test. Depends on T255, T261, T262 and
   T263.
-- [ ] T257 [P] **(TDD)** Review by item and sentence, in two passes (FR-090; contracts/tools-cli.md):
+- [X] T257 [P] **(TDD)** Review by item and sentence, in two passes (FR-090; contracts/tools-cli.md):
   `soro review queue --by sentence --pass text|audio` and `soro review decide --sentence|--learning-item
   --pass text|audio` in `tools/src/commands/review.ts`. The text pass shows all text parts together
   with their validation results; the audio pass shows the clips of items and sentences whose text is
@@ -1959,6 +1959,11 @@ T177, so those finish during 8c. No task here calls a live provider.
   (data-model.md `ContentItem.approval`), so approval records and agreement figures do not change. A
   part that fails leaves the rest undone and reported. Tests in `tools/tests/review.test.ts`. No
   migration.
+  - *Done (2026-12-04)*: which parts make up a sentence or learning item is read from the course's
+    `sentences.json` and `learning-items.json` (`--course`, in the private repository); a clip is
+    matched to its text by `provenance.sourceItemId`. Only parts still `in_review` are decided, one
+    `content_review_decision` each. `review queue` with no `--by` or `--pass` lists every item in
+    review, as before.
 - [X] T258 [P] **(TDD)** `soro content pull` in `tools/src/commands/content-pull.ts`
   (contracts/tools-cli.md). 8b has no way to bring approved items from the backend back into the
   course files; this adds it. It writes only approved, non-withdrawn items with a valid approval

@@ -9,13 +9,37 @@
 //         for the item's language and content type, read from the bundle. The backend records
 //         the agreement with the automated verdict (FR-062).
 //
+// By sentence and learning item (T257; FR-090): review has two passes. `--pass text` shows every
+// text part of a sentence or learning item together (text, meaning, accepted answers, tiles);
+// `--pass audio` shows the clips of its target text, beside that text, once every text part is
+// approved. `decide --sentence|--learning-item` records one `content_review_decision` per content
+// item still in review, so approval records and agreement figures are unchanged; `--except` leaves
+// parts undecided, and a part that fails stops the rest, which are reported as undone. Which parts
+// make up a sentence or learning item is read from the course's `sentences.json` and
+// `learning-items.json` (in the private repository).
+//
 // No real (non-dev) item may be approved before the Yoruba profile review (T159): that is a
 // process gate on the reviewer, not a code path.
-import { contentTypeSchema } from '@soro/content-schema';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  contentTypeSchema,
+  learningItemSchema,
+  sentencesFileSchema,
+  type LearningItem,
+  type Sentence,
+} from '@soro/content-schema';
 import { get, post, type FetchFn } from '../lib/backend.ts';
 import { loadBundle } from '../lib/bundle.ts';
-import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
-import { contentRoot } from '../lib/paths.ts';
+import {
+  failed,
+  UsageError,
+  type Command,
+  type Context,
+  type Outcome,
+  type Values,
+} from '../lib/command.ts';
+import { contentRoot, coursesRoot, findCourseDir } from '../lib/paths.ts';
 
 type ItemRow = {
   item_id: string;
@@ -73,21 +97,179 @@ const itemList = (v: unknown): string[] => {
   return ids;
 };
 
+type Pass = 'text' | 'audio';
+type Part = { role: string; itemId: string };
+type ReviewUnit = { sentenceId?: string; learningItemId?: string; text: Part[]; target: string[] };
+
+const passOf = (v: unknown): Pass => {
+  if (v === undefined || v === 'text' || v === 'audio') return (v ?? 'text') as Pass;
+  throw new UsageError('--pass must be text or audio');
+};
+
+const sentenceUnit = (s: Sentence): ReviewUnit => ({
+  sentenceId: s.sentenceId,
+  text: [
+    { role: 'target', itemId: s.targetItemId },
+    { role: 'meaning', itemId: s.meaningItemId },
+    ...s.acceptedTargetItemIds.map((itemId) => ({ role: 'acceptedTarget', itemId })),
+    ...s.acceptedMeaningItemIds.map((itemId) => ({ role: 'acceptedMeaning', itemId })),
+    ...s.targetTileItemIds.map((itemId) => ({ role: 'targetTile', itemId })),
+    ...s.baseTileItemIds.map((itemId) => ({ role: 'baseTile', itemId })),
+  ],
+  target: [s.targetItemId, ...s.acceptedTargetItemIds, ...s.targetTileItemIds],
+});
+
+const learningItemUnit = (li: LearningItem): ReviewUnit => ({
+  learningItemId: li.learningItemId,
+  text: [
+    ...li.formItemIds.map((itemId) => ({ role: 'form', itemId })),
+    { role: 'meaning', itemId: li.meaningItemId },
+    ...(li.acceptedMeaningItemIds ?? []).map((itemId) => ({ role: 'acceptedMeaning', itemId })),
+  ],
+  target: [...li.formItemIds],
+});
+
+/** The course's sentences and learning items, from the private course directory. */
+function courseUnits(values: Values, ctx: Context): ReviewUnit[] | Outcome {
+  if (typeof values.course !== 'string')
+    throw new UsageError('--course is required with --by sentence');
+  const dir = findCourseDir(contentRoot(values, ctx), values.course, coursesRoot(values, ctx));
+  if (!dir) return failed('COURSE_NOT_FOUND', values.course);
+  const read = (f: string) =>
+    existsSync(path.join(dir, f))
+      ? (JSON.parse(readFileSync(path.join(dir, f), 'utf8')) as unknown)
+      : [];
+  const sentences = sentencesFileSchema.safeParse(read('sentences.json'));
+  if (!sentences.success) return failed('SCHEMA_INVALID', 'sentences.json');
+  const items = learningItemSchema.array().safeParse(read('learning-items.json'));
+  if (!items.success) return failed('SCHEMA_INVALID', 'learning-items.json');
+  return [...sentences.data.map(sentenceUnit), ...items.data.map(learningItemUnit)];
+}
+
+const unique = (ids: string[]) => [...new Set(ids)];
+
+/** The latest version of each item, by ID. */
+async function latestRows(fetchFn: FetchFn, ctx: Context, ids: string[], clips = false) {
+  if (!ids.length)
+    return {
+      ok: true as const,
+      rows: new Map<string, ItemRow & { provenance?: { sourceItemId?: string } }>(),
+    };
+  const list = unique(ids).join(',');
+  const filter = clips
+    ? `&kind=eq.audio&provenance->>sourceItemId=in.(${list})`
+    : `&item_id=in.(${list})`;
+  const r = await get(
+    fetchFn,
+    ctx,
+    `/rest/v1/content_items?select=${ITEM_COLUMNS},provenance${filter}&order=item_id,version.desc`,
+  );
+  if (!r.ok) return { ok: false as const, outcome: r.outcome };
+  const rows = new Map<string, ItemRow & { provenance?: { sourceItemId?: string } }>();
+  for (const row of r.data as (ItemRow & { provenance?: { sourceItemId?: string } })[]) {
+    const key = clips ? (row.provenance?.sourceItemId ?? row.item_id) : row.item_id;
+    const prev = rows.get(key);
+    if (!prev || row.version > prev.version) rows.set(key, row);
+  }
+  return { ok: true as const, rows };
+}
+
+/** One unit's parts for a pass, with their rows; the audio pass needs every text part approved. */
+async function unitParts(fetchFn: FetchFn, ctx: Context, unit: ReviewUnit, pass: Pass) {
+  const text = await latestRows(
+    fetchFn,
+    ctx,
+    unit.text.map((p) => p.itemId),
+  );
+  if (!text.ok) return text;
+  if (pass === 'text') {
+    return {
+      ok: true as const,
+      textApproved: true,
+      parts: unit.text.flatMap((p) => {
+        const row = text.rows.get(p.itemId);
+        return row ? [{ ...p, row }] : [];
+      }),
+    };
+  }
+  const textApproved = unit.text.every(
+    (p) => text.rows.get(p.itemId)?.approval_status === 'approved',
+  );
+  if (!textApproved) return { ok: true as const, textApproved, parts: [] };
+  const clips = await latestRows(fetchFn, ctx, unit.target, true);
+  if (!clips.ok) return clips;
+  return {
+    ok: true as const,
+    textApproved,
+    parts: unique(unit.target).flatMap((id) => {
+      const row = clips.rows.get(id);
+      return row
+        ? [
+            {
+              role: 'clip',
+              itemId: row.item_id,
+              of: id,
+              text: text.rows.get(id)?.text ?? null,
+              row,
+            },
+          ]
+        : [];
+    }),
+  };
+}
+
 export function reviewCommands(fetchFn: FetchFn): Command[] {
   const queue: Command = {
     name: 'review queue',
-    summary: 'List the items in review for your languages, with their validation results.',
-    usage: 'soro review queue [--language <code>]',
-    options: { language: { type: 'string' } },
+    summary:
+      'List what is in review, each with its validation result: by item, or by sentence and learning item in two passes (text, then audio).',
+    usage:
+      'soro review queue [--language <code>] [--by item|sentence] [--pass text|audio] [--course <id>] [--courses <dir>] [--content <dir>]',
+    options: {
+      language: { type: 'string' },
+      by: { type: 'string' },
+      pass: { type: 'string' },
+      course: { type: 'string' },
+      courses: { type: 'string' },
+      content: { type: 'string' },
+    },
     async run(values, ctx): Promise<Outcome> {
+      const pass = passOf(values.pass);
+      const by = (values.by as string | undefined) ?? 'item';
+      if (by !== 'item' && by !== 'sentence') throw new UsageError('--by must be item or sentence');
+      if (by === 'sentence') {
+        const units = courseUnits(values, ctx);
+        if (!Array.isArray(units)) return units;
+        const out: unknown[] = [];
+        for (const unit of units) {
+          const r = await unitParts(fetchFn, ctx, unit, pass);
+          if (!r.ok) return r.outcome;
+          const inReview = r.parts.filter((p) => p.row.approval_status === 'in_review');
+          if (!inReview.length) continue;
+          out.push({
+            ...(unit.sentenceId
+              ? { sentenceId: unit.sentenceId }
+              : { learningItemId: unit.learningItemId }),
+            pass,
+            parts: r.parts.map(({ row, ...p }) => ({
+              ...p,
+              ...reviewView(row),
+              status: row.approval_status,
+            })),
+          });
+        }
+        return { ok: true, data: out, errors: [], warnings: [] };
+      }
       const lang =
         typeof values.language === 'string'
           ? `&language_code=eq.${encodeURIComponent(values.language)}`
           : '';
+      const kind =
+        values.pass === undefined ? '' : pass === 'audio' ? '&kind=eq.audio' : '&kind=neq.audio';
       const r = await get(
         fetchFn,
         ctx,
-        `/rest/v1/content_items?select=${ITEM_COLUMNS}&approval_status=eq.in_review${lang}&order=item_id,version`,
+        `/rest/v1/content_items?select=${ITEM_COLUMNS}&approval_status=eq.in_review${lang}${kind}&order=item_id,version`,
       );
       if (!r.ok) return r.outcome;
       return { ok: true, data: (r.data as ItemRow[]).map(reviewView), errors: [], warnings: [] };
@@ -113,21 +295,63 @@ export function reviewCommands(fetchFn: FetchFn): Command[] {
     },
   };
 
+  /** Records one decision with the policy in force for the row's language and content type. */
+  async function decideRow(
+    row: ItemRow,
+    decision: 'approve' | 'requestChanges',
+    note: string,
+    values: Values,
+    ctx: Context,
+  ): Promise<{ ok: true; policy: unknown } | { ok: false; outcome: Outcome }> {
+    const bundle = loadBundle(contentRoot(values, ctx), row.language_code);
+    if (!bundle.ok) return { ok: false, outcome: failed('BUNDLE_INVALID', row.language_code) };
+    const policy = bundle.value.approvalPolicy;
+    const type = contentTypeSchema.parse(row.content_type);
+    const entry = Object.hasOwn(policy.contentTypes, type) ? policy.contentTypes[type] : undefined;
+    if (!entry) {
+      return {
+        ok: false,
+        outcome: failed('CONTENT_TYPE_UNDECLARED', `${row.language_code} ${type}`),
+      };
+    }
+    const ref = { policyId: policy.policyId, policyVersion: policy.version, mode: entry.mode };
+    const r = await post(fetchFn, ctx, '/rest/v1/rpc/content_review_decision', {
+      item_id: row.item_id,
+      version: row.version,
+      decision,
+      note: note || null,
+      policy: ref,
+    });
+    return r.ok ? { ok: true, policy: ref } : { ok: false, outcome: r.outcome };
+  }
+
   const decide: Command = {
     name: 'review decide',
-    summary: 'Approve an item or request changes, under the policy in force.',
+    summary:
+      'Approve or request changes, under the policy in force: one item, or every part of a sentence or learning item in one pass.',
     usage:
-      'soro review decide --item <id> [--version <n>] (--approve | --request-changes) [--note <text>] [--content <dir>]',
+      'soro review decide (--item <id> [--version <n>] | --sentence <id> | --learning-item <id>) [--pass text|audio] (--approve | --request-changes) [--except <id,…>] [--note <text>] [--course <id>] [--courses <dir>] [--content <dir>]',
     options: {
       item: { type: 'string' },
       version: { type: 'string' },
+      sentence: { type: 'string' },
+      'learning-item': { type: 'string' },
+      pass: { type: 'string' },
+      except: { type: 'string' },
       approve: { type: 'boolean' },
       'request-changes': { type: 'boolean' },
       note: { type: 'string' },
+      course: { type: 'string' },
+      courses: { type: 'string' },
       content: { type: 'string' },
     },
     async run(values, ctx): Promise<Outcome> {
-      const [itemId] = itemList(values.item);
+      const targets = ['item', 'sentence', 'learning-item'].filter(
+        (k) => typeof values[k] === 'string',
+      );
+      if (targets.length !== 1) {
+        throw new UsageError('give exactly one of --item, --sentence or --learning-item');
+      }
       if (!values.approve === !values['request-changes']) {
         throw new UsageError('give exactly one of --approve or --request-changes');
       }
@@ -136,11 +360,59 @@ export function reviewCommands(fetchFn: FetchFn): Command[] {
       if (decision === 'requestChanges' && !note) {
         throw new UsageError('--request-changes needs a --note');
       }
+      const pass = passOf(values.pass);
+
+      if (targets[0] !== 'item') {
+        const units = courseUnits(values, ctx);
+        if (!Array.isArray(units)) return units;
+        const id = values[targets[0]!] as string;
+        const unit = units.find((u) =>
+          targets[0] === 'sentence' ? u.sentenceId === id : u.learningItemId === id,
+        );
+        if (!unit) {
+          return failed(
+            targets[0] === 'sentence' ? 'SENTENCE_NOT_FOUND' : 'LEARNING_ITEM_NOT_FOUND',
+            id,
+          );
+        }
+        const r = await unitParts(fetchFn, ctx, unit, pass);
+        if (!r.ok) return r.outcome;
+        if (pass === 'audio' && !r.textApproved) {
+          return failed('TEXT_NOT_APPROVED', `${id}: approve every text part before its clips`);
+        }
+        const except = new Set(values.except === undefined ? [] : itemList(values.except));
+        const toDecide = unique(
+          r.parts
+            .filter((p) => p.row.approval_status === 'in_review' && !except.has(p.itemId))
+            .map((p) => p.itemId),
+        );
+        const rows = new Map(r.parts.map((p) => [p.itemId, p.row]));
+        const decided: string[] = [];
+        for (const [n, itemId] of toDecide.entries()) {
+          const d = await decideRow(rows.get(itemId)!, decision, note, values, ctx);
+          if (!d.ok) {
+            return {
+              ok: false,
+              errors: d.outcome.errors.map((e) => ({ ...e, itemId })),
+              warnings: [],
+              data: { decided, failed: itemId, undone: toDecide.slice(n + 1) },
+            };
+          }
+          decided.push(itemId);
+        }
+        return {
+          ok: true,
+          data: { pass, decision, decided, undecided: [...except].filter((x) => rows.has(x)) },
+          errors: [],
+          warnings: [],
+        };
+      }
+
+      const [itemId] = itemList(values.item);
       const version = values.version === undefined ? undefined : Number(values.version);
       if (version !== undefined && (!Number.isInteger(version) || version < 1)) {
         throw new UsageError('--version must be a positive integer');
       }
-
       const q = version === undefined ? '' : `&version=eq.${version}`;
       const found = await get(
         fetchFn,
@@ -150,32 +422,17 @@ export function reviewCommands(fetchFn: FetchFn): Command[] {
       if (!found.ok) return found.outcome;
       const row = (found.data as ItemRow[])[0];
       if (!row) return failed('NOT_FOUND', itemId!);
-
-      // The policy in force for the item's language and exact content type (no inheritance).
-      const bundle = loadBundle(contentRoot(values, ctx), row.language_code);
-      if (!bundle.ok) return failed('BUNDLE_INVALID', row.language_code);
-      const policy = bundle.value.approvalPolicy;
-      const type = contentTypeSchema.parse(row.content_type);
-      const entry = Object.hasOwn(policy.contentTypes, type)
-        ? policy.contentTypes[type]
-        : undefined;
-      if (!entry) return failed('CONTENT_TYPE_UNDECLARED', `${row.language_code} ${type}`);
-
-      const r = await post(fetchFn, ctx, '/rest/v1/rpc/content_review_decision', {
-        item_id: row.item_id,
-        version: row.version,
-        decision,
-        note: note || null,
-        policy: { policyId: policy.policyId, policyVersion: policy.version, mode: entry.mode },
-      });
-      if (!r.ok) return { ...r.outcome, data: { item: reviewView(row) } };
+      // `--item` decides one content item; its kind sets the pass.
+      if (values.pass !== undefined && (row.kind === 'audio') !== (pass === 'audio')) {
+        throw new UsageError(
+          `${itemId} is ${row.kind}: its pass is ${row.kind === 'audio' ? 'audio' : 'text'}`,
+        );
+      }
+      const d = await decideRow(row, decision, note, values, ctx);
+      if (!d.ok) return { ...d.outcome, data: { item: reviewView(row) } };
       return {
         ok: true,
-        data: {
-          item: reviewView(row),
-          decision,
-          policy: { policyId: policy.policyId, policyVersion: policy.version, mode: entry.mode },
-        },
+        data: { item: reviewView(row), decision, policy: d.policy },
         errors: [],
         warnings: [],
       };

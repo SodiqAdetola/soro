@@ -1,5 +1,7 @@
 // T131: `soro review queue|assign|decide` call the backend review functions with the policy in
 // force from the bundle, and show the validation result next to the item (contracts/tools-cli.md).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { main } from '../src/cli.ts';
 import { reviewCommands } from '../src/commands/review.ts';
@@ -183,5 +185,219 @@ describe('soro review decide', () => {
     const s = setup();
     await decide(s, ['--approve', '--version', '1']);
     expect(s.calls[0]!.url).toContain('&version=eq.1');
+  });
+});
+
+// T257 (TDD): review by sentence and learning item, in two passes (FR-090; contracts/tools-cli.md).
+describe('review by sentence and learning item, text then audio (T257)', () => {
+  const sentence = {
+    sentenceId: 's1',
+    unitId: 'u1',
+    targetItemId: 't.s1',
+    meaningItemId: 'm.s1',
+    learningItemIds: ['li.a'],
+    targetTileItemIds: ['t.a', 't.b'],
+    baseTileItemIds: ['b.x', 'b.y'],
+  };
+  const learningItem = {
+    learningItemId: 'li.a',
+    kind: 'word',
+    unitId: 'u1',
+    formItemIds: ['t.a'],
+    meaningItemId: 'm.a',
+  };
+  const TEXT_PARTS = ['b.x', 'b.y', 'm.s1', 't.a', 't.b', 't.s1'];
+
+  function course(root: string) {
+    const courses = path.join(root, 'private-courses');
+    const dir = path.join(courses, 'c1');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      path.join(dir, 'course.json'),
+      JSON.stringify({ courseId: 'c1', targetLanguage: 'zz-rev', baseLanguage: 'zz-rev' }),
+    );
+    writeFileSync(path.join(dir, 'sentences.json'), JSON.stringify([sentence]));
+    writeFileSync(path.join(dir, 'learning-items.json'), JSON.stringify([learningItem]));
+    return courses;
+  }
+
+  /** A backend whose items have the given statuses (default in review) and clips for some parts. */
+  function backend(status: Record<string, string> = {}, clips: string[] = [], failOn?: string) {
+    const rowFor = (id: string, kind = 'text', over: Record<string, unknown> = {}) =>
+      row({
+        item_id: id,
+        kind,
+        content_type: kind,
+        approval_status: status[id] ?? 'in_review',
+        ...over,
+      });
+    return (c: Call) => {
+      if (c.method === 'GET') {
+        const ids = /=in\.\(([^)]*)\)/.exec(decodeURIComponent(c.url))![1]!.split(',');
+        if (c.url.includes('sourceItemId')) {
+          return {
+            body: clips
+              .filter((id) => ids.includes(id))
+              .map((id) => rowFor(`${id}.audio`, 'audio', { provenance: { sourceItemId: id } })),
+          };
+        }
+        return { body: ids.map((id) => rowFor(id)) };
+      }
+      const body = c.body as { item_id: string };
+      return body.item_id === failOn
+        ? { status: 400, body: { message: 'CONFLICT' } }
+        : { body: null };
+    };
+  }
+
+  const run = async (s: ReturnType<typeof setup>, courses: string, args: string[]) =>
+    main(
+      [...args, '--course', 'c1', '--courses', courses, '--content', s.root, '--json'],
+      s.ctx,
+      s.io,
+      reviewCommands(s.fetchFn),
+    );
+  const decisions = (s: ReturnType<typeof setup>) =>
+    s.calls.filter((c) => c.method === 'POST').map((c) => (c.body as { item_id: string }).item_id);
+
+  it('queue --by sentence --pass text shows every text part together, with its validation', async () => {
+    const s = setup(backend());
+    expect(
+      await run(s, course(s.root), ['review', 'queue', '--by', 'sentence', '--pass', 'text']),
+    ).toBe(0);
+    const [unit] = s.last().data;
+    expect(unit).toMatchObject({ sentenceId: 's1' });
+    expect(unit.parts.map((p: { itemId: string }) => p.itemId).sort()).toEqual(TEXT_PARTS);
+    expect(unit.parts.find((p: { role: string }) => p.role === 'target')).toMatchObject({
+      itemId: 't.s1',
+      status: 'in_review',
+      validation: { score: 0.8 },
+    });
+  });
+
+  it('queue --pass audio shows clips only once every text part is approved', async () => {
+    const approved = Object.fromEntries(TEXT_PARTS.map((id) => [id, 'approved']));
+    const notYet = setup(backend({}, ['t.s1', 't.a']));
+    await run(notYet, course(notYet.root), [
+      'review',
+      'queue',
+      '--by',
+      'sentence',
+      '--pass',
+      'audio',
+    ]);
+    expect(notYet.last().data).toEqual([]);
+    const ready = setup(backend(approved, ['t.s1', 't.a']));
+    await run(ready, course(ready.root), [
+      'review',
+      'queue',
+      '--by',
+      'sentence',
+      '--pass',
+      'audio',
+    ]);
+    const [unit] = ready.last().data;
+    expect(unit.parts.map((p: { itemId: string; text: string }) => [p.itemId, p.text])).toEqual([
+      ['t.s1.audio', 'abc'],
+      ['t.a.audio', 'abc'],
+    ]);
+  });
+
+  it('decide --sentence --pass text records one decision per part in review, except those named', async () => {
+    const s = setup(backend({ 'b.x': 'approved' }));
+    const code = await run(s, course(s.root), [
+      'review',
+      'decide',
+      '--sentence',
+      's1',
+      '--pass',
+      'text',
+      '--approve',
+      '--except',
+      't.b',
+    ]);
+    expect(code).toBe(0);
+    expect(decisions(s).sort()).toEqual(['b.y', 'm.s1', 't.a', 't.s1']);
+    expect(s.calls.find((c) => c.method === 'POST')!.url).toContain(
+      '/rest/v1/rpc/content_review_decision',
+    );
+    expect(s.last().data).toMatchObject({ undecided: ['t.b'] });
+  });
+
+  it('a part that fails leaves the rest undone, and says so', async () => {
+    const s = setup(backend({}, [], 'm.s1'));
+    expect(
+      await run(s, course(s.root), [
+        'review',
+        'decide',
+        '--sentence',
+        's1',
+        '--pass',
+        'text',
+        '--approve',
+      ]),
+    ).toBe(1);
+    const out = s.last();
+    expect(out.errors[0]).toMatchObject({ code: 'CONFLICT', itemId: 'm.s1' });
+    expect([...out.data.decided, 'm.s1', ...out.data.undone].sort()).toEqual(TEXT_PARTS);
+    expect(decisions(s)).toEqual([...out.data.decided, 'm.s1']);
+  });
+
+  it('decide --pass audio is refused until every text part is approved', async () => {
+    const s = setup(backend({ 't.s1': 'approved' }, ['t.s1']));
+    expect(
+      await run(s, course(s.root), [
+        'review',
+        'decide',
+        '--sentence',
+        's1',
+        '--pass',
+        'audio',
+        '--approve',
+      ]),
+    ).toBe(1);
+    expect(s.last().errors[0].code).toBe('TEXT_NOT_APPROVED');
+    expect(decisions(s)).toEqual([]);
+  });
+
+  it('decide --learning-item covers its forms and meanings, and its clips in the audio pass', async () => {
+    const text = setup(backend());
+    await run(text, course(text.root), [
+      'review',
+      'decide',
+      '--learning-item',
+      'li.a',
+      '--pass',
+      'text',
+      '--approve',
+    ]);
+    expect(decisions(text).sort()).toEqual(['m.a', 't.a']);
+    const audio = setup(backend({ 't.a': 'approved', 'm.a': 'approved' }, ['t.a']));
+    await run(audio, course(audio.root), [
+      'review',
+      'decide',
+      '--learning-item',
+      'li.a',
+      '--pass',
+      'audio',
+      '--approve',
+    ]);
+    expect(decisions(audio)).toEqual(['t.a.audio']);
+  });
+
+  it('an unknown sentence is an error', async () => {
+    const s = setup(backend());
+    expect(
+      await run(s, course(s.root), [
+        'review',
+        'decide',
+        '--sentence',
+        'nope',
+        '--pass',
+        'text',
+        '--approve',
+      ]),
+    ).toBe(1);
+    expect(s.last().errors[0].code).toBe('SENTENCE_NOT_FOUND');
   });
 });
