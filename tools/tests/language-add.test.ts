@@ -36,6 +36,7 @@ describe('soro language add', () => {
       'profile.json',
       'resources.json',
       'speech.json',
+      'tts.json',
       'validators.json',
     ]);
 
@@ -71,6 +72,8 @@ describe('soro language add', () => {
       source: 'none',
     });
     expect(read(path.join(dir, 'ai-routing.json'))).toEqual({ languageCode: code, tasks: {} });
+    // No text-to-speech provider until R-13 picks one (T234): no audio.
+    expect(read(path.join(dir, 'tts.json'))).toEqual({ languageCode: code, provider: 'none' });
   });
 
   it('writes a profile template that loadBundle rejects until it is filled in', () => {

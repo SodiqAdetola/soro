@@ -194,7 +194,13 @@ export function courseOutlineFrom(
  * 2026-11-28). The target profile must be the one `manifest.profile` names. */
 export const courseConfigSchema = z.strictObject({
   courseId: idSchema,
-  language: z.strictObject({ profile: languageProfileSchema, speech: speechRouteSchema }),
+  language: z.strictObject({
+    profile: languageProfileSchema,
+    speech: speechRouteSchema,
+    /** False when the bundle's `tts.json` provider is "none" (T234): the course has no audio, so
+     * every lesson starts with listening skipped. Absent in older configs, which had audio. */
+    audio: z.boolean().default(true),
+  }),
   baseLanguage: z.strictObject({ profile: languageProfileSchema }),
   /** The whole course outline, so the course screen works offline (FR-005; T059). When online,
    * a newer standalone outline may replace it (T190). */

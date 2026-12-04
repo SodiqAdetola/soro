@@ -127,7 +127,11 @@ describe('soro pack build', () => {
       // The profiles travel in the signed pack (decided 2026-11-28; contracts/lesson-pack.md).
       expect(verified.value.courseConfig).toEqual({
         courseId: 'yo-from-en-test',
-        language: { profile: readProfile('yo'), speech: { source: 'none', onDeviceOnly: true } },
+        language: {
+          profile: readProfile('yo'),
+          speech: { source: 'none', onDeviceOnly: true },
+          audio: true,
+        },
         baseLanguage: { profile: readProfile('en') },
         // The whole course outline, so the course screen works offline (T059).
         outline: { courseVersion: expect.any(String), sections: expect.any(Array) },
@@ -279,6 +283,70 @@ describe('soro pack build', () => {
       c.exercises[1]!.accepted = [{ text: 'a'.repeat(201), itemId: 'en.w1' }];
     });
     expect(codes(result.errors)).not.toContain('ANSWER_TOO_LONG');
+  });
+
+  // T234 (FR-010, FR-028, FR-032): a language whose tts.json provider is "none" has no audio.
+  describe('a target language with no text-to-speech provider (T234)', () => {
+    /** A copy of content/ whose target bundle has `provider: "none"`. */
+    function noTtsContent() {
+      const root = mkdtempSync(path.join(tmpdir(), 'soro-content-'));
+      cpSync(path.join(repoRoot, 'content'), root, { recursive: true });
+      writeFileSync(
+        path.join(root, 'languages/yo/tts.json'),
+        JSON.stringify({ languageCode: 'yo', provider: 'none' }),
+      );
+      return { contentRoot: root, fixturesRoot: path.join(root, 'fixtures') };
+    }
+    const noClips = (c: CourseFiles) => {
+      c.clips = false;
+    };
+    const config = (outDir: string) => {
+      const dir = path.join(
+        outDir,
+        readdirSync(outDir).find((d) => d !== 'outlines')!,
+      );
+      return JSON.parse(readFileSync(path.join(dir, 'course-config.json'), 'utf8'));
+    };
+
+    it('builds without clips, and the signed course-config says the language has no audio', async () => {
+      const { result, outDir } = await build(noClips, noTtsContent());
+      expect(result.errors).toEqual([]);
+      expect(config(outDir).language.audio).toBe(false);
+    });
+
+    it('a language with a provider says it has audio', async () => {
+      const { result, outDir } = await build();
+      expect(result.ok).toBe(true);
+      expect(config(outDir).language.audio).toBe(true);
+    });
+
+    it('refuses a listening exercise', async () => {
+      const { result } = await build((c) => {
+        noClips(c);
+        c.exercises[2] = exercise('ex3', {
+          type: 'chooseWhatYouHear',
+          modality: 'listening',
+          accessibleAlternative: { kind: 'skip' },
+        });
+      }, noTtsContent());
+      expect(codes(result.errors)).toContain('LISTENING_WITHOUT_TTS');
+    });
+
+    it('refuses an audio item', async () => {
+      const { result } = await build((c) => {
+        addClip(c, 'yo.w1');
+        c.clips = false;
+      }, noTtsContent());
+      expect(codes(result.errors)).toContain('AUDIO_WITHOUT_TTS');
+    });
+
+    it('still requires a replacement for an audio-dependent speaking exercise', async () => {
+      const { result } = await build((c) => {
+        noClips(c);
+        c.exercises[2] = exercise('ex3', { type: 'listenRepeat', modality: 'speaking' });
+      }, noTtsContent());
+      expect(codes(result.errors)).toContain('NO_REPLACEMENT');
+    });
   });
 
   it.each([9, 16])('fails on a lesson with %i exercises', async (n) => {

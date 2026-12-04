@@ -85,6 +85,15 @@ describe('courseConfigSchema (profiles and speech routing)', () => {
   it('rejects an unknown source', () => {
     expect(courseConfigSchema.safeParse(withSource('cloud')).success).toBe(false);
   });
+  it('says whether the language has audio, true when absent (T234)', () => {
+    const c = validCourseConfig();
+    expect(courseConfigSchema.parse(c).language.audio).toBe(true);
+    const off = { ...c, language: { ...c.language, audio: false } };
+    expect(courseConfigSchema.parse(off).language.audio).toBe(false);
+    expect(
+      courseConfigSchema.safeParse({ ...c, language: { ...c.language, audio: 'no' } }).success,
+    ).toBe(false);
+  });
   it('requires the course outline (decided 2026-11-28)', () => {
     const { outline: _o, ...noOutline } = validCourseConfig();
     expect(courseConfigSchema.safeParse(noOutline).success).toBe(false);

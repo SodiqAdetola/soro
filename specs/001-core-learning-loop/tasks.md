@@ -1848,7 +1848,7 @@ T177, so those finish during 8c. No task here calls a live provider.
     `content_submit_drafts`; an unchanged fingerprint is skipped. No adapter is registered until
     T245, so nothing can be called live; `--input phonemes` is refused until T243. Masters stay in
     the local clip cache until T248.
-- [ ] T234 **(TDD)** A language with no text-to-speech provider (FR-010, FR-028, FR-032).
+- [X] T234 **(TDD)** A language with no text-to-speech provider (FR-010, FR-028, FR-032).
   `content/languages/<code>/tts.json` is defined by T244 (contracts/language-bundle.md
   "`tts.json`"); `soro language add` scaffolds `provider: "none"`. With
   `"none"`, the pack builder refuses listening exercises and audio items, and requires every
@@ -1862,6 +1862,14 @@ T177, so those finish during 8c. No task here calls a live provider.
   `frontend/tests/components/lesson-runner.test.tsx` and the synthetic language (a `zz-synthetic`
   copy with `provider: "none"` generates a course with no listening exercise that builds and plays).
   - *Not started (2026-11-30)*: `tts.json` is defined by T244; this follows it.
+  - *Done (2026-12-04)*: `soro language add` scaffolds `provider: "none"`; with `"none"` the pack
+    builder refuses listening exercises (`LISTENING_WITHOUT_TTS`) and audio items
+    (`AUDIO_WITHOUT_TTS`), skips the audio-coverage rule, still requires replacements, and signs
+    `language.audio: false` into `course-config.json` (absent reads as true); the lesson runner
+    starts with listening skipped for such a course, and the listening switch is hidden when every
+    installed course has no audio. The parts that need generation are owned by the tasks that
+    build it: `audio: false` in the generator is T253, and `soro course generate` passing it, with
+    the generated synthetic course that builds and plays, is T256 (both already say so).
 - [ ] T252 **(TDD)** Sentences, accepted meanings and templates as data (data-model.md `Sentence`,
   "Exercise templates", `LearningItem.acceptedMeaningItemIds`, `Exercise.generated`; FR-090 to
   FR-092). Add `content-schema/src/sentence.ts` and `content-schema/src/template.ts`, extend

@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
+  TTS_NO_PROVIDER,
   approvalPolicySchema,
   isSyntheticLanguageCode,
   languageCodeSchema,
@@ -146,6 +147,8 @@ export function addLanguage(opts: AddOptions): Outcome {
     [PART_FILES.resources]: { resources: [] },
     [PART_FILES.speech]: { languageCode: code, source: 'none', locale: null, onDeviceOnly: true },
     [PART_FILES.aiRouting]: { languageCode: code, tasks: {} },
+    // No text-to-speech until R-13 picks a provider for the language (T234): no audio.
+    [PART_FILES.tts]: { languageCode: code, provider: TTS_NO_PROVIDER },
   };
   // Written to a staging directory and renamed, so a failure leaves no half-made bundle.
   const staging = path.join(path.dirname(dir), `.staging-${code}-${randomUUID()}`);

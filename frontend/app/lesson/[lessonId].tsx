@@ -205,7 +205,8 @@ export function LessonRunner({
       const opts = {
         seenLearningItemIds: await seenLearningItemIds(db, courseId),
         withdrawnItemIds: withdrawn,
-        listeningEnabled: await getSetting(db, LISTENING_SETTING_KEY, true),
+        // A course with no text-to-speech provider starts with listening skipped (T234).
+        listeningEnabled: found.course.audio && (await getSetting(db, LISTENING_SETTING_KEY, true)),
         speechSource: sessionSpeechSource(speechSource),
         speakingEnabled: await getSetting(db, SPEAKING_SETTING_KEY, true),
       };

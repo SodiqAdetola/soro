@@ -11,12 +11,16 @@
 // only while consent is given, and the app asks again before the next speaking exercise.
 // "Autoplay audio" is `autoplayAudio` (on by default, synced; T237, FR-079): when on, an
 // exercise's target-language prompt plays once as the exercise opens, unless a screen reader is
-// running, "I can't use audio" is on, or listening is off or skipped (FR-083).
+// running, "I can't use audio" is on, or listening is off or skipped (FR-083). The listening
+// switch is hidden when every installed course is in a language with no text-to-speech provider
+// (T234): those lessons always start with listening skipped.
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { useDb } from '../db/context.tsx';
 import { useT } from '../i18n/index.ts';
+import { useContentEnv } from '../packs/context.tsx';
+import { anyCourseHasAudio } from '../packs/installed.ts';
 import { MIC_CONSENT_SETTING_KEY, SPEAKING_SETTING_KEY } from '../speech/availability.ts';
 import { Button } from '../ui/Button.tsx';
 import { SettingsGroup, SettingsRow } from '../ui/SettingsGroup.tsx';
@@ -64,9 +68,29 @@ function MicConsentRow() {
   );
 }
 
+/** False once installed courses are known and none has audio (T234). */
+function useAnyCourseHasAudio(): boolean {
+  const db = useDb();
+  const env = useContentEnv();
+  const [hasAudio, setHasAudio] = useState(true);
+  useEffect(() => {
+    let live = true;
+    void anyCourseHasAudio({ db, source: env.store, trustedKeys: env.trustedKeys }).then(
+      (v) => live && setHasAudio(v),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [db, env]);
+  return hasAudio;
+}
+
 function LessonsSettings({ title, testID }: SettingsSectionProps) {
   const t = useT();
   const router = useRouter();
+  // A language with no text-to-speech provider has no listening to turn off (T234).
+  const hasAudio = useAnyCourseHasAudio();
   return (
     <SettingsGroup title={title} testID={testID}>
       <SettingsRow
@@ -75,12 +99,14 @@ function LessonsSettings({ title, testID }: SettingsSectionProps) {
         sub={t('settings.lessons.downloadsSub')}
         onPress={() => router.push('/downloads')}
       />
-      <SettingsToggle
-        settingKey={LISTENING_SETTING_KEY}
-        label={t('settings.lessons.listening')}
-        sub={t('settings.lessons.listeningSub')}
-        defaultValue
-      />
+      {hasAudio ? (
+        <SettingsToggle
+          settingKey={LISTENING_SETTING_KEY}
+          label={t('settings.lessons.listening')}
+          sub={t('settings.lessons.listeningSub')}
+          defaultValue
+        />
+      ) : null}
       <SettingsToggle
         settingKey={AUTOPLAY_AUDIO_SETTING_KEY}
         label={t('settings.lessons.autoplayAudio')}

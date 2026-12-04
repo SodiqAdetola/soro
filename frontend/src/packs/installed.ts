@@ -26,6 +26,9 @@ export type InstalledCourse = {
   /** The base language's profile, for typed base-language answers. */
   baseProfile: LanguageProfile;
   speech: SpeechRoute;
+  /** False when the language has no text-to-speech provider (T234): lessons start with
+   * listening skipped, and the listening setting is hidden. */
+  audio: boolean;
   /** Installed and verified lessons, by lesson ID. */
   lessons: ReadonlyMap<string, InstalledLesson>;
   /** The device's withdrawn items (FR-013): never presented, including outline can-do text. */
@@ -77,6 +80,7 @@ async function coursesFrom(deps: ContentDeps, rows: PackRow[]): Promise<Installe
         profile: profile.value,
         baseProfile: baseProfile.value,
         speech: config.language.speech,
+        audio: config.language.audio !== false,
         lessons: new Map([[r.pack.lesson.lesson.lessonId, lesson]]),
         withdrawn,
       });
@@ -89,6 +93,7 @@ async function coursesFrom(deps: ContentDeps, rows: PackRow[]): Promise<Installe
         profile: profile.value,
         baseProfile: baseProfile.value,
         speech: config.language.speech,
+        audio: config.language.audio !== false,
       });
     }
   }
@@ -120,4 +125,12 @@ export async function loadInstalledLesson(
 export async function isLessonInstalled(db: Db, lessonId: string): Promise<boolean> {
   const rows = await db.getAllAsync<PackRow>('SELECT pack_id, path FROM packs');
   return rows.some((r) => r.pack_id.endsWith(`.${lessonId}`));
+}
+
+/** Whether any installed course has audio (T234). With no course installed this is true, so the
+ * listening setting is hidden only when every installed course is in a language with no
+ * text-to-speech provider. */
+export async function anyCourseHasAudio(deps: ContentDeps): Promise<boolean> {
+  const courses = await loadInstalledCourses(deps);
+  return courses.length === 0 || courses.some((c) => c.audio);
 }

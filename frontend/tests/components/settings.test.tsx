@@ -21,6 +21,7 @@ import { getSetting } from '../../src/settings/store.ts';
 import { expectAccessible, type HostNode } from '../helpers/a11y.ts';
 import { memoryDb } from '../helpers/node-sqlite.ts';
 import { TestShell } from '../helpers/safe-area.tsx';
+import { installedContent, renderScreen } from '../helpers/screen.tsx';
 import { pseudo, renderRtl } from '../helpers/render-rtl.tsx';
 
 // The Account section (T097) navigates with expo-router, which needs a navigator.
@@ -171,6 +172,19 @@ describe('Lessons group: listening and "I can\'t use audio" switches (T109; FR-0
     );
     await fireEvent(sw, 'valueChange', true);
     expect(await getSetting(db, LISTENING_SETTING_KEY, false)).toBe(true);
+  });
+
+  it('hides the listening switch when every installed course has no audio (T234)', async () => {
+    const none = await installedContent(['l1'], undefined, { audio: false });
+    await renderScreen(lessons, none);
+    await screen.findByRole('switch', { name: /^Autoplay audio/ });
+    await waitFor(() =>
+      expect(screen.queryByRole('switch', { name: /^Listening exercises/ })).toBeNull(),
+    );
+    // A course with audio shows it.
+    const some = await installedContent(['l1']);
+    await renderScreen(lessons, some);
+    expect(await screen.findByRole('switch', { name: /^Listening exercises/ })).toBeTruthy();
   });
 
   it('shows listening turned off after re-opening the screen', async () => {

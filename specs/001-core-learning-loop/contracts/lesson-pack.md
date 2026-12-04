@@ -12,7 +12,7 @@
 ├── lesson.json           # { lesson, exercises, items, learningItems, tips }: the lesson, its
 │                         #   exercises (plus their replacement exercises), the learning items
 │                         #   they practise, its unit's Tips, and every item all of these use (NFC)
-├── course-config.json    # { courseId, language: { profile, speech }, baseLanguage: { profile },
+├── course-config.json    # { courseId, language: { profile, speech, audio }, baseLanguage: { profile },
 │                         #   outline: { courseVersion, sections[] } },
 │                         #   from the target and base languages' bundles (contracts/language-bundle.md)
 └── media/
@@ -46,8 +46,9 @@
   pack's version and content hash in `pack-versions.json` in the course directory.
 - `items[].policy` names the policy version the item was approved under (FR-064). It is
   recorded for audit. The device does not interpret it beyond checking that it is present.
-- `course-config.json` carries the full target profile and speech route, and the full base-language
-  profile, used to grade typed base-language answers. `verifyPack` rejects it
+- `course-config.json` carries the full target profile and speech route, whether the language has
+  audio (`language.audio`, false when its `tts.json` provider is `"none"`, T234; absent in older
+  configs, read as true), and the full base-language profile, used to grade typed base-language answers. `verifyPack` rejects it
   (`COURSE_CONFIG_INVALID`) unless `language.profile` has the `languageCode` and `version` that
   `manifest.profile` names, and unless `outline` places the pack's lesson in its unit. `outline` is
   the whole course (sections with `order` and `cefrLevel`; units with `order`, `stage`, `canDo`,
@@ -169,7 +170,8 @@ The build fails if any of these hold:
   clip with matching text (`AUDIO_MISSING`, `AUDIO_INVALID`), or one form has two different clips
   (`AUDIO_DUPLICATE`) (FR-082; T236). Each packed text item's clip is packed with it. A prompt
   with a blank needs none. A language with no text-to-speech provider (`tts.json`
-  `provider: "none"`, T234) is exempt, and must have no listening exercises and no audio items;
+  `provider: "none"`, T234) is exempt, and must have no listening exercises
+  (`LISTENING_WITHOUT_TTS`) and no audio items (`AUDIO_WITHOUT_TTS`);
 - the course breaks the curriculum structure or teach before test: any violation returned by
   `checkCurriculum` (data-model.md "Teach-before-test check"; FR-069 to FR-072). Each is reported
   with its code, lesson, exercise and learning item. The build passes `sentences` and the spine, so

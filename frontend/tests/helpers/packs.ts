@@ -74,7 +74,12 @@ export function buildLessonPack(
   fx: Fixture,
   lessonId: string,
   key: { keyId: string; secretKey: string },
-  opts: { packVersion?: number; courseVersion?: string; speech?: SpeechRoute } = {},
+  opts: {
+    packVersion?: number;
+    courseVersion?: string;
+    speech?: SpeechRoute;
+    audio?: boolean;
+  } = {},
 ): BuiltPack {
   const lesson = fx.lessons.find((l) => l.lessonId === lessonId)!;
   const ids = new Set(lesson.exerciseIds);
@@ -111,6 +116,7 @@ export function buildLessonPack(
           language: {
             profile: profileJson(course.targetLanguage),
             speech: opts.speech ?? { source: 'none' },
+            ...(opts.audio !== undefined ? { audio: opts.audio } : {}),
           },
           baseLanguage: { profile: profileJson(course.baseLanguage) },
           outline,

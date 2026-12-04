@@ -10,6 +10,7 @@ import {
   AUDIO_DEPENDENT_SPEAKING_TYPES,
   MAX_ANSWER_LENGTH,
   TYPED_TYPES,
+  TTS_NO_PROVIDER,
   answerLength,
   fitsAnswer,
   audioRequiredItemIds,
@@ -250,6 +251,9 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
   };
   // Without both profiles the build has already failed; the other rules still run so every
   // problem is reported at once, and nothing is written.
+  // A language whose tts.json provider is "none" has no audio (T234): no listening exercises,
+  // no audio items, no audio-coverage rule, and the app starts every lesson with listening skipped.
+  const hasAudio = targetBundle?.tts.provider !== TTS_NO_PROVIDER;
   const courseConfigBytes =
     targetProfile && baseProfile
       ? json(
@@ -258,6 +262,7 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
             language: {
               profile: targetProfile,
               speech: speechRoute,
+              audio: hasAudio,
             },
             baseLanguage: { profile: baseProfile },
             outline,
@@ -354,15 +359,26 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         packItems.push({ ...item, mediaPath: packPath });
       }
 
-      // Audio coverage (FR-082; T236). Until T234 adds `tts.json`, every language has a
-      // text-to-speech provider, so the rule always applies.
+      // Audio coverage (FR-082; T236), for a language with a text-to-speech provider. One with
+      // none (T234) is exempt, and may have no listening exercise and no audio item.
       const packed = new Map(packItems.map((i) => [i.itemId, i]));
+      if (!hasAudio) {
+        for (const e of exerciseList) {
+          if (e.modality === 'listening') {
+            errors.push({ code: 'LISTENING_WITHOUT_TTS', ...ctx, exerciseId: e.exerciseId });
+          }
+        }
+        for (const i of packItems) {
+          if (i.kind === 'audio')
+            errors.push({ code: 'AUDIO_WITHOUT_TTS', ...ctx, itemId: i.itemId });
+        }
+      }
       const blockClips = new Map(
         lessonTips.flatMap((t) =>
           t.blocks.flatMap((b) => (b.audioItemId ? [[b.itemId, b.audioItemId] as const] : [])),
         ),
       );
-      if (packItems.length === itemIds.size + tipItemIds.size + clipFor.size) {
+      if (hasAudio && packItems.length === itemIds.size + tipItemIds.size + clipFor.size) {
         const required = audioRequiredItemIds(
           { exercises: exerciseList, learningItems: lessonLearningItems, tips: lessonTips },
           packed,

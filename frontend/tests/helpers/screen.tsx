@@ -36,7 +36,7 @@ export async function resumeAt(db: Db, lessonId: string, exerciseId: string) {
 export async function installedContent(
   lessons: string[] = ['l1', 'l2'],
   fx: Fixture = fixture,
-  opts: { speech?: SpeechRoute } = {},
+  opts: { speech?: SpeechRoute; audio?: boolean } = {},
 ) {
   const db = memoryDb();
   await migrate(db);

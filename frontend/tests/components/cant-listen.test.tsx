@@ -189,6 +189,24 @@ describe('listening turned off in settings (FR-028; scenario 3)', () => {
   });
 });
 
+describe('a course with no text-to-speech provider (T234; FR-010, FR-028)', () => {
+  it('starts every lesson with listening skipped, even with the listening setting on', async () => {
+    const c = await installedContent(['l1', 'l2', 'l3'], fixture, { audio: false });
+    await renderScreen(<LessonRunner lessonId="l3" />, c);
+    await showing(READ_WRITE[0]!);
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({
+      text: `0 of ${READ_WRITE.length}`,
+    });
+    expect(players).toHaveLength(0);
+    for (const id of READ_WRITE) {
+      await showing(id);
+      expect(screen.queryByTestId('listen-card')).toBeNull();
+      await answerCorrectly(byId.get(id)!);
+    }
+    completed(READ_WRITE.length);
+  });
+});
+
 describe('audio after "Can\'t listen now" (T241; FR-083)', () => {
   it('nothing autoplays, but target-language options still play when tapped', async () => {
     const c = await installedContent(['l1', 'l2', 'l3']);
