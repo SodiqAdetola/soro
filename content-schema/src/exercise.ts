@@ -179,3 +179,14 @@ export type Demand = 'recognition' | 'recall';
 
 export const demandOf = (type: ExerciseType): Demand =>
   (RECOGNITION_TYPES as readonly string[]).includes(type) ? 'recognition' : 'recall';
+
+/** The most characters a typed answer may have (FR-098): the answer field, the report and the
+ * database all count the same way. */
+export const MAX_ANSWER_LENGTH = 200;
+
+/** A typed answer's length: Unicode code points after NFC (FR-098), so a stacked-mark letter with no
+ * single precomposed form, such as ẹ́, counts as more than one. */
+export const answerLength = (s: string): number => [...s.normalize('NFC')].length;
+
+/** Whether a typed answer fits the field (at most MAX_ANSWER_LENGTH characters; FR-098). */
+export const fitsAnswer = (s: string): boolean => answerLength(s) <= MAX_ANSWER_LENGTH;

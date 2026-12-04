@@ -258,6 +258,29 @@ describe('soro pack build', () => {
     expect(codes(result.errors)).toContain('TEXT_NOT_NFC');
   });
 
+  // T292 (FR-098): the answer field takes at most 200 code points after NFC, so no typed exercise
+  // may expect more. ẹ́ is two code points after NFC (ẹ U+1EB9 plus a combining acute).
+  it.each([
+    [200, true],
+    [201, false],
+  ])('a typed accepted answer of %i code points ending in ẹ́: passes %s', async (n, passes) => {
+    const answer = 'a'.repeat(n - 2) + '\u1EB9\u0301';
+    const { result } = await build((c) => {
+      c.exercises[1] = exercise('ex2', {
+        type: 'typeTranslation',
+        accepted: [{ text: answer, itemId: 'en.w1' }],
+      });
+    });
+    expect(codes(result.errors).includes('ANSWER_TOO_LONG')).toBe(!passes);
+  });
+
+  it('does not limit the accepted answers of an exercise that is not typed', async () => {
+    const { result } = await build((c) => {
+      c.exercises[1]!.accepted = [{ text: 'a'.repeat(201), itemId: 'en.w1' }];
+    });
+    expect(codes(result.errors)).not.toContain('ANSWER_TOO_LONG');
+  });
+
   it.each([9, 16])('fails on a lesson with %i exercises', async (n) => {
     const { result } = await build((c) => {
       const ids = Array.from({ length: n }, (_, i) => `ex${i + 1}`);

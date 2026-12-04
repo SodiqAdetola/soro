@@ -2,6 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   AUDIO_DEPENDENT_SPEAKING_TYPES,
+  MAX_ANSWER_LENGTH,
+  answerLength,
+  fitsAnswer,
   LISTENING_TYPES,
   READ_WRITE_TYPES,
   SPEAKING_TYPES,
@@ -187,5 +190,28 @@ describe('demandOf (T193; data-model.md "Exercise demand")', () => {
   });
   it('covers all 14 types', () => {
     expect(exerciseTypeSchema.options.map(demandOf)).toHaveLength(14);
+  });
+});
+
+// T292 (FR-098): a typed answer is at most 200 characters, counted as Unicode code points after NFC.
+describe('answerLength and MAX_ANSWER_LENGTH', () => {
+  it('is 200', () => {
+    expect(MAX_ANSWER_LENGTH).toBe(200);
+  });
+
+  it('counts code points after NFC, not UTF-16 units', () => {
+    expect(answerLength('abc')).toBe(3);
+    // e + combining dot below + combining acute: NFC makes ẹ (U+1EB9) + acute, two code points.
+    expect(answerLength('ẹ́')).toBe(2);
+    expect(answerLength('ẹ́')).toBe(2);
+    // An astral character is one code point but two UTF-16 units.
+    expect(answerLength('\u{1F600}')).toBe(1);
+  });
+
+  it('fitsAnswer refuses anything over 200', () => {
+    expect(fitsAnswer('a'.repeat(200))).toBe(true);
+    expect(fitsAnswer('a'.repeat(201))).toBe(false);
+    expect(fitsAnswer('a'.repeat(198) + 'ẹ́')).toBe(true);
+    expect(fitsAnswer('a'.repeat(199) + 'ẹ́')).toBe(false);
   });
 });

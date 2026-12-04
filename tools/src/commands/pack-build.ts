@@ -8,6 +8,10 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import path from 'node:path';
 import {
   AUDIO_DEPENDENT_SPEAKING_TYPES,
+  MAX_ANSWER_LENGTH,
+  TYPED_TYPES,
+  answerLength,
+  fitsAnswer,
   audioRequiredItemIds,
   checkAudioCoverage,
   PACK_FORMAT,
@@ -511,6 +515,17 @@ function checkExercise(
   const accepted = Array.isArray(raw.accepted) ? (raw.accepted as Raw[]) : [];
   if (accepted.some((a) => typeof a.text === 'string' && !isNfc(a.text))) {
     errors.push({ code: 'TEXT_NOT_NFC', ...ctx, message: 'accepted answer' });
+  }
+  // The answer field takes at most 200 characters, so no typed exercise may expect more (FR-098).
+  if ((TYPED_TYPES as readonly string[]).includes(type)) {
+    const long = accepted.find((a) => typeof a.text === 'string' && !fitsAnswer(a.text));
+    if (long) {
+      errors.push({
+        code: 'ANSWER_TOO_LONG',
+        ...ctx,
+        message: `accepted answer of ${answerLength(String(long.text))} characters (at most ${MAX_ANSWER_LENGTH})`,
+      });
+    }
   }
 
   const parsed = exerciseSchema.safeParse(raw);

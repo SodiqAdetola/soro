@@ -1,6 +1,10 @@
 // AnswerField (T221; bundle.css `.so-field`): a typed answer in the target body style, on
 // `surface-sunken` with a `border-strong` outline that turns `focus` while editing. It never
-// autocorrects or capitalises, so the learner's marks are graded exactly as typed.
+// autocorrects or capitalises, so the learner's marks are graded exactly as typed. It takes at most
+// 200 characters (code points after NFC; FR-098, T292) and simply refuses any edit, typed or
+// pasted, that would pass that, so nothing is ever cut later. Native `maxLength` is not used: it
+// counts UTF-16 units before NFC, which would refuse a decomposed letter the limit allows.
+import { fitsAnswer } from '@soro/content-schema';
 import { useState } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 import { useStyles, useTheme, type Theme } from './theme.tsx';
@@ -35,7 +39,9 @@ export function AnswerField({
       accessibilityLabel={accessibilityLabel}
       accessibilityLanguage={languageTag}
       value={value}
-      onChangeText={onChange}
+      onChangeText={(next) => {
+        if (fitsAnswer(next)) onChange(next);
+      }}
       onSubmitEditing={onSubmit}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}

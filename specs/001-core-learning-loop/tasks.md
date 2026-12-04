@@ -2341,7 +2341,7 @@ ships.
   limit and not queued, a server `RATE_LIMITED` dropping the report with no retry, screen-reader
   labels, both themes and RTL.
   Depends on T274 and T279. Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T292 **(TDD)** Cap typed answers at 200 characters (FR-098; decided 2026-12-04). In
+- [X] T292 **(TDD)** Cap typed answers at 200 characters (FR-098; decided 2026-12-04). In
   `frontend/src/ui/AnswerField.tsx`, every typed exercise's answer field accepts at most 200 Unicode
   code points counted after NFC normalisation (the same count as the report and the database check,
   T279) and simply stops accepting more, including on paste; no message, no cutting later. The pack
