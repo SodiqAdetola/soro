@@ -1,8 +1,10 @@
-// T239 (FR-080, FR-083): target-language word-bank tiles and answer options play their clip on
-// the same tap that places, removes or selects them, and show a small speaker icon. Nothing plays,
+// T239 (FR-080, FR-083): target-language word-bank tiles play their clip on the tap that moves
+// them from the bank to the answer line (never on the tap that returns them), and answer options
+// on the tap that selects them; both show a small speaker icon. Nothing plays,
 // and there is no icon, with "I can't use audio" on. Screen readers hear the same label and
 // action as before; the icon is hidden from them.
 import { fireEvent, screen } from '@testing-library/react-native';
+import { BuildWhatYouHear } from '../../src/exercises/BuildWhatYouHear.tsx';
 import { ChooseTranslation } from '../../src/exercises/ChooseTranslation.tsx';
 import { WordBankBuild } from '../../src/exercises/WordBankBuild.tsx';
 import { expectAccessible } from '../helpers/a11y.ts';
@@ -31,7 +33,7 @@ describe('word-bank tiles (l1.e01: target-language tiles)', () => {
   const index = (w: string) => e.optionItemIds.indexOf(idOf(w));
 
   it.each(['light', 'dark'] as const)(
-    'a tap plays the tile and still places it; removing plays it too (%s)',
+    'adding a tile plays it once and places it; returning it plays nothing (%s)',
     async (scheme) => {
       const p = props(e);
       await renderWithProviders(
@@ -46,11 +48,14 @@ describe('word-bank tiles (l1.e01: target-language tiles)', () => {
       await fireEvent.press(screen.getByRole('button', { name: `Add ${words[0]}` }));
       await flush();
       expect(playedUris()).toEqual([clipFile(idOf(words[0]!))]);
-      // Placed, exactly as before.
+      expect(players.filter((x) => x.play.mock.calls.length)[0]!.play).toHaveBeenCalledTimes(1);
+      // Placed, exactly as before; on the answer line it no longer shows the speaker icon.
       expect(screen.getByRole('button', { name: `Remove ${words[0]}` })).toBeTruthy();
+      expect(screen.queryByTestId('wordbank-chosen-0-audio', HIDDEN)).toBeNull();
       await fireEvent.press(screen.getByRole('button', { name: `Remove ${words[0]}` }));
       await flush();
-      expect(playedUris()).toHaveLength(2);
+      expect(playedUris()).toEqual([clipFile(idOf(words[0]!))]);
+      expect(players.reduce((n, x) => n + x.play.mock.calls.length, 0)).toBe(1);
       expect(screen.getByRole('button', { name: `Add ${words[0]}` })).toBeTruthy();
       expectAccessible(screen as never);
     },
@@ -101,6 +106,27 @@ describe('word-bank tiles (l1.e01: target-language tiles)', () => {
     );
     expect(screen.getByText(pseudo('Build the sentence from the words below'))).toBeTruthy();
     expect(screen.getByTestId(`wordbank-tile-${index(words[0]!)}-audio`, HIDDEN)).toBeTruthy();
+  });
+});
+
+describe('build what you hear (l3.e05: target-language tiles)', () => {
+  const e = exercise('l3.e05');
+  const words = e.accepted[0]!.text.split(' ');
+  const idOf = (w: string) => e.optionItemIds.find((id) => text(id) === w)!;
+
+  it('adding a tile plays it once; returning it plays nothing', async () => {
+    await renderWithProviders(
+      <WithAudio>
+        <BuildWhatYouHear {...props(e, { onCantListen: jest.fn() })} />
+      </WithAudio>,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: `Add ${words[0]}` }));
+    await flush();
+    expect(playedUris()).toEqual([clipFile(idOf(words[0]!))]);
+    await fireEvent.press(screen.getByRole('button', { name: `Remove ${words[0]}` }));
+    await flush();
+    expect(players.reduce((n, x) => n + x.play.mock.calls.length, 0)).toBe(1);
+    expect(screen.getByRole('button', { name: `Add ${words[0]}` })).toBeTruthy();
   });
 });
 

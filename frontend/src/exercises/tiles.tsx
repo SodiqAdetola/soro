@@ -2,7 +2,8 @@
 // FR-007; screens.md 2). Tiles are joined the way the answer language's profile segments words
 // (engine joinWords), never assuming spaces. Placed tiles sit on the answer line, the most recent
 // one selected; used tiles leave a same-size ghost in the bank. A target-language tile with a
-// clip plays it on the same tap that places or removes it (T239; FR-080).
+// clip plays it on the tap that moves it from the bank to the answer line; returning it to the
+// bank is silent, and placed tiles show no speaker icon (T239; FR-080).
 import type { Exercise } from '@soro/content-schema';
 import { StyleSheet, View } from 'react-native';
 import { useT } from '../i18n/index.ts';
@@ -59,11 +60,7 @@ export function TileBuilder({
             languageTag={lang}
             selected={n === chosen.length - 1}
             disabled={disabled}
-            audible={audible(i)}
-            onPress={() => {
-              hear(i);
-              onChange(chosen.filter((x) => x !== i));
-            }}
+            onPress={() => onChange(chosen.filter((x) => x !== i))}
           />
         ))}
       </View>
