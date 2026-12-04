@@ -2455,6 +2455,10 @@ ships.
 
 **Unit shape**
 
+  *Partly done 2026-12-04 (with T256, which needs generated units after the first to build)*:
+  `assembleUnit` reserves at least 30% of each core lesson's slots for exercises practising an
+  earlier unit's item, and returns `NOT_ENOUGH_RECYCLING` when the unit cannot reach it. Still open:
+  placing recycled sentences in the plan's order across lessons, and the rest of this task.
 - [ ] T274 Add to `docs/design/` before any code (Principle X): the unit header (can-do goal and
   scenario), the guidebook sheet (extends `TipSheet`), the review node, the section review node
   (added 2026-12-04), the score chip, the milestone

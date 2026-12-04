@@ -11,6 +11,7 @@
 // later tasks (T272, T295).
 import {
   demandOf,
+  RECYCLE_MIN_SHARE,
   type Exercise,
   type LearningItem,
   type Lesson,
@@ -23,6 +24,9 @@ import { generateExercises, type GenerateError, type GenerateSource } from './in
 
 export const CORE_LESSON_MIN = 10;
 export const CORE_LESSON_MAX = 15;
+/** The share of a core lesson's exercises that practise an earlier unit's item (FR-104; the same
+ * constant as content-schema's RECYCLE_MIN_SHARE, which the build checks). */
+const RECYCLE_SHARE = RECYCLE_MIN_SHARE;
 const SPEAKING_TYPES = new Set([
   'readAloud',
   'listenRepeat',
@@ -115,6 +119,9 @@ export function assembleUnit(args: AssembleArgs): Result<AssembledUnit, Assemble
 
   const lessons: Lesson[] = [];
   const exercises: Exercise[] = [];
+  const recycling = unit.recycledItems.length > 0;
+  let unitEarlier = 0;
+  let unitTotal = 0;
   for (let l = 0; l < count; l++) {
     const lessonId = `${unit.unitId}.l${l + 1}`;
     const sources: GenerateSource[] = [
@@ -196,7 +203,26 @@ export function assembleUnit(args: AssembleArgs): Result<AssembledUnit, Assemble
       .map((e, i) => ({ e, i }))
       .sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i)
       .map((x) => x.e);
-    const chosen = [...intros, ...rest].slice(0, Math.max(CORE_LESSON_MAX, intros.length));
+    // Planned recycling (FR-104, minimal placement): when the unit recycles, make sure at least
+    // RECYCLE share of the lesson's slots go to exercises practising an earlier unit's item, taken
+    // in the same order; the lesson keeps its recognition-to-recall order.
+    const slots = Math.min(CORE_LESSON_MAX, intros.length + rest.length);
+    const isEarlier = (e: Exercise) => e.practises.some((p) => !lessonOfItem.has(p));
+    const need = recycling ? Math.ceil(slots * RECYCLE_SHARE) : 0;
+    const pinned = new Set(
+      rest
+        .filter(isEarlier)
+        .slice(0, need)
+        .map((e) => e.exerciseId),
+    );
+    const free = Math.max(0, slots - intros.length - pinned.size);
+    const others = rest.filter((e) => !pinned.has(e.exerciseId)).slice(0, free);
+    const keep = new Set([...pinned, ...others.map((e) => e.exerciseId)]);
+    const chosen = [...intros, ...rest.filter((e) => keep.has(e.exerciseId))];
+    if (recycling) {
+      unitEarlier += chosen.filter(isEarlier).length;
+      unitTotal += chosen.length;
+    }
     const nonSpeaking = chosen.filter((e) => !SPEAKING_TYPES.has(e.type)).length;
     if (
       chosen.length > CORE_LESSON_MAX ||
@@ -218,6 +244,9 @@ export function assembleUnit(args: AssembleArgs): Result<AssembledUnit, Assemble
     exercises.push(...chosen, ...all.filter((e) => keptReplacements.has(e.exerciseId)));
   }
   if (errors.length) return { ok: false, error: errors };
+  if (recycling && unitEarlier * 10 < unitTotal * RECYCLE_SHARE * 10) {
+    return { ok: false, error: [{ code: 'NOT_ENOUGH_RECYCLING' }] };
+  }
 
   const tiles = [
     ...new Set(args.sentences.flatMap((s) => [...s.targetTileItemIds, ...s.baseTileItemIds])),

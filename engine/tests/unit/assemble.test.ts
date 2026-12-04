@@ -209,6 +209,51 @@ describe('assembleUnit', () => {
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
   });
 
+  it('with recycled items, each core lesson reaches the recycling share (minimal FR-104 placement)', () => {
+    // Unit u2: five own items; its sentences pair each own item with an earlier one.
+    const base = unitInput(10, 1);
+    const own = base.learningItems.slice(5).map((li) => ({ ...li, unitId: 'u2' }));
+    const earlier = base.learningItems.slice(0, 5);
+    const sentences = own.map((li, i) => ({
+      ...base.sentences[i]!,
+      sentenceId: `r${i}`,
+      unitId: 'u2',
+      learningItemIds: [li.learningItemId, earlier[i]!.learningItemId],
+      targetItemId: `t.s${i}`,
+      meaningItemId: `m.s${i}`,
+      targetTileItemIds: [li.formItemIds[0]!, earlier[i]!.formItemIds[0]!],
+    }));
+    const texts: Record<string, string> = { ...base.texts };
+    for (const [i, s] of sentences.entries()) {
+      texts[`t.s${i}`] = texts[s.targetTileItemIds[0]!]! + texts[s.targetTileItemIds[1]!]!;
+    }
+    const args: AssembleArgs = {
+      ...base,
+      texts,
+      unit: {
+        unitId: 'u2',
+        lessonCount: 1,
+        targetItems: own.map((li) => li.learningItemId),
+        recycledItems: earlier.map((li) => li.learningItemId),
+      },
+      learningItems: [...earlier, ...own],
+      sentences,
+    };
+    const out = ok(args);
+    const byId = new Map(out.exercises.map((e) => [e.exerciseId, e]));
+    const ids = out.lessons[0]!.exerciseIds;
+    const earlierIds = new Set(earlier.map((li) => li.learningItemId));
+    const recycling = ids.filter((id) => byId.get(id)!.practises.some((p) => earlierIds.has(p)));
+    expect(recycling.length * 10).toBeGreaterThanOrEqual(ids.length * 3);
+  });
+
+  it('NOT_ENOUGH_RECYCLING when the sources cannot reach the share', () => {
+    const base = unitInput(10, 1);
+    const r = assembleUnit({ ...base, unit: { ...base.unit, recycledItems: ['li.other'] } });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.map((e) => e.code)).toContain('NOT_ENOUGH_RECYCLING');
+  });
+
   it('property: any conforming plan unit gives conforming lessons', () => {
     fc.assert(
       fc.property(

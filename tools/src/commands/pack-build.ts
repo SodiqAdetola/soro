@@ -13,6 +13,9 @@ import {
   TTS_NO_PROVIDER,
   sentencesFileSchema,
   spineSchema,
+  templatesFileSchema,
+  wasSectionApproved,
+  type Course,
   type Spine,
   answerLength,
   fitsAnswer,
@@ -58,6 +61,7 @@ import {
 } from '@soro/content-schema';
 import { UsageError, failed, type Command } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
+import { generateCourse, loadGenerationInput } from './course-generate.ts';
 import type { Issue, Where } from '../lib/issues.ts';
 import { formatBundleError, loadBundle, type LoadedBundle } from '../lib/bundle.ts';
 import { defaultRegistry, type AdapterRegistry } from '../validators/registry.ts';
@@ -112,6 +116,118 @@ const VERSIONS_FILE = 'pack-versions.json';
 
 /** A unit's scenario is at most 200 grapheme clusters (FR-088). */
 export const SCENARIO_MAX_GRAPHEMES = 200;
+
+const spinePathFor = (opts: BuildOptions) =>
+  opts.spineFile ??
+  (isInside(opts.courseDir, opts.fixturesRoot)
+    ? path.join(opts.fixturesRoot, 'spine', 'spine.json')
+    : undefined);
+
+/** The build rules for generated exercises (T256; contracts/lesson-pack.md): TEMPLATE_NOT_APPROVED,
+ * GENERATED_STALE, UNIT_HELD (a unit whose generated exercises use a withdrawn or unapproved item
+ * keeps its released packs, with a warning; one never released fails), and, with --env prod,
+ * DESIGN_NOT_APPROVED. Returns the held units, which are not rebuilt. */
+function generatedCourseRules(
+  opts: BuildOptions,
+  course: Pick<Course, 'courseId' | 'sections'>,
+  exercises: readonly Raw[],
+  items: ReadonlyMap<string, Raw>,
+  spine: Spine | undefined,
+  errors: Issue[],
+  warnings: Issue[],
+): Set<string> {
+  const held = new Set<string>();
+  const generated = exercises.filter((e) => e.generated && typeof e.generated === 'object');
+  const planFile = path.join(opts.courseDir, 'plan.json');
+  const hasPlan = existsSync(planFile);
+  // A course with no plan.json is hand-made (dev fixtures and tests); designed courses always have
+  // one, and only they are checked against their approved design.
+  if (!generated.length && !(opts.env === 'prod' && hasPlan)) return held;
+
+  // Approved template versions.
+  const tplFile = path.join(opts.contentRoot, 'templates', 'templates.json');
+  const tpl = templatesFileSchema.safeParse(
+    existsSync(tplFile) ? JSON.parse(readFileSync(tplFile, 'utf8')) : { templates: [] },
+  );
+  const approvedTpl = new Set(
+    (tpl.success ? tpl.data.templates : []).map((t) => `${t.templateId}@${t.version}`),
+  );
+  for (const e of generated) {
+    const g = e.generated as { templateId?: string; templateVersion?: number };
+    if (!approvedTpl.has(`${g.templateId}@${g.templateVersion}`)) {
+      errors.push({ code: 'TEMPLATE_NOT_APPROVED', exerciseId: String(e.exerciseId), message: `${g.templateId}@${g.templateVersion}` });
+    }
+  }
+
+  // Held units: a generated exercise uses an item that is withdrawn or no longer approved.
+  const byId = new Map(exercises.map((e) => [String(e.exerciseId), e]));
+  const usable = (id: string) => {
+    const i = items.get(id);
+    return !!i && i.withdrawn !== true && (i.approval as Raw | undefined)?.status === 'approved';
+  };
+  const versionsPath = path.join(opts.courseDir, VERSIONS_FILE);
+  const released = existsSync(versionsPath)
+    ? (JSON.parse(readFileSync(versionsPath, 'utf8')) as { packs: Record<string, unknown> }).packs
+    : {};
+  const lessonsOfUnit = new Map(unitsInOrder(course.sections).map((u) => [u.unitId, u.lessons]));
+  for (const [unitId, lessonIds] of lessonsOfUnit) {
+    const unitExercises = exercises.filter((e) =>
+      lessonIds.some((l) => String(e.exerciseId).startsWith(`${l}.`)),
+    );
+    const blocked = unitExercises.some(
+      (e) => e.generated && ((e.dependsOnItemIds as string[] | undefined) ?? []).some((id) => !usable(id)),
+    );
+    if (!blocked) continue;
+    held.add(unitId);
+    const wasReleased = lessonIds.some((l) => Object.hasOwn(released, `${course.courseId}.${unitId}.${l}`));
+    (wasReleased ? warnings : errors).push({
+      code: 'UNIT_HELD',
+      unitId,
+      message: wasReleased
+        ? 'its released packs are kept as they are'
+        : 'it could not be regenerated and was never released',
+    });
+  }
+
+  // Generation is up to date, and in prod every section's design is approved.
+  const spinePath = spinePathFor(opts);
+  if (hasPlan && spine && spinePath) {
+    const input = loadGenerationInput(opts.courseDir, opts.contentRoot, spinePath);
+    if (!('ok' in input)) {
+      const out = generateCourse(input);
+      const produced = new Map(out.exercises.filter((e) => e.generated).map((e) => [e.exerciseId, e]));
+      const heldLessons = new Set([...held].flatMap((u) => lessonsOfUnit.get(u) ?? []));
+      const inHeld = (id: string) => [...heldLessons].some((l) => id.startsWith(`${l}.`));
+      for (const e of generated) {
+        const id = String(e.exerciseId);
+        if (inHeld(id)) continue;
+        const p = produced.get(id);
+        if (!p || canonicalJson(p) !== canonicalJson(e)) {
+          errors.push({ code: 'GENERATED_STALE', exerciseId: id });
+        }
+      }
+      for (const id of produced.keys()) {
+        if (!byId.has(id) && !inHeld(id)) errors.push({ code: 'GENERATED_STALE', exerciseId: id });
+      }
+      if (opts.env === 'prod') {
+        const plan = input.plan;
+        for (const s of course.sections) {
+          const ps = plan.sections.find((x) => x.sectionId === s.sectionId);
+          const ss = spine.sections.find((x) => x.spineSectionId === ps?.spineSectionId);
+          const ok =
+            !!ps &&
+            !!ss &&
+            typeof s.designHash === 'string' &&
+            wasSectionApproved(ps, s.designHash) &&
+            ss.approvals.length > 0 &&
+            spine.settings.approvals.length > 0;
+          if (!ok) errors.push({ code: 'DESIGN_NOT_APPROVED', sectionId: s.sectionId });
+        }
+      }
+    }
+  }
+  return held;
+}
 
 /** Reads and parses the spine; a missing or invalid one is an error (T263). */
 function readSpine(opts: BuildOptions, errors: Issue[]): Spine | undefined {
@@ -346,8 +462,13 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         )
       : new Uint8Array();
 
+  // Generated courses (T256): approved templates, up-to-date generation, held units, and in prod
+  // an approved design for every section.
+  const held = generatedCourseRules(opts, course.data, [...exercises.values()], items, spine, errors, warnings);
+
   const planned: PlannedPack[] = [];
   for (const unit of units) {
+    if (held.has(unit.unitId)) continue;
     const unitTypes: ExerciseType[] = [];
     for (const lessonId of unit.lessons) {
       const ctx = { unitId: unit.unitId, lessonId };
