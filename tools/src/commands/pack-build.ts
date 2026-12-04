@@ -11,6 +11,7 @@ import {
   MAX_ANSWER_LENGTH,
   TYPED_TYPES,
   TTS_NO_PROVIDER,
+  sentencesFileSchema,
   answerLength,
   fitsAnswer,
   audioRequiredItemIds,
@@ -155,7 +156,14 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     existsSync(path.join(opts.courseDir, name)) ? read(name) : [];
   const learningItemsRaw = readOptional('learning-items.json');
   const tipsRaw = readOptional('tips.json');
+  // Sentences (FR-090; T252) are validated when present; a course without them still builds.
+  // The build-only curriculum codes that need them arrive with the spine and plan tasks (8c).
+  const sentencesRaw = readOptional('sentences.json');
   if (errors.some((e) => e.code === 'COURSE_FILE_INVALID')) return done();
+  const sentences = sentencesFileSchema.safeParse(sentencesRaw);
+  if (!sentences.success) {
+    for (const i of sentences.error.issues) errors.push(schemaIssue(i, { path: 'sentences.json' }));
+  }
   const learningItems = parseList(
     learningItemsRaw,
     learningItemSchema,

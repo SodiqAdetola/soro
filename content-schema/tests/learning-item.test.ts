@@ -50,3 +50,26 @@ describe('learningItemSchema', () => {
     expect(parse({ ...validLearningItem(), text: 'answer text' }).success).toBe(false);
   });
 });
+
+// T252: other accepted meanings (data-model.md `LearningItem.acceptedMeaningItemIds`; FR-019, FR-090).
+describe('acceptedMeaningItemIds', () => {
+  it('is optional, and absent stays absent', () => {
+    expect(learningItemSchema.parse(validLearningItem())).not.toHaveProperty(
+      'acceptedMeaningItemIds',
+    );
+    expect(
+      learningItemSchema.parse(validLearningItem({ acceptedMeaningItemIds: ['en.two'] }))
+        .acceptedMeaningItemIds,
+    ).toEqual(['en.two']);
+  });
+
+  it('may not repeat, or repeat the main meaning', () => {
+    const li = validLearningItem();
+    expect(
+      messages(learningItemSchema.safeParse({ ...li, acceptedMeaningItemIds: ['en.x', 'en.x'] })),
+    ).toContain('duplicateMeaning');
+    expect(
+      messages(learningItemSchema.safeParse({ ...li, acceptedMeaningItemIds: [li.meaningItemId] })),
+    ).toContain('duplicateMeaning');
+  });
+});

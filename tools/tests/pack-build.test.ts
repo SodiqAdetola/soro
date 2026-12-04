@@ -349,6 +349,23 @@ describe('soro pack build', () => {
     });
   });
 
+  // T252: sentences are validated when present; existing courses with none still build.
+  it('validates sentences.json when present, and builds without one', async () => {
+    const without = await build();
+    expect(without.result.ok).toBe(true);
+    const c = defaultCourse();
+    const dir = writeCourse(c);
+    writeFileSync(
+      path.join(dir, 'sentences.json'),
+      JSON.stringify([{ sentenceId: 's1', text: 'x' }]),
+    );
+    const bad = await buildPacks(opts(dir));
+    expect(bad.errors.map((e) => [e.code, e.path])).toContainEqual([
+      'SCHEMA_INVALID',
+      'sentences.json',
+    ]);
+  });
+
   it.each([9, 16])('fails on a lesson with %i exercises', async (n) => {
     const { result } = await build((c) => {
       const ids = Array.from({ length: n }, (_, i) => `ex${i + 1}`);

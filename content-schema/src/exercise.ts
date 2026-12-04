@@ -1,6 +1,7 @@
 // Exercise schema (data-model.md "Exercise"; FR-006 to FR-008, FR-017, FR-019, FR-032).
 import { z } from 'zod';
 import { idSchema, nfcStringSchema, strictnessMapSchema } from './common.ts';
+import { templateIdSchema } from './template.ts';
 
 export const READ_WRITE_TYPES = [
   'wordBankBuild',
@@ -59,6 +60,29 @@ export const accessibleAlternativeSchema = z.strictObject({
   itemId: idSchema.optional(),
 });
 
+/** The longest exercise ID a generated exercise may have (data-model.md `Exercise.generated`). */
+export const GENERATED_ID_MAX = 128;
+
+/** Whether `exerciseId` is `<lessonId>.<templateId>.<16 lower-case hex digits>`, within 128
+ * characters (data-model.md `Exercise.generated`; FR-092). */
+export const isGeneratedExerciseId = (
+  exerciseId: string,
+  lessonId: string,
+  templateId: string,
+): boolean =>
+  exerciseId.length <= GENERATED_ID_MAX &&
+  lessonId.length > 0 &&
+  exerciseId.startsWith(`${lessonId}.${templateId}.`) &&
+  /^[0-9a-f]{16}$/.test(exerciseId.slice(lessonId.length + templateId.length + 2));
+
+/** Present on every generated exercise (FR-092); hand-made exercises have none. */
+export const generatedSchema = z.strictObject({
+  templateId: templateIdSchema,
+  templateVersion: z.int().min(1),
+  sentenceId: idSchema.optional(),
+  learningItemIds: z.array(idSchema).min(1),
+});
+
 export const exerciseSchema = z
   .strictObject({
     exerciseId: idSchema,
@@ -80,8 +104,21 @@ export const exerciseSchema = z
     /** The union of every item this exercise references, including the meaning of every item it
      * introduces; used for withdrawals (FR-013). */
     dependsOnItemIds: z.array(idSchema),
+    generated: generatedSchema.optional(),
   })
   .superRefine((e, ctx) => {
+    if (e.generated) {
+      // The lesson ID is the part before `.<templateId>.`; it is checked against the lesson by
+      // the generator and the pack builder.
+      const marker = `.${e.generated.templateId}.`;
+      const at = e.exerciseId.lastIndexOf(marker);
+      if (
+        at <= 0 ||
+        !isGeneratedExerciseId(e.exerciseId, e.exerciseId.slice(0, at), e.generated.templateId)
+      ) {
+        ctx.addIssue({ code: 'custom', message: 'generatedId', path: ['exerciseId'] });
+      }
+    }
     const modality = modalityOf(e.type);
     if (e.modality !== modality) {
       ctx.addIssue({ code: 'custom', message: 'modalityMismatch', path: ['modality'] });

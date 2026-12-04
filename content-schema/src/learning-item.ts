@@ -18,6 +18,8 @@ export const learningItemSchema = z
     formItemIds: z.array(idSchema).default([]),
     /** An approved base-language item shown when the item is introduced. */
     meaningItemId: idSchema,
+    /** Other approved base-language meanings accepted as answers (FR-019, FR-090). */
+    acceptedMeaningItemIds: z.array(idSchema).optional(),
     /** Learning items introduced in the same unit or an earlier one. */
     prerequisites: z.array(idSchema).default([]),
   })
@@ -27,6 +29,14 @@ export const learningItemSchema = z
     }
     if (!unique(li.prerequisites)) {
       ctx.addIssue({ code: 'custom', message: 'duplicatePrerequisite', path: ['prerequisites'] });
+    }
+    const meanings = li.acceptedMeaningItemIds ?? [];
+    if (!unique(meanings) || meanings.includes(li.meaningItemId)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'duplicateMeaning',
+        path: ['acceptedMeaningItemIds'],
+      });
     }
     if (!unique(li.formItemIds)) {
       ctx.addIssue({ code: 'custom', message: 'duplicateForm', path: ['formItemIds'] });

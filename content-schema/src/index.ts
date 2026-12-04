@@ -17,3 +17,5 @@ export * from './keys.ts';
 export * from './pack-verify.ts';
 export * from './pack-sign.ts';
 export * from './ai-output.ts';
+export * from './sentence.ts';
+export * from './template.ts';

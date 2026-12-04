@@ -1870,7 +1870,7 @@ T177, so those finish during 8c. No task here calls a live provider.
     installed course has no audio. The parts that need generation are owned by the tasks that
     build it: `audio: false` in the generator is T253, and `soro course generate` passing it, with
     the generated synthetic course that builds and plays, is T256 (both already say so).
-- [ ] T252 **(TDD)** Sentences, accepted meanings and templates as data (data-model.md `Sentence`,
+- [X] T252 **(TDD)** Sentences, accepted meanings and templates as data (data-model.md `Sentence`,
   "Exercise templates", `LearningItem.acceptedMeaningItemIds`, `Exercise.generated`; FR-090 to
   FR-092). Add `content-schema/src/sentence.ts` and `content-schema/src/template.ts`, extend
   `learning-item.ts` and `exercise.ts`, add them to the JSON Schema export, and create
@@ -1881,6 +1881,13 @@ T177, so those finish during 8c. No task here calls a live provider.
   (data-model.md `Sentence.targetTileItemIds`, `Sentence.baseTileItemIds`); generated exercise IDs
   have the form `<lessonId>.<templateId>.<hash>` with 16 hex digits and stay within 128 characters
   (data-model.md `Exercise.generated`). Existing courses with no `sentences.json` still load.
+  - *Done (2026-12-04)*: `sentence.ts` (`sentenceSchema`, `sentencesFileSchema`, `checkSentenceTiles`
+    with the join passed in, so content-schema does not depend on the engine; the engine test
+    `engine/tests/unit/sentence-tiles.test.ts` runs it with the real `joinWords`), `template.ts`
+    (`TEMPLATE_IDS`, `TEMPLATE_EXERCISE_TYPES`, `templatesFileSchema`, `isTemplateApproved`),
+    `LearningItem.acceptedMeaningItemIds` (optional, so existing packs are unchanged),
+    `Exercise.generated` with `isGeneratedExerciseId`, the JSON Schema export, and an empty
+    `content/templates/templates.json`. `soro pack build` validates `sentences.json` when present.
 - [ ] T253 **(TDD)** The exercise generator in `engine/src/generate/` (contracts/engine-api.md
   "Exercise generation"; FR-092). One pure function per template: translate both ways, word bank
   both ways, listen and type, speak, match pairs, choose both ways. Tests first, in

@@ -27,6 +27,8 @@ import {
 } from '../src/pack.ts';
 import { regionalAgePolicySchema } from '../src/policy.ts';
 import { languageProfileSchema } from '../src/profile.ts';
+import { sentenceSchema, sentencesFileSchema } from '../src/sentence.ts';
+import { templatesFileSchema } from '../src/template.ts';
 import { tipSchema } from '../src/tip.ts';
 
 export const SCHEMAS: Record<string, z.ZodType> = {
@@ -37,6 +39,9 @@ export const SCHEMAS: Record<string, z.ZodType> = {
   lesson: lessonSchema,
   exercise: exerciseSchema,
   'learning-item': learningItemSchema,
+  sentence: sentenceSchema,
+  sentences: sentencesFileSchema,
+  templates: templatesFileSchema,
   tip: tipSchema,
   'content-item': contentItemSchema,
   'pack-manifest': packManifestSchema,

@@ -5,6 +5,7 @@ import {
   MAX_ANSWER_LENGTH,
   answerLength,
   fitsAnswer,
+  isGeneratedExerciseId,
   LISTENING_TYPES,
   READ_WRITE_TYPES,
   SPEAKING_TYPES,
@@ -213,5 +214,64 @@ describe('answerLength and MAX_ANSWER_LENGTH', () => {
     expect(fitsAnswer('a'.repeat(201))).toBe(false);
     expect(fitsAnswer('a'.repeat(198) + 'ẹ́')).toBe(true);
     expect(fitsAnswer('a'.repeat(199) + 'ẹ́')).toBe(false);
+  });
+});
+
+// T252: generated exercises (data-model.md `Exercise.generated`; FR-092).
+describe('Exercise.generated', () => {
+  const generated = (over: Record<string, unknown> = {}) => ({
+    templateId: 'translateToBase',
+    templateVersion: 1,
+    sentenceId: 's1',
+    learningItemIds: ['li.a'],
+    ...over,
+  });
+  const ex = (exerciseId: string, g: Record<string, unknown> = generated()) =>
+    validExercise({ exerciseId, generated: g });
+
+  it('hand-made exercises have none', () => {
+    expect(exerciseSchema.parse(validExercise())).not.toHaveProperty('generated');
+  });
+
+  it('accepts <lessonId>.<templateId>.<16 hex digits>', () => {
+    expect(exerciseSchema.safeParse(ex('u1.l1.translateToBase.0123456789abcdef')).success).toBe(
+      true,
+    );
+    expect(
+      isGeneratedExerciseId('u1.l1.translateToBase.0123456789abcdef', 'u1.l1', 'translateToBase'),
+    ).toBe(true);
+    expect(
+      isGeneratedExerciseId('u1.l2.translateToBase.0123456789abcdef', 'u1.l1', 'translateToBase'),
+    ).toBe(false);
+  });
+
+  it.each([
+    ['the wrong template', 'l1.speak.0123456789abcdef'],
+    ['15 hex digits', 'l1.translateToBase.0123456789abcde'],
+    ['upper-case hex', 'l1.translateToBase.0123456789ABCDEF'],
+    ['no lesson', 'translateToBase.0123456789abcdef'],
+  ])('rejects an ID with %s', (_name, id) => {
+    expect(messages(exerciseSchema.safeParse(ex(id)))).toContain('generatedId');
+  });
+
+  it('stays within 128 characters', () => {
+    const lesson = 'l'.repeat(128 - '.translateToBase.0123456789abcdef'.length);
+    expect(exerciseSchema.safeParse(ex(`${lesson}.translateToBase.0123456789abcdef`)).success).toBe(
+      true,
+    );
+    expect(
+      messages(exerciseSchema.safeParse(ex(`${lesson}x.translateToBase.0123456789abcdef`))),
+    ).toContain('generatedId');
+  });
+
+  it('needs a known template, a version of at least 1, and its learning items', () => {
+    const id = 'l1.translateToBase.0123456789abcdef';
+    expect(exerciseSchema.safeParse(ex(id, generated({ templateId: 'free' }))).success).toBe(false);
+    expect(exerciseSchema.safeParse(ex(id, generated({ templateVersion: 0 }))).success).toBe(false);
+    expect(exerciseSchema.safeParse(ex(id, generated({ learningItemIds: [] }))).success).toBe(
+      false,
+    );
+    const { sentenceId: _s, ...noSentence } = generated();
+    expect(exerciseSchema.safeParse(ex(id, noSentence)).success).toBe(true);
   });
 });
