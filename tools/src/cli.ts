@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { a11yContrastCommand } from './commands/a11y-contrast.ts';
 import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
+import { contentPullCommand } from './commands/content-pull.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
 import { defaultDraftDeps, draftCommand } from './commands/draft.ts';
 import { defaultEvalDeps, evalCommands } from './commands/eval.ts';
@@ -39,6 +40,7 @@ export const COMMANDS: Command[] = [
   ...reviewCommands((u, i) => fetch(u, i)),
   ...contentLifecycleCommands((u, i) => fetch(u, i)),
   packPublishCommand((u, i) => fetch(u, i)),
+  contentPullCommand((u, i) => fetch(u, i)),
   ...evalCommands(defaultEvalDeps()),
 ];
 

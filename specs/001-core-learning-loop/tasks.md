@@ -1959,11 +1959,17 @@ T177, so those finish during 8c. No task here calls a live provider.
   (data-model.md `ContentItem.approval`), so approval records and agreement figures do not change. A
   part that fails leaves the rest undone and reported. Tests in `tools/tests/review.test.ts`. No
   migration.
-- [ ] T258 [P] **(TDD)** `soro content pull` in `tools/src/commands/content-pull.ts`
+- [X] T258 [P] **(TDD)** `soro content pull` in `tools/src/commands/content-pull.ts`
   (contracts/tools-cli.md). 8b has no way to bring approved items from the backend back into the
   course files; this adds it. It writes only approved, non-withdrawn items with a valid approval
   record (data-model.md `ContentItem.approval`, `ContentItem.withdrawn`), refuses any target directory inside the public repository except `content/fixtures/`, and is
   idempotent. Tests in `tools/tests/content-pull.test.ts`.
+  - *Done (2026-12-04)*: `tools/src/commands/content-pull.ts`: reads approved, non-withdrawn
+    `content_items` for the course's two languages, re-checks each row (status, withdrawal, schema,
+    `isApprovalValid` under the bundle's policy history), keeps the newest version per item (never
+    replacing a newer local one, never dropping local items), writes `items.json` only when it
+    changes, and refuses a course inside this repository outside `content/fixtures/`. Not here:
+    media files (Storage, T248) and drafted learning items and sentences, whose records T259 writes.
 - [ ] T259 **(TDD)** Move drafting to items and sentences (FR-090; contracts/ai-interface.md "Drafting
   tasks"). In `ai/src/tasks.ts`, `content-schema/src/ai-output.ts` and `tools/src/commands/draft.ts`:
   - add `draft.item` (prompt version 1) and new versions of `draft.sentence` (adds the scenario and

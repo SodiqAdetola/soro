@@ -46,7 +46,7 @@ export type DraftsRoot =
   | { ok: true; dir: string }
   | { ok: false; code: 'DRAFTS_ROOT_REQUIRED' | 'PUBLIC_REPOSITORY'; message: string };
 
-const isInside = (dir: string, parent: string) => {
+export const isInside = (dir: string, parent: string) => {
   const rel = path.relative(parent, dir);
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
@@ -81,3 +81,11 @@ export function draftsRoot(values: Values, ctx: Context): DraftsRoot {
   }
   return { ok: true, dir };
 }
+
+/** Whether `dir` is in this public repository outside `content/fixtures/`, where private content
+ * (courses, plans, the spine, drafts) must never be written (T157, T258, T290). */
+export const isPublicLocation = (dir: string, ctx: Context): boolean => {
+  const repo = path.resolve(ctx.repoRoot);
+  const d = path.resolve(dir);
+  return isInside(d, repo) && !isInside(d, path.join(repo, 'content', 'fixtures'));
+};
