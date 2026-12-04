@@ -2021,7 +2021,7 @@ T177, so those finish during 8c. No task here calls a live provider.
   Update the text eval harness (`tools/src/eval-harness/text.ts`, `evals/text/zz-synthetic/`) for the
   new tasks. Tests in `tools/tests/draft.test.ts`, `ai/tests/tasks.test.ts` and `ai/tests/prompts.test.ts`.
   Drafting stays blocked for real use (no provider or budget; T134). Depends on T252, T262 and T290.
-- [ ] T260 **(TDD)** Validators for items and sentences, as core checks in
+- [X] T260 **(TDD)** Validators for items and sentences, as core checks in
   `tools/src/validators/core.ts` (T177): every word of a sentence belongs to a learning item its unit
   or an earlier one introduces (`SENTENCE_UNKNOWN_WORD`, FR-091; data-model.md
   `Sentence.learningItemIds`); tiles match the sentence (`Sentence.targetTileItemIds`); a drafted

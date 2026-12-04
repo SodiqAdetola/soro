@@ -1,8 +1,15 @@
 // The core checks every content item gets before any bundle validator (T177; T130's "core
 // checks"): NFC, the content schema, profile dimension marks, and the lexicon cross-check against
 // approved items. Language-agnostic: everything comes from the profile (Principle I).
-import { tokenize } from '@soro/engine';
-import { contentItemSchema, type ContentItem, type LanguageProfile } from '@soro/content-schema';
+import { joinWords, tokenize } from '@soro/engine';
+import {
+  checkSentenceTiles,
+  contentItemSchema,
+  type ContentItem,
+  type LanguageProfile,
+  type LearningItem,
+  type Sentence,
+} from '@soro/content-schema';
 import type { CheckDetail, CheckResult } from './interface.ts';
 
 export const CORE_ADAPTER = 'core';
@@ -107,4 +114,96 @@ export function coreChecks(item: ContentItem, ctx: CoreContext): CheckResult[] {
   }
   out.push(result('lexicon', details.length ? 'flag' : 'pass', details));
   return out;
+}
+
+// Items and sentences (T260; FR-091; data-model.md "Sentence", "CoursePlan").
+
+const comparable = (s: string) => s.normalize('NFC').toLowerCase().replace(/\p{P}/gu, '');
+
+export type SentenceContext = {
+  /** The text of an item, if it exists. */
+  text: (itemId: string) => string | undefined;
+  learningItems: readonly Pick<LearningItem, 'learningItemId' | 'unitId' | 'formItemIds'>[];
+  /** Unit IDs in course order. */
+  unitOrder: readonly string[];
+  target: LanguageProfile;
+  base: LanguageProfile;
+};
+
+/** `sentence-words`: every word of the sentence, as the profile segments it, falls inside a form of
+ * one of its learning items, each introduced by the sentence's unit or an earlier one
+ * (SENTENCE_UNKNOWN_WORD). `sentence-tiles`: each side's tiles join to its text. */
+export function sentenceChecks(sentence: Sentence, ctx: SentenceContext): CheckResult[] {
+  const at = ctx.unitOrder.indexOf(sentence.unitId);
+  const byId = new Map(ctx.learningItems.map((l) => [l.learningItemId, l]));
+  const words: CheckDetail[] = [];
+  const allowed = new Set<string>();
+  for (const id of sentence.learningItemIds) {
+    const li = byId.get(id);
+    const from = li ? ctx.unitOrder.indexOf(li.unitId) : -1;
+    if (!li || from < 0 || at < 0 || from > at) {
+      words.push({
+        message: `SENTENCE_UNKNOWN_WORD: ${id} is not introduced by ${sentence.unitId} or earlier`,
+      });
+      continue;
+    }
+    for (const f of li.formItemIds) {
+      for (const t of tokenize(ctx.text(f) ?? '', ctx.target)) allowed.add(comparable(t.text));
+    }
+  }
+  const target = ctx.text(sentence.targetItemId);
+  if (target === undefined) {
+    words.push({ message: `SENTENCE_UNKNOWN_WORD: ${sentence.targetItemId} is missing` });
+  } else {
+    for (const t of tokenize(target, ctx.target)) {
+      const w = comparable(t.text);
+      if (w && !allowed.has(w)) {
+        words.push({ wordIndex: t.index, message: 'SENTENCE_UNKNOWN_WORD', actual: t.text });
+      }
+    }
+  }
+  const tiles = checkSentenceTiles(sentence, {
+    text: ctx.text,
+    target: ctx.target,
+    base: ctx.base,
+    joinWords,
+  });
+  return [
+    result('sentence-words', words.length ? 'fail' : 'pass', words),
+    result(
+      'sentence-tiles',
+      tiles.length ? 'fail' : 'pass',
+      tiles.map((i) => ({
+        message: i.code === 'ITEM_MISSING' ? `${i.code}: ${i.itemId}` : `${i.code}: ${i.side}`,
+      })),
+    ),
+  ];
+}
+
+/** `plan-form`: a drafted form equals the plan's fixed form, when the plan fixes one. */
+export function planFormCheck(drafted: string, planForm: string | undefined): CheckResult {
+  if (planForm === undefined) return result('plan-form', 'pass');
+  return drafted.normalize('NFC') === planForm.normalize('NFC')
+    ? result('plan-form', 'pass')
+    : result('plan-form', 'fail', [
+        { message: 'differs from the plan', expected: planForm, actual: drafted },
+      ]);
+}
+
+/** `meaning-duplicate` (flag): two learning items share a meaning or accepted answer, so one could be
+ * offered as a distractor for the other while also being correct. */
+export function duplicateMeaningCheck(
+  items: readonly { learningItemId: string; meanings: readonly string[] }[],
+): CheckResult {
+  const owner = new Map<string, string>();
+  const details: CheckDetail[] = [];
+  for (const it of items) {
+    for (const m of new Set(it.meanings.map((x) => comparable(x).replace(/\s+/gu, ' ').trim()))) {
+      const other = owner.get(m);
+      if (other && other !== it.learningItemId) {
+        details.push({ message: `${other} and ${it.learningItemId} share the meaning "${m}"` });
+      } else owner.set(m, it.learningItemId);
+    }
+  }
+  return result('meaning-duplicate', details.length ? 'flag' : 'pass', details);
 }
