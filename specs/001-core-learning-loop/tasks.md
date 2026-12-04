@@ -1258,6 +1258,10 @@ configuration switch ship **regardless**. Each source adapter (T120–T122) is b
   shipped (decided 2026-11-29): store them outside this public repository (private content
   repository, T157, or private storage), get written consent from each speaker first, and
   follow `evals/speech/README.md` for the consent terms, storage and manifest.
+  **Note (added 2026-12-04, T159):** speech matching must also accept "sh" as "ṣ": a recogniser
+  that writes "she" must match "ṣe". Today `engine/src/speech/index.ts` folds each canonical form to
+  one typed form, and `ṣ` folds to `s` (the first equivalence), so "she" does not match. Fix it with
+  a test in `engine/tests/unit/speech-score.test.ts` before calibrating the thresholds.
 - [ ] T120 [US3] *(only if R-05 selects `platform`)* Implement the platform `SpeechSource` in
   `frontend/src/speech/platform.ts`, using the Expo module R-05a chose, in on-device-only mode.
   Add a test in `frontend/tests/speech/platform.test.ts`.

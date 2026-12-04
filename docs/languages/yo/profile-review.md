@@ -137,8 +137,9 @@ always shown. It would be one new entry: `{ "typed": "sh", "canonical": "ṣ", "
 "underdot" }`.
 
 **Answer: accept.** Added as an input equivalence. `shé` for `ṣé` is accepted with an underdot note.
-Known limit, for R-05: speech matching folds `ṣ` to `s` (the first equivalence), so a recogniser
-that writes `she` would not match. Speech is off for Yoruba until R-05.
+Known limit: speech matching folds `ṣ` to `s` (the first equivalence), so a recogniser that writes
+`she` would not match. Speech is off for Yoruba until R-05, and T119 now requires the fix: speech
+matching must accept `sh` as `ṣ`.
 
 ### 14. Vertical line below (e̩ o̩ s̩) for the dot (decision)
 
