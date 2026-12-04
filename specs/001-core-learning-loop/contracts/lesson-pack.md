@@ -55,8 +55,10 @@
   `tipIds` and lesson IDs in order, from `course.json`; never `cefrRef`), so the course screen
   works offline (FR-005, FR-074). **Amended 2026-11-30**: each outline unit also carries its
   `scenario` (`{itemId, version, text}`, covered by the manifest like `canDo`), `spineUnitId`,
-  `points`, `keyPhraseIds` and `reviewLessonId`; each section its `jumpAheadLessonId`; and the
-  outline the spine's `settings.bands` and `settings.jumpAhead` (data-model.md `Spine.settings`). So the goal, scenario, score, milestone
+  `points`, `keyPhraseIds` and `reviewLessonId`; each section its `jumpAheadLessonId` and (added
+  2026-12-04) its `reviewLessonId`, the section review node; and the
+  outline the spine's `settings.bands`, `settings.jumpAhead` and `settings.sectionReview`
+  (data-model.md `Spine.settings`). So the goal, scenario, score, milestone
   card and jump-ahead entry all work offline (FR-088, FR-100 to FR-102). `tipIds` lets the course screen offer a unit's Tips, or say
   they need downloading, before any of its lessons is installed (T205; added 2026-11-29). Each unit's `canDo` is `{itemId, version, text}`, copied from its approved can-do item,
   and those items are listed in `items[]` so the one signature covers them (amended 2026-11-29). When online, a newer standalone outline may replace it
@@ -67,9 +69,12 @@
   holds every Tip of the lesson's unit, so Tips are available offline from any lesson of the unit
   (FR-072). Their items are in `items` and in the manifest like any other. It also holds the unit's
   key phrases (learning items, meanings and clips), so the guidebook is available offline (FR-094).
-- **Review and jump-ahead packs** (2026-11-30): a review node and a jump-ahead test are packs like
-  any lesson. `exercises` is the whole pool; the device chooses from it. `packId` of a jump-ahead
-  test is `<courseId>.<sectionId>.<lessonId>`, and it carries no Tips. The 3 MB limit applies.
+- **Review and jump-ahead packs** (2026-11-30): a review node, a section review node (added
+  2026-12-04) and a jump-ahead test are packs like any lesson. `exercises` is the whole pool; the
+  device chooses from it. A unit review node's pool may hold exercises over earlier units' items
+  (FR-095), so its `learningItems`, `items` and clips include them. `packId` of a section review node
+  or a jump-ahead test is `<courseId>.<sectionId>.<lessonId>`, and it carries no Tips. The 3 MB limit
+  applies.
 - Pack format 1 is amended in place, because no pack has been released yet.
 - Signing keys and rotation: [docs/dev/content-signing.md](../../../docs/dev/content-signing.md)
   (R-16).
@@ -176,7 +181,7 @@ The build fails if any of these hold:
   `checkCurriculum` (data-model.md "Teach-before-test check"; FR-069 to FR-072). Each is reported
   with its code, lesson, exercise and learning item. The build passes `sentences` and the spine, so
   the build-only codes (`SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`,
-  `ITEM_WITHOUT_SENTENCE`, `SENTENCE_ITEM_LATER`) run here; `content verify` runs every other code
+  `ITEM_WITHOUT_SENTENCE`, `SENTENCE_ITEM_LATER`, `RECYCLE_UNUSED`) run here; `content verify` runs every other code
   over what the packs carry. A missing spine or `sentences.json` fails the build. A unit with no `canDoItemId`, or whose
   can-do item is not approved, also fails, and so does one whose can-do item is not
   base-language text (`CAN_DO_INVALID`);
@@ -193,6 +198,10 @@ The build fails if any of these hold:
   `fixture-reviewer`, the language is a `zz-*` synthetic language, the bundle uses a `testOnly`
   validator adapter, a validator references a resource whose licence audit is not `cleared`
   (FR-068), or the signing key is not an `active` key in `content/keys/release-keys.json`.
+
+The build **warns**, without failing, when a core lesson after the course's first unit has under
+30% of its exercises practising earlier units' items (`RECYCLE_SHARE`, FR-104; added 2026-12-04;
+under 30% over a unit's core lessons together fails the build).
 
 The build **warns**, without failing, when a unit's exercise mix doesn't follow its stage
 (FR-004): a `recognition` unit where most exercises are recall or production, or a `production`

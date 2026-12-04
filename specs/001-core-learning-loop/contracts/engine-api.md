@@ -242,7 +242,7 @@ Sessions are immutable: every method that changes state returns a new session. `
 if `exerciseId` is not the current exercise. `skipExercise` removes every queued copy of the
 exercise.
 
-## Exercise generation (FR-092, FR-095, FR-096, FR-102; added 2026-11-30)
+## Exercise generation (FR-092, FR-095, FR-096, FR-102 to FR-104; added 2026-11-30)
 
 Pure and deterministic, run by `tools/` when a course is generated. The device never generates
 exercises: it plays what the signed pack holds.
@@ -261,11 +261,15 @@ generateExercises(args: {
                                             // "none": no listenAndType is made (FR-010, T234)
 }): Result<Exercise[], GenerateError[]>
 
-assembleUnit(args: { unit: PlanUnit; learningItems; sentences; templates; texts; profiles; pool; audio })
+assembleUnit(args: { unit: PlanUnit; earlierUnits: PlanUnit[]; learningItems; sentences; templates; texts;
+  profiles; pool; audio })
   : Result<{ lessons: Lesson[]; exercises: Exercise[]; tiles: ItemId[] }, GenerateError[]>
+assembleSectionReview(args: { section; units: PlanUnit[]; questions: number; … })
+  : Result<{ lesson: Lesson; exercises: Exercise[] }, GenerateError[]>   // added 2026-12-04
 assembleJumpAhead(args: { section; earlierUnits; questions: number; … }): Result<{ lesson: Lesson; exercises: Exercise[] }, GenerateError[]>
 type GenerateError = { code: 'TEMPLATE_NOT_APPROVED' | 'ITEM_NOT_APPROVED' | 'SENTENCE_NOT_READY'
-  | 'NOT_ENOUGH_DISTRACTORS' | 'NOT_ENOUGH_SOURCES' | 'SPEAKING_DEPENDENT' | 'ID_COLLISION'; … };
+  | 'NOT_ENOUGH_DISTRACTORS' | 'NOT_ENOUGH_SOURCES' | 'NOT_ENOUGH_RECYCLING' | 'SPEAKING_DEPENDENT'
+  | 'ID_COLLISION'; … };
 ```
 
 **Guarantees** (TDD, with `zz-synthetic` and a `segmentation: none` profile):
@@ -300,21 +304,37 @@ type GenerateError = { code: 'TEMPLATE_NOT_APPROVED' | 'ITEM_NOT_APPROVED' | 'SE
   by introducing its new items with a `choose` template, then moves from recognition to recall
   (FR-004). Each core lesson has 10–15 exercises and at least 10 that are not speaking. The result
   passes `checkCurriculum`.
+- **Planned recycling** (FR-104; added 2026-12-04): after the course's first unit, `assembleUnit`
+  places the unit's sentences that use its `recycledItems`, in the plan's order, across its core
+  lessons so that each has at least 30% of its exercises practising an item from an earlier unit
+  (`earlierUnits` tells it which items those are). It never picks recycled items itself: they come
+  from the plan. When the unit's sources cannot reach 30% over its core lessons together, it returns
+  `NOT_ENOUGH_RECYCLING`; a single lesson below 30% is left to `checkCurriculum`'s warning.
+- **The review pool** (FR-095; amended 2026-12-04): `assembleUnit` adds exercises over every one of
+  the unit's items (up to 60) and, after the course's first unit, one exercise for each item of the
+  most recent earlier units, whole units at a time, until the next unit would pass 60, preferring a
+  `readWrite` recall exercise for each. It introduces nothing.
 - `assembleUnit` returns `NOT_ENOUGH_SOURCES` when the unit's approved, non-withdrawn sources cannot
   fill its lessons (for example after a withdrawal). It never returns a shorter unit. What happens
   next is the caller's: `soro course generate` keeps that unit's last generated files and holds its
   packs (contracts/tools-cli.md).
+- `assembleSectionReview` (FR-103; added 2026-12-04) makes a pool of up to 120 exercises over every
+  item the section's units introduce, at least one per item and at least `questions` that are not
+  speaking exercises, introducing none.
 - `assembleJumpAhead` makes a pool of up to 120 exercises over the items of every earlier unit,
   introducing none, of which at least `questions` are `readWrite` exercises, so a full test never
   depends on audio or speech (data-model.md `Lesson.kind`).
 - The engine reads no language code.
 
-## Weak items and pools (FR-095, FR-102; added 2026-11-30)
+## Weak items and pools (FR-095, FR-102, FR-103; added 2026-11-30, amended 2026-12-04)
 
 ```ts
-rankWeakItems(history: ItemOutcomeRecord[], learningItemIds: string[]): string[]   // weakest first
-selectReview(args: { pool: Exercise[]; ranked: string[]; count: number; attemptNo: number;
-  playable: (e: Exercise) => boolean }): string[]            // exercise IDs for the queue
+rankWeakItems(history: ItemOutcomeRecord[], learningItemIds: string[]): string[]   // weakest first;
+                                         // learningItemIds in course order
+selectReview(args: { pool: Exercise[]; ranked: string[]; earlierRanked: string[]; count: number;
+  attemptNo: number; playable: (e: Exercise) => boolean }): string[]   // exercise IDs for the queue
+selectSectionReview(args: { pool: Exercise[]; rankedByUnit: string[][]; ranked: string[];
+  count: number; attemptNo: number; playable }): string[]
 selectJumpAhead(args: { pool: Exercise[]; unitOf: Record<LearningItemId, UnitId>;
   completeUnits: Set<UnitId>; count: number; attemptNo: number; playable }): string[]
 jumpAheadResult(state: AttemptState, rules: { passShare: number; minAnswered: number })
@@ -329,12 +349,26 @@ jumpAheadResult(state: AttemptState, rules: { passShare: number; minAnswered: nu
   3. items never `incorrect`: those with an `acceptedWithDifferences` outcome first, fewest outcomes
      since the latest of those first; then the rest (only `correct`).
 
-  Ties go to the item whose last outcome is older, then to teaching order. So recent outcomes weigh
-  more than older ones, and an error is never forgotten by age. The result does not depend on the
-  order of `history`.
-- `selectReview` covers the weakest items first, one exercise each, then goes round again, choosing
-  recall over recognition where both exist. `attemptNo` only varies which exercise of an item is
-  used. Unplayable exercises (skipped modality, withdrawn) are never chosen.
+  **Among equals, the least recently practised first**: the item whose latest non-skipped outcome
+  has the older HLC, then course order (the order of `learningItemIds`). An item with no outcomes
+  has no latest outcome; its group is already decided. So recent outcomes weigh more than older
+  ones, and an error is never forgotten by age. The result does not depend on the order of
+  `history`. The same function ranks the unit's items, earlier units' items and a section's items.
+- `selectReview` (amended 2026-12-04) splits `count` into two parts: `floor(0.3 × count)` from
+  earlier units (`earlierRanked`, the pool's earlier items ranked) and the rest from the unit
+  (`ranked`). An exercise belongs to the unit's part when it practises any of the unit's items, and
+  to the earlier part otherwise. In each part it covers the weakest items first, one exercise each,
+  then goes round again, choosing recall over recognition where both exist. When one part has too
+  few playable exercises (always the earlier part in the course's first unit, where `earlierRanked`
+  is empty), the other part fills the rest, so the queue is `count` long whenever the pool allows.
+  The unit's part is queued first, then the earlier part. The 0.3 share is a constant in the engine,
+  not data. `attemptNo` only varies which exercise of an item is used. Unplayable exercises (skipped
+  modality, withdrawn) are never chosen.
+- `selectSectionReview` (FR-103; added 2026-12-04) returns `count` playable exercises (the spine's
+  `sectionReview.questions`; 20 at launch) when the pool allows: first one for the weakest item of
+  each unit (`rankedByUnit`, in the order those items rank in `ranked`), so every unit is covered,
+  then the section's other items in `ranked` order, one exercise each, then round again. Same
+  recall preference, `attemptNo` and `playable` rules as `selectReview`.
 - `selectJumpAhead` always returns `count` playable exercises (the spine's `jumpAhead.questions`; 20
   at launch). It spreads them as evenly as possible over the earlier units not yet complete, then,
   if those cannot fill it, tops it up from completed earlier units, also spread evenly. It is only

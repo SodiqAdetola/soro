@@ -34,10 +34,19 @@ speakers, on iOS and Android phones.
   and two other frameworks for reference only, and a course plan per language that follows it. (2)
   AI drafts each unit's items and sentences; validators check them; the maintainer reviews them under
   `shadow`. (3) The engine generates exercises deterministically from approved items and sentences
-  with approved templates, at build time. (4) The lesson re-queue and a review node per unit target
-  weak items, on the device and with no AI (FR-085 to FR-096). A recorded spot check, problem
+  with approved templates, at build time. (4) The lesson re-queue, a review node per unit and a
+  section review node per section target weak items, on the device and with no AI (FR-085 to
+  FR-096, FR-103). A recorded spot check, problem
   reports and aggregated error rates close the quality loop (FR-097 to FR-099). A Soro Score,
   milestone cards and jump-ahead tests are defined on the spine (FR-100 to FR-102).
+- **Revisiting earlier material** (amended 2026-12-04): the course plan lists each unit's recycled
+  items from earlier units, drafting uses them in the unit's sentences, and generation places them
+  so at least 30% of each core lesson's exercises practise earlier items (`checkCurriculum`: a
+  warning per lesson, an error per unit). The unit review node takes about 70% from the unit and
+  30% from earlier units; a section review node ends each section. Both rank items weakest first
+  and, among equals, least recently practised, from the per-item outcomes already recorded,
+  deterministically and offline. Full spaced repetition stays a future spec (FR-095, FR-103,
+  FR-104).
 - **Design system** (amended 2026-11-29, constitution v2.1.0): `docs/design/tokens.json` is the
   source of truth. A typed theme module with semantic tokens only is generated from it, provided
   through a `ThemeProvider` and read with `useTheme()`. Light and dark themes follow the device
@@ -154,7 +163,8 @@ monolith. There are no microservices.
 
 - Launch: one course (`yo-from-en`) with its **first two sections, both short and both A1**, of
   about 4–6 units each (decided 2026-11-30; was one section). Each unit has about 4–6 core lessons
-  of 10–15 exercises plus a review node, so the launch includes one jump-ahead test, at the start of
+  of 10–15 exercises plus a review node, and each section ends with a section review node (20
+  exercises), so the launch includes two section review nodes and one jump-ahead test, at the start of
   section 2 (20 questions, 85% to pass, at least 10 answered). 14 exercise types, of which the
   generation templates use six.
 - About 25 screens.
@@ -180,7 +190,7 @@ FR-074); v1.1.0 before that.*
 | V | Structural i18n | ICU locale files and lint against hardcoded strings. Interface, base and target language are separate fields. Layout uses logical properties, with an RTL pseudo-locale test. Backend errors return `messageKey`s, never English. | ✅ PASS |
 | VI | Offline-First | Packs install atomically and resume. Progress is written after each answer. The sync outbox is idempotent. The merge is deterministic (grow-only sets plus HLC last-writer-wins), and it is documented and property-tested. | ✅ PASS |
 | VII | Test-First Core Engine | The TDD scope is profile loading (including bundle loading), validation and classification, NFC, the safety gate (pack verification, gateway task policy, `content verify`, approval-policy evaluation and automatic reversion: T168, T172, T174, T181; the teach-before-test build check: T195, T197) and the sync merge (including the per-item history op: T208). Per-item attribution (T200) is written test-first too, because it sits beside answer classification. Tests are written first, in Vitest and fast-check, and include `zz-synthetic`. Other code ships with tests. | ✅ PASS (enforced in tasks) |
-| VIII | Simplicity (YAGNI) | A modular monolith with no microservices, and a managed backend. The seven packages each serve a specific principle (see Complexity Tracking). Content types are a pattern-validated string with no enum: a bare kind, or finer types added as data only when a policy needs them. Validator adapters are built only for resources R-19 clears. There is no CRDT library and no second analytics vendor. Generality in profiles and i18n is exempt (Principles I, II and V). **Curriculum** (2026-11-29): spaced repetition is *not* built; the per-item history it will read is recorded, because it was specified (FR-073) and has uses in this feature (the skipped-introduction hint and, since 2026-11-30, the review node). **Placement and checkpoints are now built** (amended 2026-11-30; FR-095, FR-102): one jump-ahead test per section after the first, which is a section checkpoint and the only placement, and one review node per unit. Both are lessons in signed packs, reuse the lesson runner and the grow-only completions, and add no merge rule, scheduler or server logic; no separate placement test is built. Tips reuse lesson packs rather than a new download type. See Complexity Tracking. | ✅ PASS with justification |
+| VIII | Simplicity (YAGNI) | A modular monolith with no microservices, and a managed backend. The seven packages each serve a specific principle (see Complexity Tracking). Content types are a pattern-validated string with no enum: a bare kind, or finer types added as data only when a policy needs them. Validator adapters are built only for resources R-19 clears. There is no CRDT library and no second analytics vendor. Generality in profiles and i18n is exempt (Principles I, II and V). **Curriculum** (2026-11-29): spaced repetition is *not* built; the per-item history it will read is recorded, because it was specified (FR-073) and has uses in this feature (the skipped-introduction hint and, since 2026-11-30, the review node). **Placement and checkpoints are now built** (amended 2026-11-30; FR-095, FR-102): one jump-ahead test per section after the first, which is a section checkpoint and the only placement, and one review node per unit, and (2026-12-04, FR-103) one section review node per section. All are lessons in signed packs, reuse the lesson runner and the grow-only completions, and add no merge rule, scheduler or server logic; no separate placement test is built. Tips reuse lesson packs rather than a new download type. See Complexity Tracking. | ✅ PASS with justification |
 | IX | Security & Privacy | CI holds no production database credentials, service-role key or admin session. Policy publishing is done by the maintainer's own session, and drift detection runs in the backend with an Issues-only GitHub token. Python validators run only in `tools/`, never in the app, and with no network access in tests. Keys are never in the app: runtime AI goes through the gateway, and `tools/` secrets live on developer machines or in CI. RLS is on every table. Secure storage holds credentials, and TLS is used everywhere. Minimal permissions: the microphone only when speaking. Recordings are streamed, never stored, and processed with zero retention (a provider requirement). No date of birth is stored. Network input and pack input are validated with zod and signature checks. Secret scanning runs in CI. **Per-item history** (FR-073) is learning progress the spec now requires: item ID, outcome, dimensions, HLC and device only, never answer text or audio; owner-only RLS; deleted with the identity; not a usage event, so FR-054/FR-055 consent does not gate it (like lesson completions). | ✅ PASS |
 | X | Accessibility & UX Consistency (v2.1.0) | **Design system** (2026-11-29): tokens come from `docs/design/tokens.json` through a generated, semantic-only theme module (`soro theme generate`, drift-checked in CI); components in `frontend/src/ui/` match `docs/design/README.md` and `bundle.css`; the `soro/no-raw-colors` lint rule bans raw colours and primitive imports in UI code; layouts follow `docs/design/screens.md` as a non-binding reference that is kept current (FR-077, FR-078). Contrast is checked in CI for every semantic pair in every theme (SC-026). Light and dark themes, bundled target and interface fonts, and safe areas at the root (FR-075, FR-076). WCAG 2.2 AA, touch targets at least 48 pt (`size-touch`, above the 44 pt floor). Feedback uses text and icons, not only colour. Target text carries a Yoruba language tag for screen readers. Listening exercises have alternatives. The course screen's levels, can-do goals and Tips, and the Tip sheet, use shared components with screen-reader labels; target-language Tip examples use `TargetText`; Tips are dismissible in one tap and never block a lesson. | ✅ PASS |
 | Platform | Data packaged offline; profiles and content versioned separately from code; release tooling blocks items not approved under the policy in force | `content/languages/` bundles and course content are versioned data. `tools/pack build` and `content verify` reject missing or invalid approval records, and CI makes them blocking. | ✅ PASS |
@@ -226,14 +236,31 @@ FR-074); v1.1.0 before that.*
   only learners whose synced learning-events setting is on (always respected, past outcomes
   included), and store nothing. Using progress history for aggregate quality checks is a new purpose
   for existing data, so T148 and T149 cover it before launch.
-- **X**: new components (unit header, guidebook, review node, score chip, milestone card, report
-  sheet, jump-ahead entry) are added to `docs/design/` before code. Reports, guidebook and tests work
+- **X**: new components (unit header, guidebook, review node, section review node, score chip,
+  milestone card, report sheet, jump-ahead entry) are added to `docs/design/` before code. Reports, guidebook and tests work
   without hearing or speaking.
 - **Children's data**: the score, milestone and jump-ahead copy is neutral: no urgency, loss-framing,
   streaks or comparison (R-15).
 
 Budget: no paid service is added. Drafting and text-to-speech stay behind their existing caps and
 are blocked until the decisions recorded in tasks.md.
+
+**Re-check after the revisiting amendment (FR-095, FR-103, FR-104; 2026-12-04)**: **PASS**, no
+amendment needed.
+
+- **I, II**: recycled items are plan data; the 30% share and the 70/30 split are constants in
+  `content-schema` and `engine`, the section review length is spine data, and nothing names or
+  branches on a language. Tested with `zz-synthetic`.
+- **IV**: recycling changes only which approved sentences a lesson uses and which approved,
+  generated exercises a pool holds. Sentences that reuse earlier items are drafted and approved
+  like any other; nothing new is learner-facing without approval.
+- **VI, VII**: selection is pure, deterministic and offline, from the device's outcome history, and
+  is test-first, with known histories (SC-034). The section review node is a lesson in a signed pack
+  and uses the grow-only completions and unlocks; no merge rule changes.
+- **VIII**: no scheduler, no intervals and no per-learner plan are built: full spaced repetition
+  stays a future spec. The additions are one plan field, one lesson kind, two `checkCurriculum`
+  codes, one selector and one spine setting, each required by FR-103 or FR-104.
+- **Children's data**: the section review node, like the unit one, has no streaks or loss framing.
 
 **Re-check after the analysis remediation (2026-12-04)**: **PASS**, no amendment needed. Per-section
 approval, one weak-item order, full-length jump-ahead tests, two review passes, the audio flag in
@@ -414,8 +441,11 @@ type, so approval policies can change with no code changes.
      the validators and approval-policy work already planned. Spine and plans are approved per
      section. R-12, the drafting budget and the eval sets reopen once the first section's syllabus is
      approved.
-   - **8e** (after 8c; 8d continues in parallel): unit shape, guidebook, review node, quality loop,
-     score, milestone cards and jump-ahead tests.
+   - **8c.1** also holds the plan and syllabus rules for planned recycling (recycled items in the
+     plan and `checkPlan`; `RECYCLE_SHARE` and `RECYCLE_UNUSED` in `checkCurriculum`).
+   - **8e** (after 8c; 8d continues in parallel): unit shape, guidebook, review node (about 70/30
+     with earlier units), section review node, recycling in generation, quality loop, score,
+     milestone cards and jump-ahead tests.
 7. **Launch gates**: R-15, R-18, the performance checks on the developer's iPhone 15, and the
    screen-reader pass. Before any Android release, the pre-release Android check (T158). R-14 gates only a future Nigeria launch.
 
@@ -449,4 +479,4 @@ licence audit (free, but it may need advice on specific licences) is also on tha
 | Sentences and tiles as approved data (FR-090, FR-092; 2026-11-30) | Exercises need no review only if every string in them is already approved (Principle IV). | Cutting tiles out of sentences at generation: the pieces would be neither approved items nor have clips (FR-082). |
 | Exercise generation in `engine/`, run at build time (FR-092; 2026-11-30) | It must be pure, deterministic, profile-driven and tested with the synthetic language. Signed packs stay the only thing the device trusts. | Generating on the device: nothing could be verified before release, and older apps would generate differently. Hand-writing exercises: every one would need review. |
 | Approved template list (`content/templates/templates.json`; 2026-11-30) | Principle IV counts templates among the components that must already be approved. | Treating template code as approved by its pull request: no record of which version made an exercise. |
-| Review and jump-ahead exercise pools in packs (FR-095, FR-102; 2026-11-30) | Review must target weak items offline, with approved and signed exercises only. | A fixed review lesson: it would not target weak items. A server-built one: it would not work offline. |
+| Review and jump-ahead exercise pools in packs (FR-095, FR-102; 2026-11-30; section review pools and earlier units in review pools, FR-103, 2026-12-04) | Review must target weak items offline, with approved and signed exercises only. Earlier units' items travel in the review pack, capped at 60 exercises, so the 3 MB limit holds without depending on other packs being installed. | A fixed review lesson: it would not target weak items. A server-built one: it would not work offline. |

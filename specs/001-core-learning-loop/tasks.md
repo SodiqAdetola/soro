@@ -1773,7 +1773,9 @@ without recorded evidence.
   This depends on T033 and T034, and blocks T137.
 - [ ] T137 **Blocked by T159 and T269.** Produce the launch content of `yo-from-en`: its **first two
   sections, both short and both A1, of about 4–6 units each** (decided 2026-11-30), each unit with 4–6
-  core lessons and a review node, plus the jump-ahead test at the start of section 2. It lives in the
+  core lessons and a review node, each section ending in a section review node, with planned
+  recycling of earlier units in every unit after the first (FR-103, FR-104; 2026-12-04), plus the
+  jump-ahead test at the start of section 2. It lives in the
   private content repository (T157), under `courses/yo-from-en/`. For each unit: draft items and
   sentences from the approved plan section (T259; drafts stay private, T290), then check
   (validation), then native-speaker review and approval under the `shadow` policy in **two passes**,
@@ -2009,6 +2011,9 @@ T177, so those finish during 8c. No task here calls a live provider.
     data-model.md `DesignApproval`), and offer the model only **approved** items (today it uses every
     non-withdrawn item);
   - a plan's fixed `form` is used as given; drafts never add, drop or reorder target items;
+  - `draft.sentence` is given the plan unit's `recycledItems` and must use each in at least one
+    sentence (FR-104; contracts/ai-interface.md; amended 2026-12-04); it never chooses recycled
+    items itself;
   - mint base-language tile items from drafted translations with the base profile's tokenizer,
     one per distinct token in the course;
   - write each run's learning-item and sentence records, with provenance (data-model.md
@@ -2055,14 +2060,15 @@ language.
 nothing is used until the maintainer approves it. The spine, its rationale, the plan and the syllabus
 live in the **private** `soro-content` repository (T157), not here.
 
-**Order**: T261 → T262 → T263, T264; T265 any time, before T266. T266 → T267 (ends with the spine and
-its rationale approved together) → T268 → T269. Spine and plans are approved **per section**. Once
+**Order**: T261 → T262 → T263, T264; T263 → T294; T265 any time, before T266. T266 → T267 (ends with
+the spine and its rationale approved together) → T268 → T269. Spine and plans are approved **per section**. Once
 T269's first section is approved, T134 (R-12), the drafting budget and the eval sets of T134 and T135
 reopen.
 
 - [ ] T261 **(TDD)** The spine schema, `checkSpine` and per-section approval (data-model.md "Spine",
   `SpineSection.approvals`, `Spine.settings`, `Band.fromScore`, `Spine.settings.jumpAhead` (its
-  `questions`, `passShare` and `minAnswered` ranges), `DesignApproval`; FR-086, FR-087, FR-100, FR-102) in
+  `questions`, `passShare` and `minAnswered` ranges), `Spine.settings.sectionReview` (`questions`
+  15–20; added 2026-12-04, FR-103), `DesignApproval`; FR-086, FR-087, FR-100, FR-102) in
   `content-schema/src/spine.ts` and `content-schema/src/design-approval.ts`, with a two-section fixture
   spine in `content/fixtures/spine/spine.json`. Tests in `content-schema/tests/spine.test.ts` and
   `design-approval.test.ts`: every rule, including bands reachable and increasing, at least one
@@ -2083,7 +2089,10 @@ reopen.
   empty `targetItems` and `keyPhraseIds` (the structure, T268, comes before the syllabus, T269), and
   the phrases-first codes apply to a unit only once it has target items; `checkPlan(plan, spine,
   {forApproval: sectionId})` returns `SYLLABUS_INCOMPLETE` for a unit of that section with no target
-  item or no key phrase. Depends on T261.
+  item or no key phrase. **Planned recycling** (FR-104; amended 2026-12-04): add
+  `PlanUnit.recycledItems`; `RECYCLE_INVALID` for a recycled item no earlier plan unit introduces,
+  or one listed twice in a unit; and, for approval, `SYLLABUS_INCOMPLETE` also for a unit after the
+  course's first with no recycled item. Depends on T261.
 - [ ] T263 **(TDD)** Goals, scenarios, spine order and useful phrases first in the course data and
   `checkCurriculum` (data-model.md "Teach-before-test check"; FR-087 to FR-089, FR-091). Add
   `scenarioItemId` and `spineUnitId` to units (data-model.md `Unit.scenarioItemId`,
@@ -2118,7 +2127,8 @@ reopen.
 - [ ] T266 **Maintainer decides. Blocked by T157's local clone.** Write the spine, `spine/spine.json`,
   in the private repository: A1 in full at least, in our own words, with can-do goals, scenario
   briefs, points, bands, benchmarks and the jump-ahead settings (20 questions, `passShare` 0.85,
-  `minAnswered` 10; data-model.md `Spine.settings`). The first two sections are short (about 4–6 units
+  `minAnswered` 10) and the section review length (`sectionReview.questions` 20; data-model.md
+  `Spine.settings`). The first two sections are short (about 4–6 units
   each), as they are the launch scope. Claude may draft suggestions in a private draft file; the
   maintainer sets the order. `soro spine check` passes, including `SPINE_NAMES_LANGUAGE`. It is not
   approved yet: that happens at the end of T267. Depends on T261, T264 and T265.
@@ -2142,10 +2152,30 @@ reopen.
   **syllabus**: each plan unit's target items in teaching order (with fixed forms where the
   maintainer gives them), prerequisites, key phrases and Tip topics (data-model.md
   `PlanUnit.targetItems`, `PlanUnit.keyPhraseIds`, `PlanUnit.tips`), for the two launch sections.
+  **Planned recycling** (FR-104; amended 2026-12-04): for each unit after the first, choose its
+  `recycledItems` from earlier units, deliberately (items that fit the scenario, and items from
+  every earlier unit over the section), enough that its sentences can give each core lesson at
+  least 30% of exercises on earlier items. Record the reasoning per unit in the rationale.
   Approve **each section** with `soro plan approve --section`, which requires at least one target item
-  and one key phrase in every unit (`SYLLABUS_INCOMPLETE`). The first section's approval **unblocks**
+  and one key phrase in every unit, and a recycled item in every unit after the first
+  (`SYLLABUS_INCOMPLETE`). The first section's approval **unblocks**
   the eval sets and candidate runs of T134 and T135, the drafting budget decision, and stage 2
   drafting (T137) for that section. Depends on T268.
+- [ ] T294 **(TDD)** Planned recycling in the course data and `checkCurriculum` (data-model.md
+  `Unit.recycledItemIds`, "Teach-before-test check"; FR-104, SC-037; added 2026-12-04). Add
+  `recycledItemIds` to units and the codes `RECYCLE_SHARE` (after the course's first unit, a core
+  lesson with under 30% of its exercises practising an item introduced by an earlier unit is a
+  **warning**; a unit whose core lessons together are under 30% is an **error**; the 30% is a
+  constant, not data) and `RECYCLE_UNUSED` (a recycled item no earlier unit introduces, or one used
+  in none of the unit's sentences; **build-only**, like `ITEM_WITHOUT_SENTENCE`). `soro pack build`
+  prints `RECYCLE_SHARE` warnings and fails on the unit error; `soro content verify` runs
+  `RECYCLE_SHARE` over what the packs carry. Tests first in `content-schema/tests/curriculum.test.ts`,
+  `tools/tests/pack-build.test.ts` and `tools/tests/content-verify.test.ts`, for a Yoruba fixture and
+  `zz-synthetic`: exactly 30% passes, just under warns per lesson, a unit under 30% fails, the
+  course's first unit is exempt, an exercise counts when any practised item is earlier, and recycling
+  never weakens `USED_BEFORE_INTRODUCTION` or `SENTENCE_ITEM_LATER`. Update both dev fixtures (a
+  second unit with recycled items), the fixture README and the dev seed in the same pull request.
+  Depends on T263.
 
 #### 8c.2 Validators, Shadow Mode, audit and the synthetic-language proof
 
@@ -2324,13 +2354,14 @@ without code changes, and no item without a valid approval can ship.
 
 ### 8e. Unit shape, quality loop and progress (FR-093 to FR-102; added 2026-11-30)
 
-**Purpose**: give every unit its guidebook and review node, close the quality loop for AI-drafted
-content, and show progress on the spine. It follows 8c and does not wait for 8d.
+**Purpose**: give every unit its guidebook and review node, end every section with a section review
+node, revisit earlier units in a planned way, close the quality loop for AI-drafted content, and
+show progress on the spine. It follows 8c and does not wait for 8d.
 
 **Independent Test**: User Story 6's Independent Test, on the two-section `zz-synthetic` fixture course.
 
 **Order**: T270 has moved to the front of the 8b follow-up and is done before anything here. T271 →
-T272 → T273. T274 before any UI task. Then (T275 → T276, T277), (T278), (T279 → T280, T281), (T282 →
+T272 → T273; T295 after T272 (and T294). T274 before any UI task. Then (T275 → T276, T277), (T278), (T279 → T280, T281), (T282 →
 T283), (T284 → T285) and (T286 → T287) in parallel, then T288 and T289. T282 also needs T141. T292 any time, before T280
 ships.
 
@@ -2341,35 +2372,65 @@ ships.
   `Unit.reviewLessonId`, `Unit.keyPhraseIds`, `Section.jumpAheadLessonId`; a jump-ahead pool with at
   least `presentCount` reading/writing exercises; the outline, `lesson.json` and pack changes
   (contracts/lesson-pack.md); `checkCurriculum` codes `REVIEW_NODE_INVALID`, `JUMP_AHEAD_INVALID` and
-  `GUIDEBOOK_INVALID`, and the `UNIT_SHAPE` warning. `unlock` order ignores jump-ahead tests. Update
-  both dev fixtures to two sections with review nodes, the dev seed and the README, in the same pull
-  request. Tests in `content-schema/tests/` (course, curriculum, pack, pack-verify) and
+  `GUIDEBOOK_INVALID`, and the `UNIT_SHAPE` warning. `unlock` order ignores jump-ahead tests.
+  **Amended 2026-12-04** (FR-095, FR-103): a review pool may hold an earlier part (up to 60
+  exercises over earlier units' items, whole units, introducing nothing), so `REVIEW_NODE_INVALID`
+  allows earlier units' items and refuses later ones; add `Lesson.kind: sectionReview`,
+  `Section.reviewLessonId` (required, stable), the outline's section `reviewLessonId` and
+  `settings.sectionReview`, section review packs (`<courseId>.<sectionId>.<lessonId>`, no Tips) and
+  `SECTION_REVIEW_INVALID`; course order and `unlock` put the section review node after the
+  section's last unit, so it unlocks after the last unit's review node and its completion unlocks the
+  next section. Update both dev fixtures to two sections with review nodes and section review nodes,
+  the dev seed and the README, in the same pull request. Tests in `content-schema/tests/` (course, curriculum, pack, pack-verify) and
   `tools/tests/pack-build.test.ts`. Depends on T263.
 - [ ] T272 **(TDD)** Review and jump-ahead pools in `engine/src/generate/` (`assembleUnit` adds the
   review pool; `assembleJumpAhead`), and in `soro course generate` (data-model.md `Lesson.kind`,
-  `Lesson.presentCount`). Tests: pools introduce nothing, cover every item (review) or every earlier
-  unit (jump-ahead), keep to their limits and the 3 MB pack limit, are deterministic, and a jump-ahead
-  pool holds at least the spine's `jumpAhead.questions` reading/writing exercises. **Updates T256's
+  `Lesson.presentCount`), and (amended 2026-12-04) the review pool's earlier part and
+  `assembleSectionReview` (contracts/engine-api.md "Exercise generation"; FR-095, FR-103). Tests: pools
+  introduce nothing, cover every item (review, section review) or every earlier unit (jump-ahead),
+  keep to their limits and the 3 MB pack limit, are deterministic, and a jump-ahead pool holds at
+  least the spine's `jumpAhead.questions` reading/writing exercises; a review pool's earlier part
+  covers whole units, most recent first, stops before passing 60, and is empty in the course's first
+  unit; a section review pool covers every item of the section and holds at least
+  `sectionReview.questions` exercises that are not speaking. **Updates T256's
   proof**: `tools/tests/e2e/synthetic-course-generate.test.ts` now generates the two-section
-  `zz-synthetic` course with review nodes and a jump-ahead test, and plays both. Depends on T255, T256
+  `zz-synthetic` course with review nodes, section review nodes and a jump-ahead test, and plays
+  each. Depends on T255, T256
   and T271.
 - [ ] T273 **(TDD)** Weak items, selection and session kinds (contracts/engine-api.md "Weak items and
-  pools", "Lesson runner"; FR-095, FR-102): `rankWeakItems`, `selectReview`, `selectJumpAhead` and
-  `jumpAheadResult` in `engine/src/progress/`, and the `review` and `jumpAhead` kinds in
+  pools", "Lesson runner"; FR-095, FR-102, FR-103): `rankWeakItems`, `selectReview`,
+  `selectSectionReview` (added 2026-12-04), `selectJumpAhead` and `jumpAheadResult` in
+  `engine/src/progress/`, and the `review`, `sectionReview` and `jumpAhead` kinds in
   `engine/src/session/`, reading data-model.md `item_outcomes.outcome` and `item_outcomes.hlc`. Unit,
   property and synthetic tests: every guarantee in the contract (SC-034); **the one weak-item order**
   of FR-095, SC-034 and the contract, including an item answered wrong long ago with many correct
   answers since still ranking above every item never answered wrong, items with no outcomes between
   the two groups, a more recent wrong answer ranking above an older one, and skipped outcomes ignored;
+  **among equals, the least recently practised first** (amended 2026-12-04), then course order;
+  `selectReview` takes `floor(0.3 × count)` from earlier units (3 of 10, 4 of 15) and the rest from
+  the unit, the other part filling any shortfall, all from the unit in the course's first unit, each
+  part weakest first; `selectSectionReview` covers every unit of the section before going on in rank
+  order, and is full length when the pool allows;
   the same selection on two devices with the same merged history; the saved queue survives restore;
   jump-ahead is always full length (`count`, topped up from completed earlier units), never re-queues,
   shows no new items, and gives `noResult` below `minAnswered`; at the launch settings (20, 0.85, 10),
   17 of 20 passes, 16 of 20 does not, and 9 answered gives no result.
 
+- [ ] T295 **(TDD)** Planned recycling in generation (contracts/engine-api.md "Exercise generation";
+  FR-104, SC-037; added 2026-12-04): `assembleUnit` takes `earlierUnits` and places the sentences that
+  use the plan unit's `recycledItems`, in plan order, over its core lessons so each reaches 30% of
+  exercises on earlier items, returning `NOT_ENOUGH_RECYCLING` when the unit together cannot; `soro
+  course generate` copies `recycledItems` to `Unit.recycledItemIds`. Tests in
+  `engine/tests/generate/assemble.test.ts` (each lesson at 30% or more when sources allow; the first
+  unit untouched; deterministic; recycled items never introduced again; `NOT_ENOUGH_RECYCLING`) and
+  the synthetic e2e test of T272, whose generated `zz-synthetic` course passes `RECYCLE_SHARE` with no
+  warning. Depends on T255, T256, T272 and T294.
+
 **Unit shape**
 
 - [ ] T274 Add to `docs/design/` before any code (Principle X): the unit header (can-do goal and
-  scenario), the guidebook sheet (extends `TipSheet`), the review node, the score chip, the milestone
+  scenario), the guidebook sheet (extends `TipSheet`), the review node, the section review node
+  (added 2026-12-04), the score chip, the milestone
   card, the jump-ahead entry and result, and the report-a-problem sheet, in `README.md`, `bundle.css`
   and `screens.md`. The score and milestone are not game rewards: no streaks, gems or comparison.
 - [ ] T275 Unit header and guidebook (FR-088, FR-094) in `frontend/app/(tabs)/course.tsx` and
@@ -2377,14 +2438,19 @@ ships.
   phrases show text, meaning and a play button; withdrawn ones are hidden. Extend
   `frontend/tests/components/course-screen.test.tsx`; add `guidebook.test.tsx`. Copy in locale files.
   Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T276 The review node (FR-095) in the lesson runner and course screen (after T275, which edits
-  the same course screen): selection from data-model.md `item_outcomes` at the start of the attempt,
-  offline; completing it completes the unit and unlocks
-  the next. Tests in `frontend/tests/components/review-node.test.tsx` (weak items first, resume,
-  withdrawn and skipped modalities). Built with the design system (see "Design system" above; FR-077, FR-078).
+- [ ] T276 The review node and the section review node (FR-095, FR-103; section review added
+  2026-12-04) in the lesson runner and course screen (after T275, which edits the same course
+  screen): selection from data-model.md `item_outcomes` at the start of the attempt, offline, with
+  `selectReview` (about 70% from the unit, 30% from earlier units) or `selectSectionReview`.
+  Completing a review node completes the unit and unlocks the next lesson; the section review node
+  is shown after the section's last unit, and completing it unlocks the next section and is what
+  makes the milestone card due (T285). Tests in `frontend/tests/components/review-node.test.tsx` and
+  `section-review.test.tsx` (weak items first, earlier units' items present after the first unit,
+  every unit covered, resume, withdrawn and skipped modalities, next section locked until the
+  section review node is complete). Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T277 **(TDD)** Every unit works with speaking off (FR-096, SC-032): `SPEAKING_DEPENDENT` in
   `checkCurriculum`, tested in `content-schema/tests/curriculum.test.ts` for core lessons, review
-  pools and jump-ahead pools; and an end-to-end engine test in
+  pools, section review pools and jump-ahead pools; and an end-to-end engine test in
   `tools/tests/e2e/speaking-off.test.ts` that plays every lesson of the generated `zz-synthetic` course
   with `speechSource: 'none'` to its end, at full length. Depends on T272 and T273.
 
@@ -2476,14 +2542,16 @@ ships.
   FR-100, SC-033): unit, property (never decreases; merge-order independent) and synthetic tests,
   including two courses on one spine scoring the same, and a lesson added to a completed unit.
 - [ ] T285 The score and the milestone card (FR-100, FR-101) on the course screen and after a section's
-  last review node, from completions and the outline, offline. data-model.md `milestones_seen` is
+  section review node (amended 2026-12-04, FR-103; not after its last unit's review node), from
+  completions and the outline, offline. data-model.md `milestones_seen` is
   device-only. Sections completed by a jump-ahead pass get no milestone cards (T287 shows the result
   screen instead). Teen
   copy is neutral (FR-044). Tests in `frontend/tests/components/score.test.tsx` and `milestone.test.tsx`.
   Depends on T274 and T284. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T286 **(TDD)** Passing a jump-ahead test on the device (FR-102): `recordJumpAhead` in
-  `frontend/src/sync/local-progress.ts` writes the completions and the unlock, with their ops, in one
-  transaction (data-model.md `completions.lesson_id`, `unlocks.lesson_id`). The test itself is not
+  `frontend/src/sync/local-progress.ts` writes the completions (every lesson of every earlier unit
+  and, amended 2026-12-04, every earlier section's section review node) and the unlock, with their
+  ops, in one transaction (data-model.md `completions.lesson_id`, `unlocks.lesson_id`). The test itself is not
   added to completions. Tests in `frontend/tests/sync/jump-ahead.test.ts` and the sync parity test:
   force-quit, replays, a second device, merging with lessons completed elsewhere; no item outcomes are
   invented; the test lesson is never in completions.
@@ -2493,14 +2561,16 @@ ships.
   their sections' milestone cards. Not-passed and no-result copy is neutral. Tests in `frontend/tests/components/jump-ahead.test.tsx`. Depends on T273, T274 and T286.
   Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T288 Write the Maestro flow `frontend/tests/e2e/us6-course.yaml` for User Story 6 (score and
-  milestone offline, review node, jump-ahead on a second emulator, a report), and add it and the new
+  milestone offline, review node, section review node, jump-ahead on a second emulator, a report), and add it and the new
   automated gates to quickstart.md.
 - [ ] T289 [P] Bring the other documents into line: `docs/curriculum/authoring.md` (four stages, plans,
-  sentences, templates, every new code), research.md A15 and A20 (stages; review node and jump-ahead no
-  longer future specs), `docs/dev/content-repository.md` (spine, plans, spot checks) and
+  sentences, templates, recycled items, every new code), research.md A15 and A20 (stages; review node,
+  section review node, planned recycling and jump-ahead no longer future specs; full spaced
+  repetition still is), `docs/dev/content-repository.md` (spine, plans, spot checks) and
   `docs/languages/adding-a-language.md` (a new language needs a course plan and syllabus).
 
-**Checkpoint**: a generated course has goals, scenarios, guidebooks and review nodes, works with
+**Checkpoint**: a generated course has goals, scenarios, guidebooks, review nodes that bring back
+earlier units, section review nodes and planned recycling in every core lesson, works with
 speaking off, takes problem reports back to the reviewer, and shows the same score on every device.
 
 ---
@@ -2663,20 +2733,20 @@ speaking off, takes problem reports back to the reviewer, and shows the same sco
   - **8b follow-up** (amended 2026-12-04): **T270 first, alone**. Then T244 → T247 → T233 → T234;
     T252 → (T253, T254) → T255 → T256; T255 and T256 also need T261, T262 and T263; T259 needs T262
     and T290; T260 needs T177. T257 and T258 follow T252. T272 later extends T256's proof.
-  - **8c.1** (2026-11-30): T261 → T262 → (T263, T264); T265 → T266 → T267 (spine and rationale
+  - **8c.1** (2026-11-30): T261 → T262 → (T263, T264); T263 → T294 (planned recycling, 2026-12-04); T265 → T266 → T267 (spine and rationale
     approved together) → T268 → T269. T266 is blocked by T157's open step (the local clone of the
     private repository), and T269 by T159.
   - **R-12 and drafting** (2026-11-30): T134, the drafting budget and the eval sets of T134 and T135 wait
     for T269. T137 waits for all of them.
   - **8e** (2026-11-30) depends on 8c.1 and the 8b follow-up, not on 8c.2 or 8d: T271 → T272 → T273,
-    then the UI and server tasks in its Order note. T282 also depends on T141 (Phase 9).
+    and T272 → T295 (with T294), then the UI and server tasks in its Order note. T282 also depends on T141 (Phase 9).
   - **T148** (the legal review of the R-05 consent terms) blocks any recording for T119. T186 also needs T159 (the reviewer is `rev-yo-01`).
   - 8d (text-to-speech): T244 (8b follow-up) → (T245, T246 in parallel) and T247 (8b follow-up) → T248 → (T249, T250); T251 any
     time after T125. T233 depends on T244 and T247. No live provider call before the maintainer
     approves the cost (T135).
   - T137 (launch content: two short A1 sections) depends on T134, T135, T159, T173, T182, T233 (its
     audio is AI-generated and approved clip by clip; T234 applies if no provider passes R-13), T287
-    (the launch has a jump-ahead test) and T290.
+    (the launch has a jump-ahead test), T290 and T295 (planned recycling in generation; 2026-12-04).
   - The engine work in Phases 3–7 reads profiles through the test helpers that T164 updates. Do
     T164 before starting new engine suites, so that paths change once.
 - **T159** (native-speaker review of `yo.json`) blocks every approval of a real content item and

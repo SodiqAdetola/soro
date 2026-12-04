@@ -289,8 +289,9 @@ rate-limited. Then delete the account and confirm that its data is gone.
 The learner follows a course designed as a whole: each unit has a can-do goal and a real-life
 scenario, opens with phrases they can use straight away, and ends with a review of what they found
 hardest. A guidebook for each unit holds its Tips and key phrases. A Soro Score shows how far they
-have come and which CEFR level that is. A card at the end of each section lists what they can now
-do. A learner who already understands some of the language, such as a heritage learner, can take a
+have come and which CEFR level that is. Each unit keeps bringing back what earlier units taught,
+and a section review at the end of each section goes over the whole section, weakest items first.
+A card at the end of each section lists what they can now do. A learner who already understands some of the language, such as a heritage learner, can take a
 test at the start of a later section and skip what they know. If an exercise looks wrong, they can
 report it from that exercise.
 
@@ -298,8 +299,9 @@ report it from that exercise.
 back to the reviewer. It builds on the P1 loop.
 
 **Independent Test**: With a fixture course of two sections on the synthetic test language, complete
-a unit with speaking turned off, check that its review node puts items answered wrong first, check
-the score and the milestone card offline, pass a jump-ahead test on a second device and see the
+a unit with speaking turned off, check that its review node puts items answered wrong first and
+brings back earlier units' items, complete the section review node, check the score and the
+milestone card offline, pass a jump-ahead test on a second device and see the
 earlier units complete on the first, and report a problem and see it in the reviewer's list.
 
 **Acceptance Scenarios**:
@@ -311,16 +313,20 @@ earlier units complete on the first, and report a problem and see it in the revi
    alphabet, tone or grammar drill.
 3. **Given** a learner who answered some of a unit's items wrongly, **When** they open the unit's
    review node, **Then** those items are practised before items they have never answered wrong, with
-   no connectivity needed.
-4. **Given** speaking is turned off, **When** the learner takes any lesson, review node or
-   jump-ahead test, **Then** it has its full number of exercises and can be completed or passed.
+   no connectivity needed. **Given** the unit is not the course's first, **Then** about 30% of the
+   review node's exercises practise earlier units' items, the weakest first.
+4. **Given** speaking is turned off, **When** the learner takes any lesson, review node, section
+   review node or jump-ahead test, **Then** it has its full number of exercises and can be completed or passed.
 5. **Given** a learner completes a unit's review node offline, **When** they return to the course
    screen, **Then** the Soro Score has risen by the unit's points and shows its CEFR band (for
    example "Score 25 · A1"). After sync, their other devices show the same score.
-6. **Given** a learner completes the last unit of a section, **When** the lesson-complete screen
-   closes, **Then** a milestone card lists the can-do goals they have reached in that section.
+6. **Given** a learner completes the last unit of a section, **When** they return to the course
+   screen, **Then** the section review node is unlocked and the next section is still locked.
+   **When** they complete the section review node and the lesson-complete screen closes, **Then** a
+   milestone card lists the can-do goals they have reached in that section, and the next section's
+   first lesson unlocks.
 7. **Given** a section after the first, **When** the learner passes its jump-ahead test, **Then**
-   every earlier unit is marked complete, the section's first lesson unlocks, and the score
+   every earlier unit and every earlier section review node is marked complete, the section's first lesson unlocks, and the score
    includes those units. **When** they do not pass, **Then** nothing is lost or locked, and they
    can try again. **Given** every earlier unit is already complete, **Then** no test is offered.
 8. **Given** any exercise, **When** the learner chooses "Report a problem" and one of: wrong answer
@@ -330,6 +336,8 @@ earlier units complete on the first, and report a problem and see it in the revi
    learner's account, identity or device.
 9. **Given** the learner typed an answer, **When** the report screen opens, **Then** it shows exactly
    what will be sent, the typed answer included, before they choose to send it or cancel.
+10. **Given** any core lesson after the course's first unit, **When** the learner takes it, **Then**
+   about 30% or more of its exercises practise items from earlier units, chosen in the course plan.
 
 ---
 
@@ -340,6 +348,11 @@ earlier units complete on the first, and report a problem and see it in the revi
   with outcomes that were never wrong (FR-095).
 - An item was answered wrong long ago, with many correct answers since. It still ranks above every
   item never answered wrong (FR-095).
+- The course's first unit has no earlier units, so all its review node's exercises come from the
+  unit. Whenever one part of a review node cannot fill its share with playable exercises, the other
+  part fills the rest, so the node is still full length (FR-095).
+- A learner passes a jump-ahead test into a later section. The earlier sections' section review
+  nodes are marked complete with their units, and can still be replayed (FR-102, FR-103).
 - Fewer questions exist for the units a learner has not completed than a jump-ahead test needs. The
   test is topped up from completed earlier units, so it is still full length (FR-102).
 - A jump-ahead test completes whole sections. Their milestone cards are not shown one by one; the
@@ -450,17 +463,18 @@ earlier units complete on the first, and report a problem and see it in the revi
   interface.
 - **FR-003**: A course MUST be organised into ordered sections, each section into ordered units,
   and each unit into ordered lessons (FR-069). Each lesson MUST present 10–15 exercises.
-  There are three lesson kinds: a **core lesson**, which holds exactly the exercises it presents; a
-  **review node** (FR-095) and a **jump-ahead test** (FR-102), which each hold a larger pool and
-  present some of it. Only a jump-ahead test may present more than 15 (FR-102).
+  There are four lesson kinds: a **core lesson**, which holds exactly the exercises it presents; a
+  unit **review node** (FR-095), a **section review node** (FR-103) and a **jump-ahead test**
+  (FR-102), which each hold a larger pool and present some of it. Only a section review node and a
+  jump-ahead test may present more than 15 (FR-102, FR-103).
 - **FR-004**: Within a unit, earlier lessons MUST weight toward recognition exercises (choose,
   select, match) and later lessons toward recall and production exercises (type, build, speak), as
   set out in the course content.
 - **FR-005**: Only the first lesson MUST be unlocked for a new learner. Completing a lesson MUST
   unlock the next lesson in sequence. The sequence runs through sections, then units, then lessons,
-  in their declared order, so finishing a section's last lesson unlocks the next section's first
-  lesson. A learner MUST be able to replay completed lessons. A jump-ahead test is the only other
-  way to unlock a lesson (FR-102).
+  in their declared order, so finishing a section's last lesson, its section review node (FR-103),
+  unlocks the next section's first lesson. A learner MUST be able to replay completed lessons. A
+  jump-ahead test is the only other way to unlock a lesson (FR-102).
 
 **Exercise types**
 
@@ -820,7 +834,7 @@ Tips are course content data, validated by content-schema and checked by the pac
   - are kept on the device and synced to the learner's identity as an append-only history,
     merged by union (FR-037), and deleted with the identity (FR-048);
   - never contain answer text or recordings (FR-026, FR-054);
-  - are read by the unit review node (FR-095), and are shaped so that future features
+  - are read by the unit and section review nodes (FR-095, FR-103), and are shaped so that future features
     (spaced-repetition review, placement, adaptive practice) can read the history without a data
     migration.
 - **FR-074**: The course screen MUST show each section with its level, and each unit with its
@@ -899,7 +913,7 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   3. **Exercise creation**: exercises are generated deterministically from approved items and
      sentences (FR-092).
   4. **Personalisation**: exercises answered incorrectly come back in the same lesson (FR-021),
-     and review targets the learner's weakest items (FR-095). No AI is called while a learner
+     and the unit and section review nodes target the learner's weakest items (FR-095, FR-103). No AI is called while a learner
      uses Soro for this.
 - **FR-086**: There MUST be one **spine**: a language-neutral, versioned outline of sections (each
   with a CEFR level) and units, in order, shared by every course. Each spine unit has a can-do
@@ -911,8 +925,8 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   that names any language Soro has a bundle for.
 - **FR-087**: Each course MUST have a **course plan** that maps its units to spine units, one to
   one and in spine order, covering as much of the spine as the course has reached. It adds, per
-  unit, the can-do goal, the scenario, the target items in teaching order, the key phrases and the
-  Tip topics. Plans are written for speakers of the base language (English at launch), including
+  unit, the can-do goal, the scenario, the target items in teaching order, the **recycled items**
+  (FR-104), the key phrases and the Tip topics. Plans are written for speakers of the base language (English at launch), including
   heritage learners who already understand some of the target language.
   - Each plan section corresponds to exactly one spine section, in order.
   - **Approval is per section**, for the spine and for plans (the spine's score bands and jump-ahead
@@ -973,27 +987,38 @@ No rule in this group or the next two may name a language. "The maintainer" is t
 
 - **FR-093**: A unit MUST have about 4–6 lessons, then one **review node**, and a guidebook
   (FR-094). The pack builder MUST warn when a unit has fewer than 4 or more than 6 lessons, and
-  MUST fail when it has no review node or the review node is not last.
+  MUST fail when it has no review node or the review node is not last. A section MUST end, after its
+  last unit, with one **section review node** (FR-103); the pack builder MUST fail when it has none.
 - **FR-094**: A unit's **guidebook** MUST hold its Tips and its key phrases, each with its meaning
   and audio. It extends the Tips view (FR-072): it opens from the course screen and from any
   lesson of the unit, and travels in each of the unit's packs, so it works offline.
-- **FR-095**: The review node MUST present 10–15 exercises chosen on the device, offline, from the
-  unit's own exercise pool, weakest items first, from the outcomes already recorded (FR-073). Skipped
-  outcomes are ignored. The order, weakest first, is:
-  1. every item ever answered wrong, however long ago: first those with the fewest outcomes since
-     their latest wrong one, then those with more wrong outcomes;
-  2. items with no outcomes;
-  3. items never answered wrong: first those ever accepted with differences, with the fewest outcomes
-     since the latest of those, then the rest.
+- **FR-095**: The unit review node MUST present 10–15 exercises chosen on the device, offline, from
+  its pool, using the outcomes already recorded (FR-073) (amended 2026-12-04):
+  - **About 70% from the unit, 30% from earlier units**: the number from earlier units is 30% of the
+    exercises presented, rounded down (3 of 10, 4 of 15); the rest practise the unit's own items. In
+    the course's first unit, or when one part has too few playable exercises, the other part fills
+    the rest. An exercise counts as the unit's when it practises any of the unit's items.
+  - **The pool** holds exercises over every one of the unit's items and, after the first unit, one
+    exercise over each item of the most recent earlier units, whole units at a time, going back until
+    the next unit would take that part past 60 exercises. It introduces nothing.
+  - In each part, items are taken **weakest first**, one exercise each, then round again. Skipped
+    outcomes are ignored. The order, weakest first, is:
+    1. every item ever answered wrong, however long ago: first those with the fewest outcomes since
+       their latest wrong one, then those with more wrong outcomes;
+    2. items with no outcomes;
+    3. items never answered wrong: first those ever accepted with differences, with the fewest
+       outcomes since the latest of those, then the rest.
 
-  Ties go to the item whose last outcome is older, then to teaching order. So recent outcomes count
-  for more than older ones, and an error is never forgotten. The choice MUST be deterministic for the
-  same history. It introduces nothing, and in
-  every other way it is a lesson: missed exercises come back, skips carry no penalty, and
-  completing it completes the unit and unlocks the next one.
-- **FR-096**: Every unit MUST work fully with speaking exercises turned off: every lesson and review
-  node still has at least 10 exercises, every jump-ahead test still has its full number of
-  questions, and every item is still practised by at least one recall exercise that is not a
+    **Among equals, the least recently practised first**: the item whose latest outcome is older,
+    then course order. So recent outcomes count for more than older ones, and an error is never
+    forgotten.
+  - The choice MUST be deterministic for the same history. It introduces nothing, and in every other
+    way it is a lesson: missed exercises come back, skips carry no penalty, and completing it
+    completes the unit and unlocks the next lesson.
+  - Full spaced repetition, scheduled for each learner, stays a future spec (Assumptions).
+- **FR-096**: Every unit MUST work fully with speaking exercises turned off: every lesson and unit review
+  node still has at least 10 exercises, every section review node and jump-ahead test still has its
+  full number of questions, and every item is still practised by at least one recall exercise that is not a
   speaking exercise. `checkCurriculum` MUST enforce this, so the course never depends on
   the outcome of R-05.
 - **FR-097**: Before a unit is first released, a fluent speaker MUST spot-check it, and the check MUST
@@ -1050,8 +1075,8 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   be lowered and no band's threshold raised. The score is a measure of course progress, not a
   certificate of proficiency and not a game: there are no streaks, levels to lose, rankings or
   comparisons with others.
-- **FR-101**: When a learner completes a section's last unit, the app MUST show a **milestone card**
-  listing the can-do goals reached in that section and the current score. It is dismissible, works
+- **FR-101**: When a learner completes a section's section review node (FR-103), the app MUST show a
+  **milestone card** listing the can-do goals reached in that section and the current score. It is dismissible, works
   offline, is brief, and is worded neutrally (FR-044).
 - **FR-102**: At the start of each section after the first, the learner MUST be able to take a
   **jump-ahead test**, whether or not the section is unlocked. (Nothing comes before the first
@@ -1064,11 +1089,39 @@ No rule in this group or the next two may name a language. "The maintainer" is t
     spine. At launch they are 20, 85% and 10.
   - It shows no meanings or word hints, and a missed question does not come back. Skipped
     questions are left out of the share; too few answered questions gives no result.
-  - Passing marks every earlier unit complete and unlocks the section's first lesson, using the same
+  - Passing marks every earlier unit complete, and every earlier section's section review node
+    (FR-103), and unlocks the section's first lesson, using the same
     grow-only completions as lessons (FR-037). It MUST NOT record item outcomes that did not happen, and
     the test is not itself a completed lesson. The result screen lists the units marked complete;
     their sections' milestone cards (FR-101) are not shown.
   - Failing has no penalty, and the learner can try again.
+
+**Revisiting earlier material (decided 2026-12-04)**
+
+- **FR-103**: Each section MUST end with a **section review node**, after its last unit's review
+  node, covering every unit of the section.
+  - Its pool holds exercises over every item the section's units introduce, and introduces nothing.
+    It presents the number of exercises set on the spine (`sectionReview.questions`; 20 at launch,
+    from 15 to 20).
+  - It is chosen on the device, offline and deterministically, from the outcomes already recorded,
+    in the FR-095 order (weakest first; among equals, the least recently practised): first the
+    weakest item of each unit, so every unit is covered, then the section's other items in that
+    order, one exercise each, then round again.
+  - In every other way it is a lesson: missed exercises come back and skips carry no penalty.
+  - Completing it is required to finish the section: it unlocks the next section's first lesson
+    (FR-005) and only then is the milestone card shown (FR-101). It adds no points to the Soro Score
+    (FR-100), which counts units.
+- **FR-104**: **Planned recycling.** Each core lesson MUST revisit earlier material in a planned
+  way, not at random.
+  - Each plan unit after the course's first lists its **recycled items**: items introduced by earlier
+    units, chosen by the maintainer in the plan (FR-087). Drafting uses them in the unit's sentences
+    (FR-090), and every recycled item MUST be used in at least one sentence of the unit.
+  - Generation (FR-092) places those sentences so that, after the course's first unit, at least 30%
+    of each core lesson's exercises practise an item from an earlier unit. An exercise counts when
+    it practises any such item.
+  - `checkCurriculum` MUST report a core lesson below 30% as a **warning**, and a unit whose core
+    lessons together are below 30% as an **error**. The course's first unit is exempt.
+  - Recycling introduces nothing and changes no teach-before-test rule (FR-071, FR-091).
 
 **Usage data**
 
@@ -1123,8 +1176,12 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   learning items it uses. It holds references to approved content items only (FR-090, FR-091).
 - **Exercise Template**: A versioned, approved recipe that turns approved items and sentences into
   exercises of one type. It contains no language text (FR-092).
-- **Review Node**: A unit's last lesson, whose exercises are chosen on the device from the unit's
-  pool (FR-095).
+- **Review Node**: A unit's last lesson, whose exercises are chosen on the device from its pool:
+  about 70% from the unit, 30% from earlier units, weakest items first (FR-095).
+- **Section Review Node**: A section's last lesson, after its last unit, covering every unit of the
+  section, weakest items first; completing it finishes the section (FR-103).
+- **Recycled Item**: An item from an earlier unit that a plan unit deliberately reuses in its
+  sentences (FR-104).
 - **Jump-Ahead Test**: A section's optional test that completes the earlier units when passed
   (FR-102).
 - **Spot Check**: A record that a fluent speaker checked a unit before release (FR-097).
@@ -1138,7 +1195,7 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   data, not learner-facing text in itself.
 - **Tip**: A short explanation attached to a unit, made of approved content items, shown at unit
   start or on demand, never inside an exercise (FR-072).
-- **Lesson**: A core lesson, a review node or a jump-ahead test (FR-003). It presents an ordered set
+- **Lesson**: A core lesson, a review node, a section review node or a jump-ahead test (FR-003). It presents an ordered set
   of exercises, and has a lock state, offline availability (which can
   be downloaded and deleted) and a completion state for each learner.
 - **Exercise**: A single task of one exercise type. It references content items and expected
@@ -1271,21 +1328,28 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   any course reproduces them byte for byte, for a Yoruba fixture and the synthetic test language.
 - **SC-030**: In tests, 100% of drafting and generation runs against an unapproved or since-edited
   spine or plan are refused.
-- **SC-031**: In tests, 100% of courses that break FR-088, FR-089, FR-093 or FR-096 are rejected (or
+- **SC-031**: In tests, 100% of courses that break FR-088, FR-089, FR-093, FR-096 or FR-104 are rejected (or
   warned about, where the rule says so), and 0 conforming courses are rejected.
-- **SC-032**: With speaking turned off, 100% of lessons, review nodes and jump-ahead tests in
+- **SC-032**: With speaking turned off, 100% of lessons, review nodes, section review nodes and
+  jump-ahead tests in
   released packs have their full number of exercises.
 - **SC-033**: Across offline, force-quit, multi-device and course-update tests, the Soro Score is the
   same on every synced device and never goes down.
-- **SC-034**: In tests with known histories, 100% of review nodes include every item the learner
-  ever answered wrong that the number of exercises allows, before any item never answered wrong, in
-  the FR-095 order.
+- **SC-034**: In tests with known histories, 100% of unit and section review nodes include every
+  item the learner ever answered wrong that the number of exercises allows, before any item never
+  answered wrong, in the FR-095 order, with equals least recently practised first; 100% of unit
+  review nodes after the course's first unit take 30% of their exercises, rounded down, from
+  earlier units when those can fill it; and 100% of section review nodes cover every unit of their
+  section (FR-095, FR-103).
 - **SC-035**: 0 stored problem reports can be linked to an account, identity or device, 0 contain
   anything the report screen did not show or more than 200 characters of typed answer, 0 error-rate
   results contain an identity or answer text, 0 count a learner whose learning-events setting is off
   or unset, and 0 are given for items with fewer than 10 learners.
 - **SC-036**: 0 units are released without a recorded spot check that covers the items they
   introduce and their sentences and clips.
+- **SC-037**: In released packs, 100% of units after the course's first have at least 30% of their
+  core-lesson exercises practising earlier units' items, every recycled item in the plan is used in
+  one of its unit's sentences, and 100% of sections end with a section review node (FR-103, FR-104).
 
 ## Assumptions
 
@@ -1366,7 +1430,9 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   eval sets wait for the first approved section of the Yoruba syllabus. Drafting stays blocked until then.
 - **Future specs (recorded, out of scope here)**: spaced-repetition review sessions scheduled for
   each learner; a full placement test that estimates a level. (The unit review node and the
-  per-section jump-ahead test came into scope on 2026-11-30.) Each will
+  per-section jump-ahead test came into scope on 2026-11-30; planned recycling, earlier units in the
+  unit review node and the section review node on 2026-12-04. These revisit earlier material in a
+  fixed, planned way; full spaced repetition, scheduled per learner, is still a future spec.) Each will
   read the per-item history from FR-073. Candidate approaches for review scheduling are noted in
   research A20 (FSRS; Duolingo's half-life regression model), both subject to R-19.
 - **Excluded**: Tablet layouts and a web learning app (future features), the character and
@@ -1553,3 +1619,13 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   - Typed answers never require marks: typed exercises ignore every mark difference, and authors
     cannot override it. Strictness stays configurable where the marks are shown (FR-017). The
     correct form is shown as a teaching note, never as a mistake (FR-017, FR-018).
+- Revision 2026-12-04 (revisiting earlier material, before Phase 8c):
+  - Planned recycling: each plan unit after the first lists recycled items from earlier units, used
+    in its sentences, and at least 30% of each core lesson's exercises practise them (a warning per
+    lesson, an error per unit) (FR-087, FR-104, SC-037).
+  - The unit review node takes about 70% from the unit and 30% from earlier units, weakest first
+    and, among equals, least recently practised; its pool may now hold earlier units' exercises and
+    still introduces nothing (FR-095, SC-034).
+  - A section review node ends each section, covers every unit of it, and must be completed to
+    finish the section and before its milestone card; a jump-ahead pass completes earlier ones
+    (FR-003, FR-005, FR-093, FR-101 to FR-103). Full spaced repetition stays a future spec.

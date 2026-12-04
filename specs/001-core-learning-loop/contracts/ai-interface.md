@@ -59,7 +59,7 @@ type Provenance = {
 | Task | Drafts | Input |
 |---|---|---|
 | `draft.item` | for each target item: form (unless the plan fixes it), meaning, accepted meanings, reviewer note | the approved plan unit's target items, the profile rules, approved items already known |
-| `draft.sentence` (version 2 onward) | sentences with translation and the target items each uses | the unit's can-do goal, scenario and **approved** items, and earlier units' approved items |
+| `draft.sentence` (version 2 onward) | sentences with translation and the target items each uses | the unit's can-do goal, scenario and **approved** items, the plan unit's **recycled items** (FR-104; each must appear in at least one sentence; amended 2026-12-04), and earlier units' approved items |
 | `draft.alternatives` (version 2 onward) | accepted answers for an item or sentence, in one direction | the sentence or item, and the items the learner knows |
 
 `draft.distractors` is retired: options come from approved items at generation (FR-092). Its prompt
