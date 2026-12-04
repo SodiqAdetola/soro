@@ -2295,7 +2295,7 @@ reopen.
   reviewers see validation results but decide independently, and audit duties begin only if a
   kind moves to `auto_with_audit`.
 
-- [ ] T188 **(TDD)** Write Deno tests in `backend/tests/functions/policy-drift.test.ts` for the
+- [X] T188 **(TDD)** Write Deno tests in `backend/tests/functions/policy-drift.test.ts` for the
   `policy-drift` Edge Function (contracts/language-bundle.md "Publishing and drift detection").
   It uses a recorded GitHub fixture server and the local Supabase stack, with no live network.
   - It detects an unsynced `autoRevert`, an unpublished declared version on `main`, a published
@@ -2307,11 +2307,14 @@ reopen.
   - It opens an issue after three fetch failures in a row.
   - Its only credential is the Issues-scoped token from Supabase secrets, and it never writes to
     the repository's contents.
-- [ ] T189 Implement `backend/supabase/functions/policy-drift/index.ts`. Add to migration 0009
+- [X] T189 Implement `backend/supabase/functions/policy-drift/index.ts`. Add to migration 0009
   (T182) the `pg_cron` daily schedule and the `pg_net` call from the reversion transaction.
   Document creating the fine-grained token (this repository only; Issues read and write) in
   `docs/dev/policy-drift.md`. GitHub fine-grained tokens, `pg_cron` and `pg_net` are free. T188
   must pass. It depends on T182.
+  **Done 2026-12-04 (code and docs)**: the live setup (label, token, secrets, deploy, Vault entries)
+  is the maintainer's, listed in `docs/dev/policy-drift.md`. Until the Vault entries exist,
+  `policy_drift_invoke()` does nothing.
 
 ### 8d. Text-to-speech providers and the audio lifecycle (decided 2026-11-29)
 

@@ -519,3 +519,70 @@ grant execute on function public.content_auto_approve(text, integer, text),
   public.content_audit_decision(text, integer, text, text),
   public.content_agreement_report(text, text, numeric, timestamptz, timestamptz),
   public.content_policy_state(text), public.policy_publish(text, jsonb, jsonb) to authenticated;
+
+-- The policy-drift job (T189; contracts/language-bundle.md "Publishing and drift detection") ----
+
+-- Consecutive failures to read main, so three in a row open an issue. Service role only.
+create table public.policy_drift_status (
+  id integer primary key check (id = 1),
+  consecutive_failures integer not null default 0 check (consecutive_failures >= 0),
+  last_run_at timestamptz not null default now()
+);
+alter table public.policy_drift_status enable row level security;
+
+-- Calls the policy-drift Edge Function through pg_net. Its URL and the key to call it with are
+-- Vault secrets `policy_drift_url` and `policy_drift_key` (docs/dev/policy-drift.md). Without them,
+-- or without pg_net or Vault (a local stack), it does nothing. pg_net sends the request after the
+-- calling transaction commits.
+create function public.policy_drift_invoke()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  url text;
+  key text;
+begin
+  begin
+    execute 'select decrypted_secret from vault.decrypted_secrets where name = $1'
+      into url using 'policy_drift_url';
+    execute 'select decrypted_secret from vault.decrypted_secrets where name = $1'
+      into key using 'policy_drift_key';
+    if url is null or key is null then return; end if;
+    execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+      using url, '{}'::jsonb,
+        jsonb_build_object('Authorization', 'Bearer ' || key, 'Content-Type', 'application/json');
+  exception when others then
+    raise notice 'policy_drift_invoke skipped: %', sqlerrm;
+  end;
+end
+$$;
+revoke execute on function public.policy_drift_invoke() from public, anon, authenticated;
+
+do $$
+begin
+  create extension if not exists pg_net with schema extensions;
+exception when others then
+  raise notice 'pg_net is not available here: %', sqlerrm;
+end
+$$;
+
+-- Daily, after the sync prune (0003).
+select cron.schedule('policy-drift-daily', '37 3 * * *', 'select public.policy_drift_invoke()');
+
+-- The reversion transaction triggers the job at once: wrap content_audit_decision's reversion.
+create function public.approval_policy_changes_after_revert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.reason = 'autoRevert' then perform public.policy_drift_invoke(); end if;
+  return new;
+end
+$$;
+create trigger approval_policy_changes_after_revert
+  after insert on public.approval_policy_changes
+  for each row execute function public.approval_policy_changes_after_revert();
