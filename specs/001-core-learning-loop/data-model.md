@@ -53,9 +53,9 @@ One language-neutral spine serves every course. The real one is in the private c
 (T157), beside `courses/`; the fixture spine is `content/fixtures/spine/spine.json`. The schema is
 `content-schema/src/spine.ts`; `checkSpine` is pure.
 
-`{spineId, version, sections: SpineSection[], bands: Band[], jumpAhead, approval: DesignApproval}`
+`{spineId, version, sections: SpineSection[], settings: {bands: Band[], jumpAhead, approvals}}`
 
-- **SpineSection** `{spineSectionId, order, cefrLevel, units: SpineUnit[]}`. `cefrLevel` never
+- **SpineSection** `{spineSectionId, order, cefrLevel, units: SpineUnit[], approvals: DesignApproval[]}`. `cefrLevel` never
   decreases in `order`.
 - **SpineUnit** `{spineUnitId, order, canDo, scenarioBrief, points, benchmarks[]}`. `canDo` and
   `scenarioBrief` are authoring text in Soro's own words; learners see the course's own approved
@@ -65,20 +65,34 @@ One language-neutral spine serves every course. The real one is in the private c
 - **Band** `{cefrLevel, fromScore}`: the first starts at 0, `fromScore` strictly increases with the
   level, and a band starts no higher than the total points of the spine units below that level, so
   it can always be reached.
-- **jumpAhead** `{questions: 10..30, passShare: 0.5..1, minAnswered: 1..questions}`.
+- **jumpAhead** `{questions: 10..30, passShare: 0.5..1, minAnswered: 1..questions}`. At launch:
+  20, 0.85 and 10 (decided 2026-11-30).
 - `spineUnitId` is stable and never reused. Between two versions, `checkSpine(next, previous)`
   fails if a released unit is removed or its `points` fall, or a band's `fromScore` rises (FR-100).
+- `checkSpine` is given the names of the languages that have bundles (from data, by the caller) and
+  rejects a spine text field that contains one as a whole word (`SPINE_NAMES_LANGUAGE`).
+- **Finding the spine**: `--spine <file>`, else `SORO_SPINE_FILE`, else `../spine/spine.json` beside
+  the courses root (`--courses` / `SORO_COURSES_ROOT`). Courses under `content/fixtures/` always use
+  the fixture spine. A spine that is not found is an error, never a skipped check.
 
-**DesignApproval** (spine and plans): `{status: draft|approved, approvedBy?, approvedAt?,
-contentHash?}`. `approvedBy` is a pseudonymous ID. `contentHash` is the SHA-256 of the canonical
-JSON of the file without `approval`. `isDesignApproved(file)` is true only when `status` is
-`approved` and the hash matches, so any edit makes it unapproved. Approving is done by the
-maintainer with `soro spine approve` / `soro plan approve`; no other command writes `approved`.
+**DesignApproval** `{contentHash, spineSectionHash?, approvedBy, approvedAt}`, in an append-only
+`approvals` list on each spine section, on the spine's `settings`, and on each plan section (approval
+is per section; decided 2026-11-30). `approvedBy` is a pseudonymous ID. `contentHash` is the SHA-256
+of the canonical JSON of that part without its `approvals`. For a plan section, `spineSectionHash` is
+the content hash of its spine section when approved.
+
+- `isSectionApproved(part, spineSection?)` is true only when `approvals` holds the part's current
+  hash (and the spine section's current hash). So an edit unapproves that part and nothing else.
+- `wasSectionApproved(part, designHash)` is true when `approvals` holds that hash: an earlier approved
+  version, which keeps a generated section buildable while it is edited.
+- Approving is done by the maintainer with `soro spine approve` / `soro plan approve`; no other command
+  adds an approval.
 
 ### CoursePlan — `courses/<courseId>/plan.json` (FR-087; added 2026-11-30)
 
-`{courseId, spineId, spineVersion, version, sections: [{sectionId, order, spineSectionId, units:
-PlanUnit[]}], approval: DesignApproval}`. In the private content repository, beside the course it
+`{courseId, spineId, version, sections: [{sectionId, order, spineSectionId, units: PlanUnit[],
+approvals: DesignApproval[]}]}`. Each plan section names one spine section, each at most once and in
+spine order. In the private content repository, beside the course it
 designs. It is authoring data: never packed and never shown to learners.
 
 | PlanUnit field | Rules |
@@ -87,15 +101,21 @@ designs. It is authoring data: never packed and never shown to learners.
 | `stage` | As on the Unit. |
 | `canDo`, `scenario` | Base-language authoring text. They become the unit's `canDoItemId` and `scenarioItemId` items, which are approved like any other item. |
 | `targetItems[]` | **The syllabus**, in teaching order: `{learningItemId, kind, gloss, form?, prerequisites[], note?}`. `gloss` is the base-language meaning. `form` is the target-language form, where the maintainer fixes it; drafting then uses it as given. |
-| `keyPhraseIds[]` | 1–8 of the unit's `targetItems`, for the guidebook. |
+| `keyPhraseIds[]` | Up to 8 of the unit's `targetItems`, for the guidebook. |
 | `tips[]` | `{tipId, topic}`. May be empty. |
 | `lessonCount` | 4–6 (3 or 7 only with a `note`); the review node is extra. |
 
-`checkPlan(plan, spine)` is pure and returns violations: `PLAN_SPINE_MISMATCH` (wrong spine or
-version, or an unknown section), `SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`,
+`targetItems` and `keyPhraseIds` may be empty in a draft (the structure, T268, comes before the
+syllabus, T269). **Approving a section** needs at least one target item and one key phrase in each of
+its units (`SYLLABUS_INCOMPLETE`).
+
+`checkPlan(plan, spine, {forApproval?: sectionId})` is pure and returns violations:
+`SYLLABUS_INCOMPLETE` (only for the section being approved), `PLAN_SPINE_MISMATCH` (wrong spine, or
+an unknown, repeated or out-of-order section), `SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`,
 `PLAN_ITEM_DUPLICATE`, `PREREQUISITE_LATER_UNIT`, `KEY_PHRASE_UNKNOWN`, and the useful-phrases-first
 codes below (`PHRASES_FIRST`, `GRAMMAR_FIRST_UNIT`, `GRAMMAR_ONLY`), which it shares with
-`checkCurriculum` so that a plan fails before anything is drafted from it.
+`checkCurriculum` so that a plan fails before anything is drafted from it. The phrases-first codes
+apply to a unit once it has target items.
 
 ### Course, Section, Unit and Lesson (FR-003, FR-069; amended 2026-11-29 and 2026-11-30)
 
@@ -105,9 +125,10 @@ A course directory holds `course.json` (the Course, with sections and units inli
 these shapes names a language. `course.json` sections and units, `lessons.json` and generated
 exercises are written by `soro course generate` from the approved plan and approved content.
 
-- **Course** `{courseId, targetLanguage, baseLanguage, version, spineId, spineVersion, sections:
-  Section[]}`. `courseId` is unique. For launch: `yo-from-en`.
-- **Section** `{sectionId, order, cefrLevel: A1|A2|B1|B2|C1|C2, jumpAheadLessonId?, units: Unit[]}`.
+- **Course** `{courseId, targetLanguage, baseLanguage, version, spineId, sections: Section[]}`. `courseId` is unique. For launch: `yo-from-en`.
+- **Section** `{sectionId, order, cefrLevel: A1|A2|B1|B2|C1|C2, designHash?, jumpAheadLessonId?, units: Unit[]}`.
+  `designHash` is the content hash of the approved plan section it was generated from (hand-made
+  fixture sections have none).
   `jumpAheadLessonId` is required on every section except the first, which must not have one
   (FR-102). Section `order`
   is unique. Sorted by `order`, `cefrLevel` never decreases. Several sections may share a level.
@@ -130,11 +151,13 @@ exercises are written by `soro course generate` from the approved plan and appro
   presentCount?, defaultStrictness}`. `kind` defaults to `core`.
   - `core`: `unitId`, 10–15 `exerciseIds`, no `presentCount`. The rule that a lesson has 10–15
     exercises is enforced at build time (FR-003).
+  - A pool lesson **presents** `presentCount` of its exercises (FR-003).
   - `review`: `unitId`; `exerciseIds` is a **pool** of up to 60 exercises that practise only the
     unit's items and introduce none; `presentCount` is 10–15 (FR-095).
   - `jumpAhead`: `sectionId` instead of `unitId`; a pool of up to 120 exercises over the items of
-    all earlier units, introducing none; `presentCount` is the spine's `jumpAhead.questions`
-    (FR-102). It is in no unit's `lessons`, so it is not part of the unlock sequence.
+    all earlier units, introducing none, of which at least `presentCount` are reading/writing
+    exercises, so a full test never depends on audio or speech; `presentCount` is the spine's
+    `jumpAhead.questions` (FR-102). It is in no unit's `lessons`, so it is not part of the unlock sequence.
 - **Course order** is section `order`, then unit `order`, then lesson `order`, then the position
   in `exerciseIds`. Unlocking (FR-005) and the teach-before-test check (FR-071) both use it.
 
@@ -184,8 +207,8 @@ Changing what a template produces means a new `version`, which must be approved 
 | `templateId` | Exercise type | Made from |
 |---|---|---|
 | `translateToBase`, `translateToTarget` | `typeTranslation` | a sentence or phrase |
-| `wordBankToBase`, `wordBankToTarget` | `wordBankBuild` | a sentence |
-| `listenAndType` | `typeWhatYouHear`, with the meaning as its text alternative | a sentence, or an item's form |
+| `wordBankToBase`, `wordBankToTarget` | `wordBankBuild` | a sentence with at least 3 tiles on the side being built; otherwise `choose` is used in the same direction |
+| `listenAndType` (never for a language with no audio) | `typeWhatYouHear`, with the meaning as its text alternative | a sentence, or an item's form |
 | `speak` | `readAloud`, with a generated non-speaking `replacementExerciseId` over the same source | a sentence or phrase |
 | `matchPairs` | `matchPairs` | 4–5 items |
 | `chooseToBase`, `chooseToTarget` | `chooseTranslation`; the introducing template | an item or sentence |
@@ -195,9 +218,12 @@ made by hand, as the dev fixtures do.
 
 ### SpotCheck — `spot-checks.json` (FR-097; added 2026-11-30)
 
-An append-only list: `{unitId, reviewerId, at, learningItemIds[], result: passed|problemsFixed,
-sameAsApprover, note?}`. `reviewerId` is pseudonymous (`rev-<code>-NN`); the note holds no personal
-data. A unit is covered when its latest check's `learningItemIds` include every item it introduces.
+An append-only list: `{unitId, reviewerId, at, learningItemIds[], sentenceIds[], audioItemIds[], result:
+passed|problemsFixed, sameAsApprover, note?}`. `reviewerId` is pseudonymous (`rev-<code>-NN`); the
+note holds no personal data. `sameAsApprover` is true when the checker approved any of the content
+covered, worked out from the approval records. A unit is covered when its latest check lists every
+item it introduces, every sentence of the unit and every clip they use. IDs, not versions, are
+compared, so a correction needs no new check.
 
 ### Tip — `tips.json` (FR-072)
 
@@ -230,7 +256,7 @@ is withdrawn is hidden until it is corrected (FR-013).
 | `replacementExerciseId` | ExerciseRef | Speaking exercises only. **Required** for audio-dependent speaking types (`listenRepeat`, `dialogueRespond`), and optional for the others. The referenced exercise MUST NOT depend on hearing audio (for example `readAloud` or a text-based exercise for the same item) (FR-032). It is used when the learner cannot listen ("can't listen now" or listening turned off). When speech is unavailable, a non-speaking replacement is used; a speaking replacement, or a missing one, means the exercise is skipped (FR-025). |
 | `practises[]` | LearningItem refs | The learning items this exercise practises (FR-070). At least one for every exercise in a course that declares learning items. |
 | `introduces[]` | LearningItem refs | A subset of `practises`. Allowed only on a recognition-demand, `readWrite` exercise in the learning item's introducing unit (FR-071). The runner marks these items as new and shows their `meaningItemId`. |
-| `generated` | `{ templateId, templateVersion, sentenceId?, learningItemIds[] }` | Present on every generated exercise (FR-092). `exerciseId` is then `<lessonId>.<templateId>.<source>` (at most 128 characters), so it is stable. Hand-made exercises have none. |
+| `generated` | `{ templateId, templateVersion, sentenceId?, learningItemIds[] }` | Present on every generated exercise (FR-092). `exerciseId` is then `<lessonId>.<templateId>.<hash>` (at most 128 characters): `hash` is 16 hex digits of a 64-bit hash of the source IDs, in order, and of how many times this lesson already used this template on them. It is stable, works for templates with several sources, and a collision fails generation (`ID_COLLISION`). Hand-made exercises have none. |
 | `dependsOnItemIds[]` | derived | The union of all item references, including the `meaningItemId` of every introduced learning item. Used for withdrawals (FR-013). |
 
 **Exercise demand** (FR-004, FR-071). Each exercise type has a fixed demand, defined once in
@@ -278,6 +304,11 @@ lessonId?, exerciseId?, learningItemId?, tipId?}` (course-wide codes such as `CE
 | `GUIDEBOOK_INVALID` | `keyPhraseIds` is empty or names an item the unit does not introduce (FR-094). |
 | `SPEAKING_DEPENDENT` | With speaking exercises removed (or their non-speaking replacements used), a core lesson has under 10 exercises, a pool is under its `presentCount`, or an item has no recall exercise left (FR-096). |
 | `UNIT_SHAPE` | **Warning**: fewer than 4 or more than 6 core lessons (FR-093). |
+
+`SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`, `ITEM_WITHOUT_SENTENCE` and
+`SENTENCE_ITEM_LATER` need `sentences` and `spine`, which packs do not carry, so they are **build-only**:
+`soro pack build` always passes both (a missing one is an error), and `content verify` runs every
+other code over what the packs carry.
 
 A review pool is checked at its position at the end of its unit, and a jump-ahead pool at the start
 of its section.
@@ -402,7 +433,7 @@ All tables have RLS enabled. Roles come from `auth.jwt()->app_metadata.role`, wh
 | `lesson_completions` | (`identity_id`, `lesson_id`), `first_completed_hlc`, `server_hlc` | Owner (read; writes through `sync_push`) | A grow-only set, keeping the earliest HLC. Rows are never deleted except when the account is deleted. |
 | `lesson_unlocks` | (`identity_id`, `lesson_id`), `first_unlocked_hlc`, `server_hlc` | Owner (read; writes through `sync_push`) | A grow-only set. `first_unlocked_hlc` added 2026-11-29 (T073) to mirror the device and engine state. |
 | `lesson_attempts` | (`identity_id`, `lesson_id`), `state jsonb`, `hlc`, `device_id`, `server_hlc` | Owner (read; writes through `sync_push`) | Last-writer-wins by (`hlc`, `device_id`); the device ID is the HLC's last part. `state` is the engine AttemptState only, never the saved answers, or JSON null for a cleared attempt. |
-| `learner_settings` | (`identity_id`, `key`), `value jsonb`, `hlc`, `device_id`, `server_hlc` | Owner (read; writes through `sync_push`) | Per-key last-writer-wins. Keys include `theme` (FR-075). `micConsent` is never stored here (a check constraint). |
+| `learner_settings` | (`identity_id`, `key`), `value jsonb`, `hlc`, `device_id`, `server_hlc` | Owner (read; writes through `sync_push`) | Per-key last-writer-wins. Keys include `theme` (FR-075) and `learningEvents` (FR-055). `micConsent` is never stored here (a check constraint). |
 | `learning_item_outcomes` | `outcome_id` (UUIDv7) PK, `identity_id`, `course_id`, `lesson_id`, `exercise_id`, `learning_item_id`, `outcome` (`correct`\|`acceptedWithDifferences`\|`incorrect`\|`skipped`), `dimension_ids text[]`, `input_kind`, `hlc`, `device_id`, `server_hlc` | Owner (read). Inserted only through `sync_push`, which rejects any field that could carry text (decided 2026-11-29, T209: a direct insert would bypass that check). No update or delete except by `delete_identity`. | Per-item history (FR-073). Append-only; merged by union on `outcome_id`. No answer text. Indexed on (`identity_id`, `learning_item_id`, `hlc`) for future review and placement features. |
 | `sync_ops_applied` | (`identity_id`, `op_id` UUIDv7) PK, `applied_at` | Function only | Makes sync idempotent (no duplication). Keyed per identity, so one learner's op IDs never suppress another's. Pruned after 30 days by `pg_cron` (a later retry is harmless: every op is idempotent). |
 | `sync_clocks` | `identity_id` PK, `last_hlc` | Function only | The server clock per identity. `sync_push` ticks it under a row lock and stamps changed rows with it (`server_hlc`), so `sync_pull(sinceHlc)` never misses a late row (T073). |
@@ -414,8 +445,7 @@ All tables have RLS enabled. Roles come from `auth.jwt()->app_metadata.role`, wh
 | `content_audit_queue` | `item_id`, `version`, `language_code`, `content_type`, `sampled_at`, `assigned_to`, `decided_at`, `decision` | Read: reviewer (own language), admin. Write: functions only. | Sampled automated approvals awaiting human audit (FR-063). |
 | `content_revisions` | `revision` bigserial, `item_id`, `action` (`corrected`\|`withdrawn`), `new_version`, `affected_packs text[]`, `at` | Read: anyone authenticated (`content_updates` RPC). Insert: admin function. | The revision feed (FR-013). |
 | `packs` | (`pack_id`, `pack_version`), `course_id`, `lesson_id`, `storage_path`, `bytes`, `manifest_sha256`, `released_at` | Read: authenticated | Download sizes are shown before download (FR-059); `bytes` counts every file, manifest and signature included. `course_id` added for `list_packs(courseId)`. |
-| `content_problem_reports` | `report_id` (UUIDv7) PK, `language_code`, `course_id`, `lesson_id`, `pack_version`, `exercise_id`, `item_ids text[]`, `reason` (`wrongAccepted`\|`correctRejected`\|`audioWrong`\|`other`), `status` (`open`\|`resolved`), `resolved_by`, `resolution`, `at` (the date only) | Insert through `report_problem` only. Read: reviewer (own languages), admin. | Problem reports (FR-098; added 2026-11-30). No identity, device, HLC, answer text or free text from the learner. Deleted 13 months after receipt (`pg_cron`). |
-| `problem_report_quota` | (`identity_id`, `day`) PK, `count` | Function only | Rate limit for `report_problem` (50 a day). Never joined to a report. Rows are deleted after two days, and with the identity. |
+| `content_problem_reports` | `report_id` (UUIDv4, so it encodes no time) PK, `language_code`, `course_id`, `lesson_id`, `pack_version`, `exercise_id`, `item_ids text[]`, `reason` (`wrongAccepted`\|`correctRejected`\|`audioWrong`\|`other`), `typed_answer` (nullable, NFC, at most 200 characters), `status` (`open`\|`resolved`), `resolved_by`, `resolution`, `at` (the date only) | Insert through `report_problem` only. Read: reviewer (own languages), admin. | Problem reports (FR-098; added 2026-11-30). No identity, device, HLC or comment. The typed answer is the only text from the learner (FR-098). Deleted 13 months after receipt (`pg_cron`). Rate limits are not keyed to anyone: at most 20 reports a day are sent by a device (counted on the device only), and the server accepts at most 100 open reports per exercise and 2,000 a day in all. |
 | `course_outlines` | (`course_id`, `course_version`), `storage_path`, `released_at` | Read: authenticated | The signed standalone outline files (T190; contracts/lesson-pack.md "Course outline file"). |
 | `audio_clips` | `fingerprint` PK, `item_id`, `version`, `language_code`, `approval_status`, `provenance jsonb`, `master_path`, `master_sha256`, `master_bytes`, `pack_path`, `pack_sha256`, `pack_bytes`, `created_at` | Read: reviewer, admin. Write: functions only. | One row per generated clip (decided 2026-11-29; T248). Masters (lossless) live in the private `audio-masters` Storage bucket and pack versions in Storage; the files are never in the public repository. Regenerating creates a new item version and a new row; old rows are kept for audit. |
 | `ai_calls` | `request_id`, `task`, `provider`, `model`, `prompt_id`, `prompt_version`, `cost_usd`, `latency_ms`, `env`, `at`, `actor`, `clip_fingerprint` (text-to-speech calls only), `characters` | Admin | Cost logging (A14). Contains no learner audio or text. A cache hit makes no call and is counted as a zero-cost reuse (T250). |
@@ -443,7 +473,7 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 | `age_screen` | `admitted`, `band`, `policy_version`, `country`, `at` | Kept even when the learner is blocked (Assumptions). |
 | `completions`, `unlocks` | `lesson_id`, `hlc` | Local copies of the server's grow-only sets. |
 | `attempts` | `lesson_id`, `state` (JSON: queue, answered, skipped modalities, position), `hlc` | Written after every answer (FR-036). A finished or abandoned attempt is kept as `state` JSON null with its HLC, so the clear syncs (T080). |
-| `settings` | `key`, `value`, `hlc` | Includes `micConsent`, which is never synced, `wifiOnly`, `listening` (boolean, default true; synced, FR-028), `speaking` (boolean, default true; synced, FR-028; T118), `autoplayAudio` (boolean, default true; synced, FR-079), `cantUseAudio` (boolean, default false; synced; listening exercises offer their text version, FR-032, decided 2026-11-29), and `theme` (`system` \| `light` \| `dark`, default `system`; synced, FR-075). An unknown stored `theme` value reads as `system`. |
+| `settings` | `key`, `value`, `hlc` | Includes `micConsent`, which is never synced, `wifiOnly`, `listening` (boolean, default true; synced, FR-028), `speaking` (boolean, default true; synced, FR-028; T118), `autoplayAudio` (boolean, default true; synced, FR-079), `cantUseAudio` (boolean, default false; synced; listening exercises offer their text version, FR-032, decided 2026-11-29), `learningEvents` (boolean; synced, FR-055; defaults to off for 13–17 and on for adults, and written with its value when the age band is known, so that the server never has to guess), and `theme` (`system` \| `light` \| `dark`, default `system`; synced, FR-075). An unknown stored `theme` value reads as `system`. |
 | `sync_outbox` | `op_id`, `op` (JSON), `created_hlc`, `sent_at?` | Appended in the same transaction as each progress write. Retried until the server acknowledges. Never lost. An unsent putAttempt or putSetting is replaced by a newer one for the same key. Acknowledged rows are pruned after 7 days. |
 | `sync_state` | `device_id`, `last_hlc`, `pull_cursor` | One row (003_sync, T080). The device ID used in every HLC (the identity row reuses it), the highest HLC made or seen, and the `serverHlc` of the last pull. |
 | `pending_pack_updates` | `pack_id`, `revision` | Corrections from the revision feed waiting for a download the connection allows (T078). |
@@ -451,7 +481,7 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 | `event_outbox` | `id`, `name`, `props`, `client_at` | Purged when learning events are turned off (FR-055). |
 | `packs` | `pack_id`, `pack_version`, `path`, `bytes`, `installed_at` | Deleting a download removes the row and the directory, but not progress (FR-039). |
 | `item_outcomes` | `outcome_id`, `attempt_id`, `course_id`, `lesson_id`, `exercise_id`, `learning_item_id`, `outcome`, `dimension_ids`, `input_kind`, `hlc`, `synced` | Append-only per-item history (FR-073). Written in the same transaction as `attempts`. Also feeds `seenLearningItemIds` for the "new" hint (FR-071), per course. `attempt_id` groups rows into one `recordItemOutcomes` op per answer attempt, and `course_id` is that op's `courseId` (both added 2026-11-29, T203). Only `hlc` and `synced` may change after insert. |
-| `report_outbox` | `report_id`, `payload` (JSON), `sent_at?` | Problem reports waiting to be sent (FR-098; added 2026-11-30). Idempotent on `report_id`. A sent row is deleted. Removed with the identity (FR-047, FR-048). |
+| `report_outbox` | `report_id`, `payload` (JSON), `day` | Problem reports waiting to be sent (FR-098; added 2026-11-30). Idempotent on `report_id`. `payload` is exactly what the report screen showed. When sent, `payload` is cleared, `report_id` is replaced by a random value, and the row is kept until the day ends, only to count the device's 20 a day. Removed with the identity (FR-047, FR-048). |
 | `milestones_seen` | `course_id`, `section_id`, `at` | Device-only. Stops a milestone card reappearing (FR-101). |
 | `tips_seen` | `tip_id`, `at` | Device-only. Stops a unit-start Tip reappearing. Not synced: being shown a Tip again is harmless. |
 | `withdrawn_items` | `item_id`, `revision` | Applied from the revision feed. |
@@ -470,7 +500,8 @@ The shape is:
  items: [{learningItemId, outcome, dimensionIds[]}]}
 ```
 
-Spoken audio is never saved. Only the outcome is kept (FR-026). `input.value` stays on the
+Spoken audio is never saved. Only the outcome is kept (FR-026). Except in a problem report
+the learner chose to send (FR-098), `input.value` stays on the
 device inside `attempts.state` and is never part of `items` or of the synced history.
 
 `items` has one entry per learning item in the exercise's `practises` (FR-073), computed by the
@@ -514,7 +545,9 @@ otherwise                                  → notPassed (nothing lost; may be t
 
 **Derived progress** (FR-100, FR-101; not stored): a unit is complete when its `reviewLessonId` is in
 `completions`; the Soro Score is the sum of the points of complete units; the band is the highest
-whose `fromScore` ≤ the score. Because completions only grow, neither can go down.
+whose `fromScore` ≤ the score. A jump-ahead pass shows its own result screen listing the units
+completed, not their milestone cards, and does not add the test to `completions`. The test is offered
+while any earlier unit is incomplete. Because completions only grow, neither can go down.
 
 A lesson always completes eventually, because skipped exercises leave the queue and the queue
 only shrinks or repeats exercises the learner answered incorrectly.
