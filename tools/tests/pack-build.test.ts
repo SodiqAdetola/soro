@@ -23,6 +23,7 @@ import { readPackDir } from '../src/lib/pack-files.ts';
 import {
   addClip,
   addImage,
+  addRecyclingUnit,
   addTip,
   defaultCourse,
   textItem,
@@ -941,6 +942,35 @@ describe('soro pack build', () => {
         c.learningItems[0]!.kind = 'word';
       });
       expect(codes(result.errors)).toContain('PHRASES_FIRST');
+    });
+  });
+
+  describe('planned recycling (T294; FR-104)', () => {
+    it('builds a second unit at exactly 30% with no warning', async () => {
+      const { result } = await build((c) => addRecyclingUnit(c, 3));
+      expect(result.errors).toEqual([]);
+      expect(codes(result.warnings)).not.toContain('RECYCLE_SHARE');
+    });
+
+    it('fails when the unit is under 30%, and prints the lesson warning', async () => {
+      const { result } = await build((c) => addRecyclingUnit(c, 2));
+      expect(result.ok).toBe(false);
+      expect(result.errors).toContainEqual(
+        expect.objectContaining({ code: 'RECYCLE_SHARE', unitId: 'u2' }),
+      );
+      expect(result.warnings).toContainEqual(
+        expect.objectContaining({ code: 'RECYCLE_SHARE', unitId: 'u2', lessonId: 'l2' }),
+      );
+    });
+
+    it('fails on RECYCLE_UNUSED: a recycled item in none of the unit sentences', async () => {
+      const { result } = await build((c) => {
+        addRecyclingUnit(c, 3);
+        c.sentences!.at(-1)!.learningItemIds = ['li.w2'];
+      });
+      expect(result.errors).toContainEqual(
+        expect.objectContaining({ code: 'RECYCLE_UNUSED', unitId: 'u2', learningItemId: 'li.w1' }),
+      );
     });
   });
 });

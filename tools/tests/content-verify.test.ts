@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { main } from '../src/cli.ts';
 import { verifyPacks } from '../src/commands/content-verify.ts';
 import { buildPacks } from '../src/commands/pack-build.ts';
-import { addImage, defaultCourse, writeCourse } from './helpers/course.ts';
+import { addImage, addRecyclingUnit, defaultCourse, writeCourse } from './helpers/course.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const secretKey = generateSecretKey();
@@ -303,6 +303,39 @@ describe('verifyPacks: teach before test over the signed packs (T197)', () => {
     expect(codes(o)).not.toContain('ITEM_WITHOUT_SENTENCE');
   });
 
+  it('runs RECYCLE_SHARE over what the packs carry: a unit error and a lesson warning (T294)', async () => {
+    const c = defaultCourse();
+    addRecyclingUnit(c, 3);
+    const outDir = mkdtempSync(path.join(tmpdir(), 'soro-verify-'));
+    const r = await buildPacks({
+      courseDir: writeCourse(c),
+      outDir,
+      env: 'dev',
+      signingKey: { keyId: 'k1', secretKey },
+      contentRoot: path.join(repoRoot, 'content'),
+      fixturesRoot: path.join(repoRoot, 'content/fixtures'),
+      spineFile: path.join(repoRoot, 'content/fixtures/spine/spine.json'),
+    });
+    expect(r.errors).toEqual([]);
+    const opts = {
+      contentRoot: path.join(repoRoot, 'content'),
+      packsDir: outDir,
+      trustedKeys,
+      revokedKeyIds: [],
+    };
+    expect(codes(verifyPacks(opts))).not.toContain('RECYCLE_SHARE');
+    resignLesson(r.packs.find((p) => p.lessonId === 'l2')!.dir, (l) => {
+      for (const e of l.exercises) e.practises = e.practises.filter((p: string) => p !== 'li.w1');
+    });
+    const o = verifyPacks(opts);
+    expect(o.errors).toContainEqual(
+      expect.objectContaining({ code: 'RECYCLE_SHARE', unitId: 'u2' }),
+    );
+    expect(o.warnings).toContainEqual(
+      expect.objectContaining({ code: 'RECYCLE_SHARE', unitId: 'u2', lessonId: 'l2' }),
+    );
+  });
+
   it('passes the curriculum check for freshly built packs', async () => {
     const { outDir } = await built();
     expect(
@@ -398,7 +431,7 @@ describe('dev fixtures (T036, T037)', () => {
         spineFile: path.join(content, 'fixtures/spine/spine.json'),
       });
       expect([r.errors, r.warnings]).toEqual([[], []]);
-      expect(r.packs.map((p) => p.lessonId)).toEqual(['l1', 'l2', 'l3']);
+      expect(r.packs.map((p) => p.lessonId)).toEqual(['l1', 'l2', 'l3', 'l4']);
       expect(
         verifyPacks({
           contentRoot: path.join(repoRoot, 'content'),

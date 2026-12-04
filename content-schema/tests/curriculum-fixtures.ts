@@ -24,7 +24,10 @@ export function conformingCourse(prefix: string): CurriculumInput & Required<Cur
     // The spine is language-neutral: the same for both prefixes.
     spine: spineFixture('cx'),
     // Each word is used in a sentence of the unit that introduces it (FR-089).
-    sentences: [{ sentenceId: 's3', unitId: 'u3', learningItemIds: [li('g'), li('c')] }],
+    sentences: [
+      { sentenceId: 's2', unitId: 'u2', learningItemIds: [li('c'), li('a')] },
+      { sentenceId: 's3', unitId: 'u3', learningItemIds: [li('g'), li('c')] },
+    ],
     course: {
       spineId: 'cx-spine',
       sections: [
@@ -33,15 +36,38 @@ export function conformingCourse(prefix: string): CurriculumInput & Required<Cur
           order: 1,
           cefrLevel: 'A1',
           units: [
-            { unitId: 'u1', order: 1, spineUnitId: 'cx.u1', tipIds: ['tip1'], lessons: ['l1'] },
-            { unitId: 'u2', order: 2, spineUnitId: 'cx.u2', tipIds: [], lessons: ['l2'] },
+            {
+              unitId: 'u1',
+              order: 1,
+              spineUnitId: 'cx.u1',
+              tipIds: ['tip1'],
+              recycledItemIds: [],
+              lessons: ['l1'],
+            },
+            {
+              unitId: 'u2',
+              order: 2,
+              spineUnitId: 'cx.u2',
+              tipIds: [],
+              recycledItemIds: [li('a')],
+              lessons: ['l2'],
+            },
           ],
         },
         {
           sectionId: 's2',
           order: 2,
           cefrLevel: 'A2',
-          units: [{ unitId: 'u3', order: 1, spineUnitId: 'cx.u3', tipIds: [], lessons: ['l3'] }],
+          units: [
+            {
+              unitId: 'u3',
+              order: 1,
+              spineUnitId: 'cx.u3',
+              tipIds: [],
+              recycledItemIds: [li('c')],
+              lessons: ['l3'],
+            },
+          ],
         },
       ],
     },

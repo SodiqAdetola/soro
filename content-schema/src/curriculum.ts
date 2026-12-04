@@ -36,10 +36,19 @@ export type ViolationCode =
   | 'GRAMMAR_FIRST_UNIT'
   | 'GRAMMAR_ONLY'
   | 'ITEM_WITHOUT_SENTENCE'
-  | 'SENTENCE_ITEM_LATER';
+  | 'SENTENCE_ITEM_LATER'
+  // Planned recycling (FR-104; T294). RECYCLE_UNUSED is build-only.
+  | 'RECYCLE_SHARE'
+  | 'RECYCLE_UNUSED';
+
+/** After the course's first unit, at least this share of each core lesson's exercises practise an
+ * item introduced by an earlier unit (FR-104). A constant, not data. */
+export const RECYCLE_MIN_SHARE = 0.3;
 
 export type Violation = {
   code: ViolationCode;
+  /** Set on a violation that warns but does not fail the build (RECYCLE_SHARE for one lesson). */
+  severity?: 'warning';
   sectionId?: string;
   unitId?: string;
   sentenceId?: string;
@@ -59,6 +68,8 @@ export type CurriculumInput = {
       units: (Pick<Unit, 'unitId' | 'order' | 'lessons'> & {
         tipIds: string[];
         spineUnitId?: string | undefined;
+        /** Items from earlier units this unit deliberately reuses (FR-104). */
+        recycledItemIds?: string[] | undefined;
       })[];
     })[];
   };
@@ -229,10 +240,40 @@ export function checkCurriculum(
     out.push({ ...v, sectionId: unitSection.get(v.unitId)! });
   }
 
+  // Planned recycling (FR-104): after the course's first unit, the share of each core lesson's
+  // exercises that practise an item introduced by an earlier unit. Counted over the lesson's own
+  // positions (a replacement takes its exercise's place).
+  // Only in a course that declares learning items, like PRACTISES_MISSING.
+  units.forEach((u, ui) => {
+    if (ui === 0 || !learningItems.length) return;
+    let unitEarlier = 0;
+    let unitTotal = 0;
+    for (const lessonId of u.lessons) {
+      const lesson = lessonById.get(lessonId);
+      if (!lesson || !lesson.exerciseIds.length) continue;
+      const earlier = lesson.exerciseIds.filter((id) =>
+        (exerciseById.get(id)?.practises ?? []).some((p) => {
+          const li = items.get(p);
+          const at = li ? unitIndex.get(li.unitId) : undefined;
+          return at !== undefined && at < ui;
+        }),
+      ).length;
+      unitEarlier += earlier;
+      unitTotal += lesson.exerciseIds.length;
+      if (!meetsShare(earlier, lesson.exerciseIds.length)) {
+        out.push({ code: 'RECYCLE_SHARE', severity: 'warning', unitId: u.unitId, lessonId });
+      }
+    }
+    if (unitTotal && !meetsShare(unitEarlier, unitTotal)) {
+      out.push({ code: 'RECYCLE_SHARE', unitId: u.unitId });
+    }
+  });
+
   // Build-only: spine order (FR-087) and sentences (FR-089, FR-091).
   if (build.spine) out.push(...spineViolations(course, units, build.spine));
-  if (build.sentences) {
-    for (const x of build.sentences) {
+  const sentences = build.sentences;
+  if (sentences) {
+    for (const x of sentences) {
       const at = unitIndex.get(x.unitId);
       for (const id of x.learningItemIds) {
         const li = items.get(id);
@@ -242,16 +283,24 @@ export function checkCurriculum(
         }
       }
     }
-    for (const u of units) {
+    units.forEach((u, ui) => {
       const used = new Set(
-        build.sentences.filter((x) => x.unitId === u.unitId).flatMap((x) => x.learningItemIds),
+        sentences.filter((x) => x.unitId === u.unitId).flatMap((x) => x.learningItemIds),
       );
+      // Each recycled item comes from an earlier unit and is used in one of this unit's sentences.
+      for (const id of u.recycledItemIds ?? []) {
+        const li = items.get(id);
+        const from = li ? unitIndex.get(li.unitId) : undefined;
+        if (from === undefined || from >= ui || !used.has(id)) {
+          out.push({ code: 'RECYCLE_UNUSED', unitId: u.unitId, learningItemId: id });
+        }
+      }
       for (const id of introducedIn.get(u.unitId) ?? []) {
         if (items.get(id)?.kind === 'word' && !used.has(id)) {
           out.push({ code: 'ITEM_WITHOUT_SENTENCE', unitId: u.unitId, learningItemId: id });
         }
       }
-    }
+    });
   }
 
   // Tips: listed by their unit, 1–6 blocks, and naming only known learning items.
@@ -277,6 +326,10 @@ export function checkCurriculum(
   }
   return out;
 }
+
+/** `part / total >= RECYCLE_MIN_SHARE`, in integers so exactly 30% passes. */
+const meetsShare = (part: number, total: number) =>
+  part * 10 >= total * Math.round(RECYCLE_MIN_SHARE * 10);
 
 /** Units map to spine units one to one, in spine order, as far as the course has reached; a
  * unit's section has its spine section's level; and the course names this spine (FR-087). */

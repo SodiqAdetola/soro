@@ -2161,7 +2161,7 @@ reopen.
   (`SYLLABUS_INCOMPLETE`). The first section's approval **unblocks**
   the eval sets and candidate runs of T134 and T135, the drafting budget decision, and stage 2
   drafting (T137) for that section. Depends on T268.
-- [ ] T294 **(TDD)** Planned recycling in the course data and `checkCurriculum` (data-model.md
+- [X] T294 **(TDD)** Planned recycling in the course data and `checkCurriculum` (data-model.md
   `Unit.recycledItemIds`, "Teach-before-test check"; FR-104, SC-037; added 2026-12-04). Add
   `recycledItemIds` to units and the codes `RECYCLE_SHARE` (after the course's first unit, a core
   lesson with under 30% of its exercises practising an item introduced by an earlier unit is a

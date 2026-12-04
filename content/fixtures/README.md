@@ -7,7 +7,8 @@ T037). **They are never released to learners.**
 - `zz-synthetic-dev/`: the same course built on the synthetic test language
   (`content/languages/zz-synthetic/profile.json`), used by the engine and e2e synthetic tests.
 
-Each has one `A1` section (`a1`) with one unit (stage `recognition`) of three lessons. `l1` and
+Each has one `A1` section (`a1`) with two units. `u1` (stage `recognition`) has three lessons;
+`u2` (stage `mixed`, T294) has one, `l4`, described under "Planned recycling" below. `l1` and
 `l2` (12 exercises each) cover every reading/writing exercise type (FR-006): `wordBankBuild`,
 `typeTranslation` (both directions), `typeMissingWord`, `selectMissingWord`,
 `chooseTranslation`, `matchPicture` and `matchPairs`. `l3` (10 exercises, Phase 6) mixes
@@ -59,6 +60,16 @@ start and `l3` plays its ten exercises as before; with "can't listen now" and a 
 - **Tips** (`tips.json`): `tip.u1.start` is shown at unit start, and `tip.u1.marks` is
   on demand. Each has an explanation block and a target-language example. `tip.u1.marks`'s
   example has audio (`yo.aP1`, the phrase clip; Phase 6), so it has a play button.
+
+## Planned recycling (T294; FR-104)
+
+- `u2` (spine unit `fx.u2`, can-do `en.cando.u2`, scenario `en.scenario.u2`) introduces `li.wG`
+  (a word, moved from `u1`, where it was only a distractor) and recycles `li.wA` and `li.wD` from
+  `u1` (`recycledItemIds`). Its sentences `s.p4` (G A) and `s.p5` (G D) use both, so
+  `RECYCLE_UNUSED` passes.
+- `l4` has 10 reading/writing exercises (`l4.e01` to `l4.e10`); `e05`, `e06`, `e07` and `e09`
+  practise an item from `u1`, so 40% of the lesson recycles (at least 30% is required; under 30%
+  for the unit fails the build, and for one lesson warns: `RECYCLE_SHARE`).
 
 ## Rules
 

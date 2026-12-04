@@ -121,15 +121,16 @@ describe('CourseScreen', () => {
         cefrLevel: 'A2',
         units: [
           {
-            unitId: 'u2',
+            unitId: 'u3',
             order: 1,
             stage: 'mixed',
             canDoItemId: 'en.cando.u1',
             scenarioItemId: 'en.scenario.u1',
             spineUnitId: 'fx.u3',
-            tipIds: ['tip.u2'],
-            // l1 to l3 are unit u1's lessons; l4 is a lesson of this made-up section.
-            lessons: ['l4'],
+            tipIds: ['tip.u3'],
+            recycledItemIds: [],
+            // l1 to l3 are unit u1's lessons and l4 unit u2's; l5 is a lesson of this made-up section.
+            lessons: ['l5'],
           },
         ],
       });
@@ -145,7 +146,7 @@ describe('CourseScreen', () => {
       const order = screen.getAllByTestId(/^section-/).map((n) => n.props.testID);
       expect(order).toEqual(['section-a1', 'section-a2']);
       // Unit numbers run across the course.
-      expect(screen.getByRole('header', { name: 'Unit 2' })).toBeTruthy();
+      expect(screen.getByRole('header', { name: 'Unit 3' })).toBeTruthy();
     });
 
     it("shows the unit's can-do goal, labelled with the base language", async () => {
@@ -187,7 +188,7 @@ describe('CourseScreen', () => {
 
     it('says the Tips need downloading when no lesson of the unit is installed', async () => {
       await renderScreen(<CourseScreen />, await installedContent(['l1', 'l2'], twoSections()));
-      const action = await screen.findByTestId('tips-u2');
+      const action = await screen.findByTestId('tips-u3');
       expect(action.props.accessibilityLabel).toBe('Download a lesson to read the Tips');
       expect(action.props.accessibilityState.disabled).toBe(true);
     });
@@ -198,13 +199,19 @@ describe('CourseScreen', () => {
       await recordCompletion(c.db, outline, 'l1');
       await recordCompletion(c.db, outline, 'l2');
       await recordCompletion(c.db, outline, 'l3');
+      await recordCompletion(c.db, outline, 'l4');
       await renderScreen(<CourseScreen />, c);
-      // l4 (section A2) is unlocked, though it is not downloaded.
-      expect((await screen.findByTestId('lesson-l4')).props.accessibilityLabel).toBe(
-        'Lesson 4, Not downloaded',
+      // l5 (section A2) is unlocked, though it is not downloaded.
+      expect((await screen.findByTestId('lesson-l5')).props.accessibilityLabel).toBe(
+        'Lesson 5, Not downloaded',
       );
       const progress = await c.db.getAllAsync('SELECT lesson_id FROM unlocks ORDER BY lesson_id');
-      expect(progress).toEqual([{ lesson_id: 'l2' }, { lesson_id: 'l3' }, { lesson_id: 'l4' }]);
+      expect(progress).toEqual([
+        { lesson_id: 'l2' },
+        { lesson_id: 'l3' },
+        { lesson_id: 'l4' },
+        { lesson_id: 'l5' },
+      ]);
     });
 
     it('renders sections and Tips accessibly in RTL', async () => {

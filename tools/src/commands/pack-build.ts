@@ -312,7 +312,9 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
       ...(spine ? { spine } : {}),
     },
   )) {
-    errors.push({ ...v });
+    // A lesson under the recycling share warns; everything else fails the build (FR-104).
+    const { severity, ...issue } = v;
+    (severity === 'warning' ? warnings : errors).push(issue);
   }
   checkTips(tips, items, { opts, targetLanguage, baseLanguage }, errors);
 

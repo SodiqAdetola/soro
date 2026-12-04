@@ -3175,5 +3175,533 @@
       "approvedAt": "2026-11-28T12:00:00Z"
     },
     "withdrawn": false
+  },
+  {
+    "itemId": "en.cando.u2",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test can-do: use test word G with earlier words",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.en.cando.u2.v1",
+        "itemId": "en.cando.u2",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.scenario.u2",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test scenario: a made-up situation for unit 2",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.en.scenario.u2.v1",
+        "itemId": "en.scenario.u2",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "zz.p4",
+    "version": 1,
+    "languageCode": "zz-synthetic",
+    "kind": "text",
+    "text": "\u05d1\u05b8\u05db\u05b8\u05d1\u05b8\u05bc\u05db",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.zz.p4.v1",
+        "itemId": "zz.p4",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "zz-synthetic.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "zz.p5",
+    "version": 1,
+    "languageCode": "zz-synthetic",
+    "kind": "text",
+    "text": "\u05d1\u05b8\u05db\u05b8\u05d1\u05db\u05bc",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.zz.p5.v1",
+        "itemId": "zz.p5",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "zz-synthetic.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.p4",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test phrase GA",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.en.p4.v1",
+        "itemId": "en.p4",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.p5",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test phrase GD",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.en.p5.v1",
+        "itemId": "en.p5",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tile.GA",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "GA",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.en.tile.GA.v1",
+        "itemId": "en.tile.GA",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tile.GD",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "GD",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Synthetic Standard (test language, never shipped)",
+      "validation": {
+        "runId": "fixture.en.tile.GD.v1",
+        "itemId": "en.tile.GD",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
   }
 ]

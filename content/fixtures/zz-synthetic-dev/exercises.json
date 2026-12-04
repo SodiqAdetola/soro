@@ -624,5 +624,189 @@
     "dependsOnItemIds": ["zz.p1"],
     "practises": ["li.wA", "li.wB"],
     "introduces": []
+  },
+  {
+    "exerciseId": "l4.e01",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wH", "en.wA"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wH", "en.wA"],
+    "practises": ["li.wG"],
+    "introduces": ["li.wG"]
+  },
+  {
+    "exerciseId": "l4.e02",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": ["zz.wG", "zz.wH", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG", "zz.wH", "zz.wD"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e03",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e04",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e05",
+    "type": "matchPairs",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG", "en.wA", "en.wD"],
+    "optionItemIds": ["zz.wD", "zz.wG", "zz.wA"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      },
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db",
+        "itemId": "zz.wA"
+      },
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "en.wA", "en.wD", "zz.wD", "zz.wG", "zz.wA"],
+    "practises": ["li.wG", "li.wA", "li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e06",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wA"],
+    "optionItemIds": ["en.wA", "en.wG", "en.wB"],
+    "accepted": [
+      {
+        "text": "test word A",
+        "itemId": "en.wA"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wA", "en.wA", "en.wG", "en.wB"],
+    "practises": ["li.wA"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e07",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wD"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wD", "zz.wD"],
+    "practises": ["li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e08",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wD", "en.wF"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e09",
+    "type": "matchPairs",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG", "en.wB", "en.wC"],
+    "optionItemIds": ["zz.wC", "zz.wG", "zz.wB"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      },
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      },
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "en.wB", "en.wC", "zz.wC", "zz.wG", "zz.wB"],
+    "practises": ["li.wG", "li.wB", "li.wC"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e10",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
   }
 ]

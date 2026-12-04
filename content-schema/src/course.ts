@@ -43,10 +43,17 @@ export const unitSchema = z
     cefrRef: z.string().min(1).optional(),
     /** The unit's Tips, in display order (FR-072). */
     tipIds: z.array(idSchema).default([]),
+    /** Items from earlier units the unit deliberately reuses, copied from the plan unit's
+     * `recycledItems` (FR-104; T294). Empty in the course's first unit. */
+    recycledItemIds: z.array(idSchema).default([]),
     /** Lesson IDs, in order. */
     lessons: z.array(idSchema).min(1),
   })
-  .refine((u) => uniqueBy(u.tipIds, (t) => t), { message: 'duplicateTip', path: ['tipIds'] });
+  .refine((u) => uniqueBy(u.tipIds, (t) => t), { message: 'duplicateTip', path: ['tipIds'] })
+  .refine((u) => uniqueBy(u.recycledItemIds, (t) => t), {
+    message: 'duplicateRecycledItem',
+    path: ['recycledItemIds'],
+  });
 
 export const sectionSchema = z
   .strictObject({

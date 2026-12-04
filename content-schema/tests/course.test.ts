@@ -108,6 +108,12 @@ describe('unitSchema', () => {
     delete u[field];
     expect(unitSchema.safeParse(u).success).toBe(false);
   });
+  it('defaults recycledItemIds to empty and refuses duplicates (T294)', () => {
+    expect(unitSchema.parse(validUnit()).recycledItemIds).toEqual([]);
+    expect(unitSchema.safeParse(validUnit({ recycledItemIds: ['li.a', 'li.a'] })).success).toBe(
+      false,
+    );
+  });
   it('defaults tipIds to empty', () => {
     expect(unitSchema.parse(validUnit()).tipIds).toEqual([]);
     expect(unitSchema.parse(validUnit({ tipIds: ['t1', 't2'] })).tipIds).toEqual(['t1', 't2']);

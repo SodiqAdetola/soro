@@ -119,7 +119,12 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
       message: `version ${c.version}`,
     });
   }
-  for (const packs of packsByCourse.values()) errors.push(...curriculumIssues(packs));
+  for (const packs of packsByCourse.values()) {
+    // A lesson under the recycling share warns (FR-104); every other violation is an error.
+    for (const { severity, ...issue } of curriculumIssues(packs)) {
+      (severity === 'warning' ? warnings : errors).push(issue);
+    }
+  }
   if (!dirs.some((d) => d !== OUTLINES_DIR)) errors.push({ code: 'NO_PACKS', path: opts.packsDir });
   return { ok: errors.length === 0, data: { verified }, errors, warnings };
 }
@@ -150,7 +155,7 @@ function approvalIssues(
 
 /** Rebuilds a course's curriculum from its verified packs (the newest outline, and every pack's
  * lesson, exercises, learning items and Tips) and runs checkCurriculum over it. */
-function curriculumIssues(packs: VerifiedPack[]): Issue[] {
+function curriculumIssues(packs: VerifiedPack[]): (Issue & { severity?: 'warning' })[] {
   let outline: CourseOutline | undefined;
   for (const p of packs) {
     const o = p.courseConfig?.outline;

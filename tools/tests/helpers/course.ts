@@ -256,3 +256,45 @@ export function addTip(
   });
   c.course.sections[0].units[0].tipIds = ['tip1'];
 }
+
+/** Adds unit u2 (spine unit fx.u2) with one 10-exercise lesson l2. Its first exercise introduces
+ * li.w2, a phrase; `earlier` of the others also practise li.w1 from u1, which u2 recycles and
+ * uses in its sentence st2 (planned recycling, FR-104). */
+export function addRecyclingUnit(c: CourseFiles, earlier: number): void {
+  c.course.sections[0].units.push({
+    unitId: 'u2',
+    order: 2,
+    stage: 'mixed',
+    canDoItemId: 'en.cando.u1',
+    scenarioItemId: 'en.scenario.u1',
+    spineUnitId: 'fx.u2',
+    recycledItemIds: ['li.w1'],
+    lessons: ['l2'],
+  });
+  c.learningItems.push({
+    learningItemId: 'li.w2',
+    kind: 'phrase',
+    unitId: 'u2',
+    formItemIds: ['yo.w1'],
+    meaningItemId: 'en.w2',
+  });
+  const ids = Array.from({ length: 10 }, (_, i) => `u2ex${i + 1}`);
+  c.lessons.push({ lessonId: 'l2', unitId: 'u2', order: 1, exerciseIds: ids });
+  ids.forEach((id, i) =>
+    c.exercises.push(
+      exercise(id, {
+        practises: i >= 10 - earlier ? ['li.w2', 'li.w1'] : ['li.w2'],
+        ...(i === 0 ? { introduces: ['li.w2'] } : {}),
+      }),
+    ),
+  );
+  (c.sentences ??= []).push({
+    sentenceId: 'st2',
+    unitId: 'u2',
+    targetItemId: 'yo.w1',
+    meaningItemId: 'en.w2',
+    learningItemIds: ['li.w2', 'li.w1'],
+    targetTileItemIds: ['yo.w1'],
+    baseTileItemIds: ['en.w2'],
+  });
+}

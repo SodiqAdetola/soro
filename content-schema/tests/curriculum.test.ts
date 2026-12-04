@@ -3,7 +3,12 @@
 // must give identical results (FR-051): checkCurriculum reads no language code or profile.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { checkCurriculum, type CurriculumInput, type Violation } from '../src/curriculum.ts';
+import {
+  checkCurriculum,
+  RECYCLE_MIN_SHARE,
+  type CurriculumInput,
+  type Violation,
+} from '../src/curriculum.ts';
 import { clone, conformingCourse } from './curriculum-fixtures.ts';
 
 const PREFIXES = ['yo', 'zz-synthetic'] as const;
@@ -333,7 +338,10 @@ describe('property: moving a use ahead of its introduction is caught', () => {
     });
 
   it('generated courses conform', () => {
-    fc.assert(fc.property(arbCourse, (c) => run(c).length === 0));
+    // Random uses need not recycle earlier items; recycling has its own tests (T294).
+    fc.assert(
+      fc.property(arbCourse, (c) => run(c).filter((v) => v.code !== 'RECYCLE_SHARE').length === 0),
+    );
   });
 
   it('moving any practising exercise before the introduction yields USED_BEFORE_INTRODUCTION', () => {
@@ -499,5 +507,116 @@ describe.each(PREFIXES)('curriculum design codes over %s data', (prefix) => {
         expect.objectContaining({ code: 'GRAMMAR_ONLY', exerciseId: 'l3.e2' }),
       );
     });
+  });
+});
+
+// T294 (TDD): planned recycling (FR-104, SC-037). After the course's first unit, a core lesson with
+// under 30% of its exercises practising an earlier unit's item is a warning; a unit under 30% over
+// its core lessons is an error. RECYCLE_UNUSED is build-only.
+describe.each(PREFIXES)('planned recycling over %s data', (prefix) => {
+  const li = (n: string) => `${prefix}.li.${n}`;
+  type Course = ReturnType<typeof conformingCourse>;
+  const unit = (c: Course, id: string) =>
+    c.course.sections.flatMap((s) => s.units).find((u) => u.unitId === id)!;
+
+  /** Replaces unit u2's lessons with lessons of 10 exercises, `earlier[i]` of which (in lesson i)
+   * practise an item from u1 (a), the rest only u2's own item c. The first introduces c. */
+  function u2Lessons(c: Course, earlier: number[]) {
+    c.exercises = c.exercises.filter((e) => !e.exerciseId.startsWith('l2.'));
+    c.lessons = c.lessons.filter((l) => l.unitId !== 'u2');
+    unit(c, 'u2').lessons = earlier.map((_, i) => `l2${i}`);
+    earlier.forEach((k, i) => {
+      const lessonId = `l2${i}`;
+      const ids: string[] = [];
+      for (let n = 0; n < 10; n++) {
+        const exerciseId = `${lessonId}.e${n}`;
+        const intro = i === 0 && n === 0;
+        c.exercises.push({
+          exerciseId,
+          type: intro ? 'chooseTranslation' : 'typeTranslation',
+          modality: 'readWrite',
+          practises: n >= 10 - k ? [li('c'), li('a')] : [li('c')],
+          introduces: intro ? [li('c')] : [],
+        });
+        ids.push(exerciseId);
+      }
+      c.lessons.push({ lessonId, unitId: 'u2', exerciseIds: ids });
+    });
+  }
+  const share = (v: Violation[]) => v.filter((x) => x.code === 'RECYCLE_SHARE');
+
+  it('the share is a constant of 30%', () => {
+    expect(RECYCLE_MIN_SHARE).toBe(0.3);
+  });
+
+  it('exactly 30% passes', () => {
+    const c = conformingCourse(prefix);
+    u2Lessons(c, [3]);
+    expect(share(run(c))).toEqual([]);
+  });
+
+  it('just under 30% in one lesson is a warning for that lesson only', () => {
+    const c = conformingCourse(prefix);
+    u2Lessons(c, [2, 5]); // the unit: 7 of 20, 35%
+    expect(share(run(c))).toEqual([
+      { code: 'RECYCLE_SHARE', severity: 'warning', unitId: 'u2', lessonId: 'l20' },
+    ]);
+  });
+
+  it('a unit under 30% over its core lessons is an error', () => {
+    const c = conformingCourse(prefix);
+    u2Lessons(c, [2, 3]); // 5 of 20, 25%
+    expect(share(run(c))).toEqual([
+      { code: 'RECYCLE_SHARE', severity: 'warning', unitId: 'u2', lessonId: 'l20' },
+      { code: 'RECYCLE_SHARE', unitId: 'u2' },
+    ]);
+  });
+
+  it("the course's first unit is exempt", () => {
+    const c = conformingCourse(prefix);
+    // u1's lesson practises only u1's own items: 0%.
+    expect(share(run(c)).filter((v) => v.unitId === 'u1')).toEqual([]);
+  });
+
+  it('an exercise counts when any practised item is earlier', () => {
+    const c = conformingCourse(prefix);
+    u2Lessons(c, [3]);
+    // The three counting exercises each practise c (this unit) and a (u1).
+    const counting = c.exercises.filter(
+      (e) => e.exerciseId.startsWith('l2') && e.practises.includes(li('a')),
+    );
+    expect(counting.every((e) => e.practises.includes(li('c')))).toBe(true);
+    expect(share(run(c))).toEqual([]);
+  });
+
+  it('RECYCLE_UNUSED (build-only): an item no earlier unit introduces', () => {
+    const c = conformingCourse(prefix);
+    unit(c, 'u2').recycledItemIds = [li('g')];
+    expect(runBuild(c)).toContainEqual(
+      expect.objectContaining({ code: 'RECYCLE_UNUSED', unitId: 'u2', learningItemId: li('g') }),
+    );
+    expect(codes(run(c))).not.toContain('RECYCLE_UNUSED');
+    const d = conformingCourse(prefix);
+    unit(d, 'u2').recycledItemIds = [li('c')]; // its own item
+    expect(codes(runBuild(d))).toContain('RECYCLE_UNUSED');
+  });
+
+  it("RECYCLE_UNUSED (build-only): an item used in none of the unit's sentences", () => {
+    const c = conformingCourse(prefix);
+    unit(c, 'u3').recycledItemIds = [li('c'), li('b')];
+    expect(runBuild(c)).toContainEqual(
+      expect.objectContaining({ code: 'RECYCLE_UNUSED', unitId: 'u3', learningItemId: li('b') }),
+    );
+  });
+
+  it('recycling never weakens USED_BEFORE_INTRODUCTION or SENTENCE_ITEM_LATER', () => {
+    const c = conformingCourse(prefix);
+    unit(c, 'u2').recycledItemIds = [li('a'), li('g')];
+    exercise(c, 'l2.e2').practises.push(li('g'));
+    c.sentences[0]!.learningItemIds.push(li('g'));
+    const v = codes(runBuild(c));
+    expect(v).toContain('USED_BEFORE_INTRODUCTION');
+    expect(v).toContain('SENTENCE_ITEM_LATER');
+    expect(v).toContain('RECYCLE_UNUSED');
   });
 });

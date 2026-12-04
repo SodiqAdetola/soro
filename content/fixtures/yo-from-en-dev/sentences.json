@@ -25,5 +25,23 @@
     "learningItemIds": ["li.wD", "li.wF"],
     "targetTileItemIds": ["yo.wD", "yo.wF"],
     "baseTileItemIds": ["en.tile.test", "en.tile.phrase", "en.tile.DF"]
+  },
+  {
+    "sentenceId": "s.p4",
+    "unitId": "u2",
+    "targetItemId": "yo.p4",
+    "meaningItemId": "en.p4",
+    "learningItemIds": ["li.wG", "li.wA"],
+    "targetTileItemIds": ["yo.wG", "yo.wA"],
+    "baseTileItemIds": ["en.tile.test", "en.tile.phrase", "en.tile.GA"]
+  },
+  {
+    "sentenceId": "s.p5",
+    "unitId": "u2",
+    "targetItemId": "yo.p5",
+    "meaningItemId": "en.p5",
+    "learningItemIds": ["li.wG", "li.wD"],
+    "targetTileItemIds": ["yo.wG", "yo.wD"],
+    "baseTileItemIds": ["en.tile.test", "en.tile.phrase", "en.tile.GD"]
   }
 ]

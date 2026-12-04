@@ -18,7 +18,19 @@
           "scenarioItemId": "en.scenario.u1",
           "spineUnitId": "fx.u1",
           "tipIds": ["tip.u1.start", "tip.u1.marks"],
-          "lessons": ["l1", "l2", "l3"]
+          "lessons": ["l1", "l2", "l3"],
+          "recycledItemIds": []
+        },
+        {
+          "unitId": "u2",
+          "order": 2,
+          "stage": "mixed",
+          "canDoItemId": "en.cando.u2",
+          "scenarioItemId": "en.scenario.u2",
+          "spineUnitId": "fx.u2",
+          "tipIds": [],
+          "recycledItemIds": ["li.wA", "li.wD"],
+          "lessons": ["l4"]
         }
       ]
     }
