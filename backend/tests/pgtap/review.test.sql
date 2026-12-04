@@ -55,6 +55,12 @@ grant execute on all functions in schema pg_temp to authenticated;
 insert into public.content_reviewers (user_id, reviewer_id, language_codes) values
   ('b0000000-0000-4000-8000-00000000000b', 'rev-xx-01', array['xx']),
   ('c0000000-0000-4000-8000-00000000000c', 'rev-qq-01', array['qq']);
+-- The effective policy the decisions below must match (0009, T182: content_policy_check compares
+-- the policy sent with approval_policy_state).
+insert into public.approval_policy_state (language_code, content_type, policy_id, declared_version,
+  declared_mode, effective_mode, threshold, bar) values
+  ('xx', 'text', 'xx.approval', 3, 'shadow', 'shadow', 0.9, '{}'),
+  ('qq', 'text.word', 'qq.approval', 3, 'shadow', 'shadow', 0.9, '{}');
 
 -- Schema -----------------------------------------------------------------------------------
 select has_table('public', t, t)
@@ -183,7 +189,7 @@ select is((select row(actor_kind, actor_id, actor_role, policy_id, policy_versio
   '(human,rev-xx-01,reviewer,xx.approval,3,shadow,approve,approve,t,fine)',
   'the approval event records the actor, the policy and the agreement');
 
-select lives_ok($$ select public.content_review_decision('i.2', 1, 'approve', null, pg_temp.policy('human')) $$,
+select lives_ok($$ select public.content_review_decision('i.2', 1, 'approve', null, pg_temp.policy('shadow')) $$,
   'a reviewer may approve against a review verdict');
 select is((select (approval -> 'agreement')::text from public.content_items where item_id = 'i.2'),
   '{"agreed": false, "humanDecision": "approve", "automatedVerdict": "review"}',

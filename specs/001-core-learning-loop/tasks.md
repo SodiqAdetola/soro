@@ -2230,7 +2230,7 @@ reopen.
   `zz-synthetic` corpus fixture in `tools/tests/draft-retrieval.test.ts`. The tests prove that an
   uncleared or share-alike resource is never retrieved. The prompt and docs must not claim
   grammatical correctness. **For Yoruba data, blocked by T179.**
-- [ ] T181 **(TDD)** Write pgTAP tests in `backend/tests/pgtap/approval-policy.test.sql`:
+- [X] T181 **(TDD)** Write pgTAP tests in `backend/tests/pgtap/approval-policy.test.sql`:
   - policy state, events and reports are keyed by `content_type` text. A new type such as
     `text.word` works with no migration, and the report groups by exact type;
   - **server-side policy check** (`content_policy_check`, planned since 0007): a human decision
@@ -2249,7 +2249,7 @@ reopen.
   - `content_agreement_report` returns agreement, false-approve rate, confusion matrix and sample
     size per language, content type and check, from `content_review_events`;
   - RLS: reviewers see only their own language's queue.
-- [ ] T182 Create the migration `backend/supabase/migrations/0009_approval_policy.sql`, with
+- [X] T182 Create the migration `backend/supabase/migrations/0009_approval_policy.sql`, with
   `approval_policy_state`, `approval_policy_changes`, `content_audit_queue` and the functions
   `content_auto_approve`, `content_audit_decision`, `content_agreement_report`,
   `content_policy_state` and `policy_publish` (contracts/backend-api.md). It also **replaces 0007's
