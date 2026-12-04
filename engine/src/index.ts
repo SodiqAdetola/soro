@@ -81,3 +81,11 @@ export {
   type GenerateSource,
 } from './generate/index.ts';
 export { fnv1a64 } from './generate/hash.ts';
+export {
+  assembleUnit,
+  CORE_LESSON_MAX,
+  CORE_LESSON_MIN,
+  type AssembleArgs,
+  type AssembledUnit,
+  type AssembleError,
+} from './generate/assemble.ts';

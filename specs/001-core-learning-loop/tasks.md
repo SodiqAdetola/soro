@@ -1949,7 +1949,7 @@ T177, so those finish during 8c. No task here calls a live provider.
   Yoruba fixture profile and `zz-synthetic`.
   - *Done (2026-12-04)*: built inside the T253 generator, so its tests were written after the code
     and passed first time; a mutation check (de-duplication removed) made them fail, as it should.
-- [ ] T255 **(TDD)** `assembleUnit` in `engine/src/generate/assemble.ts` (contracts/engine-api.md):
+- [X] T255 **(TDD)** `assembleUnit` in `engine/src/generate/assemble.ts` (contracts/engine-api.md):
   splits a plan unit's items and sentences over its core lessons in plan order; introductions first,
   then recognition to recall (FR-004, FR-071); 10–15 exercises a lesson, at least 10 of them not
   speaking (FR-096); `lessonCount` core lessons (data-model.md `PlanUnit.lessonCount`). It passes the
@@ -1958,6 +1958,8 @@ T177, so those finish during 8c. No task here calls a live provider.
   Property test: for any generated conforming plan unit, the result passes
   `checkCurriculum` and the pack builder's lesson rules. Then the maintainer approves the first
   template versions in `content/templates/templates.json`.
+  **Done 2026-12-04** (`engine/src/generate/assemble.ts`, property-tested). The template approval in
+  `templates.json` is the maintainer's and is not done here.
 - [ ] T256 **(TDD)** `soro course generate` in `tools/src/commands/course-generate.ts`
   (contracts/tools-cli.md), and the matching build rules `GENERATED_STALE`, `TEMPLATE_NOT_APPROVED` and
   `DESIGN_NOT_APPROVED` in `tools/src/commands/pack-build.ts` (contracts/lesson-pack.md). Approval is
