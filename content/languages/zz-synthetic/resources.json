@@ -1,0 +1,23 @@
+{
+  "resources": [
+    {
+      "id": "zz-synthetic-corpus",
+      "kind": "corpus",
+      "name": "Synthetic test corpus (fixture)",
+      "source": "made-up test data in this repository; no external source",
+      "licence": {
+        "id": "fixture",
+        "commercialUse": "yes",
+        "shareAlike": "no",
+        "attribution": "no"
+      },
+      "audit": {
+        "status": "cleared",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "fixture",
+        "notes": "Test fixture for the synthetic-language proof (T185). Never real language data."
+      },
+      "allowedUses": ["validation", "draftingContext"]
+    }
+  ]
+}

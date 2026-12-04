@@ -2263,7 +2263,7 @@ reopen.
 - [X] T184 [P] Implement `soro review audit list|decide` in `tools/src/commands/review.ts`. A
   rejection prompts `content correct` or `content withdraw` (T132). Add a test in
   `tools/tests/review-audit.test.ts`.
-- [ ] T185 **(TDD)** Write the end-to-end proof in `tools/tests/e2e/synthetic-bundle.test.ts`
+- [X] T185 **(TDD)** Write the end-to-end proof in `tools/tests/e2e/synthetic-bundle.test.ts`
   (SC-023, FR-051):
   1. Load the complete `zz-synthetic` bundle, which has a `stub` validator, `shadow` policy,
      `source: "none"` and a resources fixture.
