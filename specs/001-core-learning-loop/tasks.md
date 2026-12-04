@@ -2065,7 +2065,7 @@ the spine and its rationale approved together) → T268 → T269. Spine and plan
 T269's first section is approved, T134 (R-12), the drafting budget and the eval sets of T134 and T135
 reopen.
 
-- [ ] T261 **(TDD)** The spine schema, `checkSpine` and per-section approval (data-model.md "Spine",
+- [X] T261 **(TDD)** The spine schema, `checkSpine` and per-section approval (data-model.md "Spine",
   `SpineSection.approvals`, `Spine.settings`, `Band.fromScore`, `Spine.settings.jumpAhead` (its
   `questions`, `passShare` and `minAnswered` ranges), `Spine.settings.sectionReview` (`questions`
   15–20; added 2026-12-04, FR-103), `DesignApproval`; FR-086, FR-087, FR-100, FR-102) in
@@ -2082,7 +2082,7 @@ reopen.
   `SORO_SPINE_FILE`, else `../spine/spine.json` beside `--courses`/`SORO_COURSES_ROOT`; fixture courses
   always use the fixture spine; not found is an error), alongside the existing courses root, with
   tests in `tools/tests/content-roots.test.ts`.
-- [ ] T262 **(TDD)** The course plan schema and `checkPlan` (data-model.md "CoursePlan",
+- [X] T262 **(TDD)** The course plan schema and `checkPlan` (data-model.md "CoursePlan",
   `PlanUnit.targetItems`, `PlanUnit.keyPhraseIds`; FR-087, FR-089) in `content-schema/src/plan.ts`.
   Tests in `content-schema/tests/plan.test.ts`: one failing case per code, a conforming plan passes,
   and the same results for a Yoruba-shaped fixture and `zz-synthetic`. A **draft** plan unit may have

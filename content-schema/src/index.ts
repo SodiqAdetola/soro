@@ -19,3 +19,7 @@ export * from './pack-sign.ts';
 export * from './ai-output.ts';
 export * from './sentence.ts';
 export * from './template.ts';
+export * from './design-approval.ts';
+export * from './spine.ts';
+export * from './phrases-first.ts';
+export * from './plan.ts';
