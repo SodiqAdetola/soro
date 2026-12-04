@@ -1,7 +1,8 @@
 // StatusBadge (T043, T221; FR-031): a state as an icon and words, never colour alone. The icon is
 // decorative (hidden from screen readers); the label carries the meaning. Colours follow
-// docs/design/README.md: correct teal, accepted brass, incorrect clay red, each on its -subtle
-// ground; completed lessons in celebrate.
+// docs/design/README.md: correct teal, incorrect clay red, each on its -subtle ground; completed
+// lessons in celebrate. An answer accepted with mark differences is correct (T293; FR-017): the
+// check and the correct colours, never the alert. The marked form is a teaching note, not a mistake.
 import { StyleSheet, View } from 'react-native';
 import { useT, type MessageKey } from '../i18n/index.ts';
 import { Icon, type IconName } from './Icon.tsx';
@@ -17,9 +18,9 @@ export const STATUS_LOOK: Record<
 > = {
   correct: { icon: 'check', fg: 'correct', bg: 'correctSubtle', label: 'ui.status.correct' },
   acceptedWithDifferences: {
-    icon: 'alert',
-    fg: 'accepted',
-    bg: 'acceptedSubtle',
+    icon: 'check',
+    fg: 'correct',
+    bg: 'correctSubtle',
     label: 'ui.status.acceptedWithDifferences',
   },
   incorrect: {

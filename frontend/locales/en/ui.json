@@ -1,7 +1,7 @@
 {
   "status": {
     "correct": "Correct",
-    "acceptedWithDifferences": "Accepted, with differences",
+    "acceptedWithDifferences": "Correct",
     "incorrect": "Incorrect",
     "locked": "Locked",
     "unlocked": "Unlocked",

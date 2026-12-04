@@ -17,6 +17,7 @@ import {
   WordTile,
   WordTileGhost,
 } from '../../src/ui/index.ts';
+import { STATUS_LOOK } from '../../src/ui/StatusBadge.tsx';
 import { colors, size, typography } from '../../src/ui/theme.generated.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { renderWithProviders } from '../helpers/render.tsx';
@@ -149,7 +150,6 @@ describe('TargetText (FR-011, FR-030, FR-077)', () => {
 describe('StatusBadge (FR-031)', () => {
   it.each([
     ['correct', 'Correct'],
-    ['acceptedWithDifferences', 'Accepted, with differences'],
     ['incorrect', 'Incorrect'],
     ['locked', 'Locked'],
   ] as const)('%s shows a text label as well as an icon', async (status, label) => {
@@ -167,10 +167,21 @@ describe('StatusBadge (FR-031)', () => {
   });
 
   it.each(THEMES)('uses the status colour on its subtle ground in %s', async (scheme) => {
-    await renderWithProviders(<StatusBadge status="acceptedWithDifferences" />, { scheme });
-    const badge = screen.getByLabelText('Accepted, with differences');
-    expect(flat(badge.props.style).backgroundColor).toBe(colors[scheme].acceptedSubtle);
+    await renderWithProviders(<StatusBadge status="incorrect" />, { scheme });
+    const badge = screen.getByLabelText('Incorrect');
+    expect(flat(badge.props.style).backgroundColor).toBe(colors[scheme].incorrectSubtle);
   });
+
+  it.each(THEMES)(
+    'an answer accepted with mark differences shows as correct, not as a warning, in %s (T293)',
+    async (scheme) => {
+      await renderWithProviders(<StatusBadge status="acceptedWithDifferences" />, { scheme });
+      const badge = screen.getByLabelText('Correct');
+      expect(flat(badge.props.style).backgroundColor).toBe(colors[scheme].correctSubtle);
+      expect(STATUS_LOOK.acceptedWithDifferences.icon).toBe('check');
+      expect(STATUS_LOOK.acceptedWithDifferences.fg).toBe('correct');
+    },
+  );
 });
 
 describe('ProgressBar', () => {

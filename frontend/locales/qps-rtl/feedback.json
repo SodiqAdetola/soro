@@ -1,5 +1,6 @@
 {
   "correctForm": "‮Correct answer‬",
+  "withMarks": "‮Written with its marks:‬",
   "pairsHeading": "‮Correct pairs‬",
   "pair": "{prompt}‮: ‬{answer}",
   "otherHeading": "‮Words to check‬",
@@ -21,10 +22,11 @@
   },
   "noMark": "‮no mark‬",
   "summary": "{status}‮. Correct answer: ‬{answer}",
+  "summaryWithMarks": "{status}‮. Written with its marks: ‬{answer}",
   "mark": "‮mark‬",
   "verdict": {
     "correct": "‮Correct‬",
-    "acceptedWithDifferences": "‮Correct, but check the marks‬",
+    "acceptedWithDifferences": "‮Correct‬",
     "incorrect": "‮Not quite‬",
     "acceptedWithTypo": "‮Correct, but check the spelling‬"
   },

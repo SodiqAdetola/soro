@@ -113,9 +113,13 @@ function PairList({
 
 const SHEET = {
   correct: { ground: 'correctSubtle', tone: 'correct' },
-  acceptedWithDifferences: { ground: 'acceptedSubtle', tone: 'primary' },
+  acceptedWithDifferences: { ground: 'correctSubtle', tone: 'correct' },
   incorrect: { ground: 'incorrectSubtle', tone: 'incorrect' },
 } as const;
+
+/** Only typos in the base language (T192): say to check the spelling, on the accepted sheet. */
+const TYPO_LOOK = { icon: 'alert', fg: 'accepted' } as const;
+const TYPO_SHEET = { ground: 'acceptedSubtle', tone: 'primary' } as const;
 
 export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: () => void }) {
   const t = useT();
@@ -134,8 +138,15 @@ export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: (
   const status = t(
     typoOnly ? 'feedback.verdict.acceptedWithTypo' : `feedback.verdict.${graded.outcome}`,
   );
-  const look = STATUS_LOOK[graded.outcome];
-  const sheet = SHEET[graded.outcome];
+  const look = typoOnly ? TYPO_LOOK : STATUS_LOOK[graded.outcome];
+  const sheet = typoOnly ? TYPO_SHEET : SHEET[graded.outcome];
+  // Mark differences only: the fully marked form is a teaching note, shown and announced as one.
+  const withMarks = graded.outcome === 'acceptedWithDifferences' && !typoOnly;
+  const formLabel = t(withMarks ? 'feedback.withMarks' : 'feedback.correctForm');
+  const summary = t(withMarks ? 'feedback.summaryWithMarks' : 'feedback.summary', {
+    status,
+    answer: graded.matched,
+  });
   return (
     <View
       testID="feedback"
@@ -145,12 +156,8 @@ export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: (
         { backgroundColor: c[sheet.ground], paddingBottom: styles.panel.paddingTop + bottom },
       ]}
     >
-      <View
-        accessible
-        accessibilityLabel={t('feedback.summary', { status, answer: graded.matched })}
-        style={styles.verdict}
-      >
-        <Icon name={look.icon} color={look.fg} />
+      <View accessible accessibilityLabel={summary} style={styles.verdict}>
+        <Icon name={look.icon} color={look.fg} testID={`feedback-icon-${look.icon}`} />
         <Text variant="title" color={look.fg} testID="feedback-verdict">
           {status}
         </Text>
@@ -160,7 +167,7 @@ export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: (
       ) : (
         <View style={styles.group}>
           <Text variant="label" color={look.fg}>
-            {t('feedback.correctForm')}
+            {formLabel}
           </Text>
           <MarkedAnswer graded={graded} />
         </View>

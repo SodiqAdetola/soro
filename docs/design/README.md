@@ -10,7 +10,7 @@ Soro teaches Yoruba (and, later, other languages) to people who grew up hearing 
 ## Content and voice
 
 - Write UI copy in sentence case, in plain second person: "Tap the words in order", "You wrote 'ọmọ'".
-- Be warm and brief. Verdicts are "Correct", "Correct, but check the marks", "Not quite". No exclamation marks, no emoji, no scolding.
+- Be warm and brief. Verdicts are "Correct" and "Not quite". An answer accepted with mark differences is "Correct", with the marked form under "Written with its marks:" (a teaching note, never a warning). No exclamation marks, no emoji, no scolding.
 - Every user-facing string comes from locale files. Never hardcode copy, including in previews.
 - Yoruba always appears fully marked and NFC-normalised: "Ẹ káàárọ̀" (good morning), "ọ̀rẹ́ mi" (my friend), "Ẹ ṣé" (thank you). These examples are placeholders until the native-speaker review of the Yoruba profile (T159).
 - Use Yoruba in interface chrome only where it is approved content (a greeting on the home screen), never for instructions.

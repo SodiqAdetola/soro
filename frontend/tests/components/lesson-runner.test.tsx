@@ -148,7 +148,7 @@ describe('LessonRunner', () => {
     await continueOn();
     await fireEvent.changeText(await screen.findByLabelText('Your answer'), 'zoke');
     await fireEvent.press(screen.getByRole('button', { name: 'Check' }));
-    expect(await screen.findByText('Correct, but check the marks')).toBeTruthy();
+    expect(await screen.findByText('Written with its marks:')).toBeTruthy();
     const last = (await loadAttempt(c.db, 'l1'))!.answers.at(-1) as {
       differences: unknown[];
       outcome: string;

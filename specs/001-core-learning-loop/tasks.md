@@ -211,7 +211,7 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   orthography)". Typed answers never require marks: typed exercises resolve to `ignore` and refuse
   `strictness` (constitution v3.0.0 Principle III; FR-017). The research sources are recorded in
   `resources.json` (new resource kind `reference`) and docs/languages/yo/licence-audit.md.
-- [ ] T293 **(TDD)** Show an accepted typed answer as a teaching note, never as a mistake (FR-017,
+- [X] T293 **(TDD)** Show an accepted typed answer as a teaching note, never as a mistake (FR-017,
   FR-018; constitution v3.0.0 Principle III; decided 2026-12-04 in T159). In
   `frontend/src/lesson/Feedback.tsx` and `frontend/src/ui/StatusBadge.tsx`, an answer accepted with
   mark differences shows as correct (the check icon and correct colours, not the alert), and the fully

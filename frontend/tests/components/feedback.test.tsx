@@ -12,6 +12,7 @@ import type { Graded } from '../../src/lesson/grade.ts';
 import { expectAccessible } from '../helpers/a11y.ts';
 import { profile } from '../helpers/profiles.ts';
 import { renderWithProviders } from '../helpers/render.tsx';
+import { colors } from '../../src/ui/theme.generated.ts';
 import { pseudo, renderRtl } from '../helpers/render-rtl.tsx';
 
 const yo = profile('yo');
@@ -53,7 +54,13 @@ describe('Feedback', () => {
         onContinue={() => {}}
       />,
     );
-    expect(screen.getByText('Correct, but check the marks')).toBeTruthy();
+    // T293: accepted with mark differences is correct, with the marked form as a teaching note.
+    expect(screen.getByText('Correct')).toBeTruthy();
+    expect(screen.queryByText(/check the marks/)).toBeNull();
+    expect(screen.getByText('Written with its marks:')).toBeTruthy();
+    const hidden = { includeHiddenElements: true };
+    expect(screen.getByTestId('feedback-icon-check', hidden)).toBeTruthy();
+    expect(screen.queryByTestId('feedback-icon-alert', hidden)).toBeNull();
     expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual([
       'Tone',
       'Underdots and spelling',
@@ -68,6 +75,37 @@ describe('Feedback', () => {
     expect(StyleSheet.flatten(screen.getByTestId('feedback-word-0').props.style)).toMatchObject({
       textDecorationLine: 'underline',
     });
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'accepted with mark differences uses the correct sheet and colours, not the alert, in %s (T293)',
+    async (scheme) => {
+      await renderWithProviders(
+        <Feedback
+          graded={graded('omo mi dara', ['\u1ECDm\u1ECD mi d\u00E1ra'])}
+          onContinue={() => {}}
+        />,
+        { scheme },
+      );
+      expect(StyleSheet.flatten(screen.getByTestId('feedback').props.style).backgroundColor).toBe(
+        colors[scheme].correctSubtle,
+      );
+      expect(StyleSheet.flatten(screen.getByTestId('feedback-verdict').props.style).color).toBe(
+        colors[scheme].correct,
+      );
+      // Screen readers hear the same verdict and the marked form (FR-030).
+      expect(
+        screen.getByLabelText('Correct. Written with its marks: \u1ECDm\u1ECD mi d\u00E1ra'),
+      ).toBeTruthy();
+    },
+  );
+
+  it('a correct answer keeps the plain "Correct answer" label', async () => {
+    await renderWithProviders(
+      <Feedback graded={graded('\u1ECDm\u1ECD', ['\u1ECDm\u1ECD'])} onContinue={() => {}} />,
+    );
+    expect(screen.getByText('Correct answer')).toBeTruthy();
+    expect(screen.queryByText('Written with its marks:')).toBeNull();
   });
 
   it('describes each difference in words for screen readers (FR-030)', async () => {
