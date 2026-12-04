@@ -1738,6 +1738,13 @@ without recorded evidence.
     `--courses`, `--spine` and `--drafts` resolve; contracts/tools-cli.md "Private content"), give it
     the `courses/`, `spine/` and `drafts/` directories, and confirm on a pull request that CI checks it
     out.
+  - *Progress (2026-12-04, later)*: the local clone is at `~/soro-content` (beside `~/soro`), with
+    `content/courses/`, `content/spine/`, `content/drafts/` and `evals/speech/` pushed to its `main`;
+    `docs/dev/content-repository.md` describes the clone and `SORO_COURSES_ROOT`. **Open**: the key
+    in `~/.ssh/soro_content_deploy` is not registered on GitHub (`soro-content` lists no deploy key,
+    and SSH with it is refused), so CI's private checkout cannot work yet. The maintainer adds the
+    public half as a read-only deploy key and, if unsure which private key the secret holds, sets the
+    secret again from the same pair; then CI is confirmed on a pull request.
 
   This depends on T033 and T034, and blocks T137.
 - [ ] T137 **Blocked by T159 and T269.** Produce the launch content of `yo-from-en`: its **first two

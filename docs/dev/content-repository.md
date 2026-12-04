@@ -6,10 +6,10 @@ committed here.
 
 ## What lives where
 
-| Where                    | What                                                                                                                                                                                                                                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `soro` (public)          | `content/languages/` (every language bundle, including `zz-synthetic`), `content/policy/`, `content/keys/` (public release keys only), `content/fixtures/` (dev and test courses, never shipped), `content/drafts/` (AI drafts awaiting review), every schema in `content-schema/`, and all code. |
-| `soro-content` (private) | `content/courses/<courseId>/`: the approved courses (`course.json`, `lessons.json`, `exercises.json`, `items.json`, `learning-items.json`, `tips.json`, `pack-versions.json`, `media/`). Also the R-05 speech-eval recordings (`evals/speech/<code>/recordings/`, see `evals/speech/README.md`).  |
+| Where                    | What                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `soro` (public)          | `content/languages/` (every language bundle, including `zz-synthetic`), `content/policy/`, `content/keys/` (public release keys only), `content/fixtures/` (dev and test courses, never shipped), `content/drafts/` (AI drafts awaiting review), every schema in `content-schema/`, and all code.                                                                                           |
+| `soro-content` (private) | `content/courses/<courseId>/`: the approved courses (`course.json`, `lessons.json`, `exercises.json`, `items.json`, `learning-items.json`, `tips.json`, `pack-versions.json`, `media/`). Also the spine (`content/spine/spine.json`), the drafts awaiting review (`content/drafts/`) and the R-05 speech-eval recordings (`evals/speech/<code>/recordings/`, see `evals/speech/README.md`). |
 
 `content/courses/` is in this repository's `.gitignore`, and a test
 (`tools/tests/content-repository.test.ts`) fails if a course appears there.
@@ -46,8 +46,8 @@ a notice, not failed. The key is never stored in either repository.
    ```sh
    git clone git@github.com:SodiqAdetola/soro-content.git
    cd soro-content
-   mkdir -p content/courses evals/speech
-   touch content/courses/.gitkeep evals/speech/.gitkeep
+   mkdir -p content/courses content/spine content/drafts evals/speech
+   touch content/courses/.gitkeep content/spine/.gitkeep content/drafts/.gitkeep evals/speech/.gitkeep
    git add -A && git commit -m "Layout for approved content" && git push
    ```
 
@@ -73,6 +73,25 @@ a notice, not failed. The key is never stored in either repository.
 
 The next CI run on this repository shows the "check out private content" and "private content
 verify" steps running instead of "private content skipped".
+
+## The local clone
+
+Clone `soro-content` **beside** this repository, so the two sit in the same folder:
+
+```sh
+cd ..                     # the folder that holds soro/
+gh repo clone SodiqAdetola/soro-content
+```
+
+Then tell the tools where the courses are, once, in your shell profile (`~/.zshrc`):
+
+```sh
+export SORO_COURSES_ROOT="$HOME/soro-content/content/courses"   # adjust to where you cloned it
+```
+
+The spine (`content/spine/spine.json`) and drafts (`content/drafts/`) are then found beside the
+courses root without further settings (contracts/tools-cli.md "Private content"). Your clone uses
+your own GitHub sign-in, so you can push to it; the deploy key is for CI only and is read-only.
 
 ## Moving content in
 
