@@ -59,12 +59,26 @@ describe('exerciseSchema', () => {
     expect(parse(e).success).toBe(true);
   });
 
-  it('accepts per-dimension strictness and rejects unknown levels', () => {
+  it('accepts per-dimension strictness where marks are shown, and rejects unknown levels', () => {
+    const shown = { type: 'wordBankBuild' };
     expect(
-      parse(validExercise({ strictness: { tone: 'strict', underdot: 'ignore' } })).success,
+      parse(validExercise({ ...shown, strictness: { tone: 'strict', underdot: 'ignore' } }))
+        .success,
     ).toBe(true);
-    expect(parse(validExercise({ strictness: { tone: 'sometimes' } })).success).toBe(false);
+    expect(parse(validExercise({ ...shown, strictness: { tone: 'sometimes' } })).success).toBe(
+      false,
+    );
   });
+
+  // Constitution v3.0.0 Principle III (2026-12-04, T159): typed answers never require marks, and
+  // authors cannot override that.
+  it.each(['typeTranslation', 'typeMissingWord', 'typeWhatYouHear'])(
+    'refuses strictness on the typed exercise %s',
+    (type) => {
+      const e = validExercise({ type, strictness: { tone: 'ignore' } });
+      expect(messages(parse(e))).toContain('typedStrictness');
+    },
+  );
 
   describe('listening exercises (FR-032)', () => {
     const listening = (over: Record<string, unknown> = {}) =>

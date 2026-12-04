@@ -1,5 +1,5 @@
-// Type a translation, in either direction (T060, T222; FR-006). Typed answers default to lenient
-// strictness (FR-017), graded with the answer language's profile.
+// Type a translation, in either direction (T060, T222; FR-006). Typed answers never require marks
+// (FR-017: typed exercises ignore mark differences), graded with the answer language's profile.
 import { useState } from 'react';
 import { useT } from '../i18n/index.ts';
 import { AnswerField } from '../ui/AnswerField.tsx';

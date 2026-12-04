@@ -123,7 +123,7 @@ describe('soro pack build', () => {
     );
     expect(verified.ok ? 'ok' : verified.error).toBe('ok');
     if (verified.ok) {
-      expect(verified.value.manifest.profile).toEqual({ languageCode: 'yo', version: '1.0.0' });
+      expect(verified.value.manifest.profile).toEqual({ languageCode: 'yo', version: '1.1.0' });
       // The profiles travel in the signed pack (decided 2026-11-28; contracts/lesson-pack.md).
       expect(verified.value.courseConfig).toEqual({
         courseId: 'yo-from-en-test',

@@ -77,6 +77,32 @@ rules apply to every course.
   unit a learner starts. Every Tip is also one tap away in the lesson header and on the course
   screen. A Tip with a withdrawn item is hidden.
 
+## Spelling, marks and typed answers
+
+Soro's main goal is speaking and understanding for conversation, not writing (constitution v3.0.0
+Principle III, decided 2026-12-04). So:
+
+- **Displayed content** always uses the standard, fully marked spelling of the language's review
+  baseline (`reviewBaseline` in the profile).
+- **Typed answers never require marks.** Typed exercises ignore every mark difference, and the
+  schema refuses `strictness` on them. Don't try to make a typed exercise test marks; use an
+  exercise where the marks are shown (tiles, choices, matching), where strictness is yours to set.
+- List every common accepted form of an answer (FR-019), such as contracted and full forms.
+- Where a choice trades writing accuracy against ease for the learner, choose ease.
+
+### Yoruba rules (T159 profile review)
+
+- **Contractions** are written as one word with no apostrophe, keeping their tones (`nílé` for
+  `ní ilé`). The apostrophe form (`ń'lé`) and the full form (`ní ilé`) are also accepted answers.
+- **When a contraction is first introduced**, its unit has a Tip explaining the breakdown (`nílé` =
+  `ní` "at" + `ilé` "home", and why the vowel drops), and the contracted form's word hint (FR-081,
+  the meaning in its learning item) shows its parts: `ní + ilé: at home`. The syllabus (T269)
+  follows this.
+- **Gliding tones** are written as two vowels (`òó`), never with a circumflex or caron. Nothing
+  checks this automatically, so reviewers reject items that use them.
+- **The underdot** is always a dot (U+0323), never the older vertical line (U+0329). Learners may
+  type the line, and typed answers accept it, but content never uses it.
+
 ## Codes at a glance
 
 `LEARNING_ITEM_UNKNOWN`, `PREREQUISITE_CYCLE`, `PREREQUISITE_LATER_UNIT`, `NOT_INTRODUCED`,

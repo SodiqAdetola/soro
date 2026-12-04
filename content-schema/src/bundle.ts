@@ -172,7 +172,9 @@ export type ResourceUse = z.infer<typeof resourceUseSchema>;
 export const resourceSchema = z
   .strictObject({
     id: z.string().min(1),
-    kind: z.enum(['corpus', 'dictionary', 'model', 'tool']),
+    /** `reference`: a source consulted for facts only, such as a locale standard or an orthography
+     * description (T159, 2026-12-04). */
+    kind: z.enum(['corpus', 'dictionary', 'model', 'tool', 'reference']),
     name: z.string().min(1),
     source: z.string().min(1),
     licence: z.strictObject({

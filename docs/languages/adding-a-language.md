@@ -26,7 +26,8 @@ Work through the steps in order. Keep each box ticked in the pull request that a
 - [ ] Add locale copy for every `labelKey`, `valueLabelKeys` and `unmarkedLabelKey` the profile
       names (`frontend/locales/`).
 - [ ] Add a review row to `docs/launch/reviewers.md`. A native speaker reviews the profile before
-      any content item in the language is approved or any non-dev pack is built.
+      any content item in the language is approved or any non-dev pack is built. Prepare that
+      review research-first, following [profile-research.md](profile-research.md).
 - [ ] Check that the target typefaces cover every character the profile uses (the font coverage
       test fails otherwise).
 

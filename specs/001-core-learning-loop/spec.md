@@ -41,14 +41,13 @@ next lesson unlocks.
    (for example A1), and within each section its units in order, each with its can-do goal
    (for example "Can greet people and introduce yourself"). Only the first lesson of the first
    unit is unlocked.
-2. **Given** a type-a-translation exercise whose expected answer is "Ọmọ" and whose strictness
-   accepts unmarked keyboard input for underdots, **When** the learner types "omo", **Then** the
-   answer is accepted, the feedback notes an underdot difference, and "Ọmọ" is shown as the
-   correct form.
-3. **Given** a type-a-translation exercise whose expected answer is "ọkọ̀" (boat), and whose author
-   has explicitly set tone to strict (typed exercises default to lenient),
-   **When** the learner types "ọkọ", **Then** the answer is marked incorrect with a tone error and
-   no spelling error, and "ọkọ̀" is shown.
+2. **Given** a type-a-translation exercise whose expected answer is "Ọmọ", **When** the learner
+   types "omo", **Then** the answer is accepted, the feedback notes an underdot difference, and
+   "Ọmọ" is shown as the correct form.
+3. **Given** a type-a-translation exercise whose expected answer is "ọkọ̀" (boat), **When** the
+   learner types "ọkọ́" (a wrong tone), **Then** the answer is accepted (typed answers never require
+   marks; FR-017, amended 2026-12-04), the feedback notes a tone difference and no spelling
+   difference, and "ọkọ̀" is shown as a teaching note.
 4. **Given** an answer with both a missing tone mark and a missing underdot, **When** feedback is
    shown, **Then** each mistake is reported under its own heading (tone and underdot/spelling), and
    the affected characters are identified in a way that does not rely on colour alone.
@@ -525,15 +524,18 @@ earlier units complete on the first, and report a problem and see it in the revi
   is always accepted in lenient mode. This is intended. In strict mode it is an error, and
   FR-018 still shows the correct form.
 
-  **Defaults**: Typed answers MUST NOT require marks that standard keyboards cannot easily
-  produce. Where the author has not set strictness:
-  - in typed exercises (typing a translation, a missing word, or what you hear), tone and underdot
-    default to **lenient** at every unit stage;
-  - in exercises where the marks are already shown to the learner (word tiles, multiple choice,
-    matching), tone and underdot default to **strict**.
+  **Typed answers never require marks** (constitution v3.0.0 Principle III; decided 2026-12-04,
+  T159). In typed exercises (typing a translation, a missing word, or what you hear), every
+  declared dimension is **ignore**, at every unit stage: missing, wrong or extra marks and the
+  profile's declared input equivalences (such as plain letters, or "sh" for "ṣ") are all accepted.
+  Authors cannot override this; the schema refuses `strictness` on a typed exercise.
 
-  The correct form is always shown after answering (FR-018). Content authors can still set
-  strictness per exercise and per dimension, which overrides these defaults.
+  **Where the marks are shown** to the learner (word tiles, multiple choice, matching), tone and
+  underdot default to **strict**, and content authors can set strictness per exercise and per
+  dimension, which overrides the default.
+
+  The correct form is always shown after answering (FR-018), as a teaching note, never as a
+  mistake.
 - **FR-018**: Whenever an accepted answer differs from the expected answer in any declared dimension,
   the feedback MUST show the fully correct form and identify the difference.
 - **FR-019**: Exercises with multiple valid answers MUST accept any of the approved alternatives.
@@ -1307,9 +1309,9 @@ No rule in this group or the next two may name a language. "The maintainer" is t
 - **Drafting quality**: Drafting may use example sentences retrieved from licence-cleared corpora as
   context, to improve quality. This does not guarantee grammatical correctness; correctness comes
   from the approval policy.
-- **Strictness**: Content authors set strictness per exercise and per dimension. Where it is not
-  set, the defaults in FR-017 apply: lenient for typed exercises at every stage, and strict where
-  the marks are already shown (tiles, multiple choice, matching).
+- **Strictness**: Typed exercises always ignore mark differences (FR-017; 2026-12-04). Where the
+  marks are shown (tiles, multiple choice, matching), content authors set strictness per exercise
+  and per dimension, and the default is strict.
 - **Future writing helper**: An optional, profile-driven helper bar for characters and tone marks,
   for learners who want to practise writing with full marks, is a future feature. It is not part
   of this feature.
@@ -1547,3 +1549,7 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   - A section being edited is rebuilt from its last approved version in the private repository's
     history; a held unit that was never released fails the build (FR-092).
   - Re-approving a section after its rationale changes is a manual rule, not enforced (FR-087).
+- Revision 2026-12-04 (Yoruba profile review, T159; constitution v3.0.0):
+  - Typed answers never require marks: typed exercises ignore every mark difference, and authors
+    cannot override it. Strictness stays configurable where the marks are shown (FR-017). The
+    correct form is shown as a teaching note, never as a mistake (FR-017, FR-018).

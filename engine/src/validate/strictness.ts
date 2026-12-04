@@ -1,10 +1,12 @@
 // Strictness resolution (data-model.md `Exercise.strictness`; spec FR-017).
 //
-// For each dimension the profile declares, the first of these that is set wins:
+// Typed exercises resolve to `ignore` for every dimension the profile declares, whatever the
+// exercise or lesson sets: typed answers never require marks (constitution v3.0.0 Principle III;
+// FR-017, 2026-12-04). Where the marks are shown to the learner (tiles, choice, matching), the
+// first of these that is set wins, per dimension:
 //   1. the exercise's own author-set value;
 //   2. the lesson's `defaultStrictness` (also author-set);
-//   3. the FR-017 default by exercise type: `lenient` for typed exercises at every stage,
-//      `strict` where the marks are shown to the learner (tiles, choice, matching).
+//   3. `strict`.
 // Keys the profile does not declare are dropped. Nothing here names a dimension.
 import {
   TYPED_TYPES,
@@ -21,11 +23,13 @@ export function resolveStrictness(args: {
   profile: Pick<LanguageProfile, 'dimensions'>;
   lessonDefault?: StrictnessMap | undefined;
 }): Strictness {
-  const fallback = TYPED.has(args.exercise.type) ? 'lenient' : 'strict';
+  if (TYPED.has(args.exercise.type)) {
+    return Object.fromEntries(args.profile.dimensions.map((d) => [d.id, 'ignore']));
+  }
   return Object.fromEntries(
     args.profile.dimensions.map((d) => [
       d.id,
-      args.exercise.strictness?.[d.id] ?? args.lessonDefault?.[d.id] ?? fallback,
+      args.exercise.strictness?.[d.id] ?? args.lessonDefault?.[d.id] ?? 'strict',
     ]),
   );
 }

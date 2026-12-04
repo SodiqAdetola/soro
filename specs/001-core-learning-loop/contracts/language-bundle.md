@@ -249,7 +249,8 @@ Those are the backend's job:
 }
 ```
 
-- `kind` is one of `corpus`, `dictionary`, `model` or `tool`.
+- `kind` is one of `corpus`, `dictionary`, `model`, `tool` or `reference` (a source consulted for
+  facts only, such as a locale standard or an orthography description; added 2026-12-04, T159).
 - `audit.status` is one of `pending`, `cleared` or `excluded`. `allowedUses[]` is a subset of
   `validation`, `draftingContext`, `lexiconEvidence` and `lookup`, set by the audit (R-19).
 - **Rules** (FR-068), all enforced by the schema:

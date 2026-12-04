@@ -9,7 +9,8 @@
     "short": "‮short vowel‬"
   },
   "underdot": {
-    "dot": "‮underdot‬"
+    "dot": "‮underdot‬",
+    "line": "‮line below‬"
   },
   "glow": {
     "dot": "‮glow mark‬"

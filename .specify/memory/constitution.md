@@ -1,45 +1,40 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 2.0.0 → 2.1.0
-Bump rationale: MINOR. Principle X's guidance is materially expanded: the shared design tokens
-and components it requires are now named (docs/design/), and every UI change must conform to
-them. No principle is removed or redefined incompatibly.
+Version change: 2.1.0 → 3.0.0
+Bump rationale: MAJOR. Principle III is redefined incompatibly: answer strictness was configurable
+per exercise for every exercise; it is now fixed for typed answers (marks never required), and
+stays configurable only where marks are shown. Content that was compliant before (a typed
+exercise set to strict tone) is no longer compliant. Decided by the maintainer on 2026-12-04
+during T159 (the Yoruba profile review).
 
 Modified principles:
-  X. Accessibility & UX Consistency (title unchanged)
-    - "A shared set of design tokens and components" is now the design system in docs/design/:
-      tokens.json (source of truth) and README.md (components and usage rules), with
-      bundle.css as the visual reference components must match.
-    - Added: every UI change MUST conform to the design system; values come from its tokens,
-      and a missing token or component is added to docs/design/ before code uses it.
-    - Added: screen layouts (docs/design/screens.md) are a non-binding reference; a layout
-      may change without a spec or constitution amendment but must stay within the system.
-    - Unchanged: WCAG 2.2 AA, 44×44 pt targets, no single-sense exercises, one-off styling
-      justified in the plan, RTL and non-Latin rendering.
-    - Rationale extended.
+  III. Teach Strictly, Accept Leniently (title unchanged)
+    - Displayed content: correct in every dimension, now explicitly in the standard, fully
+      marked spelling.
+    - Added: typed answers MUST NOT require marks. Every difference in a declared mark
+      dimension, and every declared input equivalence, is accepted; authors cannot override it.
+    - Changed: strictness is configurable per exercise and per dimension only where marks are
+      shown to the learner (tiles, choices, matching).
+    - Changed: the correct form is shown as a teaching note, never as a mistake.
+    - Rationale rewritten: speaking and understanding come first; where a setting trades
+      writing accuracy against ease, choose ease.
 
 Added sections: none
 Removed sections: none
 
+Bringing code and content into compliance (T159 commit unless noted):
+  - engine resolveStrictness: typed exercises resolve to `ignore` for every dimension.
+  - content-schema: refuse `strictness` on typed exercises.
+  - fixture yo-from-en-dev l2.e04: its `strictness` override is removed.
+  - spec FR-017 and data-model `Exercise.strictness` updated.
+  - Feedback presentation (a teaching note, not a warning): follow-up task T293.
+
 Templates reviewed (not modified; they read the constitution at runtime):
-  ✅ .specify/templates/plan-template.md: the Constitution Check picks up Principle X as written
+  ✅ .specify/templates/plan-template.md: the Constitution Check picks up Principle III as written
   ✅ .specify/templates/spec-template.md: no conflict
   ✅ .specify/templates/tasks-template.md: no conflict
   ✅ .specify/templates/checklist-template.md: no conflict
-
-Downstream artifacts affected (brought into compliance in the same change):
-  ⚠ specs/001-core-learning-loop/spec.md: needs FRs for themes, safe areas, design-system
-    conformance, bundled target fonts and screens.md as a non-binding reference.
-  ⚠ specs/001-core-learning-loop/plan.md, research.md, tasks.md: need the generated theme
-    module, ThemeProvider/useTheme(), the no-raw-colour lint rule, bundled OFL fonts,
-    safe-area handling and a restyle of the existing screens.
-  ⚠ frontend/src/ui/tokens.ts: hand-written single-theme tokens that do not match
-    tokens.json. To be replaced by the generated theme module.
-
-Deferred TODOs:
-  TODO(POLICY_FILE_LOCATION) from 2.0.0: resolved by the language-bundle change (policies
-  live in content/languages/<code>/); carried here only as a pointer.
 -->
 
 # Soro Constitution
@@ -81,14 +76,21 @@ code. The synthetic language catches hidden assumptions that real languages miss
 
 ### III. Teach Strictly, Accept Leniently
 
-- Content shown or played to learners MUST be correct in every feature dimension.
-- Answer strictness MUST be configurable per exercise and per dimension, so that
-  accent, keyboard and learner-level variation can be tolerated.
-- When an accepted answer contains an error in a declared dimension, the learner MUST
-  still be shown the correct form.
+- Content shown or played to learners MUST be correct in every feature dimension, in the
+  standard, fully marked spelling of the language's review baseline.
+- Typed answers MUST NOT require marks. In any exercise where the learner types, every
+  difference in a declared mark dimension (missing, wrong or extra marks) and every input
+  equivalence the language profile declares (such as plain letters or common keyboard
+  variants) MUST be accepted. Authors cannot override this.
+- Where the marks are shown to the learner (picking from tiles, choices or matching),
+  answer strictness MUST be configurable per exercise and per dimension.
+- When an accepted answer differs from the correct form in a declared dimension, the
+  learner MUST be shown the correct form, as a teaching note, never as a mistake.
 
-**Rationale**: Learners should not be penalised for keyboard limits or early-stage
-mistakes, but they must never learn a wrong form.
+**Rationale**: Soro's main goal is speaking and understanding for conversation, not
+writing. Learners should not be penalised for keyboard limits or for not yet knowing the
+marks, but they must never learn a wrong form, so what they see is always correct. Where a
+setting trades writing accuracy against ease, choose ease.
 
 ### IV. AI Safety Gate
 
@@ -272,4 +274,4 @@ check, while leaving screen layouts free to evolve.
   self-review MUST verify compliance. The full constitution SHOULD be reviewed for
   relevance whenever a new language is onboarded, or at least once per quarter.
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29
+**Version**: 3.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-04

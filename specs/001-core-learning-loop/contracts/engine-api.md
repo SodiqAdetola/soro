@@ -82,8 +82,9 @@ resolveStrictness(args: {                   // FR-017; T057
   profile: LanguageProfile;
   lessonDefault?: StrictnessMap;            // Lesson.defaultStrictness
 }): Record<DimensionId, 'strict' | 'lenient' | 'ignore'>
-// Per declared dimension: the exercise's value, else the lesson's default, else lenient for typed
-// types (TYPED_TYPES) and strict for every other type. Undeclared keys are dropped.
+// Typed types (TYPED_TYPES): `ignore` for every declared dimension, whatever is set (FR-017;
+// constitution v3.0.0, 2026-12-04). Every other type, per declared dimension: the exercise's
+// value, else the lesson's default, else strict. Undeclared keys are dropped.
 ```
 
 **Classification rules** (T056):

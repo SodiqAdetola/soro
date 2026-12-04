@@ -148,6 +148,18 @@ describe('validateAnswer (yo): syllabic nasals carry tone', () => {
     expect(check('m\u0300', 'm\u0300', STRICT).outcome).toBe('correct');
     expect(check('m', 'm\u0300', LENIENT).outcome).toBe('acceptedWithDifferences');
   });
+
+  // T159 (2026-12-04): the macron marks mid tone on a syllabic nasal (CLDR yo exemplars m̄ n̄).
+  it('a missing mid macron on a syllabic nasal is a tone difference, not a spelling error', () => {
+    const lenient = check('n', 'n\u0304', LENIENT);
+    expect(lenient.outcome).toBe('acceptedWithDifferences');
+    expect(dims(lenient)).toEqual(['tone']);
+    const strict = check('n', 'n\u0304', STRICT);
+    expect(strict.outcome).toBe('incorrect');
+    expect(strict.differences).toEqual([
+      expect.objectContaining({ dimensionId: 'tone', kind: 'missing' }),
+    ]);
+  });
 });
 
 describe('validateAnswer (yo): scenario 4 and normalisation', () => {
@@ -293,5 +305,42 @@ describe('validateAnswer (yo): strictness map', () => {
   it('accepts a declared input equivalence when lenient, and not when strict', () => {
     expect(check('sa', '\u1E63a', LENIENT).outcome).toBe('acceptedWithDifferences');
     expect(check('sa', '\u1E63a', STRICT).outcome).toBe('incorrect');
+  });
+});
+
+// T159 (2026-12-04): typed-answer variants accepted by the reviewed profile. Typed exercises
+// resolve to `ignore` (constitution v3.0.0 Principle III).
+describe('validateAnswer (yo): typed variants from the profile review', () => {
+  const TYPED: Strictness = { tone: 'ignore', underdot: 'ignore' };
+
+  it('"sh" for "\u1E63" is an underdot difference, accepted in typed answers', () => {
+    const r = check('sh\u00E9', '\u1E63\u00E9', TYPED);
+    expect(r.outcome).toBe('acceptedWithDifferences');
+    expect(dims(r)).toEqual(['underdot']);
+    // With no marks at all, both differences are reported, and the answer is still accepted.
+    const plain = check('she', '\u1E63\u00E9', TYPED);
+    expect(plain.outcome).toBe('acceptedWithDifferences');
+    expect(dims(plain).sort()).toEqual(['tone', 'underdot']);
+    expect(check('sh\u00E9', '\u1E63\u00E9', STRICT).outcome).toBe('incorrect');
+  });
+
+  it('"sh" never hides a spelling error', () => {
+    expect(check('shu', '\u1E63\u00E9', TYPED).outcome).toBe('incorrect');
+  });
+
+  it('the vertical line below (U+0329) for the dot is an underdot difference', () => {
+    const r = check('o\u0329mo\u0329', '\u1ECDm\u1ECD', TYPED);
+    expect(r.outcome).toBe('acceptedWithDifferences');
+    expect(dims(r)).toEqual(['underdot']);
+  });
+
+  it('the line below is accepted on a vowel that also carries a tone mark', () => {
+    const r = check('o\u0329ko\u0329\u0300', '\u1ECDk\u1ECD\u0300', TYPED);
+    expect(r.outcome).toBe('acceptedWithDifferences');
+    expect(dims(r)).toEqual(['underdot']);
+  });
+
+  it('the line below is still wrong where marks are strict', () => {
+    expect(check('o\u0329mo\u0329', '\u1ECDm\u1ECD', STRICT).outcome).toBe('incorrect');
   });
 });

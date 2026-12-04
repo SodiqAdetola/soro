@@ -1,7 +1,9 @@
 // T054 (TDD): strictness resolution (data-model.md `Exercise.strictness`; spec FR-017).
-// An author-set value wins, per dimension. Otherwise typed exercise types default to lenient at
-// every stage, and types that show the marks (tiles, choice, matching) default to strict. The
-// defaults cover every dimension the profile declares, so nothing here names a dimension.
+// Typed exercise types always resolve to `ignore`, whatever the author or lesson sets
+// (constitution v3.0.0 Principle III, 2026-12-04: typed answers never require marks). Where the
+// marks are shown (tiles, choice, matching) an author-set value wins, per dimension, then the
+// lesson default, then `strict`. The result covers every dimension the profile declares, so
+// nothing here names a dimension.
 import { describe, expect, it } from 'vitest';
 import type { Exercise, ExerciseType } from '@soro/content-schema';
 import { loadProfile } from '../../src/profile/index.ts';
@@ -41,15 +43,25 @@ const SHOWN: ExerciseType[] = [
 ];
 
 describe('resolveStrictness', () => {
-  it.each(TYPED)('%s defaults to lenient for every declared dimension', (type) => {
+  it.each(TYPED)('%s resolves to ignore for every declared dimension', (type) => {
     expect(resolveStrictness({ exercise: exercise(type), profile: yo })).toEqual({
-      tone: 'lenient',
-      underdot: 'lenient',
+      tone: 'ignore',
+      underdot: 'ignore',
     });
     expect(resolveStrictness({ exercise: exercise(type), profile: zz })).toEqual({
-      quantity: 'lenient',
-      glow: 'lenient',
+      quantity: 'ignore',
+      glow: 'ignore',
     });
+  });
+
+  it.each(TYPED)('%s ignores any author or lesson setting', (type) => {
+    expect(
+      resolveStrictness({
+        exercise: exercise(type, { tone: 'strict' }),
+        lessonDefault: { underdot: 'strict' },
+        profile: yo,
+      }),
+    ).toEqual({ tone: 'ignore', underdot: 'ignore' });
   });
 
   it.each(SHOWN)('%s (marks shown) defaults to strict for every declared dimension', (type) => {
@@ -67,10 +79,7 @@ describe('resolveStrictness', () => {
     );
   });
 
-  it('an author-set value overrides the default, per dimension', () => {
-    expect(
-      resolveStrictness({ exercise: exercise('typeTranslation', { tone: 'strict' }), profile: yo }),
-    ).toEqual({ tone: 'strict', underdot: 'lenient' });
+  it('an author-set value overrides the default where marks are shown, per dimension', () => {
     expect(
       resolveStrictness({
         exercise: exercise('chooseTranslation', { underdot: 'ignore' }),
@@ -82,17 +91,17 @@ describe('resolveStrictness', () => {
   it("a lesson's defaultStrictness applies under the exercise's own value", () => {
     expect(
       resolveStrictness({
-        exercise: exercise('typeTranslation', { underdot: 'strict' }),
+        exercise: exercise('wordBankBuild', { underdot: 'lenient' }),
         lessonDefault: { tone: 'ignore', underdot: 'ignore' },
         profile: yo,
       }),
-    ).toEqual({ tone: 'ignore', underdot: 'strict' });
+    ).toEqual({ tone: 'ignore', underdot: 'lenient' });
   });
 
   it('ignores author-set keys the profile does not declare', () => {
     expect(
-      resolveStrictness({ exercise: exercise('typeTranslation', { glow: 'strict' }), profile: yo }),
-    ).toEqual({ tone: 'lenient', underdot: 'lenient' });
+      resolveStrictness({ exercise: exercise('wordBankBuild', { glow: 'lenient' }), profile: yo }),
+    ).toEqual({ tone: 'strict', underdot: 'strict' });
   });
 
   it('a profile with no dimensions resolves to an empty map', () => {

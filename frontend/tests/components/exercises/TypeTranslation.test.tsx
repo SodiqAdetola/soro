@@ -35,10 +35,14 @@ describe('TypeTranslation', () => {
     });
   });
 
-  it('an author-set strict tone makes a missing tone incorrect, with tone differences only (quickstart 3)', () => {
-    const r = grade(exercise('l2.e04'), { kind: 'typed', value: 'nza' }); // \u0144z\u00E0
-    expect(r.outcome).toBe('incorrect');
-    expect(new Set(r.differences.map((d) => d.dimensionId))).toEqual(new Set(['tone']));
+  // Constitution v3.0.0 Principle III (2026-12-04): typed answers never require marks.
+  it('a typed answer with missing or wrong tones is accepted, with tone differences only (quickstart 3)', () => {
+    const missing = grade(exercise('l2.e04'), { kind: 'typed', value: 'nza' }); // \u0144z\u00E0
+    expect(missing.outcome).toBe('acceptedWithDifferences');
+    expect(new Set(missing.differences.map((d) => d.dimensionId))).toEqual(new Set(['tone']));
+    const wrong = grade(exercise('l2.e04'), { kind: 'typed', value: '\u01F9z\u00E1' });
+    expect(wrong.outcome).toBe('acceptedWithDifferences');
+    expect(new Set(wrong.differences.map((d) => d.dimensionId))).toEqual(new Set(['tone']));
   });
 
   it('locks the input once answered', async () => {

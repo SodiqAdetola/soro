@@ -59,7 +59,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
 |---|---|---|---|
 | 1 | First launch → age screen with a UK DOB of 20 years ago → first lesson | Admitted. The first exercise appears within 60 s, with no sign-up. | US5-1, SC-012 |
 | 2 | First launch with region GB and DOB 12 years ago; then a fresh install with region FR (not a launch market) | Both are blocked by a neutral message that shows no cutoff. Relaunch: still blocked. | FR-044, SC-017 |
-| 3 | Lesson with "omo" typed for "Ọmọ" (typed exercise with default strictness); "ọkọ" typed for "ọkọ̀" in an exercise whose author set tone to strict; a word-bank tile placed with the wrong tone (strict by default) | Accepted with an underdot note; then incorrect, with a tone error only; then incorrect for the tile. The correct forms are shown each time. | US1-2, US1-3, FR-017 |
+| 3 | Lesson with "omo" typed for "Ọmọ"; "ọkọ́" (wrong tone) typed for "ọkọ̀"; a word-bank tile placed with the wrong tone (strict by default) | Accepted with an underdot note; then accepted with a tone note (typed answers never require marks; constitution v3.0.0, 2026-12-04); then incorrect for the tile. The correct forms are shown each time. | US1-2, US1-3, FR-017 |
 | 4 | Answer wrong, then finish the lesson | The exercise reappears; the next lesson unlocks | US1-5, US1-6 |
 | 5 | Download a unit → airplane mode → complete 2 lessons → force-quit mid-lesson → resume → reconnect | Resumes at the same exercise. Completions sync, with nothing lost or duplicated. | US4, SC-005, SC-006 |
 | 6 | Kill the app at about 50% of a unit download → relaunch | The download resumes, and no bytes are fetched twice | FR-060, SC-020 |

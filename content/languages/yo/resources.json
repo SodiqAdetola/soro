@@ -132,6 +132,177 @@
         "notes": "R-19. Lookup only: share-alike terms exclude it from content generation."
       },
       "allowedUses": []
+    },
+    {
+      "id": "cldr-yo",
+      "kind": "reference",
+      "name": "Unicode CLDR: Yoruba locale data (common/main/yo.xml, common/collation/yo.xml)",
+      "source": "https://github.com/unicode-org/cldr/blob/main/common/main/yo.xml ; https://github.com/unicode-org/cldr/blob/main/common/collation/yo.xml",
+      "licence": {
+        "id": "Unicode-3.0",
+        "commercialUse": "yes",
+        "shareAlike": "no",
+        "attribution": "yes"
+      },
+      "audit": {
+        "status": "cleared",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T159)",
+        "notes": "T159 profile research: exemplar characters (letters, tone-marked vowels and nasals, macron on m and n), auxiliary letters c q v x z, collation order. Facts only; no text copied."
+      },
+      "allowedUses": ["lookup"]
+    },
+    {
+      "id": "unicode-ucd",
+      "kind": "reference",
+      "name": "Unicode Character Database (decompositions and combining classes)",
+      "source": "https://www.unicode.org/ucd/ (checked locally through Python unicodedata, Unicode 13.0.0)",
+      "licence": {
+        "id": "Unicode-3.0",
+        "commercialUse": "yes",
+        "shareAlike": "no",
+        "attribution": "yes"
+      },
+      "audit": {
+        "status": "cleared",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T159)",
+        "notes": "T159: NFC/NFD forms of \u1eb9 \u1ecd \u1e63 and tone-marked letters; canonical ordering of dot below (class 220) before tone marks (class 230). Facts only."
+      },
+      "allowedUses": ["lookup"]
+    },
+    {
+      "id": "unicode-faq-combining",
+      "kind": "reference",
+      "name": "Unicode FAQ: Characters and Combining Marks",
+      "source": "https://www.unicode.org/faq/char_combmark.html",
+      "licence": {
+        "id": "Unicode Terms of Use",
+        "commercialUse": "no",
+        "shareAlike": "no",
+        "attribution": "yes"
+      },
+      "audit": {
+        "status": "excluded",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T159)",
+        "notes": "T159: consulted for the fact that Unicode adds no new precomposed Latin letters (so \u1eb9\u0301 \u1ecd\u0300 stay letter plus combining mark). The terms of use bar copying the page into a product without permission; nothing copied."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "keyman-sil-yoruba-dot",
+      "kind": "reference",
+      "name": "Keyman keyboard: Yor\u00f9b\u00e1 with Dot (sil_yoruba_dot), SIL Global",
+      "source": "https://help.keyman.com/keyboard/sil_yoruba_dot ; licence: https://github.com/keymanapp/keyboards/blob/master/release/sil/sil_yoruba_dot/LICENSE.md",
+      "licence": {
+        "id": "MIT",
+        "commercialUse": "yes",
+        "shareAlike": "no",
+        "attribution": "yes"
+      },
+      "audit": {
+        "status": "cleared",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T159)",
+        "notes": "T159: which marked letters a Yoruba keyboard offers (\u1eb9 \u1ecd \u1e63 gb, acute, grave, macron, circumflex, caron; tone typed after the letter; no sh shortcut). Facts only."
+      },
+      "allowedUses": ["lookup"]
+    },
+    {
+      "id": "keyman-sil-yoruba8",
+      "kind": "reference",
+      "name": "Keyman keyboards: Yor\u00f9b\u00e1 8 (sil_yoruba8) and Yor\u00f9b\u00e1 \u00ccr\u1ecd\u0300r\u00f9n (yo)",
+      "source": "https://help.keyman.com/keyboard/sil_yoruba8 ; https://help.keyman.com/keyboard/yo",
+      "licence": {
+        "id": "unknown (page shows only a copyright line)",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T159)",
+        "notes": "T159: facts only (Yor\u00f9b\u00e1 8 offers the vertical-line-below form e\u0329 o\u0329 s\u0329 as an alternative to the dot). Licence not found; no use beyond consulting facts."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "wikipedia-en-yoruba",
+      "kind": "reference",
+      "name": "English Wikipedia: 'Yoruba alphabet' and 'Yoruba language'",
+      "source": "https://en.wikipedia.org/wiki/Yoruba_alphabet ; https://en.wikipedia.org/wiki/Yoruba_language",
+      "licence": {
+        "id": "CC-BY-SA-4.0",
+        "commercialUse": "yes",
+        "shareAlike": "yes",
+        "attribution": "yes"
+      },
+      "audit": {
+        "status": "cleared",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T159)",
+        "notes": "T159 cross-check: 25-letter Nigerian alphabet, tone marking, macron for mid on syllabic nasals, Benin variants (\u025b \u0254 sh), optional apostrophe in elision. Share-alike, so lookup only and never drafting context. Facts only; no text copied."
+      },
+      "allowedUses": ["lookup"]
+    },
+    {
+      "id": "uga-yoruba",
+      "kind": "reference",
+      "name": "University of Georgia African Studies Institute: Yoruba phonology and tones pages",
+      "source": "https://africa.uga.edu/Yoruba/tones.html ; https://africa.uga.edu/Yoruba/phonology.html",
+      "licence": {
+        "id": "unknown (\u00a9 African Studies Institute, University of Georgia; no licence stated)",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T159)",
+        "notes": "T159 cross-check: tone marks on vowels and syllabic nasals, nasal vowels written with n. Facts only; diacritics were garbled in extraction."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "yoruba-orthography-history",
+      "kind": "reference",
+      "name": "Secondary sources on the standard orthography (1966-1974 committees)",
+      "source": "Linguistik Online article, https://bop.unibe.ch/linguistik-online/article/download/1633/2758 ; Indiana University African Collections item 14, https://collections.libraries.indiana.edu/africancollections/items/show/14 ; Oladiipo (2017), https://yadda.icm.edu.pl/baztech/element/bwmeta1.element.baztech-5fd2f5e9-b261-4202-8a70-9ac8835afbff",
+      "licence": {
+        "id": "unknown",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T159)",
+        "notes": "T159: dating of the standard orthography only (1966 Western State committee, 1974 federal Joint Consultative Committee). Read through search summaries, not in full. Facts only."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "app-store-yoruba-keyboards",
+      "kind": "reference",
+      "name": "Apple App Store listings of third-party Yoruba keyboards",
+      "source": "https://apps.apple.com/app/id960869460 ; https://apps.apple.com/app/id6760669411",
+      "licence": {
+        "id": "unknown (vendor listings)",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T159)",
+        "notes": "T159: vendor claim that Apple's built-in keyboards lack \u1eb9 \u1ecd \u1e63 (thin; the maintainer can confirm on the test iPhone). Facts only."
+      },
+      "allowedUses": []
     }
   ]
 }

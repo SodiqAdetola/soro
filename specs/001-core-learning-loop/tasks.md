@@ -196,7 +196,7 @@ verification), the app shell, i18n, the design system and the backend skeleton.
 
   Have it reviewed by a native-speaker reviewer (T009). The engineering work is done here; the
   review itself is tracked separately as T159 (decided 2026-11-28).
-- [ ] T159 **Native-speaker review of the Yoruba profile** (`content/languages/yo/profile.json`
+- [X] T159 **Native-speaker review of the Yoruba profile** (`content/languages/yo/profile.json`
   after T164): the tone inventory, the marks,
   the input equivalences and the review baseline. Track it in `docs/launch/reviewers.md`. The
   reviewer is `rev-yo-01`, the project owner (decided 2026-11-29); no separate recruitment is
@@ -204,6 +204,21 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   docs/launch/reviewers.md "Second-reviewer spot check"). **Blocking**: it MUST be completed before any content
   item is approved (T131 `soro review decide` on real items, T137) and before any non-dev pack is
   built or published (`soro pack build --env prod` in T033, T133, T137).
+  **Done 2026-12-04** by `rev-yo-01`, researched first (docs/languages/profile-research.md;
+  results and answers in docs/languages/yo/profile-review.md). Profile 1.0.0 → 1.1.0: the macron
+  (U+0304) for mid tone on syllabic nasals (a correction), `sh` for `ṣ` and the vertical line below
+  (U+0329) accepted in typed answers, and the baseline "Standard Yoruba (Nigerian standard
+  orthography)". Typed answers never require marks: typed exercises resolve to `ignore` and refuse
+  `strictness` (constitution v3.0.0 Principle III; FR-017). The research sources are recorded in
+  `resources.json` (new resource kind `reference`) and docs/languages/yo/licence-audit.md.
+- [ ] T293 **(TDD)** Show an accepted typed answer as a teaching note, never as a mistake (FR-017,
+  FR-018; constitution v3.0.0 Principle III; decided 2026-12-04 in T159). In
+  `frontend/src/lesson/Feedback.tsx` and `frontend/src/ui/StatusBadge.tsx`, an answer accepted with
+  mark differences shows as correct (the check icon and correct colours, not the alert), and the fully
+  marked form appears under a gentle note (for example "Written with its marks:") in place of
+  "Correct, but check the marks". The differences are still listed and announced for screen
+  readers (FR-030). Add the locale copy, keep the design system's feedback sheet (docs/design/),
+  and update the tests in `frontend/tests/components/`.
 
 ### engine core (TDD, Principle VII)
 
@@ -418,6 +433,8 @@ answers, check that missed exercises reappear, and check that the next lesson un
   `engine/tests/unit/strictness-defaults.test.ts`. Typed exercise types default to `lenient` for
   tone and underdot at every stage. Tiles, choice and matching default to `strict`. An
   author-set value overrides the default (data-model.md `Exercise.strictness`, spec FR-017).
+  *Amended 2026-12-04 (T159; constitution v3.0.0)*: typed types always resolve to `ignore`, with no
+  override; the override applies only where the marks are shown.
 - [X] T055 [P] [US1] **(TDD)** Write lesson session tests in `engine/tests/unit/session.test.ts`
   and `engine/tests/synthetic/session.test.ts`:
   - an incorrect answer is re-queued;

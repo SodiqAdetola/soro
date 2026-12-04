@@ -51,32 +51,39 @@ describe('content/languages/*/profile.json', () => {
     const yo = languageProfileSchema.parse(load('yo.json'));
     expect([yo.script, yo.direction, yo.segmentation]).toEqual(['Latn', 'ltr', 'space']);
     const tone = yo.dimensions.find((d) => d.kind === 'tone')!;
-    expect(tone.marks.combining).toEqual(['\u0301', '\u0300']);
+    expect(tone.marks.combining).toEqual(['\u0301', '\u0300', '\u0304']);
     expect(tone.marks.unmarkedValue).toBe('mid');
     expect(tone.toneBearing).toEqual({
       vowels: ['a', 'e', '\u1EB9', 'i', 'o', '\u1ECD', 'u'],
       syllabicNasals: ['n', 'm'],
     });
     const dot = yo.dimensions.find((d) => d.id === 'underdot')!;
+    // The vertical line below (U+0329) is an older form of the dot, accepted in typed answers and
+    // never used in content (T159, 2026-12-04).
     expect(dot.marks).toEqual({
-      combining: ['\u0323'],
+      combining: ['\u0323', '\u0329'],
       baseLetters: ['e', 'o', 's'],
-      valueLabelKeys: { '\u0323': 'dimensionValue.underdot.dot' },
+      valueLabelKeys: {
+        '\u0323': 'dimensionValue.underdot.dot',
+        '\u0329': 'dimensionValue.underdot.line',
+      },
     });
     // Value names for screen-reader feedback (FR-030; 2026-11-28): acute high, grave low, mid
-    // unmarked.
+    // unmarked, and the macron that marks mid on syllabic nasals (T159, 2026-12-04).
     expect(tone.marks.valueLabelKeys).toEqual({
       '\u0301': 'dimensionValue.tone.high',
       '\u0300': 'dimensionValue.tone.low',
+      '\u0304': 'dimensionValue.tone.mid',
     });
     expect(tone.marks.unmarkedLabelKey).toBe('dimensionValue.tone.mid');
     expect(yo.inputEquivalences.map((e) => [e.typed, e.canonical])).toEqual([
       ['o', '\u1ECD'],
       ['e', '\u1EB9'],
       ['s', '\u1E63'],
+      ['sh', '\u1E63'],
     ]);
     expect(yo.speech.stripDimensions).toEqual(['tone']);
-    expect(yo.reviewBaseline).toBe('Standard Yoruba');
+    expect(yo.reviewBaseline).toBe('Standard Yoruba (Nigerian standard orthography)');
     expect(yo.screenReaderLang).toBe('yo');
   });
 });

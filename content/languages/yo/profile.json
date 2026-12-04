@@ -1,6 +1,6 @@
 {
   "languageCode": "yo",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "script": "Latn",
   "direction": "ltr",
   "segmentation": "space",
@@ -10,11 +10,12 @@
       "labelKey": "dimension.tone",
       "kind": "tone",
       "marks": {
-        "combining": ["\u0301", "\u0300"],
+        "combining": ["\u0301", "\u0300", "\u0304"],
         "unmarkedValue": "mid",
         "valueLabelKeys": {
           "\u0301": "dimensionValue.tone.high",
-          "\u0300": "dimensionValue.tone.low"
+          "\u0300": "dimensionValue.tone.low",
+          "\u0304": "dimensionValue.tone.mid"
         },
         "unmarkedLabelKey": "dimensionValue.tone.mid"
       },
@@ -28,9 +29,12 @@
       "labelKey": "dimension.underdot",
       "kind": "letter",
       "marks": {
-        "combining": ["\u0323"],
+        "combining": ["\u0323", "\u0329"],
         "baseLetters": ["e", "o", "s"],
-        "valueLabelKeys": { "\u0323": "dimensionValue.underdot.dot" }
+        "valueLabelKeys": {
+          "\u0323": "dimensionValue.underdot.dot",
+          "\u0329": "dimensionValue.underdot.line"
+        }
       }
     }
   ],
@@ -49,6 +53,11 @@
       "typed": "s",
       "canonical": "\u1e63",
       "dimension": "underdot"
+    },
+    {
+      "typed": "sh",
+      "canonical": "\u1e63",
+      "dimension": "underdot"
     }
   ],
   "speech": {
@@ -56,6 +65,6 @@
     "maxWordEditRatio": 0.34,
     "defaultAcceptThreshold": 0.6
   },
-  "reviewBaseline": "Standard Yoruba",
+  "reviewBaseline": "Standard Yoruba (Nigerian standard orthography)",
   "screenReaderLang": "yo"
 }

@@ -27,7 +27,8 @@ export const SPEAKING_TYPES = [
 /** Speaking types that need the learner to hear audio first (FR-032). */
 export const AUDIO_DEPENDENT_SPEAKING_TYPES = ['listenRepeat', 'dialogueRespond'] as const;
 
-/** Typed exercise types: tone and underdot default to lenient at every stage (FR-017). */
+/** Typed exercise types: every mark dimension is `ignore`, and `strictness` is refused (FR-017;
+ * constitution v3.0.0 Principle III, 2026-12-04). */
 export const TYPED_TYPES = ['typeTranslation', 'typeMissingWord', 'typeWhatYouHear'] as const;
 
 export const exerciseTypeSchema = z.enum([
@@ -118,6 +119,11 @@ export const exerciseSchema = z
       ) {
         ctx.addIssue({ code: 'custom', message: 'generatedId', path: ['exerciseId'] });
       }
+    }
+    // Typed answers never require marks, and authors cannot override that (constitution v3.0.0
+    // Principle III; FR-017, 2026-12-04).
+    if (e.strictness && (TYPED_TYPES as readonly string[]).includes(e.type)) {
+      ctx.addIssue({ code: 'custom', message: 'typedStrictness', path: ['strictness'] });
     }
     const modality = modalityOf(e.type);
     if (e.modality !== modality) {
