@@ -88,9 +88,12 @@ create table public.content_agreement_reports (
   report_id uuid primary key default gen_random_uuid(),
   language_code text not null,
   content_type text,
+  -- The threshold the automated verdicts were recomputed under (null: as recorded).
+  threshold numeric,
   window_from timestamptz not null,
   window_to timestamptz not null,
-  rows jsonb not null,
+  -- The whole report as returned, so it can be re-checked when cited.
+  report jsonb not null,
   created_at timestamptz not null default now()
 );
 alter table public.content_agreement_reports enable row level security;
@@ -309,18 +312,33 @@ begin
 end
 $$;
 
--- Agreement per language, content type and check over a window, from content_review_events.
+-- Agreement per language, content type and check over a window, from content_review_events
+-- (FR-062). With `threshold`, each automated verdict is recomputed from its recorded validation
+-- under that threshold, so the evidence is about the exact rule auto_with_audit would enable.
 -- Stored, so its `reportId` can be cited as evidence. Reviewers may report on their own languages.
-create function public.content_agreement_report(lang text, ctype text, window_from timestamptz,
-  window_to timestamptz)
+-- Returns the evidence shape (contracts/language-bundle.md: reportId, window, threshold,
+-- sampleSize, agreement, falseApproveRate, perCheck) for the content type (or all types), plus
+-- `rows` per exact content type and check with the confusion matrix.
+create function public.content_agreement_report(language_code text, content_type text default null,
+  threshold numeric default null, window_from timestamptz default null,
+  window_to timestamptz default null)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
+  lang text := content_agreement_report.language_code;
+  ctype text := content_agreement_report.content_type;
+  wfrom timestamptz := coalesce(window_from, 'epoch'::timestamptz);
+  wto timestamptz := coalesce(window_to, now());
+  thr numeric;
+  rows_ jsonb;
+  top jsonb;
+  per_check jsonb;
+  rid uuid := gen_random_uuid();
   result jsonb;
-  rid uuid;
+  iso text := 'YYYY-MM-DD"T"HH24:MI:SS"Z"';
 begin
   if public.auth_role() = 'reviewer' then
     if not lang = any (public.content_reviewer_languages()) then
@@ -329,86 +347,116 @@ begin
   elsif public.auth_role() <> 'admin' then
     perform public.sync_fail('FORBIDDEN');
   end if;
-  if window_from is null or window_to is null or window_from > window_to then
+  if coalesce(lang, '') = '' or wfrom > wto
+    or (threshold is not null and threshold not between 0 and 1) then
     perform public.sync_fail('VALIDATION');
   end if;
+  thr := coalesce(threshold, (select p.threshold from public.approval_policy_state p
+    where p.language_code = lang and p.content_type = ctype), 0.9);
+
+  create temp table if not exists pg_temp.agreement_rows (
+    content_type text, check_id text, auto_ok boolean, human_ok boolean) on commit drop;
+  truncate pg_temp.agreement_rows;
+  insert into pg_temp.agreement_rows
   with ev as (
-    select e.content_type, e.automated_verdict, e.human_decision, e.validation
+    select e.content_type, e.human_decision, e.validation,
+      case when threshold is not null and e.validation is not null
+        then public.content_automated_verdict(e.validation, threshold)
+        else e.automated_verdict end as verdict
     from public.content_review_events e
     join public.content_items i on i.item_id = e.item_id and i.version = e.version
     where i.language_code = lang and e.agreed is not null
       and (ctype is null or e.content_type = ctype)
-      and e.at >= window_from and e.at <= window_to
-  ), per as (
-    select content_type, null::text as check_id,
-      automated_verdict = 'approve' as auto_ok, human_decision = 'approve' as human_ok
-    from ev
-    union all
-    select content_type, c ->> 'checkId',
-      c ->> 'verdict' in ('pass', 'flag'), human_decision = 'approve'
-    from ev, jsonb_array_elements(coalesce(validation -> 'checks', '[]'::jsonb)) c
-  ), agg as (
-    select content_type, check_id, count(*) as n,
-      count(*) filter (where auto_ok and human_ok) as aa,
-      count(*) filter (where auto_ok and not human_ok) as ar,
-      count(*) filter (where not auto_ok and human_ok) as ra,
-      count(*) filter (where not auto_ok and not human_ok) as rr
-    from per group by content_type, check_id
+      and e.at >= wfrom and e.at <= wto
   )
-  select coalesce(jsonb_agg(jsonb_build_object(
-      'languageCode', lang, 'contentType', content_type, 'checkId', check_id,
-      'sampleSize', n,
-      'agreement', round((aa + rr)::numeric / n, 4),
-      'falseApproveRate', case when aa + ar = 0 then 0 else round(ar::numeric / (aa + ar), 4) end,
-      'confusion', jsonb_build_object('autoApproveHumanApprove', aa,
-        'autoApproveHumanReject', ar, 'autoReviewHumanApprove', ra, 'autoReviewHumanReject', rr))
-      order by content_type, check_id nulls first), '[]'::jsonb)
-    into result from agg;
-  insert into public.content_agreement_reports (language_code, content_type, window_from,
-    window_to, rows)
-  values (lang, ctype, window_from, window_to, result)
-  returning report_id into rid;
-  return jsonb_build_object('reportId', rid, 'window',
-    jsonb_build_object('from', window_from, 'to', window_to), 'rows', result);
+  select ev.content_type, null::text, ev.verdict = 'approve', ev.human_decision = 'approve' from ev
+  union all
+  select ev.content_type, c ->> 'checkId', c ->> 'verdict' in ('pass', 'flag'),
+    ev.human_decision = 'approve'
+  from ev, jsonb_array_elements(coalesce(ev.validation -> 'checks', '[]'::jsonb)) c;
+
+  -- Rows per exact content type and check.
+  select coalesce(jsonb_agg(jsonb_build_object('languageCode', lang, 'contentType', a.content_type,
+      'checkId', a.check_id, 'sampleSize', a.n,
+      'agreement', round((a.aa + a.rr)::numeric / a.n, 4),
+      'falseApproveRate', case when a.aa + a.ar = 0 then 0 else round(a.ar::numeric / (a.aa + a.ar), 4) end,
+      'confusion', jsonb_build_object('autoApproveHumanApprove', a.aa,
+        'autoApproveHumanReject', a.ar, 'autoReviewHumanApprove', a.ra,
+        'autoReviewHumanReject', a.rr))
+      order by a.content_type, a.check_id nulls first), '[]'::jsonb)
+    into rows_
+    from (select r.content_type, r.check_id, count(*) as n,
+        count(*) filter (where r.auto_ok and r.human_ok) as aa,
+        count(*) filter (where r.auto_ok and not r.human_ok) as ar,
+        count(*) filter (where not r.auto_ok and r.human_ok) as ra,
+        count(*) filter (where not r.auto_ok and not r.human_ok) as rr
+      from pg_temp.agreement_rows r group by r.content_type, r.check_id) a;
+
+  -- The evidence figures, over every decision in scope (one exact type when given).
+  select jsonb_build_object('sampleSize', count(*),
+      'agreement', coalesce(round(avg(case when r.auto_ok = r.human_ok then 1 else 0 end), 4), 0),
+      'falseApproveRate', coalesce(round(
+        (count(*) filter (where r.auto_ok and not r.human_ok))::numeric
+        / nullif(count(*) filter (where r.auto_ok), 0), 4), 0))
+    into top from pg_temp.agreement_rows r where r.check_id is null;
+  select coalesce(jsonb_object_agg(x.check_id, jsonb_build_object('sampleSize', x.n,
+      'agreement', round(x.agree::numeric / x.n, 4))), '{}'::jsonb)
+    into per_check
+    from (select r.check_id, count(*) as n,
+        count(*) filter (where r.auto_ok = r.human_ok) as agree
+      from pg_temp.agreement_rows r where r.check_id is not null group by r.check_id) x;
+
+  result := jsonb_build_object('reportId', rid::text,
+      'window', jsonb_build_object('from', to_char(wfrom at time zone 'utc', iso),
+        'to', to_char(wto at time zone 'utc', iso)),
+      'threshold', thr) || top || jsonb_build_object('perCheck', per_check, 'rows', rows_);
+  insert into public.content_agreement_reports (report_id, language_code, content_type, threshold,
+    window_from, window_to, report)
+  values (rid, lang, ctype, thr, wfrom, wto, result);
+  return result;
 end
 $$;
 
--- Declared and effective policy per content type, for a language.
-create function public.content_policy_state(lang text)
+-- Declared and effective policy per content type, for one language or (null) every language the
+-- caller may read (RLS applies).
+create function public.content_policy_state(language_code text default null)
 returns setof public.approval_policy_state
 language sql
 stable
 security invoker
 set search_path = ''
 as $$
-  select * from public.approval_policy_state p where p.language_code = lang
-    order by p.content_type
+  select * from public.approval_policy_state p
+    where content_policy_state.language_code is null
+      or p.language_code = content_policy_state.language_code
+    order by p.language_code, p.content_type
 $$;
 
--- Publishes a declared policy version from a bundle (`approval-policy.json`) with its change-log
--- entries for this version (`[{changeId, contentType, fromMode, toMode, reason, rationale,
--- evidence}]`). Admin only, from the maintainer's session. A move to `auto_with_audit` is refused
--- unless its evidence cites a stored report for the same language and content type, produced
--- after any reversion, measured under the same threshold, and meeting the bar.
-create function public.policy_publish(policy jsonb, changes jsonb)
-returns integer
+-- Publishes a declared policy version from a bundle: `policy` is its approval-policy.json and
+-- `changes` its change-log entries for this version (contracts/language-bundle.md: changeId,
+-- contentType, from, to, entry, reason, rationale, evidence). Admin only, from the maintainer's
+-- session. A move to `auto_with_audit` is refused (EVIDENCE_INSUFFICIENT) unless its evidence cites
+-- a stored report for the same language and exact content type, produced after any reversion,
+-- measured under the same threshold, and meeting the bar. Returns {publishedVersion}.
+create function public.policy_publish(language_code text, policy jsonb, changes jsonb)
+returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  lang text := policy ->> 'languageCode';
+  lang text := policy_publish.language_code;
   ver integer;
   ct text;
   entry jsonb;
   prev public.approval_policy_state;
+  had boolean;
   ch jsonb;
   rep public.content_agreement_reports;
-  row_ jsonb;
-  n integer := 0;
 begin
   perform public.content_require_admin();
   if jsonb_typeof(policy) <> 'object' or coalesce(lang, '') = ''
+    or policy ->> 'languageCode' is distinct from lang
     or coalesce(policy ->> 'policyId', '') = '' or jsonb_typeof(policy -> 'version') <> 'number'
     or jsonb_typeof(policy -> 'contentTypes') <> 'object'
     or jsonb_typeof(coalesce(changes, '[]'::jsonb)) <> 'array' then
@@ -418,25 +466,22 @@ begin
   for ct, entry in select * from jsonb_each(policy -> 'contentTypes') loop
     select * into prev from public.approval_policy_state p
       where p.language_code = lang and p.content_type = ct for update;
-    if found and prev.declared_version > ver then perform public.sync_fail('CONFLICT'); end if;
+    had := found;
+    if had and prev.declared_version > ver then perform public.sync_fail('CONFLICT'); end if;
     if entry ->> 'mode' = 'auto_with_audit'
-      and not (found and prev.declared_version = ver and prev.declared_mode = 'auto_with_audit'
-        and prev.effective_mode = 'auto_with_audit') then
-      select c into ch from jsonb_array_elements(coalesce(changes, '[]'::jsonb)) c
-        where c ->> 'contentType' = ct and c ->> 'toMode' = 'auto_with_audit' limit 1;
+      and not (had and prev.declared_version = ver and prev.effective_mode = 'auto_with_audit') then
+      ch := (select c from jsonb_array_elements(coalesce(changes, '[]'::jsonb)) c
+        where c ->> 'contentType' = ct and c ->> 'to' = 'auto_with_audit' limit 1);
       select * into rep from public.content_agreement_reports r
         where r.report_id::text = ch -> 'evidence' ->> 'reportId'
-          and r.language_code = lang and (r.content_type is null or r.content_type = ct);
-      if not found or (prev.reverted_at is not null and rep.created_at <= prev.reverted_at)
-        or (ch -> 'evidence' ->> 'threshold')::numeric is distinct from (entry ->> 'threshold')::numeric then
-        perform public.sync_fail('EVIDENCE_INSUFFICIENT');
-      end if;
-      select r into row_ from jsonb_array_elements(rep.rows) r
-        where r ->> 'contentType' = ct and r ->> 'checkId' is null;
-      if row_ is null
-        or (row_ ->> 'sampleSize')::integer < (entry -> 'bar' ->> 'minSample')::integer
-        or (row_ ->> 'agreement')::numeric < (entry -> 'bar' ->> 'minAgreement')::numeric
-        or (row_ ->> 'falseApproveRate')::numeric > (entry -> 'bar' ->> 'maxFalseApprove')::numeric then
+          and r.language_code = lang and r.content_type = ct;
+      if not found
+        or (had and prev.reverted_at is not null and rep.created_at <= prev.reverted_at)
+        or rep.threshold is distinct from coalesce((entry ->> 'threshold')::numeric, 0.9)
+        or (rep.report ->> 'sampleSize')::integer < (entry -> 'bar' ->> 'minSample')::integer
+        or (rep.report ->> 'agreement')::numeric < (entry -> 'bar' ->> 'minAgreement')::numeric
+        or (rep.report ->> 'falseApproveRate')::numeric
+          > (entry -> 'bar' ->> 'maxFalseApprove')::numeric then
         perform public.sync_fail('EVIDENCE_INSUFFICIENT');
       end if;
     end if;
@@ -445,32 +490,32 @@ begin
     values (lang, ct, policy ->> 'policyId', ver, entry ->> 'mode', entry ->> 'mode', null,
       coalesce((entry ->> 'threshold')::numeric, 0.9), (entry ->> 'auditRate')::numeric,
       entry -> 'bar')
-    on conflict (language_code, content_type) do update set policy_id = excluded.policy_id,
+    on conflict on constraint approval_policy_state_pkey do update set
+      policy_id = excluded.policy_id,
       declared_version = excluded.declared_version, declared_mode = excluded.declared_mode,
       effective_mode = excluded.effective_mode,
       reverted_at = case when p.declared_version = excluded.declared_version then p.reverted_at end,
       threshold = excluded.threshold, audit_rate = excluded.audit_rate, bar = excluded.bar,
       updated_at = now();
-    n := n + 1;
   end loop;
   for ch in select * from jsonb_array_elements(coalesce(changes, '[]'::jsonb)) loop
     insert into public.approval_policy_changes (id, language_code, content_type, policy_version,
       from_mode, to_mode, reason, rationale, evidence)
-    values (ch ->> 'changeId', lang, ch ->> 'contentType', ver, ch ->> 'fromMode', ch ->> 'toMode',
+    values (ch ->> 'changeId', lang, ch ->> 'contentType', ver, ch ->> 'from', ch ->> 'to',
       ch ->> 'reason', ch ->> 'rationale', ch -> 'evidence')
     on conflict (id) do nothing;
   end loop;
-  return n;
+  return jsonb_build_object('publishedVersion', ver);
 end
 $$;
 
 revoke execute on function public.content_auto_approve(text, integer, text),
   public.content_audit_decision(text, integer, text, text),
-  public.content_agreement_report(text, text, timestamptz, timestamptz),
-  public.content_policy_state(text), public.policy_publish(jsonb, jsonb),
+  public.content_agreement_report(text, text, numeric, timestamptz, timestamptz),
+  public.content_policy_state(text), public.policy_publish(text, jsonb, jsonb),
   public.content_audit_draw(text, text, integer),
   public.content_automated_verdict(jsonb, numeric) from public, anon;
 grant execute on function public.content_auto_approve(text, integer, text),
   public.content_audit_decision(text, integer, text, text),
-  public.content_agreement_report(text, text, timestamptz, timestamptz),
-  public.content_policy_state(text), public.policy_publish(jsonb, jsonb) to authenticated;
+  public.content_agreement_report(text, text, numeric, timestamptz, timestamptz),
+  public.content_policy_state(text), public.policy_publish(text, jsonb, jsonb) to authenticated;

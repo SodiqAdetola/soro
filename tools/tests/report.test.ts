@@ -61,8 +61,9 @@ describe('soro report agreement', () => {
     expect(code).toBe(0);
     expect(b.calls[0]!.url).toMatch(/\/rpc\/content_agreement_report$/);
     expect(b.calls[0]!.body).toEqual({
-      lang: 'zz-synthetic',
-      ctype: null,
+      language_code: 'zz-synthetic',
+      content_type: null,
+      threshold: null,
       window_from: '2026-11-01T00:00:00Z',
       window_to: '2026-12-04T00:00:00.000Z',
     });
@@ -90,7 +91,7 @@ describe('soro report agreement', () => {
       cap.io,
       commands(b.fetchFn),
     );
-    expect((b.calls[0]!.body as { ctype: string }).ctype).toBe('text.word');
+    expect((b.calls[0]!.body as { content_type: string }).content_type).toBe('text.word');
     expect(cap.last().data.rows.map((r: { checkId: string }) => r.checkId)).toEqual(['nfc']);
   });
 

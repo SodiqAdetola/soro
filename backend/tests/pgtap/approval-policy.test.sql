@@ -85,23 +85,25 @@ set local role authenticated;
 
 -- Publishing ---------------------------------------------------------------------------------
 select pg_temp.rev_xx();
-select throws_ok($$ select public.policy_publish(pg_temp.policy(1,
+select throws_ok($$ select public.policy_publish('xx', pg_temp.policy(1,
   jsonb_build_object('text', jsonb_build_object('mode', 'shadow', 'threshold', 0.9, 'bar', pg_temp.bar()))), '[]') $$,
   'FORBIDDEN', 'only an admin publishes a policy');
 select pg_temp.admin();
-select is(public.policy_publish(pg_temp.policy(1, jsonb_build_object(
+select is((public.policy_publish('xx', pg_temp.policy(1, jsonb_build_object(
     'text', jsonb_build_object('mode', 'shadow', 'threshold', 0.9, 'bar', pg_temp.bar()),
     'text.word', jsonb_build_object('mode', 'shadow', 'threshold', 0.9, 'bar', pg_temp.bar()),
     'text.sentence', jsonb_build_object('mode', 'human', 'threshold', 0.9, 'bar', pg_temp.bar()))),
-  '[{"changeId":"c1","contentType":"text.word","fromMode":null,"toMode":"shadow","reason":"created"}]'),
-  3, 'a new type such as text.word works with no migration');
+  '[{"changeId":"c1","contentType":"text.word","from":null,"to":"shadow","reason":"created"}]')
+  ->> 'publishedVersion')::int, 1, 'a policy is published');
+select is((select count(*)::int from public.approval_policy_state where language_code = 'xx'), 3,
+  'a new type such as text.word works with no migration');
 select is((select effective_mode from public.approval_policy_state
   where language_code = 'xx' and content_type = 'text.word'), 'shadow', 'the effective mode is set');
 select is((select reason from public.approval_policy_changes where id = 'c1'), 'created',
   'policy_publish writes the change log');
-select throws_ok($$ select public.policy_publish(pg_temp.policy(2, jsonb_build_object('text.word',
+select throws_ok($$ select public.policy_publish('xx', pg_temp.policy(2, jsonb_build_object('text.word',
   jsonb_build_object('mode', 'auto_with_audit', 'threshold', 0.9, 'auditRate', 0.5, 'bar', pg_temp.bar()))),
-  '[{"changeId":"c2","contentType":"text.word","fromMode":"shadow","toMode":"auto_with_audit","reason":"manual"}]') $$,
+  '[{"changeId":"c2","contentType":"text.word","from":"shadow","to":"auto_with_audit","reason":"manual"}]') $$,
   'EVIDENCE_INSUFFICIENT', 'auto_with_audit is refused without a qualifying reportId');
 
 -- The server-side policy check on human decisions --------------------------------------------
@@ -140,10 +142,17 @@ select public.content_assign_review(array['w.3', 'w.4'], 'rev-xx-01');
 select pg_temp.rev_xx();
 select public.content_review_decision(i, 1, 'approve', null,
   '{"policyId":"xx.approval","policyVersion":1,"mode":"shadow"}') from unnest(array['w.3', 'w.4']) i;
-select throws_ok($$ select public.content_agreement_report('qq', null, now() - interval '1 day', now()) $$,
+select throws_ok($$ select public.content_agreement_report('qq', null, null, now() - interval '1 day', now()) $$,
   'FORBIDDEN', 'a reviewer reports only on their own languages');
 select set_config('test.rep',
-  public.content_agreement_report('xx', null, now() - interval '1 day', now())::text, true);
+  public.content_agreement_report('xx', null, null, now() - interval '1 day', now())::text, true);
+-- Evidence for a policy entry is about one exact type, under its threshold.
+select set_config('test.rep_word',
+  public.content_agreement_report('xx', 'text.word', 0.9, now() - interval '1 day', now())::text, true);
+select is((current_setting('test.rep_word')::jsonb ->> 'sampleSize')::int, 3,
+  'the evidence figures cover the exact type');
+select is((current_setting('test.rep_word')::jsonb ->> 'threshold')::numeric, 0.9,
+  'and name the threshold they were measured under');
 select ok(jsonb_array_length(pg_temp.rep() -> 'rows') > 0, 'the report has rows');
 select is((select (x ->> 'sampleSize')::int from jsonb_array_elements(pg_temp.rep() -> 'rows') x
     where x ->> 'contentType' = 'text.word' and x ->> 'checkId' is null), 3,
@@ -160,17 +169,17 @@ select ok(exists (select 1 from jsonb_array_elements(pg_temp.rep() -> 'rows') x
 
 -- Publishing auto_with_audit with qualifying evidence -----------------------------------------
 select pg_temp.admin();
-select throws_ok(format($$ select public.policy_publish(pg_temp.policy(2, jsonb_build_object('text.word',
+select throws_ok(format($$ select public.policy_publish('xx', pg_temp.policy(2, jsonb_build_object('text.word',
   jsonb_build_object('mode', 'auto_with_audit', 'threshold', 0.8, 'auditRate', 0.5, 'bar', pg_temp.bar()))),
-  jsonb_build_array(jsonb_build_object('changeId', 'c2', 'contentType', 'text.word', 'fromMode', 'shadow',
-    'toMode', 'auto_with_audit', 'reason', 'manual', 'evidence',
-    jsonb_build_object('reportId', %L, 'threshold', 0.9)))) $$, (pg_temp.rep() ->> 'reportId')),
+  jsonb_build_array(jsonb_build_object('changeId', 'c2', 'contentType', 'text.word', 'from', 'shadow',
+    'to', 'auto_with_audit', 'reason', 'manual', 'evidence',
+    jsonb_build_object('reportId', %L, 'threshold', 0.9)))) $$, (current_setting('test.rep_word')::jsonb ->> 'reportId')),
   'EVIDENCE_INSUFFICIENT', 'evidence measured under another threshold is refused');
-select lives_ok(format($$ select public.policy_publish(pg_temp.policy(2, jsonb_build_object('text.word',
+select lives_ok(format($$ select public.policy_publish('xx', pg_temp.policy(2, jsonb_build_object('text.word',
   jsonb_build_object('mode', 'auto_with_audit', 'threshold', 0.9, 'auditRate', 0.5, 'bar', pg_temp.bar()))),
-  jsonb_build_array(jsonb_build_object('changeId', 'c2', 'contentType', 'text.word', 'fromMode', 'shadow',
-    'toMode', 'auto_with_audit', 'reason', 'manual', 'evidence',
-    jsonb_build_object('reportId', %L, 'threshold', 0.9)))) $$, (pg_temp.rep() ->> 'reportId')),
+  jsonb_build_array(jsonb_build_object('changeId', 'c2', 'contentType', 'text.word', 'from', 'shadow',
+    'to', 'auto_with_audit', 'reason', 'manual', 'evidence',
+    jsonb_build_object('reportId', %L, 'threshold', 0.9)))) $$, (current_setting('test.rep_word')::jsonb ->> 'reportId')),
   'auto_with_audit is published with a qualifying report');
 select is((select effective_mode from public.approval_policy_state
   where language_code = 'xx' and content_type = 'text.word'), 'auto_with_audit', 'words are automated');
@@ -238,11 +247,11 @@ select pg_temp.admin();
 select pg_temp.checked('w.10', 'xx', 'text.word');
 select throws_ok($$ select public.content_auto_approve('w.10', 1, 'seed') $$, 'FORBIDDEN',
   'after reversion content_auto_approve is refused');
-select throws_ok($$ select public.policy_publish(pg_temp.policy(2, jsonb_build_object('text.word',
+select throws_ok($$ select public.policy_publish('xx', pg_temp.policy(2, jsonb_build_object('text.word',
   jsonb_build_object('mode', 'auto_with_audit', 'threshold', 0.9, 'auditRate', 0.5, 'bar', pg_temp.bar()))),
-  jsonb_build_array(jsonb_build_object('changeId', 'c3', 'contentType', 'text.word', 'fromMode', 'shadow',
-    'toMode', 'auto_with_audit', 'reason', 'manual', 'evidence',
-    jsonb_build_object('reportId', (pg_temp.rep() ->> 'reportId'), 'threshold', 0.9)))) $$,
+  jsonb_build_array(jsonb_build_object('changeId', 'c3', 'contentType', 'text.word', 'from', 'shadow',
+    'to', 'auto_with_audit', 'reason', 'manual', 'evidence',
+    jsonb_build_object('reportId', (current_setting('test.rep_word')::jsonb ->> 'reportId'), 'threshold', 0.9)))) $$,
   'EVIDENCE_INSUFFICIENT', 're-enabling needs evidence produced after the reversion');
 
 -- The change log is append-only -----------------------------------------------------------------

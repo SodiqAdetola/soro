@@ -34,8 +34,9 @@ export function reportCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
     async run(values, ctx) {
       if (typeof values.language !== 'string') throw new UsageError('--language is required');
       const r = await post(fetchFn, ctx, '/rest/v1/rpc/content_agreement_report', {
-        lang: values.language,
-        ctype: typeof values.type === 'string' ? values.type : null,
+        language_code: values.language,
+        content_type: typeof values.type === 'string' ? values.type : null,
+        threshold: null,
         window_from: typeof values.since === 'string' ? values.since : '1970-01-01T00:00:00Z',
         window_to: typeof values.until === 'string' ? values.until : now().toISOString(),
       });

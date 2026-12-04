@@ -12,10 +12,11 @@
 // lint     repository only, run in CI: no network and no credentials.
 //
 // Backend request and response shapes (the functions arrive in Phase 8b; contracts/backend-api.md):
-//   rpc/content_agreement_report {language_code, content_type, threshold} → PolicyEvidence
+//   rpc/content_agreement_report {language_code, content_type, threshold} → PolicyEvidence plus
+//                                `rows` per exact type and check (0009; T182)
 //   rpc/content_policy_state {language_code} → [{language_code, content_type, declared_version,
 //                                               declared_mode, effective_mode, reverted_at}]
-//   rpc/policy_publish {language_code, policy, changes} → {publishedVersion}
+//   rpc/policy_publish {language_code, policy, changes} → {publishedVersion} (0009; T182)
 //   GET approval_policy_changes?reason=eq.autoRevert → [{id, language_code, content_type, from_mode,
 //                                                       to_mode, reason, rationale, at, …}]
 import { execFileSync } from 'node:child_process';
@@ -176,7 +177,10 @@ function setCommand(deps: PolicyDeps): Command {
           threshold: entry.threshold,
         });
         if (!r.ok) return r.outcome;
-        const report = policyEvidenceSchema.safeParse(r.data);
+        // The report also carries `rows` (per type and check, for `soro report agreement`); the
+        // evidence is the rest.
+        const { rows: _rows, ...reported } = (r.data ?? {}) as Record<string, unknown>;
+        const report = policyEvidenceSchema.safeParse(reported);
         if (!report.success) return failed('REPORT_INVALID', 'the agreement report is malformed');
         const decision = canEnableAutoWithAudit(
           report.data,

@@ -99,7 +99,9 @@ export function checkCommand(
         `/rest/v1/content_items?select=${COLUMNS}&approval_status=eq.approved&withdrawn=is.false&language_code=eq.${enc}`,
       );
       if (!approved.ok) return approved.outcome;
-      const state = await post(fetchFn, ctx, '/rest/v1/rpc/content_policy_state', { lang });
+      const state = await post(fetchFn, ctx, '/rest/v1/rpc/content_policy_state', {
+        language_code: lang,
+      });
       if (!state.ok) return state.outcome;
       const effective = new Map(
         (state.data as { content_type: string; effective_mode: string }[]).map((s) => [
