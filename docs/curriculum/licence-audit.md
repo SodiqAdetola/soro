@@ -22,6 +22,40 @@ What the Council of Europe's own pages say:
   the Council of Europe, and publishers should ask permission before using them, citing the
   copyright. <https://rm.coe.int/168045b15e>
 
+## British Council–EAQUALS Core Inventory for General English (T265)
+
+**Status: NOT CLEARED for copying.** Checked 2026-12-04 against the official pages.
+
+- The Eaquals resource page (<https://www.eaquals.org/resources/the-core-inventory-for-general-english/>)
+  says only that it is "Published with the British Council" and states no licence for the
+  Inventory itself.
+- Eaquals' copyright notice (<https://www.eaquals.org/copyright-disclaimer/>): "Copyright © Eaquals.
+  All Rights Reserved." Materials on the site "may not be reproduced, distributed, modified or
+  reposted to other websites without the express written permission of Eaquals." It says nothing
+  specific about the downloadable publications or about commercial use.
+- No printed copyright notice could be read from the 2011 PDF, and the British Council's terms page
+  (<https://www.britishcouncil.org/terms>) did not load (timed out twice). So the publication's own
+  terms are unconfirmed: treated as all rights reserved.
+
+## NCSSFL-ACTFL Can-Do Statements (T265)
+
+**Status: NOT CLEARED for copying; commercial use prohibited.** Checked 2026-12-04.
+
+- ACTFL's page (<https://www.actfl.org/educator-resources/ncssfl-actfl-can-do-statements>), which now
+  presents the 2026 revision: "The NCSSFL-ACTFL Can-Do Statements are provided for educational and
+  non-profit use only." "Commercial use or sale is prohibited." "When using the NCSSFL-ACTFL Can-Do
+  Statements, please provide attribution to both NCSSFL and ACTFL." Footer: "Copyright © 2026 ACTFL".
+- The page says nothing separate about the 2017 statements, and ACTFL's terms-of-use page returned 404. Soro is commercial, so no wording from either version is used.
+
+## How Soro uses all three: for reference only
+
+Whatever their terms, the CEFR Companion Volume, the Core Inventory and the Can-Do Statements are
+used only to check that the spine covers the usual topics and functions in a sensible order. A
+spine unit's `benchmarks` **name** a source and a scale or heading (at most 120 characters), never
+its text. Can-do goals and scenario briefs are written in Soro's own words, and no descriptor,
+statement, example or list is copied or closely paraphrased. The rule for authors is in
+[authoring.md](./authoring.md#benchmarks-reference-only).
+
 ## What Soro does until permission is granted
 
 - `Unit.cefrRef` may **name** a Companion Volume scale (for example

@@ -4,18 +4,18 @@
       "id": "yankari",
       "kind": "corpus",
       "name": "Yankari corpus",
-      "source": "Yankari Yoruba text corpus; citation and URL to be confirmed by R-19",
+      "source": "https://huggingface.co/datasets/acflp/YANKARI ; https://arxiv.org/abs/2412.03334",
       "licence": {
-        "id": "unknown",
+        "id": "Apache-2.0 (dataset tag; contested)",
         "commercialUse": "unknown",
         "shareAlike": "unknown",
         "attribution": "unknown"
       },
       "audit": {
         "status": "pending",
-        "auditedAt": null,
-        "auditor": null,
-        "notes": "R-19. Candidate uses: drafting context (retrieved examples) and lexicon evidence (corpus-attestation)."
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T179)",
+        "notes": "NOT CLEARED. The Hugging Face card is tagged apache-2.0 but is gated behind conditions that could not be read, and the paper (arXiv 2412.03334 s4.6) says news and blog text without redistribution licences was used under fair use for non-commercial research. Commercial use of the content is unclear."
       },
       "allowedUses": []
     },
@@ -23,18 +23,18 @@
       "id": "iroyinspeech-text",
       "kind": "corpus",
       "name": "\u00ccr\u00f2y\u00ecnSpeech (text release)",
-      "source": "\u00ccr\u00f2y\u00ecnSpeech text corpus release; citation to be confirmed by R-19",
+      "source": "https://zenodo.org/records/23138464 ; https://aclanthology.org/2024.lrec-main.812",
       "licence": {
-        "id": "CC-BY-NC-4.0 (reported, unconfirmed)",
-        "commercialUse": "unknown",
-        "shareAlike": "unknown",
-        "attribution": "unknown"
+        "id": "CC-BY-NC-4.0",
+        "commercialUse": "no",
+        "shareAlike": "no",
+        "attribution": "yes"
       },
       "audit": {
-        "status": "pending",
-        "auditedAt": null,
-        "auditor": null,
-        "notes": "R-19. Reported as non-commercial, which would exclude draftingContext."
+        "status": "excluded",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T179)",
+        "notes": "Zenodo record 23138464: description states CC BY-NC 4.0 (the record's Rights field says CC BY 4.0; the stricter reading is taken; the 2024 paper's CC BY 4.0 is superseded). Non-commercial, so no use in Soro."
       },
       "allowedUses": []
     },
@@ -42,18 +42,18 @@
       "id": "iroyinspeech-audio",
       "kind": "corpus",
       "name": "\u00ccr\u00f2y\u00ecnSpeech (audio release)",
-      "source": "\u00ccr\u00f2y\u00ecnSpeech audio, as distributed by ELRA; citation to be confirmed by R-19",
+      "source": "https://catalog.elra.info/en-us/repository/browse/ELRA-S0492/",
       "licence": {
-        "id": "ELRA licence (reported, unconfirmed)",
-        "commercialUse": "unknown",
+        "id": "ELRA END USER (non-commercial) / ELRA VAR (commercial, paid)",
+        "commercialUse": "no",
         "shareAlike": "unknown",
         "attribution": "unknown"
       },
       "audit": {
-        "status": "pending",
-        "auditedAt": null,
-        "auditor": null,
-        "notes": "R-19. Candidate use: R-05 speech evaluation only."
+        "status": "excluded",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T179)",
+        "notes": "ELRA-S0492: free only for non-commercial use; a commercial licence costs about EUR 11,200-12,000 (paid: never adopted without the maintainer's approval, CLAUDE.md budget rule). Not used."
       },
       "allowedUses": []
     },
@@ -61,18 +61,18 @@
       "id": "yotext",
       "kind": "tool",
       "name": "yotext",
-      "source": "yotext orthography tools; citation to be confirmed by R-19",
+      "source": "https://github.com/adedejimakinde/yotext",
       "licence": {
-        "id": "unknown",
-        "commercialUse": "unknown",
+        "id": "MIT (code); CC-BY-SA-4.0 (lexicon, per README)",
+        "commercialUse": "yes",
         "shareAlike": "unknown",
-        "attribution": "unknown"
+        "attribution": "yes"
       },
       "audit": {
         "status": "pending",
-        "auditedAt": null,
-        "auditor": null,
-        "notes": "R-19. Candidate adapter: yotext-orthography (validation)."
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T179)",
+        "notes": "NOT CLEARED. The LICENSE file is MIT for the whole repository, but the README says the lexicon in src/yotext/data/ is CC BY-SA 4.0 (from Yoruba Wikipedia). The validator would use the lexicon, so the terms are unclear; if the README holds, lookup or validation only, never drafting context."
       },
       "allowedUses": []
     },
@@ -80,18 +80,18 @@
       "id": "yoruba-g2p",
       "kind": "tool",
       "name": "yoruba-g2p",
-      "source": "yoruba-g2p grapheme-to-phoneme tool; citation to be confirmed by R-19",
+      "source": "https://github.com/OpeyemiOsakuade/yoruba-g2p",
       "licence": {
-        "id": "MIT (reported, unconfirmed)",
-        "commercialUse": "unknown",
-        "shareAlike": "unknown",
-        "attribution": "unknown"
+        "id": "MIT",
+        "commercialUse": "yes",
+        "shareAlike": "no",
+        "attribution": "yes"
       },
       "audit": {
         "status": "pending",
-        "auditedAt": null,
-        "auditor": null,
-        "notes": "R-19. Candidate adapter: g2p-pronunciation (informational only, never a judge of tone)."
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T179)",
+        "notes": "NOT CLEARED. The package's own LICENSE is MIT (copyright 2025 Opeyemi Osakuade), confirmed. It is Epitran-backed and Epitran's licence (and any data it ships) was not checked, so it stays uncleared until that is confirmed."
       },
       "allowedUses": []
     },
@@ -108,9 +108,9 @@
       },
       "audit": {
         "status": "pending",
-        "auditedAt": null,
-        "auditor": null,
-        "notes": "R-19. Candidate adapter: diacritic-restoration-crosscheck (validation)."
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T179)",
+        "notes": "NOT CLEARED. No model chosen yet; when one is, audit the model and its training data."
       },
       "allowedUses": []
     },
@@ -118,20 +118,20 @@
       "id": "wiktionary",
       "kind": "dictionary",
       "name": "Wiktionary",
-      "source": "https://www.wiktionary.org/",
+      "source": "https://en.wiktionary.org/wiki/Wiktionary:Copyrights ; https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use",
       "licence": {
-        "id": "CC-BY-SA (reported, unconfirmed)",
-        "commercialUse": "unknown",
-        "shareAlike": "unknown",
-        "attribution": "unknown"
+        "id": "CC-BY-SA-4.0 (or GFDL)",
+        "commercialUse": "yes",
+        "shareAlike": "yes",
+        "attribution": "yes"
       },
       "audit": {
-        "status": "pending",
-        "auditedAt": null,
-        "auditor": null,
-        "notes": "R-19. Lookup only: share-alike terms exclude it from content generation."
+        "status": "cleared",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T179)",
+        "notes": "Wiktionary:Copyrights and the Wikimedia Terms of Use: text is dual-licensed CC BY-SA 4.0 and GFDL; commercial use allowed with attribution and share-alike. Share-alike, so lookup only, never drafting context."
       },
-      "allowedUses": []
+      "allowedUses": ["lookup"]
     },
     {
       "id": "cldr-yo",
@@ -301,6 +301,44 @@
         "auditedAt": "2026-12-04T00:00:00Z",
         "auditor": "maintainer (research by Claude Code, T159)",
         "notes": "T159: vendor claim that Apple's built-in keyboards lack \u1eb9 \u1ecd \u1e63 (thin; the maintainer can confirm on the test iPhone). Facts only."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "fsi-yoruba-basic",
+      "kind": "reference",
+      "name": "FSI Yoruba Basic Course (Foreign Service Institute, 1963; Stevick and others)",
+      "source": "https://eric.ed.gov/?id=ED010462",
+      "licence": {
+        "id": "unknown (reported public domain, unconfirmed)",
+        "commercialUse": "unknown",
+        "shareAlike": "unknown",
+        "attribution": "unknown"
+      },
+      "audit": {
+        "status": "pending",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T179)",
+        "notes": "NOT CLEARED. ERIC ED010462 names the authoring institution as the Foreign Service Institute (US Dept. of State) but gives no rights statement, and no official page confirming public-domain status, nor the course's own title page, could be read. Public-domain claims come only from unofficial mirrors and resellers. Not used as a drafting source."
+      },
+      "allowedUses": []
+    },
+    {
+      "id": "yoruba-ye-mi",
+      "kind": "reference",
+      "name": "Yor\u00f9b\u00e1 Y\u00e9 Mi (COERLL, University of Texas at Austin)",
+      "source": "https://coerll.utexas.edu/yemi/",
+      "licence": {
+        "id": "CC-BY-NC-ND (version unclear: 3.0 US link, 4.0 badge)",
+        "commercialUse": "no",
+        "shareAlike": "no",
+        "attribution": "yes"
+      },
+      "audit": {
+        "status": "excluded",
+        "auditedAt": "2026-12-04T00:00:00Z",
+        "auditor": "maintainer (research by Claude Code, T179)",
+        "notes": "Non-commercial, no derivatives: nothing may be copied or adapted. Consulted only as a general reference for the usual order of beginner topics (T268); no text, examples or wording taken."
       },
       "allowedUses": []
     }

@@ -37,6 +37,22 @@ rules apply to every course.
 - `stage` (`recognition`, `mixed`, `production`) guides the exercise mix. The build warns
   (`STAGE_MIX`) when a recognition unit is mostly recall, or a production unit mostly recognition.
 
+## Benchmarks: reference only
+
+The spine (`spine/spine.json`, in the private content repository) names, for each unit, what it was
+benchmarked against: `cefr-cv-2020` (CEFR Companion Volume), `bc-eaquals-core-inventory` (British
+Council–EAQUALS Core Inventory) and `ncssfl-actfl-can-do` (NCSSFL-ACTFL Can-Do Statements). None of
+them is cleared for copying ([licence-audit.md](./licence-audit.md)), and the Can-Do Statements
+forbid commercial use. So:
+
+- A benchmark's `ref` **names** a scale, heading or topic ("Overall spoken interaction",
+  "Functions: greeting"), never its descriptor or statement text.
+- Write can-do goals, scenario briefs and Tips in your own words. Don't copy, translate back or
+  closely paraphrase a source's wording, examples or lists; use the sources only to check coverage
+  and order.
+- Ignore their English grammar content: it is about English, not the course's language.
+- The spine names no language (`SPINE_NAMES_LANGUAGE`).
+
 ## Learning items and prerequisites
 
 - A learning item is `{learningItemId, kind, unitId, formItemIds, meaningItemId, prerequisites}`.

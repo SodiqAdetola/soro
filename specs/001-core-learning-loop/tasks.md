@@ -2119,7 +2119,7 @@ reopen.
   its check, refuses a plan section with an incomplete syllabus (`SYLLABUS_INCOMPLETE`), and refuses a
   plan section whose spine section or spine settings are not approved as they stand. Both commands
   take `--spine` (T261's resolver). Tests in `tools/tests/design.test.ts`.
-- [ ] T265 [P] **R-19 addition**: record the terms of use of the British Council–EAQUALS Core Inventory
+- [X] T265 [P] **R-19 addition**: record the terms of use of the British Council–EAQUALS Core Inventory
   and the NCSSFL-ACTFL Can-Do Statements in `docs/curriculum/licence-audit.md`, from primary sources,
   beside the CEFR Companion Volume entry (T210, not cleared for copying). Whatever they say, Soro uses
   all three **for reference only**: benchmarks name a scale or heading, and no text is copied or
@@ -2200,7 +2200,7 @@ reopen.
   `corpus-attestation` and `ai-tone-diacritics` (through `ai/`, prompt from T126). Adapter names
   and code name tools or methods, never a language. Configure them in
   `content/languages/yo/validators.json`. The Oxford Dictionaries API is not used (research A19).
-- [ ] T179 **R-19 licence audit for Yoruba** (research R-19). Confirm, from primary sources, the
+- [X] T179 **R-19 licence audit for Yoruba** (research R-19). Confirm, from primary sources, the
   licence and commercial-use terms of Yankari, each ÌròyìnSpeech release (text reported as
   CC BY-NC 4.0; audio distributed by ELRA), yotext, yoruba-g2p, the chosen diacritic-restoration
   model and its training data, and Wiktionary (CC BY-SA). Record the results in
@@ -2208,6 +2208,12 @@ reopen.
   `docs/languages/yo/licence-audit.md`. Non-commercial or share-alike resources get no
   `draftingContext` use. **Blocks** T178, T180 for real Yoruba data and T186. Flag any resource
   that needs paid licensing before adopting it (CLAUDE.md budget rule).
+  **Done 2026-12-04** (official pages only; unclear terms are not cleared): only Wiktionary is
+  cleared (lookup). Yankari, yotext, yoruba-g2p (Epitran unchecked) and the restoration model stay
+  pending; ÌròyìnSpeech text (CC BY-NC) and audio (ELRA, paid for commercial use) are excluded.
+  The FSI Yoruba Basic Course is not confirmed public domain, so it is not a drafting source;
+  Yorùbá Yé Mi is CC BY-NC-ND (topic-order reference only). T178 and T180 stay blocked for
+  Yoruba data until a corpus or tool is cleared.
 - [ ] T180 [P] Add retrieval context to `soro draft` (T129): retrieve example sentences from
   resources cleared for `draftingContext`, pass them in a new prompt version
   (the next `draft.sentence` version after T259's), and record `retrievedExampleIds` in provenance. Test against a
