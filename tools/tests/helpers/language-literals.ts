@@ -42,6 +42,8 @@ export const ALLOWED_SHORT_WORDS = new Set([
   'ai',
   'day',
   'tts',
+  // The core validator check for Unicode NFC (T177), recorded as checkId 'nfc'.
+  'nfc',
 ]);
 
 const stripComments = (code: string) =>

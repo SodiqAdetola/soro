@@ -2189,7 +2189,7 @@ reopen.
 
 #### 8c.2 Validators, Shadow Mode, audit and the synthetic-language proof
 
-- [ ] T176 [P] **(TDD)** Write tests in `tools/tests/validators/` for the Validator interface
+- [X] T176 [P] **(TDD)** Write tests in `tools/tests/validators/` for the Validator interface
   (contracts/language-bundle.md "Validator interface"):
   - the registry resolves adapters by name, and an unknown name is an error;
   - aggregation gives a weighted score with informational checks at weight 0, and a verdict
@@ -2200,7 +2200,7 @@ reopen.
     a non-zero exit as `error`, passes `-I`, and makes no network calls;
   - the `stub` adapter is deterministic and `testOnly`;
   - validators receive only resources that are `cleared` for `validation`.
-- [ ] T177 Implement `tools/src/validators/{interface,registry,aggregate,subprocess,stub,core}.ts`,
+- [X] T177 Implement `tools/src/validators/{interface,registry,aggregate,subprocess,stub,core}.ts`,
   so that T176 passes. Move the core checks here. Create `tools/python/requirements.txt` (pinned)
   and `tools/python/README.md` (local setup; never shipped; not needed in CI).
 - [ ] T178 **Blocked by T179 (R-19).** Implement the Yoruba-candidate adapters, each with
