@@ -71,10 +71,16 @@
   key phrases (learning items, meanings and clips), so the guidebook is available offline (FR-094).
 - **Review and jump-ahead packs** (2026-11-30): a review node, a section review node (added
   2026-12-04) and a jump-ahead test are packs like any lesson. `exercises` is the whole pool; the
-  device chooses from it. A unit review node's pool may hold exercises over earlier units' items
-  (FR-095), so its `learningItems`, `items` and clips include them. `packId` of a section review node
+  device chooses from it. Pools hold only their own unit's or section's items: the earlier-units
+  part of a review is chosen on the device from earlier units' packs already installed, so review
+  packs are no bigger for it (FR-095; amended 2026-12-04). `packId` of a section review node
   or a jump-ahead test is `<courseId>.<sectionId>.<lessonId>`, and it carries no Tips. The 3 MB limit
   applies.
+- **Kept and restored** (FR-039, FR-105; 2026-12-04): the device never deletes an installed pack on
+  its own. When online, it re-downloads in the background any missing pack of a completed unit
+  (its core lessons and review node) through the same `pack-download-url` path, with Range resume,
+  verification and atomic install, honouring Wi-Fi only, and skipping packs the learner deleted on
+  that device (data-model.md `pack_deletions`).
 - Pack format 1 is amended in place, because no pack has been released yet.
 - Signing keys and rotation: [docs/dev/content-signing.md](../../../docs/dev/content-signing.md)
   (R-16).

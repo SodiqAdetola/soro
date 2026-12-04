@@ -314,7 +314,8 @@ earlier units complete on the first, and report a problem and see it in the revi
 3. **Given** a learner who answered some of a unit's items wrongly, **When** they open the unit's
    review node, **Then** those items are practised before items they have never answered wrong, with
    no connectivity needed. **Given** the unit is not the course's first, **Then** about 30% of the
-   review node's exercises practise earlier units' items, the weakest first.
+   review node's exercises practise earlier units' items, from any earlier unit whose lessons are on
+   the device, the weakest first.
 4. **Given** speaking is turned off, **When** the learner takes any lesson, review node, section
    review node or jump-ahead test, **Then** it has its full number of exercises and can be completed or passed.
 5. **Given** a learner completes a unit's review node offline, **When** they return to the course
@@ -338,6 +339,10 @@ earlier units complete on the first, and report a problem and see it in the revi
    what will be sent, the typed answer included, before they choose to send it or cancel.
 10. **Given** any core lesson after the course's first unit, **When** the learner takes it, **Then**
    about 30% or more of its exercises practise items from earlier units, chosen in the course plan.
+11. **Given** a learner who completed units on another device or before reinstalling, **When** the
+   app is online (on Wi-Fi, if Wi-Fi only is on), **Then** the completed units' lessons download
+   again quietly in the background, and until they arrive reviews use what is on the device,
+   without waiting or failing.
 
 ---
 
@@ -349,8 +354,14 @@ earlier units complete on the first, and report a problem and see it in the revi
 - An item was answered wrong long ago, with many correct answers since. It still ranks above every
   item never answered wrong (FR-095).
 - The course's first unit has no earlier units, so all its review node's exercises come from the
-  unit. Whenever one part of a review node cannot fill its share with playable exercises, the other
-  part fills the rest, so the node is still full length (FR-095).
+  unit. Whenever the earlier part cannot fill its share (no earlier unit's lessons are on the device,
+  or too few of their exercises are playable), the review node's own pool fills the rest, so the node
+  is still full length and never waits for a download (FR-095, FR-103).
+- An earlier unit's lessons are deleted, or not yet restored, after a review attempt started with
+  some of their exercises. Those exercises are skipped like a withdrawn one, with no penalty, and the
+  attempt carries on (FR-095).
+- The learner deletes a completed unit's lessons to free space. They are not downloaded again
+  automatically on that device until the learner downloads them again (FR-039, FR-105).
 - A learner passes a jump-ahead test into a later section. The earlier sections' section review
   nodes are marked complete with their units, and can still be replayed (FR-102, FR-103).
 - Fewer questions exist for the units a learner has not completed than a jump-ahead test needs. The
@@ -646,7 +657,9 @@ earlier units complete on the first, and report a problem and see it in the revi
   interrupted downloads MUST NOT leave a lesson partly usable. The lesson stays unavailable while a
   download resumes (FR-060).
 - **FR-039**: Learners MUST be able to delete downloaded lessons to free storage. Deleting a download
-  MUST NOT affect completions, unlocks or the in-progress state of the lesson.
+  MUST NOT affect completions, unlocks or the in-progress state of the lesson. The app MUST NOT
+  delete a downloaded lesson on its own, for space or any other reason: only the learner does
+  (amended 2026-12-04; completed units' lessons feed reviews, FR-095, FR-105).
 
 **Identity and accounts**
 
@@ -992,15 +1005,19 @@ No rule in this group or the next two may name a language. "The maintainer" is t
 - **FR-094**: A unit's **guidebook** MUST hold its Tips and its key phrases, each with its meaning
   and audio. It extends the Tips view (FR-072): it opens from the course screen and from any
   lesson of the unit, and travels in each of the unit's packs, so it works offline.
-- **FR-095**: The unit review node MUST present 10–15 exercises chosen on the device, offline, from
-  its pool, using the outcomes already recorded (FR-073) (amended 2026-12-04):
+- **FR-095**: The unit review node MUST present 10–15 exercises chosen on the device, offline, using
+  the outcomes already recorded (FR-073) (amended 2026-12-04):
   - **About 70% from the unit, 30% from earlier units**: the number from earlier units is 30% of the
-    exercises presented, rounded down (3 of 10, 4 of 15); the rest practise the unit's own items. In
-    the course's first unit, or when one part has too few playable exercises, the other part fills
-    the rest. An exercise counts as the unit's when it practises any of the unit's items.
-  - **The pool** holds exercises over every one of the unit's items and, after the first unit, one
-    exercise over each item of the most recent earlier units, whole units at a time, going back until
-    the next unit would take that part past 60 exercises. It introduces nothing.
+    exercises presented, rounded down (3 of 10, 4 of 15); the rest practise the unit's own items.
+  - **The unit's part** comes from the review node's own pool, which holds exercises over every one
+    of the unit's items only (at most 60) and introduces nothing.
+  - **The earlier part** comes from the exercises of earlier units' lessons (core lessons and review
+    nodes) whose packs are **already on the device**, from **any** earlier unit in the course. No
+    exercise that introduces an item is used. Review packs carry no copy of earlier units' exercises,
+    so pack size is unaffected.
+  - **Never blocked**: if an earlier unit's pack is not on the device, the earlier part uses what is
+    available; when it cannot fill its share (always so in the course's first unit), the unit's part
+    fills the rest. Nothing is downloaded during a review.
   - In each part, items are taken **weakest first**, one exercise each, then round again. Skipped
     outcomes are ignored. The order, weakest first, is:
     1. every item ever answered wrong, however long ago: first those with the fewest outcomes since
@@ -1011,10 +1028,13 @@ No rule in this group or the next two may name a language. "The maintainer" is t
 
     **Among equals, the least recently practised first**: the item whose latest outcome is older,
     then course order. So recent outcomes count for more than older ones, and an error is never
-    forgotten.
-  - The choice MUST be deterministic for the same history. It introduces nothing, and in every other
-    way it is a lesson: missed exercises come back, skips carry no penalty, and completing it
-    completes the unit and unlocks the next lesson.
+    forgotten. In the earlier part, only items with at least one playable exercise on the device are
+    ranked.
+  - The choice MUST be deterministic for the same history and the same packs on the device, and is
+    saved when the attempt starts. It introduces nothing, and in every other way it is a lesson:
+    missed exercises come back, skips carry no penalty, and completing it completes the unit and
+    unlocks the next lesson. An exercise from an earlier pack that is no longer on the device when it
+    comes up is skipped, like a withdrawn one.
   - Full spaced repetition, scheduled for each learner, stays a future spec (Assumptions).
 - **FR-096**: Every unit MUST work fully with speaking exercises turned off: every lesson and unit review
   node still has at least 10 exercises, every section review node and jump-ahead test still has its
@@ -1100,13 +1120,17 @@ No rule in this group or the next two may name a language. "The maintainer" is t
 
 - **FR-103**: Each section MUST end with a **section review node**, after its last unit's review
   node, covering every unit of the section.
-  - Its pool holds exercises over every item the section's units introduce, and introduces nothing.
-    It presents the number of exercises set on the spine (`sectionReview.questions`; 20 at launch,
-    from 15 to 20).
-  - It is chosen on the device, offline and deterministically, from the outcomes already recorded,
-    in the FR-095 order (weakest first; among equals, the least recently practised): first the
-    weakest item of each unit, so every unit is covered, then the section's other items in that
-    order, one exercise each, then round again.
+  - It presents the number of exercises set on the spine (`sectionReview.questions`; 20 at launch,
+    from 15 to 20), chosen on the device, offline and deterministically, from the outcomes already
+    recorded, in the FR-095 order (weakest first; among equals, the least recently practised; then
+    course order).
+  - **The section's part** (about 70%, as FR-095) comes from its own pool, which holds exercises
+    over every item the section's units introduce and introduces nothing: first the weakest item of
+    each unit, so every unit is covered, then the section's other items in that order, one exercise
+    each, then round again.
+  - **The earlier part** (30%, rounded down) comes, as in FR-095, from the packs already on the
+    device of any unit before the section. In the first section, or when those cannot fill it, the
+    section's part fills the rest. It never waits for a download.
   - In every other way it is a lesson: missed exercises come back and skips carry no penalty.
   - Completing it is required to finish the section: it unlocks the next section's first lesson
     (FR-005) and only then is the milestone card shown (FR-101). It adds no points to the Soro Score
@@ -1122,6 +1146,15 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   - `checkCurriculum` MUST report a core lesson below 30% as a **warning**, and a unit whose core
     lessons together are below 30% as an **error**. The course's first unit is exempt.
   - Recycling introduces nothing and changes no teach-before-test rule (FR-071, FR-091).
+- **FR-105**: **Completed units stay on the device** (decided 2026-12-04). The app MUST keep every
+  downloaded lesson of a completed unit until the learner deletes it (FR-039). When online, it MUST
+  quietly download again, in the background, any lesson of a completed unit that is missing (for
+  example after a reinstall or on a new device), under the existing download rules: resumable
+  (FR-060), all-or-nothing (FR-038), within the 3 MB pack limit (FR-058) and only on Wi-Fi when
+  Wi-Fi only is on (FR-059). These restores need no size prompt, because they are not new
+  downloads, and they never interrupt or delay a lesson. A lesson the learner deleted on this device
+  is not restored until they download it again. Until a restore arrives, reviews use what is on the
+  device (FR-095, FR-103).
 
 **Usage data**
 
@@ -1176,10 +1209,11 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   learning items it uses. It holds references to approved content items only (FR-090, FR-091).
 - **Exercise Template**: A versioned, approved recipe that turns approved items and sentences into
   exercises of one type. It contains no language text (FR-092).
-- **Review Node**: A unit's last lesson, whose exercises are chosen on the device from its pool:
-  about 70% from the unit, 30% from earlier units, weakest items first (FR-095).
+- **Review Node**: A unit's last lesson, whose exercises are chosen on the device: about 70% from
+  its own pool, 30% from earlier units' lessons already on the device, weakest items first (FR-095).
 - **Section Review Node**: A section's last lesson, after its last unit, covering every unit of the
-  section, weakest items first; completing it finishes the section (FR-103).
+  section and, for 30%, earlier units on the device, weakest items first; completing it finishes
+  the section (FR-103).
 - **Recycled Item**: An item from an earlier unit that a plan unit deliberately reuses in its
   sentences (FR-104).
 - **Jump-Ahead Test**: A section's optional test that completes the earlier units when passed
@@ -1335,12 +1369,14 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   released packs have their full number of exercises.
 - **SC-033**: Across offline, force-quit, multi-device and course-update tests, the Soro Score is the
   same on every synced device and never goes down.
-- **SC-034**: In tests with known histories, 100% of unit and section review nodes include every
-  item the learner ever answered wrong that the number of exercises allows, before any item never
-  answered wrong, in the FR-095 order, with equals least recently practised first; 100% of unit
-  review nodes after the course's first unit take 30% of their exercises, rounded down, from
-  earlier units when those can fill it; and 100% of section review nodes cover every unit of their
-  section (FR-095, FR-103).
+- **SC-034**: In tests with known histories and known packs on the device, 100% of unit and
+  section review nodes, in each part, include every item the learner ever answered wrong that the
+  number of exercises allows, before any item never answered wrong, in the FR-095 order, with equals
+  least recently practised first; 100% take 30% of their exercises, rounded down, from earlier units
+  (any earlier unit, including the course's first) when the packs on the device can fill it, and are
+  still full length, with no download, when they cannot; 100% give the same selection for the same
+  history and packs; and 100% of section review nodes cover every unit of their section (FR-095,
+  FR-103).
 - **SC-035**: 0 stored problem reports can be linked to an account, identity or device, 0 contain
   anything the report screen did not show or more than 200 characters of typed answer, 0 error-rate
   results contain an identity or answer text, 0 count a learner whose learning-events setting is off
@@ -1350,6 +1386,10 @@ No rule in this group or the next two may name a language. "The maintainer" is t
 - **SC-037**: In released packs, 100% of units after the course's first have at least 30% of their
   core-lesson exercises practising earlier units' items, every recycled item in the plan is used in
   one of its unit's sentences, and 100% of sections end with a section review node (FR-103, FR-104).
+- **SC-038**: In reinstall and new-device tests, 100% of completed units' lessons not deleted by the
+  learner are back on the device once it has been online on an allowed network long enough, with no
+  learner action; 0 are deleted by the app on its own; and 0 reviews wait for or fail on a download
+  (FR-039, FR-105).
 
 ## Assumptions
 
@@ -1629,3 +1669,9 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   - A section review node ends each section, covers every unit of it, and must be completed to
     finish the section and before its milestone card; a jump-ahead pass completes earlier ones
     (FR-003, FR-005, FR-093, FR-101 to FR-103). Full spaced repetition stays a future spec.
+  - Changed the same day: the earlier-units part of the unit and section review nodes is chosen on
+    the device from earlier units' packs already downloaded, from any earlier unit, instead of
+    copies capped at 60 in each review pool; it falls back to the node's own pool and never waits
+    for a download. Pack size is unaffected. The section review node gains the same 30% earlier
+    part. The app never deletes downloaded lessons itself, and restores missing completed units'
+    lessons in the background (FR-039, FR-095, FR-103, FR-105, SC-034, SC-038).

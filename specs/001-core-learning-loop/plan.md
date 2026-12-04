@@ -42,8 +42,12 @@ speakers, on iOS and Android phones.
 - **Revisiting earlier material** (amended 2026-12-04): the course plan lists each unit's recycled
   items from earlier units, drafting uses them in the unit's sentences, and generation places them
   so at least 30% of each core lesson's exercises practise earlier items (`checkCurriculum`: a
-  warning per lesson, an error per unit). The unit review node takes about 70% from the unit and
-  30% from earlier units; a section review node ends each section. Both rank items weakest first
+  warning per lesson, an error per unit). The unit review node takes about 70% from its own pool
+  and 30% from earlier units; a section review node ends each section and does the same. The earlier
+  part is chosen on the device from earlier units' packs already installed, from any earlier unit,
+  falling back to the node's own pool, so pack size is unaffected and no review waits for a
+  download. The app keeps completed units' packs and restores missing ones in the background
+  (FR-039, FR-105). Both rank items weakest first
   and, among equals, least recently practised, from the per-item outcomes already recorded,
   deterministically and offline. Full spaced repetition stays a future spec (FR-095, FR-103,
   FR-104).
@@ -254,12 +258,22 @@ amendment needed.
 - **IV**: recycling changes only which approved sentences a lesson uses and which approved,
   generated exercises a pool holds. Sentences that reuse earlier items are drafted and approved
   like any other; nothing new is learner-facing without approval.
-- **VI, VII**: selection is pure, deterministic and offline, from the device's outcome history, and
-  is test-first, with known histories (SC-034). The section review node is a lesson in a signed pack
-  and uses the grow-only completions and unlocks; no merge rule changes.
+- **VI, VII**: selection is pure, deterministic and offline, from the device's outcome history and
+  the packs it has installed, and is test-first, with known histories and known installed packs
+  (SC-034). Every exercise used comes from a signed, verified pack already on the device. A review
+  never waits for a download: it falls back to its own pool. The section review node is a lesson in
+  a signed pack and uses the grow-only completions and unlocks; no merge rule changes. Restoring
+  completed units' packs reuses the existing resumable, all-or-nothing pack manager and Wi-Fi-only
+  rule (FR-038, FR-060, FR-059), and the app never deletes packs on its own (FR-039, FR-105).
 - **VIII**: no scheduler, no intervals and no per-learner plan are built: full spaced repetition
   stays a future spec. The additions are one plan field, one lesson kind, two `checkCurriculum`
-  codes, one selector and one spine setting, each required by FR-103 or FR-104.
+  codes, one selector, one spine setting, one device table (`pack_deletions`) and a background
+  restore loop on the existing pack manager, each required by FR-103 to FR-105. Choosing earlier
+  exercises from installed packs is simpler than copying them into every review pack, and has no
+  cap that would stop older units returning.
+- **Budget**: restores re-use the existing pack storage and download function. They add downloads
+  only where a completed unit's packs are missing (a reinstall or a new device), at most once per
+  pack per device, so no new service and no paid tier is needed.
 - **Children's data**: the section review node, like the unit one, has no streaks or loss framing.
 
 **Re-check after the analysis remediation (2026-12-04)**: **PASS**, no amendment needed. Per-section
@@ -479,4 +493,4 @@ licence audit (free, but it may need advice on specific licences) is also on tha
 | Sentences and tiles as approved data (FR-090, FR-092; 2026-11-30) | Exercises need no review only if every string in them is already approved (Principle IV). | Cutting tiles out of sentences at generation: the pieces would be neither approved items nor have clips (FR-082). |
 | Exercise generation in `engine/`, run at build time (FR-092; 2026-11-30) | It must be pure, deterministic, profile-driven and tested with the synthetic language. Signed packs stay the only thing the device trusts. | Generating on the device: nothing could be verified before release, and older apps would generate differently. Hand-writing exercises: every one would need review. |
 | Approved template list (`content/templates/templates.json`; 2026-11-30) | Principle IV counts templates among the components that must already be approved. | Treating template code as approved by its pull request: no record of which version made an exercise. |
-| Review and jump-ahead exercise pools in packs (FR-095, FR-102; 2026-11-30; section review pools and earlier units in review pools, FR-103, 2026-12-04) | Review must target weak items offline, with approved and signed exercises only. Earlier units' items travel in the review pack, capped at 60 exercises, so the 3 MB limit holds without depending on other packs being installed. | A fixed review lesson: it would not target weak items. A server-built one: it would not work offline. |
+| Review and jump-ahead exercise pools in packs (FR-095, FR-102; 2026-11-30; section review pools, FR-103, 2026-12-04) | Review must target weak items offline, with approved and signed exercises only. Pools hold only their own unit's or section's items; the earlier-units part is taken on the device from earlier units' installed, signed packs (2026-12-04), so pack size is unaffected and any earlier unit can return. | A fixed review lesson: it would not target weak items. A server-built one: it would not work offline. |

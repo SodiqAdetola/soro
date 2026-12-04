@@ -310,10 +310,9 @@ type GenerateError = { code: 'TEMPLATE_NOT_APPROVED' | 'ITEM_NOT_APPROVED' | 'SE
   (`earlierUnits` tells it which items those are). It never picks recycled items itself: they come
   from the plan. When the unit's sources cannot reach 30% over its core lessons together, it returns
   `NOT_ENOUGH_RECYCLING`; a single lesson below 30% is left to `checkCurriculum`'s warning.
-- **The review pool** (FR-095; amended 2026-12-04): `assembleUnit` adds exercises over every one of
-  the unit's items (up to 60) and, after the course's first unit, one exercise for each item of the
-  most recent earlier units, whole units at a time, until the next unit would pass 60, preferring a
-  `readWrite` recall exercise for each. It introduces nothing.
+- **The review pool** (FR-095): `assembleUnit` adds up to 60 exercises over the unit's own items,
+  covering every one, introducing nothing. Earlier units' exercises are not copied into it: the
+  device takes them from installed packs (amended 2026-12-04).
 - `assembleUnit` returns `NOT_ENOUGH_SOURCES` when the unit's approved, non-withdrawn sources cannot
   fill its lessons (for example after a withdrawal). It never returns a shorter unit. What happens
   next is the caller's: `soro course generate` keeps that unit's last generated files and holds its
@@ -331,10 +330,12 @@ type GenerateError = { code: 'TEMPLATE_NOT_APPROVED' | 'ITEM_NOT_APPROVED' | 'SE
 ```ts
 rankWeakItems(history: ItemOutcomeRecord[], learningItemIds: string[]): string[]   // weakest first;
                                          // learningItemIds in course order
-selectReview(args: { pool: Exercise[]; ranked: string[]; earlierRanked: string[]; count: number;
-  attemptNo: number; playable: (e: Exercise) => boolean }): string[]   // exercise IDs for the queue
+selectReview(args: { pool: Exercise[]; ranked: string[]; earlier: Exercise[]; earlierRanked: string[];
+  count: number; attemptNo: number; playable: (e: Exercise) => boolean }): string[]   // queue IDs
 selectSectionReview(args: { pool: Exercise[]; rankedByUnit: string[][]; ranked: string[];
-  count: number; attemptNo: number; playable }): string[]
+  earlier: Exercise[]; earlierRanked: string[]; count: number; attemptNo: number; playable }): string[]
+// earlier: exercises of installed packs of earlier units (core lessons and review nodes), gathered by
+// the app, never introducing an item; earlierRanked = rankWeakItems over the items they practise
 selectJumpAhead(args: { pool: Exercise[]; unitOf: Record<LearningItemId, UnitId>;
   completeUnits: Set<UnitId>; count: number; attemptNo: number; playable }): string[]
 jumpAheadResult(state: AttemptState, rules: { passShare: number; minAnswered: number })
@@ -355,20 +356,24 @@ jumpAheadResult(state: AttemptState, rules: { passShare: number; minAnswered: nu
   ones, and an error is never forgotten by age. The result does not depend on the order of
   `history`. The same function ranks the unit's items, earlier units' items and a section's items.
 - `selectReview` (amended 2026-12-04) splits `count` into two parts: `floor(0.3 × count)` from
-  earlier units (`earlierRanked`, the pool's earlier items ranked) and the rest from the unit
-  (`ranked`). An exercise belongs to the unit's part when it practises any of the unit's items, and
-  to the earlier part otherwise. In each part it covers the weakest items first, one exercise each,
-  then goes round again, choosing recall over recognition where both exist. When one part has too
-  few playable exercises (always the earlier part in the course's first unit, where `earlierRanked`
-  is empty), the other part fills the rest, so the queue is `count` long whenever the pool allows.
+  `earlier`, by `earlierRanked` (items from **any** earlier unit with a playable exercise there), and
+  the rest from `pool`, by `ranked` (the unit's items). In each part it covers the weakest items
+  first, one exercise each, then goes round again, choosing recall over recognition where both
+  exist, and then the lower exercise ID. When `earlier` cannot fill its share (empty in the course's
+  first unit, or when no earlier packs are installed), `pool` fills the rest, so the queue is `count`
+  long whenever the pool allows; it never needs a download. The result depends only on the history
+  and the set of exercises given, not on their order, so it is deterministic for the same history
+  and the same installed packs.
   The unit's part is queued first, then the earlier part. The 0.3 share is a constant in the engine,
   not data. `attemptNo` only varies which exercise of an item is used. Unplayable exercises (skipped
   modality, withdrawn) are never chosen.
 - `selectSectionReview` (FR-103; added 2026-12-04) returns `count` playable exercises (the spine's
-  `sectionReview.questions`; 20 at launch) when the pool allows: first one for the weakest item of
-  each unit (`rankedByUnit`, in the order those items rank in `ranked`), so every unit is covered,
-  then the section's other items in `ranked` order, one exercise each, then round again. Same
-  recall preference, `attemptNo` and `playable` rules as `selectReview`.
+  `sectionReview.questions`; 20 at launch) when the pool allows, split like `selectReview`:
+  `floor(0.3 × count)` from `earlier` (installed packs of units before the section), the rest from
+  `pool`, which fills any shortfall. In the pool part: first one for the weakest item of each unit
+  (`rankedByUnit`, in the order those items rank in `ranked`), so every unit is covered, then the
+  section's other items in `ranked` order, one exercise each, then round again. Same recall
+  preference, tie-break, `attemptNo` and `playable` rules as `selectReview`.
 - `selectJumpAhead` always returns `count` playable exercises (the spine's `jumpAhead.questions`; 20
   at launch). It spreads them as evenly as possible over the earlier units not yet complete, then,
   if those cannot fill it, tops it up from completed earlier units, also spread evenly. It is only

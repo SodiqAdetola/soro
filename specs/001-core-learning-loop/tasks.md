@@ -2361,7 +2361,7 @@ show progress on the spine. It follows 8c and does not wait for 8d.
 **Independent Test**: User Story 6's Independent Test, on the two-section `zz-synthetic` fixture course.
 
 **Order**: T270 has moved to the front of the 8b follow-up and is done before anything here. T271 →
-T272 → T273; T295 after T272 (and T294). T274 before any UI task. Then (T275 → T276, T277), (T278), (T279 → T280, T281), (T282 →
+T272 → T273; T295 after T272 (and T294). T274 before any UI task. Then (T275 → T296 → T276, T277), (T278), (T279 → T280, T281), (T282 →
 T283), (T284 → T285) and (T286 → T287) in parallel, then T288 and T289. T282 also needs T141. T292 any time, before T280
 ships.
 
@@ -2373,9 +2373,9 @@ ships.
   least `presentCount` reading/writing exercises; the outline, `lesson.json` and pack changes
   (contracts/lesson-pack.md); `checkCurriculum` codes `REVIEW_NODE_INVALID`, `JUMP_AHEAD_INVALID` and
   `GUIDEBOOK_INVALID`, and the `UNIT_SHAPE` warning. `unlock` order ignores jump-ahead tests.
-  **Amended 2026-12-04** (FR-095, FR-103): a review pool may hold an earlier part (up to 60
-  exercises over earlier units' items, whole units, introducing nothing), so `REVIEW_NODE_INVALID`
-  allows earlier units' items and refuses later ones; add `Lesson.kind: sectionReview`,
+  **Amended 2026-12-04** (FR-095, FR-103): review pools hold only their own unit's items (the
+  earlier-units part is chosen on the device from installed packs and never packed, so
+  `REVIEW_NODE_INVALID` is unchanged and no pack grows for it); add `Lesson.kind: sectionReview`,
   `Section.reviewLessonId` (required, stable), the outline's section `reviewLessonId` and
   `settings.sectionReview`, section review packs (`<courseId>.<sectionId>.<lessonId>`, no Tips) and
   `SECTION_REVIEW_INVALID`; course order and `unlock` put the section review node after the
@@ -2385,13 +2385,13 @@ ships.
   `tools/tests/pack-build.test.ts`. Depends on T263.
 - [ ] T272 **(TDD)** Review and jump-ahead pools in `engine/src/generate/` (`assembleUnit` adds the
   review pool; `assembleJumpAhead`), and in `soro course generate` (data-model.md `Lesson.kind`,
-  `Lesson.presentCount`), and (amended 2026-12-04) the review pool's earlier part and
-  `assembleSectionReview` (contracts/engine-api.md "Exercise generation"; FR-095, FR-103). Tests: pools
+  `Lesson.presentCount`), and (amended 2026-12-04) `assembleSectionReview` (contracts/engine-api.md
+  "Exercise generation"; FR-095, FR-103). Tests: pools
   introduce nothing, cover every item (review, section review) or every earlier unit (jump-ahead),
   keep to their limits and the 3 MB pack limit, are deterministic, and a jump-ahead pool holds at
-  least the spine's `jumpAhead.questions` reading/writing exercises; a review pool's earlier part
-  covers whole units, most recent first, stops before passing 60, and is empty in the course's first
-  unit; a section review pool covers every item of the section and holds at least
+  least the spine's `jumpAhead.questions` reading/writing exercises; a review pool holds no other
+  unit's exercises (earlier units are taken from installed packs on the device, T273, T276); a
+  section review pool covers every item of the section and holds at least
   `sectionReview.questions` exercises that are not speaking. **Updates T256's
   proof**: `tools/tests/e2e/synthetic-course-generate.test.ts` now generates the two-section
   `zz-synthetic` course with review nodes, section review nodes and a jump-ahead test, and plays
@@ -2407,10 +2407,14 @@ ships.
   answers since still ranking above every item never answered wrong, items with no outcomes between
   the two groups, a more recent wrong answer ranking above an older one, and skipped outcomes ignored;
   **among equals, the least recently practised first** (amended 2026-12-04), then course order;
-  `selectReview` takes `floor(0.3 × count)` from earlier units (3 of 10, 4 of 15) and the rest from
-  the unit, the other part filling any shortfall, all from the unit in the course's first unit, each
-  part weakest first; `selectSectionReview` covers every unit of the section before going on in rank
-  order, and is full length when the pool allows;
+  `selectReview` and `selectSectionReview` take `floor(0.3 × count)` (3 of 10, 4 of 15) from
+  `earlier`, the exercises of installed earlier packs, and the rest from their own pool, each part
+  weakest first; an item from the course's first unit returns in a much later unit's review when it
+  is the weakest (no cap on how far back); with no earlier packs, or too few playable ones, the pool
+  fills the rest and the queue is still full length; exercises that introduce an item are never
+  used; the same history and the same installed packs give the same queue, whatever order the
+  packs are listed in; `selectSectionReview` covers every unit of the section in its pool part
+  before going on in rank order;
   the same selection on two devices with the same merged history; the saved queue survives restore;
   jump-ahead is always full length (`count`, topped up from completed earlier units), never re-queues,
   shows no new items, and gives `noResult` below `minAnswered`; at the launch settings (20, 0.85, 10),
@@ -2438,21 +2442,50 @@ ships.
   phrases show text, meaning and a play button; withdrawn ones are hidden. Extend
   `frontend/tests/components/course-screen.test.tsx`; add `guidebook.test.tsx`. Copy in locale files.
   Built with the design system (see "Design system" above; FR-077, FR-078).
+- [ ] T296 **(TDD)** Keep completed units' packs and restore missing ones (FR-039, FR-105, SC-038;
+  contracts/lesson-pack.md "Kept and restored"; added 2026-12-04). Extends the pack manager (T077),
+  update client (T078) and downloads UI (T081), which are done:
+  - the app never deletes an installed pack on its own (no eviction for space or age); only the
+    learner's delete in the downloads screen removes one, and it records the pack in a new device
+    table `pack_deletions` (data-model.md; a device migration), cleared when the learner downloads it
+    again;
+  - `frontend/src/packs/restore.ts`: when online, and on Wi-Fi when Wi-Fi only is on, it finds every
+    pack of a completed unit (its core lessons and review node; from completions and the outline)
+    that is not installed and not in `pack_deletions`, and downloads them one at a time, quietly in
+    the background, through the existing manager: staged, Range-resumed, verified, installed
+    atomically. No size prompt, no blocking UI, never during a lesson's network-sensitive steps, and
+    a failure (no storage, network) is retried later without a message. It runs after sync on
+    start-up and on reconnect;
+  - the downloads screen's delete confirmation for a completed unit's lesson says reviews use it.
+  Tests in `frontend/tests/packs/restore.test.ts` and extended `downloads.test.tsx`: a reinstall and a
+  new device restore every completed, undeleted pack; a learner-deleted pack is not restored, and is
+  again after the learner re-downloads it; Wi-Fi only respected; an interrupted restore resumes
+  without re-fetching; low storage fails cleanly and retries; nothing is downloaded when the app
+  starts a review; no automatic deletion path exists. Copy in locale files. Depends on T271 and T273.
 - [ ] T276 The review node and the section review node (FR-095, FR-103; section review added
   2026-12-04) in the lesson runner and course screen (after T275, which edits the same course
   screen): selection from data-model.md `item_outcomes` at the start of the attempt, offline, with
-  `selectReview` (about 70% from the unit, 30% from earlier units) or `selectSectionReview`.
+  `selectReview` (about 70% from the unit, 30% from earlier units) or `selectSectionReview`. The
+  app gathers `earlier` from data-model.md `packs`: every installed pack of a core lesson or review
+  node of an earlier unit (for a section review node, of a unit before the section), from any
+  earlier unit, read from local storage only; it **never downloads anything** for a review and never
+  shows a "needs download" message for an earlier pack. The queue is saved; a queued exercise whose
+  pack has since been deleted is removed as skipped when it comes up (amended 2026-12-04).
   Completing a review node completes the unit and unlocks the next lesson; the section review node
   is shown after the section's last unit, and completing it unlocks the next section and is what
   makes the milestone card due (T285). Tests in `frontend/tests/components/review-node.test.tsx` and
   `section-review.test.tsx` (weak items first, earlier units' items present after the first unit,
-  every unit covered, resume, withdrawn and skipped modalities, next section locked until the
-  section review node is complete). Built with the design system (see "Design system" above; FR-077, FR-078).
+  an item from a long-past unit returning, no earlier packs installed giving a full-length review
+  from the pool with no download attempted, a pack deleted mid-attempt, every unit covered, resume,
+  withdrawn and skipped modalities, next section locked until the section review node is
+  complete). Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T277 **(TDD)** Every unit works with speaking off (FR-096, SC-032): `SPEAKING_DEPENDENT` in
   `checkCurriculum`, tested in `content-schema/tests/curriculum.test.ts` for core lessons, review
   pools, section review pools and jump-ahead pools; and an end-to-end engine test in
   `tools/tests/e2e/speaking-off.test.ts` that plays every lesson of the generated `zz-synthetic` course
-  with `speechSource: 'none'` to its end, at full length. Depends on T272 and T273.
+  with `speechSource: 'none'` to its end, at full length, including each review node and section
+  review node with no earlier packs installed (its own pool alone must fill it). Depends on T272 and
+  T273.
 
 **Quality loop**
 
@@ -2570,8 +2603,8 @@ ships.
   `docs/languages/adding-a-language.md` (a new language needs a course plan and syllabus).
 
 **Checkpoint**: a generated course has goals, scenarios, guidebooks, review nodes that bring back
-earlier units, section review nodes and planned recycling in every core lesson, works with
-speaking off, takes problem reports back to the reviewer, and shows the same score on every device.
+any earlier unit from the packs on the device, section review nodes and planned recycling in every
+core lesson, keeps and restores completed units' packs, works with speaking off, takes problem reports back to the reviewer, and shows the same score on every device.
 
 ---
 
@@ -2739,7 +2772,8 @@ speaking off, takes problem reports back to the reviewer, and shows the same sco
   - **R-12 and drafting** (2026-11-30): T134, the drafting budget and the eval sets of T134 and T135 wait
     for T269. T137 waits for all of them.
   - **8e** (2026-11-30) depends on 8c.1 and the 8b follow-up, not on 8c.2 or 8d: T271 → T272 → T273,
-    and T272 → T295 (with T294), then the UI and server tasks in its Order note. T282 also depends on T141 (Phase 9).
+    and T272 → T295 (with T294), and T296 (keep and restore packs) before T276, then the UI and
+    server tasks in its Order note. T282 also depends on T141 (Phase 9).
   - **T148** (the legal review of the R-05 consent terms) blocks any recording for T119. T186 also needs T159 (the reviewer is `rev-yo-01`).
   - 8d (text-to-speech): T244 (8b follow-up) → (T245, T246 in parallel) and T247 (8b follow-up) → T248 → (T249, T250); T251 any
     time after T125. T233 depends on T244 and T247. No live provider call before the maintainer

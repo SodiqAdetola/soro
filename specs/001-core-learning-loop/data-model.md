@@ -162,15 +162,15 @@ exercises are written by `soro course generate` from the approved plan and appro
   - `core`: `unitId`, 10–15 `exerciseIds`, no `presentCount`. The rule that a lesson has 10–15
     exercises is enforced at build time (FR-003).
   - A pool lesson **presents** `presentCount` of its exercises (FR-003).
-  - `review`: `unitId`; `exerciseIds` is a **pool** that introduces nothing, in two parts
-    (amended 2026-12-04, FR-095): up to 60 exercises that each practise at least one of the unit's
-    items, covering every one of them; then, after the course's first unit, up to 60 exercises that
-    practise only earlier units' items, one per item of the most recent earlier units, whole units
-    at a time. `presentCount` is 10–15.
+  - `review`: `unitId`; `exerciseIds` is a **pool** of up to 60 exercises that practise only the
+    unit's items, cover every one of them, and introduce none; `presentCount` is 10–15 (FR-095). The
+    earlier-units part of a review (about 30%) is **not** in the pool: the device chooses it from the
+    exercises of earlier units' packs already installed (amended 2026-12-04; "Review node" below).
   - `sectionReview` (added 2026-12-04, FR-103): `sectionId` instead of `unitId`; a pool of up to 120
     exercises over the items the section's units introduce, covering every one of them and
     introducing none, of which at least `presentCount` are not speaking exercises; `presentCount` is
-    the spine's `sectionReview.questions`. It is `Section.reviewLessonId` and comes after the
+    the spine's `sectionReview.questions`. Its earlier-units part (about 30%) is chosen on the
+    device, as for `review`. It is `Section.reviewLessonId` and comes after the
     section's last unit in course order, so it **is** part of the unlock sequence.
   - `jumpAhead`: `sectionId` instead of `unitId`; a pool of up to 120 exercises over the items of
     all earlier units, introducing none, of which at least `presentCount` are reading/writing
@@ -317,7 +317,7 @@ lessonId?, exerciseId?, learningItemId?, tipId?}` (course-wide codes such as `CE
 | `GRAMMAR_ONLY` | A unit introduces only grammar points, or an exercise practises a grammar point and no word or phrase (FR-089). |
 | `ITEM_WITHOUT_SENTENCE` | A word is used in no sentence of the unit that introduces it (FR-089). |
 | `SENTENCE_ITEM_LATER` | A sentence uses an item introduced after its unit, or an exercise uses a sentence before all of its items are introduced (FR-091). |
-| `REVIEW_NODE_INVALID` | A unit has no review node, or it is not last, or its pool introduces an item, leaves one of the unit's items out, practises an item from a later unit, holds more than 60 exercises in either part, or (after the first unit) has an earlier part that does not cover every item of the units it draws from (FR-093, FR-095; amended 2026-12-04). |
+| `REVIEW_NODE_INVALID` | A unit has no review node, it is not last, or its pool introduces an item, practises another unit's items, leaves one of the unit's items out, or holds more than 60 exercises (FR-093, FR-095). The earlier-units part is chosen on the device and never packed, so it is not checked here. |
 | `SECTION_REVIEW_INVALID` | A section has no section review node, or its pool introduces an item, practises an item from outside the section, leaves out an item the section introduces, or holds more than 120 exercises (FR-093, FR-103; added 2026-12-04). |
 | `RECYCLE_SHARE` | After the course's first unit, under 30% of a core lesson's exercises practise an item introduced by an earlier unit: a **warning** for the lesson; an **error** for a unit whose core lessons together are under 30% (FR-104; added 2026-12-04). The share is a constant in `content-schema`, not data. |
 | `RECYCLE_UNUSED` | A unit's `recycledItemIds` names an item no earlier unit introduces, or one used in none of the unit's sentences (FR-104; added 2026-12-04). |
@@ -502,7 +502,8 @@ If any step fails, the whole deletion rolls back and nothing is partly deleted.
 | `pending_pack_updates` | `pack_id`, `revision` | Corrections from the revision feed waiting for a download the connection allows (T078). |
 | `fetched_outlines` | `course_id`, `course_version`, `file`, `sig` | The newest verified outline fetched when online, re-verified on every read (T190). |
 | `event_outbox` | `id`, `name`, `props`, `client_at` | Purged when learning events are turned off (FR-055). |
-| `packs` | `pack_id`, `pack_version`, `path`, `bytes`, `installed_at` | Deleting a download removes the row and the directory, but not progress (FR-039). |
+| `packs` | `pack_id`, `pack_version`, `path`, `bytes`, `installed_at` | Deleting a download removes the row and the directory, but not progress (FR-039). Only the learner deletes a pack; the app never removes one on its own (amended 2026-12-04, FR-039). Installed packs of earlier units feed the earlier part of reviews (FR-095). |
+| `pack_deletions` | `pack_id`, `at` | Device-only (added 2026-12-04, FR-105). Written when the learner deletes a pack, cleared when they download it again. The background restore skips these packs. Lost on reinstall, so a reinstall restores everything completed. |
 | `item_outcomes` | `outcome_id`, `attempt_id`, `course_id`, `lesson_id`, `exercise_id`, `learning_item_id`, `outcome`, `dimension_ids`, `input_kind`, `hlc`, `synced` | Append-only per-item history (FR-073). Written in the same transaction as `attempts`. Also feeds `seenLearningItemIds` for the "new" hint (FR-071), per course. `attempt_id` groups rows into one `recordItemOutcomes` op per answer attempt, and `course_id` is that op's `courseId` (both added 2026-11-29, T203). Only `hlc` and `synced` may change after insert. |
 | `report_outbox` | `report_id`, `payload` (JSON), `day` | Problem reports waiting to be sent (FR-098; added 2026-11-30). Idempotent on `report_id`. `payload` is exactly what the report screen showed. When sent, `payload` is cleared, `report_id` is replaced by a random value, and the row is kept until the day ends, only to count the device's 20 a day. Removed with the identity (FR-047, FR-048). |
 | `milestones_seen` | `course_id`, `section_id`, `at` | Device-only. Stops a milestone card reappearing (FR-101). The card is due when the section review node is completed (FR-103). |
@@ -552,11 +553,17 @@ inProgress: answer correct|acceptedWithDifferences → remove from queue
             queue empty → completed  (appends to completions + unlocks next)
 ```
 
-**Review node** (FR-095): the queue is the exercises `selectReview` picked from the pool when the
-attempt started, about 70% from the unit and 30% from earlier units; it is saved, so a resumed
-attempt keeps it. Otherwise it is a lesson as above.
+**Review node** (FR-095; amended 2026-12-04): when the attempt starts, the device gathers the
+**earlier exercises**: every exercise of every installed pack (`packs`) whose lesson is a core lesson
+or review node of an earlier unit in course order, any earlier unit, leaving out exercises that
+introduce an item and unplayable ones (withdrawn, skipped modality). It never downloads anything for
+this. `selectReview` then picks the queue: about 70% from the node's own pool, 30% (rounded down)
+from the earlier exercises, the pool filling any shortfall. The queue is saved, so a resumed attempt
+keeps it even if installed packs change; a queued exercise whose pack is no longer installed is
+removed as skipped when it comes up, like a withdrawn one. Otherwise it is a lesson as above.
 
-**Section review node** (FR-103; added 2026-12-04): the same, with `selectSectionReview`. Completing
+**Section review node** (FR-103; added 2026-12-04): the same, with `selectSectionReview`; its
+earlier exercises come from units before the section. Completing
 it unlocks the next section's first lesson, and only then is the section's milestone card due.
 
 **Jump-ahead test** (FR-102): the queue is what `selectJumpAhead` picked. An incorrect answer also
