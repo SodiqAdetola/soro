@@ -262,7 +262,7 @@ verification), the app shell, i18n, the design system and the backend skeleton.
   `content-schema/src/pack-verify.ts`, so that T030 passes.
 - [X] T032 [P] **(TDD)** Write tests in `tools/tests/pack-build.test.ts` for each build-time
   failure listed in contracts/lesson-pack.md "Build-time rules":
-  - an item that is not approved, or is withdrawn (data-model.md `ContentItem.review`,
+  - an item that is not approved, or is withdrawn (data-model.md `ContentItem.approval`,
     `ContentItem.withdrawn`);
   - text that is not NFC (data-model.md `ContentItem.text`);
   - an exercise count outside 10–15 (data-model.md `Lesson.exerciseIds`);
@@ -1721,42 +1721,64 @@ without recorded evidence.
   separate **private** repository (for example `soro-content`), because this repository is
   public:
   - `content/courses/<course>/` holds only approved items, and lives in the private repository;
-  - this repository keeps `content/drafts/`, `content/languages/` (every bundle, including
+  - this repository keeps `content/languages/` (every bundle, including
     `zz-synthetic`),
     `content/policy/`, `content/fixtures/` (dev and test fixtures, never shipped), and all
-    schemas in `content-schema/`;
+    schemas in `content-schema/`; drafts are private too and live in the private repository
+    (`content/drafts/` is git-ignored here; T290, amended 2026-12-04);
   - CI checks out the private repository for pack builds and `content verify`, using a read-only
     deploy key or fine-grained token stored as an Actions secret, never in the repository;
   - the pack builder and `content verify` take the content root as a parameter, and pull-request
     CI from forks (which cannot read secrets) skips the private-content steps rather than failing;
   - document the layout and access in `docs/dev/content-repository.md`.
-  - *Progress (2026-11-30)*: code, CI and docs done (`--courses`/`SORO_COURSES_ROOT`, CI checkout gated on `SORO_CONTENT_DEPLOY_KEY`, `docs/dev/content-repository.md`, `content/courses/` ignored and tested). Open: the maintainer creates `soro-content` and adds the deploy key (steps in the doc).
+  - *Progress (2026-11-30)*: code, CI and docs done (`--courses`/`SORO_COURSES_ROOT`, CI checkout gated on `SORO_CONTENT_DEPLOY_KEY`, `docs/dev/content-repository.md`, `content/courses/` ignored and tested).
+  - *Progress (2026-12-04)*: the maintainer created the private `SodiqAdetola/soro-content`
+    repository, added the read-only deploy key, and set the `SORO_CONTENT_DEPLOY_KEY` and
+    `SORO_CONTENT_REPO` Actions secrets. Open: set up the local clone beside this repository (so
+    `--courses`, `--spine` and `--drafts` resolve; contracts/tools-cli.md "Private content"), give it
+    the `courses/`, `spine/` and `drafts/` directories, and confirm on a pull request that CI checks it
+    out.
 
   This depends on T033 and T034, and blocks T137.
-- [ ] T137 **Blocked by T159 and T269.** Produce the launch content for at least one unit (4–6 lessons
-  and a review node) of `yo-from-en` in
-  the private content repository (T157), under `content/courses/yo-from-en/`: draft items and sentences from the approved plan (T259), then check
-  (validation), then native-speaker review and approval under the `shadow` policy, item by item and
-  sentence by sentence (T257), then `soro content pull`, `soro course generate` and a recorded spot
-  check (T278; amended 2026-11-30). Then build
-  packs with `soro pack build --env prod` and `soro content verify`. The reviewer is `rev-yo-01`;
-  when a second fluent reader is available, they spot-check about 10% of each unit's items
-  (non-blocking; docs/launch/reviewers.md). This depends on T134, T135, T157, T173 and T182. If drafting uses any corpus, it also depends on T179 (R-19). The
-  first 100 drafts produced here may double as the T186 baseline. The content follows the
-  curriculum structure (Phase 3A): an A1 section, a can-do goal per unit, learning items with
-  meanings and prerequisites, introductions before recall, and Tips only where exposure alone
-  would not teach the rule (FR-069 to FR-072). It also depends on T198 and T211, and (2026-11-30) on T256 to T260, T263, T271, T272 and T278. A release
-  of more than one section also depends on T287.
+- [ ] T137 **Blocked by T159 and T269.** Produce the launch content of `yo-from-en`: its **first two
+  sections, both short and both A1, of about 4–6 units each** (decided 2026-11-30), each unit with 4–6
+  core lessons and a review node, plus the jump-ahead test at the start of section 2. It lives in the
+  private content repository (T157), under `courses/yo-from-en/`. For each unit: draft items and
+  sentences from the approved plan section (T259; drafts stay private, T290), then check
+  (validation), then native-speaker review and approval under the `shadow` policy in **two passes**,
+  text parts first and then clips (T257; data-model.md `ContentItem.approval`), then `soro content
+  pull`, `soro course generate` and a recorded spot check covering the unit's items, sentences and
+  clips (T278; data-model.md `SpotCheck`). Then build packs with `soro pack build --env prod` and
+  `soro content verify`. The reviewer is `rev-yo-01`, who may also record the spot checks until a
+  second fluent speaker is found (T291); the record then shows that checker and approver are the same
+  person (FR-097). This depends on T134, T135, T157, T173 and T182. If drafting uses any corpus, it
+  also depends on T179 (R-19). The first 100 drafts produced here may double as the T186 baseline.
+  The content follows the curriculum structure (Phase 3A): A1 sections, a can-do goal per unit,
+  learning items with meanings and prerequisites, introductions before recall, and Tips only where
+  exposure alone would not teach the rule (FR-069 to FR-072). It also depends on T198 and T211, and
+  (2026-11-30) on T256 to T260, T263, T271, T272, T278 and T290, and, because the launch includes a
+  jump-ahead test, on T287.
 
 ### 8b follow-up: audio settings, and drafting and generation by stage (added 2026-11-30)
 
-**Purpose**: finish the 8b tasks that were waiting on text-to-speech settings (T244 and T247, moved
-here from 8d, then T233 and T234), and change what 8b built so that AI drafts **items and sentences**
-(stage 2, FR-090) and the engine **generates the exercises** (stage 3, FR-092).
+**Purpose**: fix the attempt sync (T270), finish the 8b tasks that were waiting on text-to-speech
+settings (T244 and T247, moved here from 8d, then T233 and T234), and change what 8b built so that AI
+drafts **items and sentences** (stage 2, FR-090) and the engine **generates the exercises** (stage 3,
+FR-092).
 
-**Order**: T244 → T247 → T233 → T234; T252 → (T253, T254 in parallel) → T255 → T256; T257 and T258
-any time after T252. T255, T256 and T259 also need the plan schema (T262), and T260 needs T177, so
-those four finish during 8c. No task here calls a live provider.
+**Order** (amended 2026-12-04): **T270 first, alone** (moved here from 8e: it fixes a sync fault that
+already affects every attempt). Then T244 → T247 → T233 → T234; T252 → (T253, T254 in parallel) →
+T255 → T256; T257 and T258 any time after T252; T290 before T259. T255 and T256 also need the spine
+and plan schemas and the course-data changes (T261, T262, T263), T259 needs T262, and T260 needs
+T177, so those finish during 8c. No task here calls a live provider.
+
+- [ ] T270 **(TDD)** Fix attempt sync since T235. The engine saves `missed` in every attempt state, but
+  `sync_valid_op` (migration 0004) does not list it, so `putAttempt` ops are refused as `VALIDATION`
+  and their whole batch with them (found by reading the code, 2026-11-30; not reproduced yet). Write
+  the failing pgTAP and parity cases first, using `Session.serialize()` output, then allow `missed`
+  (a list of IDs) in a new migration, and add a test that keeps the server's key list equal to the
+  engine's `AttemptState` (data-model.md `lesson_attempts.state`, `attempts.state`). **Done first and
+  alone**, in its own pull request, before any other task in this section starts.
 
 - [ ] T244 **(TDD)** Text-to-speech settings as bundle data (contracts/language-bundle.md
   "`tts.json`"). Add the `tts.json` schema to `content-schema/src/bundle.ts` and `loadBundle`:
@@ -1804,9 +1826,12 @@ those four finish during 8c. No task here calls a live provider.
   audio-dependent speaking exercise to have a replacement; the signed `course-config.json` carries
   the flag, and the lesson runner starts every session with listening skipped
   (`listeningEnabled: false`), so audio-dependent speaking exercises are presented as their
-  replacements by the existing modality rules, and the listening setting is hidden. Tests in
-  `tools/tests/pack-build.test.ts`, `frontend/tests/components/lesson-runner.test.tsx` and the
-  synthetic language.
+  replacements by the existing modality rules, and the listening setting is hidden. `soro course
+  generate` (T256) passes `audio: false` to the generator (T253, T255), so no `listenAndType`
+  exercise is made, and the pack builder's audio-coverage rule exempts the language. Tests in
+  `tools/tests/pack-build.test.ts`, `tools/tests/course-generate.test.ts`,
+  `frontend/tests/components/lesson-runner.test.tsx` and the synthetic language (a `zz-synthetic`
+  copy with `provider: "none"` generates a course with no listening exercise that builds and plays).
   - *Not started (2026-11-30)*: `tts.json` is defined by T244; this follows it.
 - [ ] T252 **(TDD)** Sentences, accepted meanings and templates as data (data-model.md `Sentence`,
   "Exercise templates", `LearningItem.acceptedMeaningItemIds`, `Exercise.generated`; FR-090 to
@@ -1815,9 +1840,10 @@ those four finish during 8c. No task here calls a live provider.
   `content/templates/templates.json` (empty until T255 is approved). Tests in
   `content-schema/tests/sentence.test.ts`, `template.test.ts`, `learning-item.test.ts` and
   `exercise.test.ts`: references only (no text fields); tiles join to the sentence text
-  (case and punctuation aside) with the profile's `joinWords`, including `segmentation: none`;
-  generated exercise IDs match their parts and stay within 128 characters. Existing courses with
-  no `sentences.json` still load.
+  (case and punctuation aside) with the profile's `joinWords`, including `segmentation: none`
+  (data-model.md `Sentence.targetTileItemIds`, `Sentence.baseTileItemIds`); generated exercise IDs
+  have the form `<lessonId>.<templateId>.<hash>` with 16 hex digits and stay within 128 characters
+  (data-model.md `Exercise.generated`). Existing courses with no `sentences.json` still load.
 - [ ] T253 **(TDD)** The exercise generator in `engine/src/generate/` (contracts/engine-api.md
   "Exercise generation"; FR-092). One pure function per template: translate both ways, word bank
   both ways, listen and type, speak, match pairs, choose both ways. Tests first, in
@@ -1826,36 +1852,60 @@ those four finish during 8c. No task here calls a live provider.
   non-withdrawn items are used (an unapproved one is an error, never a gap); distractors are never
   an accepted answer and share no accepted meaning; `listenAndType` carries a text alternative and
   `speak` a non-speaking replacement (FR-032, FR-096); a template version not passed in is refused;
-  a right-to-left and a `segmentation: none` profile; no language literal (T165 lint).
+  a right-to-left and a `segmentation: none` profile; no language literal (T165 lint). Also, from the
+  contract (2026-12-04):
+  - **IDs** (data-model.md `Exercise.generated`): the hash covers the source IDs in order and the
+    use count of that template in the lesson, so two exercises from one sentence and template differ;
+    a forced collision fails with `ID_COLLISION`;
+  - **`matchPairs` sources**: groups of 4–5 of the lesson's items in teaching order, as the contract
+    defines; a lesson with under 4 items gets none;
+  - **word banks** need at least 3 tiles on the side being built (data-model.md "Exercise
+    templates"); with fewer, the `choose` template in the same direction is used instead;
+  - **the `audio` flag**: with `audio: false` no `listenAndType` exercise is made (FR-010, T234).
 - [ ] T254 **(TDD)** Accepted answers in generation: an exercise's `accepted` list is the sentence's
-  or item's approved answers for its direction (`acceptedTargetItemIds`, `acceptedMeaningItemIds`,
+  or item's approved answers for its direction (data-model.md `Sentence.acceptedTargetItemIds`,
+  `Sentence.acceptedMeaningItemIds`, `LearningItem.acceptedMeaningItemIds`,
   forms and meanings), de-duplicated after normalisation, main answer first. Tests in
   `engine/tests/unit/generate-accepted.test.ts`, graded end to end with `validateAnswer` for the
   Yoruba fixture profile and `zz-synthetic`.
 - [ ] T255 **(TDD)** `assembleUnit` in `engine/src/generate/assemble.ts` (contracts/engine-api.md):
   splits a plan unit's items and sentences over its core lessons in plan order; introductions first,
   then recognition to recall (FR-004, FR-071); 10–15 exercises a lesson, at least 10 of them not
-  speaking (FR-096). Depends on T253 and T262.
+  speaking (FR-096); `lessonCount` core lessons (data-model.md `PlanUnit.lessonCount`). It passes the
+  `audio` flag through, and returns `NOT_ENOUGH_SOURCES` rather than a shorter unit when the approved
+  sources cannot fill it. Depends on T253, T261, T262 and T263.
   Property test: for any generated conforming plan unit, the result passes
   `checkCurriculum` and the pack builder's lesson rules. Then the maintainer approves the first
   template versions in `content/templates/templates.json`.
 - [ ] T256 **(TDD)** `soro course generate` in `tools/src/commands/course-generate.ts`
   (contracts/tools-cli.md), and the matching build rules `GENERATED_STALE`, `TEMPLATE_NOT_APPROVED` and
-  `DESIGN_NOT_APPROVED` in `tools/src/commands/pack-build.ts` (contracts/lesson-pack.md). It refuses
-  an unapproved or since-edited plan or spine (SC-030), keeps hand-made exercises, and makes no AI or
-  network call. Synthetic proof in `tools/tests/e2e/synthetic-course-generate.test.ts`: a
-  `zz-synthetic` plan, items and sentences become a course that builds, verifies and plays to the end.
-  Depends on T255 and T262.
-- [ ] T257 [P] **(TDD)** Review by item and sentence (FR-090; contracts/tools-cli.md): `soro review
-  queue --by sentence` and `soro review decide --sentence|--learning-item` in
-  `tools/src/commands/review.ts`. All parts are shown together with their validation results; one
-  decision is recorded per content item through the existing `content_review_decision`, so approval
-  records and agreement figures do not change. A part that fails leaves the rest undone and
-  reported. Tests in `tools/tests/review.test.ts`. No migration.
+  `DESIGN_NOT_APPROVED` in `tools/src/commands/pack-build.ts` (contracts/lesson-pack.md). Approval is
+  per section (data-model.md `DesignApproval`, `Section.designHash`): it generates a section only
+  from an approved design, refuses an unapproved or since-edited one (SC-030), and keeps an earlier
+  generated section buildable while it or another section is edited (`wasSectionApproved`). It keeps
+  hand-made exercises, passes `audio: false` for a language with no text-to-speech provider (T234),
+  and makes no AI or network call. **Too few sources** (`NOT_ENOUGH_SOURCES`, for example after a
+  withdrawal): it keeps that unit's last generated files, reports the unit as held and exits non-zero,
+  still writing the other units; `soro pack build` then leaves the held unit's released packs as they
+  are with the warning `UNIT_HELD`, and fails a held unit that was never released
+  (contracts/tools-cli.md). Synthetic proof in `tools/tests/e2e/synthetic-course-generate.test.ts`: a
+  `zz-synthetic` plan, items and sentences become a course that builds, verifies and plays to the end;
+  editing the second section leaves the first buildable; withdrawing a source holds only its unit.
+  T272 extends this proof to review nodes and the jump-ahead test. Depends on T255, T261, T262 and
+  T263.
+- [ ] T257 [P] **(TDD)** Review by item and sentence, in two passes (FR-090; contracts/tools-cli.md):
+  `soro review queue --by sentence --pass text|audio` and `soro review decide --sentence|--learning-item
+  --pass text|audio` in `tools/src/commands/review.ts`. The text pass shows all text parts together
+  with their validation results; the audio pass shows the clips of items and sentences whose text is
+  approved and whose clips are generated, beside that text, and is refused before the text is
+  approved. One decision is recorded per content item through the existing `content_review_decision`
+  (data-model.md `ContentItem.approval`), so approval records and agreement figures do not change. A
+  part that fails leaves the rest undone and reported. Tests in `tools/tests/review.test.ts`. No
+  migration.
 - [ ] T258 [P] **(TDD)** `soro content pull` in `tools/src/commands/content-pull.ts`
   (contracts/tools-cli.md). 8b has no way to bring approved items from the backend back into the
   course files; this adds it. It writes only approved, non-withdrawn items with a valid approval
-  record, refuses any target directory inside the public repository except `content/fixtures/`, and is
+  record (data-model.md `ContentItem.approval`, `ContentItem.withdrawn`), refuses any target directory inside the public repository except `content/fixtures/`, and is
   idempotent. Tests in `tools/tests/content-pull.test.ts`.
 - [ ] T259 **(TDD)** Move drafting to items and sentences (FR-090; contracts/ai-interface.md "Drafting
   tasks"). In `ai/src/tasks.ts`, `content-schema/src/ai-output.ts` and `tools/src/commands/draft.ts`:
@@ -1863,22 +1913,35 @@ those four finish during 8c. No task here calls a live provider.
     the target items each sentence uses) and `draft.alternatives` (per item or sentence and
     direction, not per exercise); never edit a locked version;
   - retire `draft.distractors` from the task registry and the command, keeping its locked prompt file;
-  - read the unit from the **approved** plan, refuse an unapproved one (`DESIGN_NOT_APPROVED`), and
-    offer the model only **approved** items (today it uses every non-withdrawn item);
+  - read the unit from an **approved** plan section, refuse an unapproved one (`DESIGN_NOT_APPROVED`;
+    data-model.md `DesignApproval`), and offer the model only **approved** items (today it uses every
+    non-withdrawn item);
   - a plan's fixed `form` is used as given; drafts never add, drop or reorder target items;
   - mint base-language tile items from drafted translations with the base profile's tokenizer,
     one per distinct token in the course;
-  - write each run's learning-item and sentence records for T258 to use.
+  - write each run's learning-item and sentence records, with provenance (data-model.md
+    `ContentItem.provenance`), to the private drafts directory (T290), for T258 to use.
   Update the text eval harness (`tools/src/eval-harness/text.ts`, `evals/text/zz-synthetic/`) for the
   new tasks. Tests in `tools/tests/draft.test.ts`, `ai/tests/tasks.test.ts` and `ai/tests/prompts.test.ts`.
-  Drafting stays blocked for real use (no provider or budget; T134). Depends on T252 and T262.
+  Drafting stays blocked for real use (no provider or budget; T134). Depends on T252, T262 and T290.
 - [ ] T260 **(TDD)** Validators for items and sentences, as core checks in
   `tools/src/validators/core.ts` (T177): every word of a sentence belongs to a learning item its unit
-  or an earlier one introduces (`SENTENCE_UNKNOWN_WORD`, FR-091); tiles match the sentence; a drafted
-  form equals the plan's fixed form; meanings and answers are not duplicated across items in a way
+  or an earlier one introduces (`SENTENCE_UNKNOWN_WORD`, FR-091; data-model.md
+  `Sentence.learningItemIds`); tiles match the sentence (`Sentence.targetTileItemIds`); a drafted
+  form equals the plan's fixed form (`PlanUnit.targetItems`); meanings and answers are not duplicated across items in a way
   that would make a distractor correct (flag). Language-agnostic; tests in
   `tools/tests/validators/core.test.ts` with `zz-synthetic` and `segmentation: none`. `soro check`
   (T130) runs them. Depends on T177 and T252.
+- [ ] T290 **(TDD)** Drafts are private (FR-090; contracts/tools-cli.md "Private content"; decided
+  2026-11-30). **Before T259.** Add `content/drafts/` to `.gitignore`, with a test beside the existing
+  `content/courses/` one that a file there is ignored. Change `soro draft` (`tools/src/commands/draft.ts`)
+  to write to the private drafts directory: `--drafts <dir>`, else `SORO_DRAFTS_ROOT`, else `../drafts/`
+  beside the courses root; refuse any directory inside this repository except under
+  `content/fixtures/` (`PUBLIC_REPOSITORY`). Make `soro policy lint` (`tools/src/commands/policy.ts`)
+  check fixtures only and `soro check` check drafts for declared content types
+  (contracts/language-bundle.md). Update `docs/dev/content-repository.md` (drafts move to
+  `soro-content`). Tests in `tools/tests/draft.test.ts`, `tools/tests/policy-lint.test.ts` and
+  `tools/tests/gitignore.test.ts`. Depends on T157's code part (done).
 
 **Checkpoint**: text-to-speech settings are bundle data, and an approved plan plus approved items and
 sentences become a playable course with no exercise written or reviewed by hand, for the synthetic
@@ -1892,56 +1955,94 @@ language.
 nothing is used until the maintainer approves it. The spine, its rationale, the plan and the syllabus
 live in the **private** `soro-content` repository (T157), not here.
 
-**Order**: T261 → T262 → T263, T264; T265 any time, before T266. T266 → T267 → T268 → T269. After
-T269 is approved, T134 (R-12), the drafting budget and the eval sets of T134 and T135 reopen.
+**Order**: T261 → T262 → T263, T264; T265 any time, before T266. T266 → T267 (ends with the spine and
+its rationale approved together) → T268 → T269. Spine and plans are approved **per section**. Once
+T269's first section is approved, T134 (R-12), the drafting budget and the eval sets of T134 and T135
+reopen.
 
-- [ ] T261 **(TDD)** The spine schema, `checkSpine` and the approval hash (data-model.md "Spine",
-  `DesignApproval`; FR-086, FR-100, FR-102) in `content-schema/src/spine.ts` and
-  `content-schema/src/design-approval.ts`, with a two-section fixture spine in
-  `content/fixtures/spine/spine.json`. Tests in `content-schema/tests/spine.test.ts`: every rule,
-  including bands reachable and increasing, at least one benchmark per unit, points never lowered and
-  thresholds never raised between versions, and any edit after approval making it unapproved.
-- [ ] T262 **(TDD)** The course plan schema and `checkPlan` (data-model.md "CoursePlan"; FR-087,
-  FR-089) in `content-schema/src/plan.ts`. Tests in `content-schema/tests/plan.test.ts`: one failing
-  case per code, a conforming plan passes, and the same results for a Yoruba-shaped fixture and
-  `zz-synthetic`. Depends on T261.
+- [ ] T261 **(TDD)** The spine schema, `checkSpine` and per-section approval (data-model.md "Spine",
+  `SpineSection.approvals`, `Spine.settings`, `DesignApproval`; FR-086, FR-087, FR-100, FR-102) in
+  `content-schema/src/spine.ts` and `content-schema/src/design-approval.ts`, with a two-section fixture
+  spine in `content/fixtures/spine/spine.json`. Tests in `content-schema/tests/spine.test.ts` and
+  `design-approval.test.ts`: every rule, including bands reachable and increasing, at least one
+  benchmark per unit, points never lowered and thresholds never raised between versions;
+  `isSectionApproved` false after any edit to that section and unchanged by an edit to another;
+  `wasSectionApproved` true for an earlier approved hash; a plan section's approval also bound to its
+  spine section's hash. **The spine names no language**: `checkSpine` takes the names of every
+  language with a bundle (passed in as data, never written in code) and rejects a text field that
+  contains one as a whole word (`SPINE_NAMES_LANGUAGE`), tested with `zz-synthetic`'s name. **Where
+  the private spine is**: add the resolver in `tools/src/lib/content-roots.ts` (`--spine`, else
+  `SORO_SPINE_FILE`, else `../spine/spine.json` beside `--courses`/`SORO_COURSES_ROOT`; fixture courses
+  always use the fixture spine; not found is an error), alongside the existing courses root, with
+  tests in `tools/tests/content-roots.test.ts`.
+- [ ] T262 **(TDD)** The course plan schema and `checkPlan` (data-model.md "CoursePlan",
+  `PlanUnit.targetItems`, `PlanUnit.keyPhraseIds`; FR-087, FR-089) in `content-schema/src/plan.ts`.
+  Tests in `content-schema/tests/plan.test.ts`: one failing case per code, a conforming plan passes,
+  and the same results for a Yoruba-shaped fixture and `zz-synthetic`. A **draft** plan unit may have
+  empty `targetItems` and `keyPhraseIds` (the structure, T268, comes before the syllabus, T269), and
+  the phrases-first codes apply to a unit only once it has target items; `checkPlan(plan, spine,
+  {forApproval: sectionId})` returns `SYLLABUS_INCOMPLETE` for a unit of that section with no target
+  item or no key phrase. Depends on T261.
 - [ ] T263 **(TDD)** Goals, scenarios, spine order and useful phrases first in the course data and
   `checkCurriculum` (data-model.md "Teach-before-test check"; FR-087 to FR-089, FR-091). Add
-  `scenarioItemId` and `spineUnitId` to units and `spineId` and `spineVersion` to courses; put the
-  scenario, points and bands in the outline (contracts/lesson-pack.md); add `SCENARIO_INVALID` to the
-  build; and add the codes `SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`, `PHRASES_FIRST`,
-  `GRAMMAR_FIRST_UNIT`, `GRAMMAR_ONLY`, `ITEM_WITHOUT_SENTENCE` and `SENTENCE_ITEM_LATER`. Tests first in
-  `content-schema/tests/curriculum.test.ts` and `tools/tests/pack-build.test.ts`, for both a Yoruba
-  fixture and `zz-synthetic` (SC-031). Update both dev fixtures, the fixture README and the dev seed in
+  `scenarioItemId` and `spineUnitId` to units (data-model.md `Unit.scenarioItemId`,
+  `Unit.spineUnitId`), `spineId` to courses (`Course.spineId`) and `designHash` to sections
+  (`Section.designHash`); put the scenario, points and bands in the outline
+  (contracts/lesson-pack.md); add `SCENARIO_INVALID` to the build; and add the codes
+  `SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`, `PHRASES_FIRST`, `GRAMMAR_FIRST_UNIT`,
+  `GRAMMAR_ONLY`, `ITEM_WITHOUT_SENTENCE` and `SENTENCE_ITEM_LATER`. **Build-only codes**:
+  `SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`, `ITEM_WITHOUT_SENTENCE` and
+  `SENTENCE_ITEM_LATER` need `sentences` and the full spine, which packs do not carry, so only `soro
+  pack build` runs them (it always passes both, and fails if either is missing); `soro content verify`
+  runs every other code over what the packs carry. Tests first in
+  `content-schema/tests/curriculum.test.ts`, `tools/tests/pack-build.test.ts` and
+  `tools/tests/content-verify.test.ts`, for both a Yoruba fixture and `zz-synthetic` (SC-031): each
+  build-only code fails the build; a build with no spine or no `sentences.json` fails; `content verify`
+  on the built packs still reports `PHRASES_FIRST`, `GRAMMAR_FIRST_UNIT` and `GRAMMAR_ONLY` cases, and
+  does not need the spine. Update both dev fixtures, the fixture README and the dev seed in
   the same pull request, so CI stays green. Depends on T252, T261 and T262.
 - [ ] T264 **(TDD)** `soro spine check|approve` and `soro plan check|approve` in
-  `tools/src/commands/design.ts` (contracts/tools-cli.md). Only `approve` writes an approval; it
-  needs `--by`, refuses a file that fails its check, and refuses a plan whose spine is not approved.
-  Tests in `tools/tests/design.test.ts`.
+  `tools/src/commands/design.ts` (contracts/tools-cli.md). Only `approve` adds an approval
+  (data-model.md `DesignApproval.contentHash`, `DesignApproval.spineSectionHash`), to one section
+  (`--section`) or to the spine's settings (`--settings`); it needs `--by`, refuses a file that fails
+  its check, refuses a plan section with an incomplete syllabus (`SYLLABUS_INCOMPLETE`), and refuses a
+  plan section whose spine section or spine settings are not approved as they stand. Both commands
+  take `--spine` (T261's resolver). Tests in `tools/tests/design.test.ts`.
 - [ ] T265 [P] **R-19 addition**: record the terms of use of the British Council–EAQUALS Core Inventory
   and the NCSSFL-ACTFL Can-Do Statements in `docs/curriculum/licence-audit.md`, from primary sources,
   beside the CEFR Companion Volume entry (T210, not cleared for copying). Whatever they say, Soro uses
   all three **for reference only**: benchmarks name a scale or heading, and no text is copied or
   closely paraphrased. Document the rule for authors in `docs/curriculum/authoring.md`.
-- [ ] T266 **Maintainer decides. Blocked by T157** (the private repository). Write the spine,
-  `content/spine/spine.json`, in the private repository: A1 in full at least, in our own words, with
-  can-do goals, scenario briefs, points, bands, jump-ahead settings and benchmarks. Claude may draft
-  suggestions in a draft file; the maintainer sets the order and approves with `soro spine approve`.
-  Depends on T261, T264 and T265.
+- [ ] T266 **Maintainer decides. Blocked by T157's local clone.** Write the spine, `spine/spine.json`,
+  in the private repository: A1 in full at least, in our own words, with can-do goals, scenario
+  briefs, points, bands, benchmarks and the jump-ahead settings (20 questions, `passShare` 0.85,
+  `minAnswered` 10; data-model.md `Spine.settings`). The first two sections are short (about 4–6 units
+  each), as they are the launch scope. Claude may draft suggestions in a private draft file; the
+  maintainer sets the order. `soro spine check` passes, including `SPINE_NAMES_LANGUAGE`. It is not
+  approved yet: that happens at the end of T267. Depends on T261, T264 and T265.
 - [ ] T267 Write `content/spine/spine-rationale.md` in the private repository: for each spine unit, why
   it is there and in that position, and what it was benchmarked against (named, not quoted); how points
-  and bands were set; and an originality check confirming that no source text was copied. Approved by
-  the maintainer with the spine.
-- [ ] T268 **Maintainer decides.** Write the Yoruba course plan, `courses/yo-from-en/plan.json`, in the
-  private repository (FR-087): several sections in spine order, with can-do goals, scenarios, stages
-  and lesson counts per unit, written for English speakers including heritage learners, starting
-  with useful phrases. `soro plan check` passes. Record in the rationale what heritage learners are
-  expected to know already and where jump-ahead tests fall. Depends on T262, T264 and T266.
+  and bands were set; and an originality check confirming that no source text was copied. **Ends
+  with approval**: once the rationale is written, the maintainer approves the spine together with it,
+  each spine section and the settings with `soro spine approve` (data-model.md
+  `SpineSection.approvals`). A later edit to the rationale's reasoning for a section means re-approving
+  that section. Depends on T266.
+- [ ] T268 **Maintainer decides.** Write the structure of the Yoruba course plan,
+  `courses/yo-from-en/plan.json`, in the private repository (FR-087): sections in spine order, each
+  naming one spine section (at least the two launch sections), with can-do goals, scenarios, stages
+  and lesson counts per unit (data-model.md `PlanUnit.canDo`, `PlanUnit.scenario`,
+  `PlanUnit.lessonCount`), written for English speakers including heritage learners, starting with
+  useful phrases. `targetItems` and `keyPhraseIds` may stay empty here; T269 fills them. `soro plan
+  check` passes. Record in the rationale what heritage learners are expected to know already and
+  where jump-ahead tests fall (at launch: the start of section 2). Depends on T262, T264 and T267.
 - [ ] T269 **Maintainer decides, as `rev-yo-01`. Blocked by T159** (the profile review). Fill in the
   **syllabus**: each plan unit's target items in teaching order (with fixed forms where the
-  maintainer gives them), prerequisites, key phrases and Tip topics, for at least the first section.
-  Approve with `soro plan approve`. **Unblocks** the eval sets and candidate runs of T134 and T135, the
-  drafting budget decision, and stage 2 drafting (T137). Depends on T268.
+  maintainer gives them), prerequisites, key phrases and Tip topics (data-model.md
+  `PlanUnit.targetItems`, `PlanUnit.keyPhraseIds`, `PlanUnit.tips`), for the two launch sections.
+  Approve **each section** with `soro plan approve --section`, which requires at least one target item
+  and one key phrase in every unit (`SYLLABUS_INCOMPLETE`). The first section's approval **unblocks**
+  the eval sets and candidate runs of T134 and T135, the drafting budget decision, and stage 2
+  drafting (T137) for that section. Depends on T268.
 
 #### 8c.2 Validators, Shadow Mode, audit and the synthetic-language proof
 
@@ -2125,36 +2226,41 @@ content, and show progress on the spine. It follows 8c and does not wait for 8d.
 
 **Independent Test**: User Story 6's Independent Test, on the two-section `zz-synthetic` fixture course.
 
-**Order**: T270 first (it fixes a fault in the sync that 8e relies on). T271 → T272 → T273. T274
-before any UI task. Then (T275, T276, T277), (T278), (T279 → T280, T281), (T282 → T283), (T284 → T285)
-and (T286 → T287) in parallel, then T288 and T289.
+**Order**: T270 has moved to the front of the 8b follow-up and is done before anything here. T271 →
+T272 → T273. T274 before any UI task. Then (T275 → T276, T277), (T278), (T279 → T280, T281), (T282 →
+T283), (T284 → T285) and (T286 → T287) in parallel, then T288 and T289. T282 also needs T141.
 
 **Schema and engine**
 
-- [ ] T270 **(TDD)** Fix attempt sync since T235. The engine saves `missed` in every attempt state, but
-  `sync_valid_op` (migration 0004) does not list it, so `putAttempt` ops are refused as `VALIDATION`
-  and their whole batch with them (found by reading the code, 2026-11-30; not reproduced yet). Write
-  the failing pgTAP and parity cases first, using `Session.serialize()` output, then allow `missed`
-  (a list of IDs) in a new migration, and add a test that keeps the server's key list equal to the
-  engine's `AttemptState`.
 - [ ] T271 **(TDD)** Unit shape, guidebook and lesson kinds in the schema (data-model.md "Course,
-  Section, Unit and Lesson"; FR-093, FR-094): `Lesson.kind` and `presentCount`, `reviewLessonId`,
-  `keyPhraseIds`, `jumpAheadLessonId`; the outline, `lesson.json` and pack changes
+  Section, Unit and Lesson"; FR-003, FR-093, FR-094): `Lesson.kind` and `Lesson.presentCount`,
+  `Unit.reviewLessonId`, `Unit.keyPhraseIds`, `Section.jumpAheadLessonId`; a jump-ahead pool with at
+  least `presentCount` reading/writing exercises; the outline, `lesson.json` and pack changes
   (contracts/lesson-pack.md); `checkCurriculum` codes `REVIEW_NODE_INVALID`, `JUMP_AHEAD_INVALID` and
   `GUIDEBOOK_INVALID`, and the `UNIT_SHAPE` warning. `unlock` order ignores jump-ahead tests. Update
   both dev fixtures to two sections with review nodes, the dev seed and the README, in the same pull
   request. Tests in `content-schema/tests/` (course, curriculum, pack, pack-verify) and
   `tools/tests/pack-build.test.ts`. Depends on T263.
 - [ ] T272 **(TDD)** Review and jump-ahead pools in `engine/src/generate/` (`assembleUnit` adds the
-  review pool; `assembleJumpAhead`), and in `soro course generate`. Tests: pools introduce nothing,
-  cover every item (review) or every earlier unit (jump-ahead), keep to their limits and the 3 MB pack
-  limit, and are deterministic. Depends on T255, T256 and T271.
+  review pool; `assembleJumpAhead`), and in `soro course generate` (data-model.md `Lesson.kind`,
+  `Lesson.presentCount`). Tests: pools introduce nothing, cover every item (review) or every earlier
+  unit (jump-ahead), keep to their limits and the 3 MB pack limit, are deterministic, and a jump-ahead
+  pool holds at least the spine's `jumpAhead.questions` reading/writing exercises. **Updates T256's
+  proof**: `tools/tests/e2e/synthetic-course-generate.test.ts` now generates the two-section
+  `zz-synthetic` course with review nodes and a jump-ahead test, and plays both. Depends on T255, T256
+  and T271.
 - [ ] T273 **(TDD)** Weak items, selection and session kinds (contracts/engine-api.md "Weak items and
   pools", "Lesson runner"; FR-095, FR-102): `rankWeakItems`, `selectReview`, `selectJumpAhead` and
   `jumpAheadResult` in `engine/src/progress/`, and the `review` and `jumpAhead` kinds in
-  `engine/src/session/`. Unit, property and synthetic tests: every guarantee in the contract (SC-034);
+  `engine/src/session/`, reading data-model.md `item_outcomes.outcome` and `item_outcomes.hlc`. Unit,
+  property and synthetic tests: every guarantee in the contract (SC-034); **the one weak-item order**
+  of FR-095, SC-034 and the contract, including an item answered wrong long ago with many correct
+  answers since still ranking above every item never answered wrong, items with no outcomes between
+  the two groups, a more recent wrong answer ranking above an older one, and skipped outcomes ignored;
   the same selection on two devices with the same merged history; the saved queue survives restore;
-  jump-ahead never re-queues, shows no new items, and gives `noResult` below `minAnswered`.
+  jump-ahead is always full length (`count`, topped up from completed earlier units), never re-queues,
+  shows no new items, and gives `noResult` below `minAnswered`; at the launch settings (20, 0.85, 10),
+  17 of 20 passes, 16 of 20 does not, and 9 answered gives no result.
 
 **Unit shape**
 
@@ -2162,13 +2268,14 @@ and (T286 → T287) in parallel, then T288 and T289.
   scenario), the guidebook sheet (extends `TipSheet`), the review node, the score chip, the milestone
   card, the jump-ahead entry and result, and the report-a-problem sheet, in `README.md`, `bundle.css`
   and `screens.md`. The score and milestone are not game rewards: no streaks, gems or comparison.
-- [ ] T275 [P] Unit header and guidebook (FR-088, FR-094) in `frontend/app/(tabs)/course.tsx` and
+- [ ] T275 Unit header and guidebook (FR-088, FR-094) in `frontend/app/(tabs)/course.tsx` and
   `frontend/src/lesson/Guidebook.tsx`, replacing the Tips action where a unit has key phrases. Key
   phrases show text, meaning and a play button; withdrawn ones are hidden. Extend
   `frontend/tests/components/course-screen.test.tsx`; add `guidebook.test.tsx`. Copy in locale files.
   Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T276 [P] The review node (FR-095) in the lesson runner and course screen: selection from
-  `item_outcomes` at the start of the attempt, offline; completing it completes the unit and unlocks
+- [ ] T276 The review node (FR-095) in the lesson runner and course screen (after T275, which edits
+  the same course screen): selection from data-model.md `item_outcomes` at the start of the attempt,
+  offline; completing it completes the unit and unlocks
   the next. Tests in `frontend/tests/components/review-node.test.tsx` (weak items first, resume,
   withdrawn and skipped modalities). Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T277 **(TDD)** Every unit works with speaking off (FR-096, SC-032): `SPEAKING_DEPENDENT` in
@@ -2179,32 +2286,60 @@ and (T286 → T287) in parallel, then T288 and T289.
 
 **Quality loop**
 
-- [ ] T278 **(TDD)** Spot checks (data-model.md `SpotCheck`; FR-097, SC-036): the schema in
+- [ ] T278 **(TDD)** Spot checks (data-model.md `SpotCheck.learningItemIds`, `SpotCheck.sentenceIds`,
+  `SpotCheck.audioItemIds`, `SpotCheck.sameAsApprover`; FR-097, SC-036): the schema in
   `content-schema/src/spot-check.ts`, `soro review spot-check record`, and the `--env prod` build rules
-  `SPOT_CHECK_MISSING` and `SPOT_CHECK_STALE`. It warns when the checker is also the approver. Tests in
-  `content-schema/tests/spot-check.test.ts` and `tools/tests/spot-check.test.ts`. Update
-  `docs/launch/reviewers.md`, which still calls the spot check optional.
+  `SPOT_CHECK_MISSING` and `SPOT_CHECK_STALE`. A check covers the unit's introduced items, all its
+  sentences and every clip they use; IDs, not versions, are compared, so a correction needs no new
+  check, but a new item, sentence or clip does. `sameAsApprover` is worked out from the approval
+  records, never typed; until a second fluent speaker is found (T291) the check may be recorded as
+  `rev-yo-01`, and the build then warns that checker and approver are the same person. Tests in
+  `content-schema/tests/spot-check.test.ts` and `tools/tests/spot-check.test.ts`. **Update
+  `docs/launch/reviewers.md`**: the spot check is required per unit before release (no longer
+  "recommended, non-blocking", and no longer "about 10% of each unit's items"); it covers items,
+  sentences and clips; `rev-yo-01` may record it until a second fluent speaker is found; update the
+  `rev-yo-02` row and the decision log to match.
 - [ ] T279 **(TDD)** Problem reports on the server (contracts/backend-api.md "Problem reports and error
-  rates"; FR-098): write `backend/tests/pgtap/problem-reports.test.sql` first (exact fields only;
-  idempotent; quota; no identity or device stored or joinable; reviewers see only their languages;
-  retention job; learners cannot read), then the migration with `content_problem_reports`,
-  `problem_report_quota`, `report_problem`, `problem_reports_list` and `problem_reports_resolve`. It
-  takes the next free migration number when built, after the numbers reserved below.
+  rates"; data-model.md `content_problem_reports.report_id`, `content_problem_reports.typed_answer`,
+  `content_problem_reports.at`; FR-098, SC-035): write `backend/tests/pgtap/problem-reports.test.sql`
+  first: exact fields only; `report_id` must be a UUIDv4 (a UUIDv7 or other version is refused);
+  `typed_answer` null or NFC and at most 200 characters (201 refused); idempotent; only the date kept;
+  **nothing links a report to a sender**: no identity, device or HLC column, no per-identity quota
+  table, and no table keyed by identity is written by `report_problem`; the caps (100 open per
+  exercise, 2,000 a day in all) return `RATE_LIMITED`; reviewers see only their languages and see typed
+  answers; retention job; learners cannot read. Then the migration with `content_problem_reports`,
+  `report_problem`, `problem_reports_list` and `problem_reports_resolve` (no quota table). It takes the
+  next free migration number when built.
 - [ ] T280 "Report a problem" on every exercise (FR-098): the sheet, `report_outbox` (a device
-  migration) and sending from the existing background sync, in `frontend/src/lesson/ReportProblem.tsx`
-  and `frontend/src/sync/reports.ts`. Four reasons, no text field, works offline and for every exercise
-  type and lesson kind, never changes the attempt. Tests: payload fields, offline queue, sent once,
-  screen-reader labels, both themes and RTL. Depends on T274 and T279. Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T281 [P] `soro review reports list|resolve` in `tools/src/commands/review.ts`, next to `review
-  queue`, with a recorded-fixture test in `tools/tests/review-reports.test.ts`. Resolving as corrected or
+  migration; data-model.md `report_outbox.payload`, `report_outbox.day`) and sending from the existing
+  background sync, in `frontend/src/lesson/ReportProblem.tsx` and `frontend/src/sync/reports.ts`. Four
+  reasons and no comment field. For a typed exercise the report includes the learner's typed answer
+  (NFC, cut to 200 characters); for tiles, choices and speech it includes none. **The sheet shows
+  exactly what will be sent**, the typed answer included, before the learner sends or cancels, and
+  says that a sent report cannot be linked to them, so deleting the account cannot remove it. The
+  `reportId` is a fresh UUIDv4; no identity, device ID or HLC is sent. At most 20 sent a day, counted
+  on the device only; once sent, the payload is cleared and the ID replaced. Works offline and for
+  every exercise type and lesson kind, never changes the attempt. Tests: the payload equals what the
+  sheet showed, cancel sends nothing, the 200-character cut, no typed answer for non-typed exercises,
+  UUIDv4, offline queue, sent once, the daily device count, screen-reader labels, both themes and RTL.
+  Depends on T274 and T279. Built with the design system (see "Design system" above; FR-077, FR-078).
+- [ ] T281 `soro review reports list|resolve` in `tools/src/commands/review.ts`, next to `review
+  queue` (not parallel with T278, which edits the same file), showing each report's reason and typed
+  answer, with a recorded-fixture test in `tools/tests/review-reports.test.ts`. Resolving as corrected or
   withdrawn points to `soro content correct|withdraw` (T132). Depends on T279.
-- [ ] T282 **(TDD)** Aggregated error rates (FR-099, SC-035): `content_item_error_rates` in the same
-  migration as T279 or the next one, with `backend/tests/pgtap/error-rates.test.sql` first: learners
-  with learning events off (explicitly, or by the 13–17 default) are not counted; items under 20
-  learners are omitted and a lower minimum is refused; skipped outcomes and excluded lessons are left
-  out; learners cannot call it; nothing per-learner is returned or stored.
-- [ ] T283 [P] `soro report error-rates [--outliers]` in `tools/src/commands/report.ts`, passing the
-  course's jump-ahead lesson IDs as `excludeLessonIds`. Outlier rule as in contracts/tools-cli.md. Test
+- [ ] T282 **(TDD)** Aggregated error rates (FR-099, SC-035; data-model.md
+  `learning_item_outcomes.hlc`, `learner_settings.key`): `content_item_error_rates` in the same
+  migration as T279 or the next one, with `backend/tests/pgtap/error-rates.test.sql` first: **only the
+  maintainer** (admin) can call it, and reviewers and learners are refused; the period is one ended
+  calendar month (UTC), and a current, future or other window is refused; only learners whose
+  **synced** `learningEvents` setting is `true` are counted, so a learner with it `false` or with no
+  synced value is never counted, past outcomes included, from when the setting reaches the server;
+  items with 9 learners are omitted and with 10 are reported, and the minimum is not a parameter;
+  skipped outcomes and excluded lessons are left out; nothing per-learner is returned or stored.
+  Depends on T141 (which syncs the setting) and T279.
+- [ ] T283 [P] `soro report error-rates --month <YYYY-MM> [--outliers]` in
+  `tools/src/commands/report.ts`, maintainer session only, passing the course's jump-ahead lesson IDs
+  as `excludeLessonIds`; output to the terminal only. Outlier rule as in contracts/tools-cli.md. Test
   in `tools/tests/report-error-rates.test.ts`. Depends on T282.
 
 **Progress**
@@ -2213,16 +2348,21 @@ and (T286 → T287) in parallel, then T288 and T289.
   FR-100, SC-033): unit, property (never decreases; merge-order independent) and synthetic tests,
   including two courses on one spine scoring the same, and a lesson added to a completed unit.
 - [ ] T285 The score and the milestone card (FR-100, FR-101) on the course screen and after a section's
-  last review node, from completions and the outline, offline. `milestones_seen` is device-only. Teen
+  last review node, from completions and the outline, offline. data-model.md `milestones_seen` is
+  device-only. Sections completed by a jump-ahead pass get no milestone cards (T287 shows the result
+  screen instead). Teen
   copy is neutral (FR-044). Tests in `frontend/tests/components/score.test.tsx` and `milestone.test.tsx`.
   Depends on T274 and T284. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T286 **(TDD)** Passing a jump-ahead test on the device (FR-102): `recordJumpAhead` in
   `frontend/src/sync/local-progress.ts` writes the completions and the unlock, with their ops, in one
-  transaction. Tests in `frontend/tests/sync/jump-ahead.test.ts` and the sync parity test: force-quit,
-  replays, a second device, merging with lessons completed elsewhere; no item outcomes are invented.
+  transaction (data-model.md `completions.lesson_id`, `unlocks.lesson_id`). The test itself is not
+  added to completions. Tests in `frontend/tests/sync/jump-ahead.test.ts` and the sync parity test:
+  force-quit, replays, a second device, merging with lessons completed elsewhere; no item outcomes are
+  invented; the test lesson is never in completions.
 - [ ] T287 The jump-ahead entry, test and result (FR-102) on the course screen and lesson runner, also
-  while the section is locked, with word hints and "new" markers off. Not-passed and no-result copy is
-  neutral. Tests in `frontend/tests/components/jump-ahead.test.tsx`. Depends on T273, T274 and T286.
+  while the section is locked, with word hints and "new" markers off. It is offered only while an
+  earlier unit is incomplete. A pass shows one result screen listing the units marked complete, not
+  their sections' milestone cards. Not-passed and no-result copy is neutral. Tests in `frontend/tests/components/jump-ahead.test.tsx`. Depends on T273, T274 and T286.
   Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T288 Write the Maestro flow `frontend/tests/e2e/us6-course.yaml` for User Story 6 (score and
   milestone offline, review node, jump-ahead on a second emulator, a report), and add it and the new
@@ -2255,7 +2395,10 @@ speaking off, takes problem reports back to the reviewer, and shows the same sco
   add. Add tests in `content-schema/tests/events.test.ts`.
 - [ ] T141 Implement the telemetry client in `frontend/src/telemetry/events.ts`. It writes to the
   data-model.md `event_outbox`. The default is off for 13–17s and on for adults, with a settings
-  toggle. Turning it off purges the outbox (FR-055). Add a test in
+  toggle. Turning it off purges the outbox (FR-055). The setting is the synced `learningEvents` key
+  (data-model.md `settings.learningEvents`, `learner_settings.key`), written with its value as soon as
+  the age band is known and on every change, so the server never has to guess it (T282 relies on
+  this). Add a test in
   `frontend/tests/telemetry/events.test.ts`. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T142 **R-09**: confirm Sentry with the EU region, PII scrubbing, no session replay, no IP
   storage, breadcrumbs limited to route names, and the app-size delta. Then integrate it in
@@ -2320,7 +2463,7 @@ speaking off, takes problem reports back to the reviewer, and shows the same sco
   - `content verify`;
   - the R-15 sign-off;
   - the R-18 fallback;
-  - a recorded spot check for every unit (FR-097);
+  - a recorded spot check for every unit, covering its items, sentences and clips (FR-097);
   - the device checks (T146 on iOS; T158 before any Android release);
   - storefront availability limited to the UK, US and Canada (not Nigeria);
   - the Google Play account-deletion URL (T099, deployed by T226).
@@ -2347,6 +2490,11 @@ speaking off, takes problem reports back to the reviewer, and shows the same sco
   results in `docs/launch/usability.md`.
 - [ ] T152 Validate the whole of quickstart.md: run every automated gate, every end-to-end
   scenario from 1 to 13, and the manual checks. Record the results in `docs/launch/quickstart-run.md`.
+- [ ] T291 **Maintainer.** Find a second fluent Standard Yoruba speaker for spot checks (FR-097)
+  before launch, and record them pseudonymously as `rev-yo-02` in `docs/launch/reviewers.md` (no
+  personal data in the repository). Until then `rev-yo-01` records spot checks and the records show
+  that checker and approver are the same person (T278). Once found, `rev-yo-02` spot-checks the
+  launch units; checks already recorded by `rev-yo-01` stay valid.
 
 ---
 
@@ -2361,7 +2509,7 @@ speaking off, takes problem reports back to the reviewer, and shows the same sco
   (T045) is extended by T081, T097, T109 and T141. Backend migrations are numbered in creation
   order: 0001 roles, 0002 AI usage (T051), 0003–0005 (US4), 0006 (US5), 0007 (review), 0008
   (usage events), 0009 (approval policy, T182), 0010 (audio clips, T248). T270, T279 and T282 take the
-  next free numbers (from 0011) when built.
+  next free numbers (from 0011) when built; T270 comes first.
 - **Phase 3 (US1, MVP)**: depends on Phase 2 only.
 - **Phase 3A (Curriculum structure)**: depends on Phase 3. T194, T198 and T199 land together.
   T206's audio button waits for T107. T208 and T209 sit in Phase 4 because they extend the sync
@@ -2383,20 +2531,23 @@ speaking off, takes problem reports back to the reviewer, and shows the same sco
   - CI never holds backend credentials. Backend drift is found by the `policy-drift` job
     (T188, T189), not by CI.
   - **R-19 (T179)** blocks T178, T180 for Yoruba data, T186, and the yoruba-g2p adapter in T243.
-  - **8b follow-up** (2026-11-30): T244 → T247 → T233 → T234; T252 → (T253, T254) → T255 → T256;
-    T255, T256 and T259 also need T262, and T260 needs T177. T257 and T258 follow T252.
-  - **8c.1** (2026-11-30): T261 → T262 → (T263, T264); T265 → T266 → T267 and T268 → T269. T266 is
-    blocked by T157's open step (the private repository), and T269 by T159.
+  - **8b follow-up** (amended 2026-12-04): **T270 first, alone**. Then T244 → T247 → T233 → T234;
+    T252 → (T253, T254) → T255 → T256; T255 and T256 also need T261, T262 and T263; T259 needs T262
+    and T290; T260 needs T177. T257 and T258 follow T252. T272 later extends T256's proof.
+  - **8c.1** (2026-11-30): T261 → T262 → (T263, T264); T265 → T266 → T267 (spine and rationale
+    approved together) → T268 → T269. T266 is blocked by T157's open step (the local clone of the
+    private repository), and T269 by T159.
   - **R-12 and drafting** (2026-11-30): T134, the drafting budget and the eval sets of T134 and T135 wait
     for T269. T137 waits for all of them.
-  - **8e** (2026-11-30) depends on 8c.1 and the 8b follow-up, not on 8c.2 or 8d: T270 first (it depends
-    on nothing), then T271 → T272 → T273, then the UI and server tasks in its Order note.
+  - **8e** (2026-11-30) depends on 8c.1 and the 8b follow-up, not on 8c.2 or 8d: T271 → T272 → T273,
+    then the UI and server tasks in its Order note. T282 also depends on T141 (Phase 9).
   - **T148** (the legal review of the R-05 consent terms) blocks any recording for T119. T186 also needs T159 (the reviewer is `rev-yo-01`).
   - 8d (text-to-speech): T244 (8b follow-up) → (T245, T246 in parallel) and T247 (8b follow-up) → T248 → (T249, T250); T251 any
     time after T125. T233 depends on T244 and T247. No live provider call before the maintainer
     approves the cost (T135).
-  - T137 (launch content) depends on T134, T135, T159, T173, T182 and T233 (its audio is
-    AI-generated and approved clip by clip; T234 applies if no provider passes R-13).
+  - T137 (launch content: two short A1 sections) depends on T134, T135, T159, T173, T182, T233 (its
+    audio is AI-generated and approved clip by clip; T234 applies if no provider passes R-13), T287
+    (the launch has a jump-ahead test) and T290.
   - The engine work in Phases 3–7 reads profiles through the test helpers that T164 updates. Do
     T164 before starting new engine suites, so that paths change once.
 - **T159** (native-speaker review of `yo.json`) blocks every approval of a real content item and

@@ -174,7 +174,8 @@ every comparison with the live backend runs inside the backend.
   `autoRevert` for that content type;
 - the validator and resource rules hold, with no `testOnly` adapter and no uncleared resource for
   `auto_with_audit`;
-- every item in the repository's fixtures and drafts uses a declared content type.
+- every item in the repository's fixtures uses a declared content type. Drafts are not in this
+  repository (they are private, T290); `soro check` applies the same rule to them.
 
 CI cannot check that recorded evidence is real, or that the backend matches the repository.
 Those are the backend's job:
@@ -292,7 +293,9 @@ approved like any other version.
 ```
 
 - `provider` names an adapter registered in `ai/` (`google`, `elevenlabs`), or is `"none"`, in
-  which case every other field is absent and the language has no audio (T234).
+  which case every other field is absent and the language has no audio (T234). The exercise
+  generator is then given `audio: false` and makes no `listenAndType` exercise
+  (contracts/engine-api.md "Exercise generation").
 - `voiceName` may hold the placeholder `TO_CONFIRM` until the maintainer supplies it (TODO,
   2026-11-30). Synthesis refuses it (`VOICE_NOT_CONFIRMED`) before any provider call.
 - `voiceLocale` is the voice's own locale, which may differ from the language: the Yoruba

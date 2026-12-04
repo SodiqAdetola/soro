@@ -254,13 +254,15 @@ generateExercises(args: {
   pool: LearningItem[];                     // approved items distractors may come from
   texts: Record<ItemId, string>;            // approved, non-withdrawn items only
   profiles: { target: LanguageProfile; base: LanguageProfile };
+  audio: boolean;                           // false when the target bundle's tts.json provider is
+                                            // "none": no listenAndType is made (FR-010, T234)
 }): Result<Exercise[], GenerateError[]>
 
-assembleUnit(args: { unit: PlanUnit; learningItems; sentences; templates; texts; profiles; pool })
+assembleUnit(args: { unit: PlanUnit; learningItems; sentences; templates; texts; profiles; pool; audio })
   : Result<{ lessons: Lesson[]; exercises: Exercise[]; tiles: ItemId[] }, GenerateError[]>
-assembleJumpAhead(args: { section; earlierUnits; … }): Result<{ lesson: Lesson; exercises: Exercise[] }, GenerateError[]>
+assembleJumpAhead(args: { section; earlierUnits; questions: number; … }): Result<{ lesson: Lesson; exercises: Exercise[] }, GenerateError[]>
 type GenerateError = { code: 'TEMPLATE_NOT_APPROVED' | 'ITEM_NOT_APPROVED' | 'SENTENCE_NOT_READY'
-  | 'NOT_ENOUGH_DISTRACTORS' | 'NOT_ENOUGH_SOURCES' | 'SPEAKING_DEPENDENT'; … };
+  | 'NOT_ENOUGH_DISTRACTORS' | 'NOT_ENOUGH_SOURCES' | 'SPEAKING_DEPENDENT' | 'ID_COLLISION'; … };
 ```
 
 **Guarantees** (TDD, with `zz-synthetic` and a `segmentation: none` profile):
@@ -269,12 +271,31 @@ type GenerateError = { code: 'TEMPLATE_NOT_APPROVED' | 'ITEM_NOT_APPROVED' | 'SE
   clock and no random source: every choice is keyed on a hash of stable IDs, so adding one sentence
   does not change exercises made from others in other lessons.
 - Every ID an exercise references is in `texts`. A missing one is an error, never a blank.
+- **Exercise IDs** are `<lessonId>.<templateId>.<hash>` (data-model.md `Exercise.generated`): `hash`
+  is 16 hex digits of a 64-bit hash of the source IDs, in order, and of how many times this lesson
+  already used this template on those sources. Two exercises with the same ID fail generation
+  (`ID_COLLISION`); they are never renamed silently.
+- **Sources per template**: one sentence or one item, except `matchPairs`, whose source is a group of
+  4–5 learning items of the lesson: its items in teaching order, cut into consecutive groups of 5 (a
+  last group of under 4 joins the one before, or is left out if the lesson has under 4). Its source
+  IDs are those item IDs in teaching order.
+- **Word banks** (`wordBankToBase`, `wordBankToTarget`) are made only from a sentence with at least 3
+  tiles on the side being built. Otherwise the matching `choose` template is used in the same
+  direction, from the same sentence.
+- With `audio: false`, no `listenAndType` is made, and no other exercise depends on hearing audio.
 - A distractor is an approved item of the same kind whose text, after normalisation, is no accepted
   answer for that prompt, and whose accepted meanings share none with the prompt's.
 - `assembleUnit` splits the plan's target items over its lessons in plan order. Each lesson opens
   by introducing its new items with a `choose` template, then moves from recognition to recall
   (FR-004). Each core lesson has 10–15 exercises and at least 10 that are not speaking. The result
   passes `checkCurriculum`.
+- `assembleUnit` returns `NOT_ENOUGH_SOURCES` when the unit's approved, non-withdrawn sources cannot
+  fill its lessons (for example after a withdrawal). It never returns a shorter unit. What happens
+  next is the caller's: `soro course generate` keeps that unit's last generated files and holds its
+  packs (contracts/tools-cli.md).
+- `assembleJumpAhead` makes a pool of up to 120 exercises over the items of every earlier unit,
+  introducing none, of which at least `questions` are `readWrite` exercises, so a full test never
+  depends on audio or speech (data-model.md `Lesson.kind`).
 - The engine reads no language code.
 
 ## Weak items and pools (FR-095, FR-102; added 2026-11-30)
@@ -289,14 +310,27 @@ jumpAheadResult(state: AttemptState, rules: { passShare: number; minAnswered: nu
   : 'passed' | 'notPassed' | 'noResult'
 ```
 
-- An item's weakness comes from its last five non-skipped outcomes by HLC: `incorrect` 1,
-  `acceptedWithDifferences` 0.5, `correct` 0, averaged with the newest counting most. An item with
-  no outcomes is 0.5. Ties go to the older last outcome, then to teaching order. The result does
-  not depend on the order of `history`.
+- **One weak-item order** (the same as spec FR-095 and SC-034). Skipped outcomes are ignored; the
+  rest are taken in HLC order. Weakest first:
+  1. every item with an `incorrect` outcome, however long ago: fewest outcomes since its latest
+     `incorrect` first, then more `incorrect` outcomes in all first;
+  2. items with no outcomes;
+  3. items never `incorrect`: those with an `acceptedWithDifferences` outcome first, fewest outcomes
+     since the latest of those first; then the rest (only `correct`).
+
+  Ties go to the item whose last outcome is older, then to teaching order. So recent outcomes weigh
+  more than older ones, and an error is never forgotten by age. The result does not depend on the
+  order of `history`.
 - `selectReview` covers the weakest items first, one exercise each, then goes round again, choosing
   recall over recognition where both exist. `attemptNo` only varies which exercise of an item is
   used. Unplayable exercises (skipped modality, withdrawn) are never chosen.
-- `selectJumpAhead` spreads questions as evenly as possible over the units not yet complete.
+- `selectJumpAhead` always returns `count` playable exercises (the spine's `jumpAhead.questions`; 20
+  at launch). It spreads them as evenly as possible over the earlier units not yet complete, then,
+  if those cannot fill it, tops it up from completed earlier units, also spread evenly. It is only
+  called while an earlier unit is incomplete (FR-102).
+- `jumpAheadResult` leaves skipped questions out of the share: `noResult` when fewer than
+  `minAnswered` (10 at launch) were answered, else `passed` when the share answered correctly is at
+  least `passShare` (0.85 at launch), else `notPassed`.
 
 ## Soro Score (FR-100; added 2026-11-30)
 

@@ -152,9 +152,11 @@ monolith. There are no microservices.
 
 **Scale/Scope**:
 
-- Launch: one course (`yo-from-en`), one A1 section with at least one unit of about 4–6
-  lessons with 10–15 exercises each plus a review node (amended 2026-11-30; was 5–8 lessons), and
-  14 exercise types, of which the generation templates use six.
+- Launch: one course (`yo-from-en`) with its **first two sections, both short and both A1**, of
+  about 4–6 units each (decided 2026-11-30; was one section). Each unit has about 4–6 core lessons
+  of 10–15 exercises plus a review node, so the launch includes one jump-ahead test, at the start of
+  section 2 (20 questions, 85% to pass, at least 10 answered). 14 exercise types, of which the
+  generation templates use six.
 - About 25 screens.
 - 3 launch countries (UK, US and Canada).
 - Scale is early-stage: thousands, not millions, of learners. The hosted Supabase tiers are
@@ -178,7 +180,7 @@ FR-074); v1.1.0 before that.*
 | V | Structural i18n | ICU locale files and lint against hardcoded strings. Interface, base and target language are separate fields. Layout uses logical properties, with an RTL pseudo-locale test. Backend errors return `messageKey`s, never English. | ✅ PASS |
 | VI | Offline-First | Packs install atomically and resume. Progress is written after each answer. The sync outbox is idempotent. The merge is deterministic (grow-only sets plus HLC last-writer-wins), and it is documented and property-tested. | ✅ PASS |
 | VII | Test-First Core Engine | The TDD scope is profile loading (including bundle loading), validation and classification, NFC, the safety gate (pack verification, gateway task policy, `content verify`, approval-policy evaluation and automatic reversion: T168, T172, T174, T181; the teach-before-test build check: T195, T197) and the sync merge (including the per-item history op: T208). Per-item attribution (T200) is written test-first too, because it sits beside answer classification. Tests are written first, in Vitest and fast-check, and include `zz-synthetic`. Other code ships with tests. | ✅ PASS (enforced in tasks) |
-| VIII | Simplicity (YAGNI) | A modular monolith with no microservices, and a managed backend. The seven packages each serve a specific principle (see Complexity Tracking). Content types are a pattern-validated string with no enum: a bare kind, or finer types added as data only when a policy needs them. Validator adapters are built only for resources R-19 clears. There is no CRDT library and no second analytics vendor. Generality in profiles and i18n is exempt (Principles I, II and V). **Curriculum** (2026-11-29): spaced repetition, placement and checkpoints are *not* built; only the per-item history they will read is recorded, because it was specified (FR-073) and has a use in this feature (the skipped-introduction hint). Tips reuse lesson packs rather than a new download type. See Complexity Tracking. | ✅ PASS with justification |
+| VIII | Simplicity (YAGNI) | A modular monolith with no microservices, and a managed backend. The seven packages each serve a specific principle (see Complexity Tracking). Content types are a pattern-validated string with no enum: a bare kind, or finer types added as data only when a policy needs them. Validator adapters are built only for resources R-19 clears. There is no CRDT library and no second analytics vendor. Generality in profiles and i18n is exempt (Principles I, II and V). **Curriculum** (2026-11-29): spaced repetition is *not* built; the per-item history it will read is recorded, because it was specified (FR-073) and has uses in this feature (the skipped-introduction hint and, since 2026-11-30, the review node). **Placement and checkpoints are now built** (amended 2026-11-30; FR-095, FR-102): one jump-ahead test per section after the first, which is a section checkpoint and the only placement, and one review node per unit. Both are lessons in signed packs, reuse the lesson runner and the grow-only completions, and add no merge rule, scheduler or server logic; no separate placement test is built. Tips reuse lesson packs rather than a new download type. See Complexity Tracking. | ✅ PASS with justification |
 | IX | Security & Privacy | CI holds no production database credentials, service-role key or admin session. Policy publishing is done by the maintainer's own session, and drift detection runs in the backend with an Issues-only GitHub token. Python validators run only in `tools/`, never in the app, and with no network access in tests. Keys are never in the app: runtime AI goes through the gateway, and `tools/` secrets live on developer machines or in CI. RLS is on every table. Secure storage holds credentials, and TLS is used everywhere. Minimal permissions: the microphone only when speaking. Recordings are streamed, never stored, and processed with zero retention (a provider requirement). No date of birth is stored. Network input and pack input are validated with zod and signature checks. Secret scanning runs in CI. **Per-item history** (FR-073) is learning progress the spec now requires: item ID, outcome, dimensions, HLC and device only, never answer text or audio; owner-only RLS; deleted with the identity; not a usage event, so FR-054/FR-055 consent does not gate it (like lesson completions). | ✅ PASS |
 | X | Accessibility & UX Consistency (v2.1.0) | **Design system** (2026-11-29): tokens come from `docs/design/tokens.json` through a generated, semantic-only theme module (`soro theme generate`, drift-checked in CI); components in `frontend/src/ui/` match `docs/design/README.md` and `bundle.css`; the `soro/no-raw-colors` lint rule bans raw colours and primitive imports in UI code; layouts follow `docs/design/screens.md` as a non-binding reference that is kept current (FR-077, FR-078). Contrast is checked in CI for every semantic pair in every theme (SC-026). Light and dark themes, bundled target and interface fonts, and safe areas at the root (FR-075, FR-076). WCAG 2.2 AA, touch targets at least 48 pt (`size-touch`, above the 44 pt floor). Feedback uses text and icons, not only colour. Target text carries a Yoruba language tag for screen readers. Listening exercises have alternatives. The course screen's levels, can-do goals and Tips, and the Tip sheet, use shared components with screen-reader labels; target-language Tip examples use `TargetText`; Tips are dismissible in one tap and never block a lesson. | ✅ PASS |
 | Platform | Data packaged offline; profiles and content versioned separately from code; release tooling blocks items not approved under the policy in force | `content/languages/` bundles and course content are versioned data. `tools/pack build` and `content verify` reject missing or invalid approval records, and CI makes them blocking. | ✅ PASS |
@@ -190,8 +192,8 @@ FR-074); v1.1.0 before that.*
 **Re-check after the curriculum design and production amendment (FR-085 to FR-102; 2026-11-30)**:
 **PASS.** No principle is violated and no amendment is needed. By principle:
 
-- **I, II**: the spine names no language, and bands, points and jump-ahead settings live on it, so
-  they work for every course. `checkSpine`, `checkPlan`, `checkCurriculum` and the generator are
+- **I, II**: the spine names no language (`checkSpine` rejects one that names any language with a
+  bundle), and bands, points and jump-ahead settings live on it, so they work for every course. `checkSpine`, `checkPlan`, `checkCurriculum` and the generator are
   pure, read no language code, segment with the profile, and run against `zz-synthetic` and a
   `segmentation: none` profile. "No alphabet or tone drills" is enforced through item kinds and
   sentence use, not through anything tone-specific.
@@ -201,21 +203,29 @@ FR-074); v1.1.0 before that.*
   included, is an approved content item (tiles are items too, not substrings); templates hold no
   language text and each template version is approved and listed; and the pack builder regenerates
   and compares. Approval stays per content item: deciding a sentence records one decision per part.
-  Scenarios and key phrases are approved items. Plans and the spine are never learner-facing. AI
-  never generates exercises and is never called at run time.
+  Scenarios and key phrases are approved items. Plans and the spine are never learner-facing, and
+  are approved per section, bound to a content hash. Review has two passes (text parts, then clips),
+  and both record one decision per content item. AI never generates exercises and is never called at
+  run time.
 - **VI**: generation is at build time, pools travel in signed packs, selection, score and milestone
   are computed on the device, and jump-ahead uses the existing grow-only completions. No new merge
   rule is added.
 - **VII**: the generator, pool selection, score, plan and spine checks, the approval hash and the
   policy check are test-first, with synthetic-language cases.
 - **VIII**: the score, the milestone and unit completion are derived, not stored. Reports use one
-  table and a small quota table; error rates are one query. No scheduler, no AI drafting of plans, no
-  on-device generation and no placement test are built. The new data files are justified below.
-- **IX**: problem reports carry IDs and a reason only, and are stored without an identity. Error
-  rates use data already synced, are aggregated with a minimum of 20 learners, respect the
-  learning-events setting, and store nothing. Using progress history for aggregate quality checks
-  is a new purpose for existing data, so the legal review (T148) and privacy notice (T149) cover it
-  before launch.
+  table, with rate limits that need no per-sender table; error rates are one query. No scheduler, no
+  AI drafting of plans, no on-device generation and no separate placement test are built (the
+  jump-ahead test is the checkpoint). The new data files are justified below.
+- **IX** (amended 2026-12-04): problem reports carry IDs, a reason and, where the learner typed an
+  answer, that answer (at most 200 characters), shown on the report screen before sending. They are
+  linkable to no account, identity or device: the ID is a UUIDv4, only the date is kept, and rate
+  limits are a device-side count plus server caps per exercise and per day, none keyed to a sender.
+  A typed answer is learner text, so the legal review (T148) and privacy notice (T149) cover it, and
+  say that an account deletion cannot find a report. Error rates use data already synced, are for
+  the maintainer only, cover ended calendar months only, need at least 10 learners per item, count
+  only learners whose synced learning-events setting is on (always respected, past outcomes
+  included), and store nothing. Using progress history for aggregate quality checks is a new purpose
+  for existing data, so T148 and T149 cover it before launch.
 - **X**: new components (unit header, guidebook, review node, score chip, milestone card, report
   sheet, jump-ahead entry) are added to `docs/design/` before code. Reports, guidebook and tests work
   without hearing or speaking.
@@ -224,6 +234,14 @@ FR-074); v1.1.0 before that.*
 
 Budget: no paid service is added. Drafting and text-to-speech stay behind their existing caps and
 are blocked until the decisions recorded in tasks.md.
+
+**Re-check after the analysis remediation (2026-12-04)**: **PASS**, no amendment needed. Per-section
+approval, one weak-item order, full-length jump-ahead tests, two review passes, the audio flag in
+generation and private drafts tighten Principles I, IV and VIII without new machinery. The one change
+of substance is IX: problem reports now carry the learner's typed answer. It is learner text, but
+it is sent only by an explicit act after being shown, is capped at 200 characters, and is stored
+linked to no one (see IX above); the legal review (T148) covers it before launch. Building
+jump-ahead tests and review nodes changes row VIII, which is updated and still passes.
 
 **Re-check after the v2.1.0 amendment (Principle X, design system; 2026-11-29)**: **PASS.** The
 design system is data in `docs/design/`, so a new theme, token or component style is a data
@@ -330,11 +348,12 @@ content/
 │                         #   course.json (sections → units), lessons, exercises, items,
 │                         #   learning-items.json, sentences.json, tips.json, plan.json,
 │                         #   spot-checks.json (data-model.md)
-├── spine/                 # spine.json and spine-rationale.md: private repository too
+├── spine/                 # spine.json and spine-rationale.md: private repository too; found with
+│                         #   --spine / SORO_SPINE_FILE, else ../spine/ beside --courses
 ├── templates/templates.json  # approved exercise-template versions (FR-092)
 ├── policy/regional-age-policy.json
-├── fixtures/             # dev and test fixtures; never shipped
-└── drafts/               # pre-approval; never packed
+├── fixtures/             # dev and test fixtures (incl. a fixture spine and plans); never shipped
+└── drafts/               # git-ignored here: soro draft writes drafts to the private repository
 ```
 
 **Structure decision**: these are the seven workspace packages from the user's direction plus
@@ -387,12 +406,14 @@ type, so approval policies can change with no code changes.
    helpers and the review functions all read from them. Validator adapters for Yoruba, retrieval
    drafting and the Shadow Mode baseline wait for R-19 (T179).
    **Curriculum design and production** (amended 2026-11-30), in this order:
-   - **8b follow-up**: the text-to-speech settings and generation cache (T244, T247), then the rest
-     of T233 and T234; sentences and templates as data; the exercise generator; drafting moved to
-     items and sentences; review by item and sentence.
+   - **8b follow-up**: first, and alone, the attempt-sync fix (T270). Then the text-to-speech
+     settings and generation cache (T244, T247), then the rest of T233 and T234; sentences and
+     templates as data; the exercise generator; drafts made private (T290, before T259); drafting
+     moved to items and sentences; review by item and sentence, in two passes.
    - **8c**: the spine, its rationale, the Yoruba course plan and syllabus, with their checks, next to
-     the validators and approval-policy work already planned. R-12, the drafting budget and the
-     eval sets reopen once the syllabus is approved.
+     the validators and approval-policy work already planned. Spine and plans are approved per
+     section. R-12, the drafting budget and the eval sets reopen once the first section's syllabus is
+     approved.
    - **8e** (after 8c; 8d continues in parallel): unit shape, guidebook, review node, quality loop,
      score, milestone cards and jump-ahead tests.
 7. **Launch gates**: R-15, R-18, the performance checks on the developer's iPhone 15, and the
@@ -401,11 +422,11 @@ type, so approval policies can change with no code changes.
 **Launch-critical, non-engineering**: native-speaker review. **Decided 2026-11-29**: the project
 owner is the primary Standard Yoruba reviewer (`rev-yo-01` in `docs/launch/reviewers.md`), covering
 the profile review (T159), the R-12 and R-13 eval sets and ratings, R-05 labelling, approval of all
-launch text and audio under `shadow` (Principle IV), and the agreement baseline (T186). A second
-fluent reader, when available, does a non-blocking spot check of the profile and about 10% of each
-unit's items. **Amended 2026-11-30**: a recorded spot check per unit is required before release
-(FR-097); the primary reviewer may record it until a second fluent speaker is available. The R-19 licence audit (free, but it may need
-advice on specific licences) is also on that path.
+launch text and audio under `shadow` (Principle IV), and the agreement baseline (T186). **Amended
+2026-11-30**: a recorded spot check per unit, covering its items, sentences and clips, is required
+before release (FR-097). It may be recorded as `rev-yo-01` (shown as the same person as the
+approver) until a second fluent speaker is found; finding one is a pre-launch task (T291). The R-19
+licence audit (free, but it may need advice on specific licences) is also on that path.
 
 ## Complexity Tracking
 
@@ -424,7 +445,7 @@ advice on specific licences) is also on that path.
 | A teach-before-test check in the release gate (`checkCurriculum`) | FR-071 requires the pack builder to reject lessons that test before teaching. One pure function serves `pack build` and `content verify`. | Author review alone misses ordering mistakes across lessons and units. A run-time check would let the mistake reach learners. |
 | Generated theme module committed next to its source (`soro theme generate --check`) | The app needs typed, per-theme semantic values with no primitives and no runtime alias resolution (FR-077, research A21). Committing the output lets Expo Go, Jest and `tsc` run with no build step; the check makes drift a CI failure. | Importing `tokens.json` at runtime would expose primitives to screens. A Metro or Babel transform is more build machinery and does not serve Jest or `tsc`. |
 | A local ESLint rule (`soro/no-raw-colors`) | SC-027 needs "no raw colour values in UI code" checked on every pull request. No existing plugin bans colour literals and named colours while allowing the generated module. | Code review alone would miss literals; `no-restricted-syntax` selectors cannot express "any string that parses as a colour" readably. |
-| A spine and course plans as separate approved data (FR-086, FR-087; 2026-11-30) | Score, bands and jump-ahead must mean the same in every course, and order must be the maintainer's alone. Binding approval to a content hash makes "nothing is used until approved" checkable. | Putting it all in `course.json`: each language would define its own points and order, and drafting could start from an unapproved outline. |
+| A spine and course plans as separate approved data (FR-086, FR-087; 2026-11-30) | Score, bands and jump-ahead must mean the same in every course, and order must be the maintainer's alone. Binding approval to a content hash makes "nothing is used until approved" checkable; doing it per section (2026-11-30) lets a later section be edited without blocking an approved, released one. | Putting it all in `course.json`: each language would define its own points and order, and drafting could start from an unapproved outline. |
 | Sentences and tiles as approved data (FR-090, FR-092; 2026-11-30) | Exercises need no review only if every string in them is already approved (Principle IV). | Cutting tiles out of sentences at generation: the pieces would be neither approved items nor have clips (FR-082). |
 | Exercise generation in `engine/`, run at build time (FR-092; 2026-11-30) | It must be pure, deterministic, profile-driven and tested with the synthetic language. Signed packs stay the only thing the device trusts. | Generating on the device: nothing could be verified before release, and older apps would generate differently. Hand-writing exercises: every one would need review. |
 | Approved template list (`content/templates/templates.json`; 2026-11-30) | Principle IV counts templates among the components that must already be approved. | Treating template code as approved by its pull request: no record of which version made an exercise. |

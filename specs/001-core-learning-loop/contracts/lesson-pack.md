@@ -151,7 +151,8 @@ The build fails if any of these hold:
 - the target language's bundle fails to load, or has no profile or no approval policy (FR-066);
 - text is not NFC;
 - a core lesson has fewer than 10 or more than 15 exercises, or a review or jump-ahead pool breaks
-  its limits (data-model.md "Lesson");
+  its limits (data-model.md "Lesson"), including a jump-ahead pool with fewer than `presentCount`
+  reading/writing exercises;
 - a generated exercise differs from what `soro course generate` produces from the same data
   (`GENERATED_STALE`), or uses a template version not approved in `content/templates/templates.json`
   (`TEMPLATE_NOT_APPROVED`) (FR-092);
@@ -166,10 +167,13 @@ The build fails if any of these hold:
   clip with matching text (`AUDIO_MISSING`, `AUDIO_INVALID`), or one form has two different clips
   (`AUDIO_DUPLICATE`) (FR-082; T236). Each packed text item's clip is packed with it. A prompt
   with a blank needs none. A language with no text-to-speech provider (`tts.json`
-  `provider: "none"`, T234) will be exempt once T234 lands;
+  `provider: "none"`, T234) is exempt, and must have no listening exercises and no audio items;
 - the course breaks the curriculum structure or teach before test: any violation returned by
   `checkCurriculum` (data-model.md "Teach-before-test check"; FR-069 to FR-072). Each is reported
-  with its code, lesson, exercise and learning item. A unit with no `canDoItemId`, or whose
+  with its code, lesson, exercise and learning item. The build passes `sentences` and the spine, so
+  the build-only codes (`SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`,
+  `ITEM_WITHOUT_SENTENCE`, `SENTENCE_ITEM_LATER`) run here; `content verify` runs every other code
+  over what the packs carry. A missing spine or `sentences.json` fails the build. A unit with no `canDoItemId`, or whose
   can-do item is not approved, also fails, and so does one whose can-do item is not
   base-language text (`CAN_DO_INVALID`);
 - an exercise introduces a learning item without listing the item's `meaningItemId` in
@@ -177,9 +181,11 @@ The build fails if any of these hold:
 - a Tip's title or explanation is not base-language text, an example is not target-language text,
   an example's audio is not an audio item, or an explanation is over 400 grapheme clusters
   (`TIP_INVALID`, counted with `Intl.Segmenter`);
-- with `--env prod`: the spine or course plan is not approved as it stands
-  (`DESIGN_NOT_APPROVED`, FR-087); a unit has no covering spot check (`SPOT_CHECK_MISSING`,
-  `SPOT_CHECK_STALE`, FR-097); the course is under `content/fixtures/`, an item was approved by
+- with `--env prod`: a section's `designHash` is not a hash its plan section was approved at, or
+  its spine section or the spine `settings` were never approved (`DESIGN_NOT_APPROVED`, FR-087;
+  data-model.md `DesignApproval`; approval is per section, so editing another section does not
+  block this one); a unit has no spot check covering its introduced items, sentences and clips
+  (`SPOT_CHECK_MISSING`), or has gained any since (`SPOT_CHECK_STALE`, FR-097); the course is under `content/fixtures/`, an item was approved by
   `fixture-reviewer`, the language is a `zz-*` synthetic language, the bundle uses a `testOnly`
   validator adapter, a validator references a resource whose licence audit is not `cleared`
   (FR-068), or the signing key is not an `active` key in `content/keys/release-keys.json`.

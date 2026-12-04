@@ -64,8 +64,10 @@ type Provenance = {
 
 `draft.distractors` is retired: options come from approved items at generation (FR-092). Its prompt
 file stays, because locked versions are never deleted. No task drafts an exercise, chooses a
-target item or sets order. Drafting refuses a plan or spine that is not approved as it stands
-(`DESIGN_NOT_APPROVED`). All of these tasks are `tools`-only and produce `drafted` items.
+target item or sets order. Drafting refuses a unit whose plan section, or its spine section, is not
+approved as it stands (`DESIGN_NOT_APPROVED`; approval is per section). All of these tasks are
+`tools`-only and produce `drafted` items. Drafts are written to the private content repository, never
+to this one (contracts/tools-cli.md "Private content").
 
 ## Rules
 
