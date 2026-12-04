@@ -50,6 +50,8 @@ describe('the courses root', () => {
         recursive: true,
       },
     );
+    // The private spine sits beside the courses root (T263).
+    cpSync(path.join(content, 'fixtures/spine'), path.join(tmp, 'spine'), { recursive: true });
     const ctx = { repoRoot, env: { SORO_DEV_KEY_FILE: path.join(tmp, 'key.json') }, homeDir: tmp };
     const cap = captureIo();
     const code = await main(

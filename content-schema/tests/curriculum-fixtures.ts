@@ -1,11 +1,12 @@
 // A small conforming course for checkCurriculum tests, built for any item-ID prefix so the same
 // cases run over a Yoruba-shaped fixture and over `zz-synthetic` data (FR-051). checkCurriculum
 // reads no item text, language code or profile, so only the IDs differ.
-import type { CurriculumInput } from '../src/curriculum.ts';
+import type { CurriculumBuildInput, CurriculumInput } from '../src/curriculum.ts';
+import { spineFixture } from './spine-fixtures.ts';
 
 type Ex = CurriculumInput['exercises'][number];
 
-export function conformingCourse(prefix: string): CurriculumInput {
+export function conformingCourse(prefix: string): CurriculumInput & Required<CurriculumBuildInput> {
   const li = (n: string) => `${prefix}.li.${n}`;
   const ex = (
     id: string,
@@ -20,22 +21,27 @@ export function conformingCourse(prefix: string): CurriculumInput {
     introduces,
   });
   return {
+    // The spine is language-neutral: the same for both prefixes.
+    spine: spineFixture('cx'),
+    // Each word is used in a sentence of the unit that introduces it (FR-089).
+    sentences: [{ sentenceId: 's3', unitId: 'u3', learningItemIds: [li('g'), li('c')] }],
     course: {
+      spineId: 'cx-spine',
       sections: [
         {
           sectionId: 's1',
           order: 1,
           cefrLevel: 'A1',
           units: [
-            { unitId: 'u1', order: 1, tipIds: ['tip1'], lessons: ['l1'] },
-            { unitId: 'u2', order: 2, tipIds: [], lessons: ['l2'] },
+            { unitId: 'u1', order: 1, spineUnitId: 'cx.u1', tipIds: ['tip1'], lessons: ['l1'] },
+            { unitId: 'u2', order: 2, spineUnitId: 'cx.u2', tipIds: [], lessons: ['l2'] },
           ],
         },
         {
           sectionId: 's2',
           order: 2,
           cefrLevel: 'A2',
-          units: [{ unitId: 'u3', order: 1, tipIds: [], lessons: ['l3'] }],
+          units: [{ unitId: 'u3', order: 1, spineUnitId: 'cx.u3', tipIds: [], lessons: ['l3'] }],
         },
       ],
     },
@@ -59,15 +65,15 @@ export function conformingCourse(prefix: string): CurriculumInput {
         replacementExerciseId: 'l2.r3',
       },
       ex('l2.r3', 'typeTranslation', [li('c')]),
-      // u3 (A2) introduces a grammar point with prerequisites in u1 and u2.
+      // u3 (A2) introduces a word with prerequisites in u1 and u2, then uses it in sentence s3.
       ex('l3.e1', 'matchPicture', [li('g')], [li('g')]),
-      ex('l3.e2', 'chooseWhatYouHear', [li('g'), li('c')]),
+      { ...ex('l3.e2', 'chooseWhatYouHear', [li('g'), li('c')]), generated: { sentenceId: 's3' } },
     ],
     learningItems: [
-      { learningItemId: li('a'), unitId: 'u1', prerequisites: [] },
-      { learningItemId: li('b'), unitId: 'u1', prerequisites: [li('a')] },
-      { learningItemId: li('c'), unitId: 'u2', prerequisites: [li('a')] },
-      { learningItemId: li('g'), unitId: 'u3', prerequisites: [li('b'), li('c')] },
+      { learningItemId: li('a'), kind: 'phrase', unitId: 'u1', prerequisites: [] },
+      { learningItemId: li('b'), kind: 'phrase', unitId: 'u1', prerequisites: [li('a')] },
+      { learningItemId: li('c'), kind: 'phrase', unitId: 'u2', prerequisites: [li('a')] },
+      { learningItemId: li('g'), kind: 'word', unitId: 'u3', prerequisites: [li('b'), li('c')] },
     ],
     tips: [
       {

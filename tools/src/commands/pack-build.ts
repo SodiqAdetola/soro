@@ -12,6 +12,8 @@ import {
   TYPED_TYPES,
   TTS_NO_PROVIDER,
   sentencesFileSchema,
+  spineSchema,
+  type Spine,
   answerLength,
   fitsAnswer,
   audioRequiredItemIds,
@@ -55,6 +57,7 @@ import {
   type ReleaseKeys,
 } from '@soro/content-schema';
 import { UsageError, failed, type Command } from '../lib/command.ts';
+import { spineFile } from '../lib/content-roots.ts';
 import type { Issue, Where } from '../lib/issues.ts';
 import { formatBundleError, loadBundle, type LoadedBundle } from '../lib/bundle.ts';
 import { defaultRegistry, type AdapterRegistry } from '../validators/registry.ts';
@@ -84,6 +87,9 @@ export type BuildOptions = {
   registry?: AdapterRegistry;
   /** Nothing under this directory may be built with `--env prod` (T036). */
   fixturesRoot: string;
+  /** The curriculum spine (T263; contracts/tools-cli.md `--spine`). A course under `fixturesRoot`
+   * uses `<fixturesRoot>/spine/spine.json` when none is given. A missing spine fails the build. */
+  spineFile?: string | undefined;
   /** Required for `--env prod`: the signing key must be listed here as active. */
   releaseKeys?: ReleaseKeys;
   now?: () => Date;
@@ -103,6 +109,31 @@ export type BuildResult = { ok: boolean; packs: BuiltPack[]; errors: Issue[]; wa
 export const FIXTURE_REVIEWER = 'fixture-reviewer';
 
 const VERSIONS_FILE = 'pack-versions.json';
+
+/** A unit's scenario is at most 200 grapheme clusters (FR-088). */
+export const SCENARIO_MAX_GRAPHEMES = 200;
+
+/** Reads and parses the spine; a missing or invalid one is an error (T263). */
+function readSpine(opts: BuildOptions, errors: Issue[]): Spine | undefined {
+  const file =
+    opts.spineFile ??
+    (isInside(opts.courseDir, opts.fixturesRoot)
+      ? path.join(opts.fixturesRoot, 'spine', 'spine.json')
+      : undefined);
+  if (!file || !existsSync(file)) {
+    errors.push({
+      code: 'SPINE_NOT_FOUND',
+      message: file ? `no spine at ${file}` : 'give --spine',
+    });
+    return undefined;
+  }
+  const parsed = spineSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+  if (!parsed.success) {
+    for (const i of parsed.error.issues) errors.push(schemaIssue(i, { path: file }));
+    return undefined;
+  }
+  return parsed.data;
+}
 
 type Raw = Record<string, unknown>;
 type PlannedPack = {
@@ -156,14 +187,19 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     existsSync(path.join(opts.courseDir, name)) ? read(name) : [];
   const learningItemsRaw = readOptional('learning-items.json');
   const tipsRaw = readOptional('tips.json');
-  // Sentences (FR-090; T252) are validated when present; a course without them still builds.
-  // The build-only curriculum codes that need them arrive with the spine and plan tasks (8c).
+  // Sentences (FR-090; T252) and the spine are required (T263): the build-only curriculum codes
+  // need both, and a missing one is an error, never a skipped check.
+  const hasSentences = existsSync(path.join(opts.courseDir, 'sentences.json'));
+  if (!hasSentences) {
+    errors.push({ code: 'SENTENCES_MISSING', path: 'sentences.json', message: 'required' });
+  }
   const sentencesRaw = readOptional('sentences.json');
   if (errors.some((e) => e.code === 'COURSE_FILE_INVALID')) return done();
   const sentences = sentencesFileSchema.safeParse(sentencesRaw);
   if (!sentences.success) {
     for (const i of sentences.error.issues) errors.push(schemaIssue(i, { path: 'sentences.json' }));
   }
+  const spine = readSpine(opts, errors);
   const learningItems = parseList(
     learningItemsRaw,
     learningItemSchema,
@@ -222,12 +258,37 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     }
     canDoItems.push(item);
   }
+  // Each unit's scenario (FR-088): an approved base-language text item of at most 200 grapheme
+  // clusters, carried in the outline and the manifest like the can-do statement.
+  const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  for (const unit of units) {
+    const ctx = { unitId: unit.unitId, itemId: unit.scenarioItemId };
+    const item = checkItem(unit.scenarioItemId, items, itemCheck, ctx, errors);
+    if (!item) continue;
+    if (item.kind !== 'text' || item.languageCode !== baseLanguage || !item.text) {
+      errors.push({ code: 'SCENARIO_INVALID', ...ctx, message: 'must be base-language text' });
+      continue;
+    }
+    if ([...graphemes.segment(item.text)].length > SCENARIO_MAX_GRAPHEMES) {
+      errors.push({
+        code: 'SCENARIO_INVALID',
+        ...ctx,
+        message: `over ${SCENARIO_MAX_GRAPHEMES} grapheme clusters`,
+      });
+      continue;
+    }
+    canDoItems.push(item);
+  }
   const canDoById = new Map(canDoItems.map((i) => [i.itemId, i]));
-  // Units whose can-do item failed get a placeholder; the build has already failed for them.
-  const outline = courseOutlineFrom(course.data, (id) => {
-    const i = canDoById.get(id);
-    return i ? { version: i.version, text: i.text! } : undefined;
-  });
+  // Units whose can-do or scenario item failed get a placeholder; the build has already failed.
+  const outline = courseOutlineFrom(
+    course.data,
+    (id) => {
+      const i = canDoById.get(id);
+      return i ? { version: i.version, text: i.text! } : undefined;
+    },
+    spine,
+  );
 
   // Teach before test (FR-071), over every exercise and lesson that parses; problems with the
   // rest are reported by the per-lesson checks below.
@@ -239,12 +300,17 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     const r = lessonSchema.safeParse(l);
     return r.success ? [r.data] : [];
   });
+  // The build always passes sentences and the spine, so the build-only codes run (T263).
   for (const v of checkCurriculum(
     course.data,
     parsedLessons,
     parsedExercises,
     learningItems,
     tips,
+    {
+      sentences: sentences.success ? sentences.data : [],
+      ...(spine ? { spine } : {}),
+    },
   )) {
     errors.push({ ...v });
   }
@@ -879,9 +945,10 @@ export const packBuildCommand: Command = {
   name: 'pack build',
   summary: 'Build signed lesson packs from approved items only.',
   usage:
-    'soro pack build --course <id> [--env dev|prod] [--out <dir>] [--content <dir>] [--courses <dir>]',
+    'soro pack build --course <id> [--env dev|prod] [--spine <file>] [--out <dir>] [--content <dir>] [--courses <dir>]',
   options: {
     course: { type: 'string' },
+    spine: { type: 'string' },
     env: { type: 'string', default: 'dev' },
     out: { type: 'string' },
     content: { type: 'string' },
@@ -894,6 +961,7 @@ export const packBuildCommand: Command = {
     const root = contentRoot(values, ctx);
     const courseDir = findCourseDir(root, values.course, coursesRoot(values, ctx));
     if (!courseDir) return failed('COURSE_NOT_FOUND', `no course ${values.course} under ${root}`);
+    const spine = spineFile(values, ctx, courseDir);
 
     const signingKey = env === 'prod' ? releaseSigningKey(ctx) : devSigningKey(ctx, true);
     if (!signingKey) {
@@ -906,6 +974,7 @@ export const packBuildCommand: Command = {
       signingKey,
       contentRoot: root,
       fixturesRoot: path.join(root, 'fixtures'),
+      ...(spine.ok ? { spineFile: spine.file } : {}),
       ...(env === 'prod' ? { releaseKeys: readReleaseKeys(root) } : {}),
     });
     return {

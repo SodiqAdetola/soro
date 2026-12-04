@@ -21,6 +21,12 @@ import { exerciseSchema } from './exercise.ts';
 import { contentItemSchema } from './item.ts';
 import { learningItemSchema } from './learning-item.ts';
 import { languageProfileSchema } from './profile.ts';
+import {
+  bandSchema,
+  jumpAheadSettingsSchema,
+  sectionReviewSettingsSchema,
+  type Spine,
+} from './spine.ts';
 import { tipSchema } from './tip.ts';
 
 export const PACK_FORMAT = 1;
@@ -118,6 +124,12 @@ export const outlineUnitSchema = z.strictObject({
   order: z.int().min(1),
   stage: unitStageSchema,
   canDo: outlineCanDoSchema,
+  /** The unit's scenario, copied from its approved item like `canDo` (FR-088; T263). Absent in
+   * outlines built before T263. */
+  scenario: outlineCanDoSchema.optional(),
+  /** The spine unit it teaches, and its points (FR-087, FR-100). Absent before T263. */
+  spineUnitId: idSchema.optional(),
+  points: z.int().min(1).optional(),
   /** The unit's Tips, so the course screen can offer them before any lesson is installed. */
   tipIds: z.array(idSchema),
   lessons: z.array(idSchema).min(1),
@@ -138,7 +150,19 @@ export const outlineSectionSchema = z
 /** The whole course: sections in order with their level, units with their stage, can-do text,
  * Tips and lesson IDs in order (from course.json). `cefrRef` is never included. */
 export const courseOutlineSchema = z
-  .strictObject({ courseVersion: semverSchema, sections: z.array(outlineSectionSchema).min(1) })
+  .strictObject({
+    courseVersion: semverSchema,
+    sections: z.array(outlineSectionSchema).min(1),
+    /** The spine's settings, so scores, milestones and tests work offline (FR-100 to FR-103;
+     * T263). Absent in outlines built before T263. */
+    spine: z
+      .strictObject({
+        bands: z.array(bandSchema).min(1),
+        jumpAhead: jumpAheadSettingsSchema,
+        sectionReview: sectionReviewSettingsSchema,
+      })
+      .optional(),
+  })
   .superRefine((o, ctx) => checkCourseIds(o.sections, ctx));
 export type CourseOutline = z.infer<typeof courseOutlineSchema>;
 
@@ -162,24 +186,45 @@ export type OutlineUnit = z.infer<typeof outlineUnitSchema>;
 export type OutlineSection = z.infer<typeof outlineSectionSchema>;
 
 /** The outline for a course: its sections and units in course.json order, with each unit's
- * can-do text copied from its item. `cefrRef` is left out. Used by `soro pack build`. */
+ * can-do and scenario text copied from their items, its spine unit and points, and the spine's
+ * settings. `cefrRef` is left out. Used by `soro pack build`. */
 export function courseOutlineFrom(
   course: Pick<Course, 'version' | 'sections'>,
   canDo: (itemId: string) => { version: number; text: string } | undefined,
+  spine?: Pick<Spine, 'sections' | 'settings'>,
 ): CourseOutline {
+  const points = new Map(
+    (spine?.sections ?? []).flatMap((s) => s.units.map((u) => [u.spineUnitId, u.points] as const)),
+  );
+  const copy = (itemId: string) => {
+    const item = canDo(itemId);
+    return { itemId, version: item?.version ?? 1, text: item?.text ?? '-' };
+  };
   return {
     courseVersion: course.version,
+    ...(spine
+      ? {
+          spine: {
+            bands: spine.settings.bands,
+            jumpAhead: spine.settings.jumpAhead,
+            sectionReview: spine.settings.sectionReview,
+          },
+        }
+      : {}),
     sections: course.sections.map((s) => ({
       sectionId: s.sectionId,
       order: s.order,
       cefrLevel: s.cefrLevel,
       units: s.units.map((u) => {
-        const item = canDo(u.canDoItemId);
+        const p = points.get(u.spineUnitId);
         return {
           unitId: u.unitId,
           order: u.order,
           stage: u.stage,
-          canDo: { itemId: u.canDoItemId, version: item?.version ?? 1, text: item?.text ?? '-' },
+          canDo: copy(u.canDoItemId),
+          scenario: copy(u.scenarioItemId),
+          spineUnitId: u.spineUnitId,
+          ...(p !== undefined ? { points: p } : {}),
           tipIds: u.tipIds,
           lessons: u.lessons,
         };

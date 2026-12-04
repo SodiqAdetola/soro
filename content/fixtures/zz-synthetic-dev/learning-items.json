@@ -1,7 +1,7 @@
 [
   {
     "learningItemId": "li.wA",
-    "kind": "word",
+    "kind": "phrase",
     "unitId": "u1",
     "formItemIds": ["zz.wA"],
     "meaningItemId": "en.wA",
@@ -9,7 +9,7 @@
   },
   {
     "learningItemId": "li.wB",
-    "kind": "word",
+    "kind": "phrase",
     "unitId": "u1",
     "formItemIds": ["zz.wB"],
     "meaningItemId": "en.wB",
@@ -17,7 +17,7 @@
   },
   {
     "learningItemId": "li.wC",
-    "kind": "word",
+    "kind": "phrase",
     "unitId": "u1",
     "formItemIds": ["zz.wC"],
     "meaningItemId": "en.wC",

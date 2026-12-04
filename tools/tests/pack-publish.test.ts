@@ -39,6 +39,7 @@ async function setup(opts: { course?: 'fixture' | 'temp'; released?: (c: Call) =
     signingKey,
     contentRoot: content,
     fixturesRoot: path.join(content, 'fixtures'),
+    spineFile: path.join(content, 'fixtures/spine/spine.json'),
   });
   expect(built.errors).toEqual([]);
   const b = fakeBackend((c) => {

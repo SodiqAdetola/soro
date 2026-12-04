@@ -5,7 +5,13 @@
 // `lessons.json` (Lesson[]), `exercises.json` (Exercise[]), `items.json` (ContentItem[]),
 // `learning-items.json` (LearningItem[]) and `tips.json` (Tip[]).
 import { z } from 'zod';
-import { idSchema, languageCodeSchema, semverSchema, strictnessMapSchema } from './common.ts';
+import {
+  idSchema,
+  languageCodeSchema,
+  semverSchema,
+  sha256HexSchema,
+  strictnessMapSchema,
+} from './common.ts';
 
 export const LESSON_MIN_EXERCISES = 10;
 export const LESSON_MAX_EXERCISES = 15;
@@ -27,6 +33,11 @@ export const unitSchema = z
     stage: unitStageSchema,
     /** An approved base-language item holding the unit's can-do statement (FR-069). */
     canDoItemId: idSchema,
+    /** An approved base-language text item: the unit's real-life scenario, at most 200 grapheme
+     * clusters (FR-088). */
+    scenarioItemId: idSchema,
+    /** The spine unit this unit teaches; course order follows spine order (FR-087). */
+    spineUnitId: idSchema,
     /** For authors and reviewers only: the Companion Volume scale the goal was adapted from. Never
      * shown to learners and never descriptor text (R-19). */
     cefrRef: z.string().min(1).optional(),
@@ -43,6 +54,9 @@ export const sectionSchema = z
     /** Unique within the course. */
     order: z.int().min(1),
     cefrLevel: cefrLevelSchema,
+    /** The content hash of the approved plan section this section was generated from (FR-087).
+     * Hand-made fixture sections have none. */
+    designHash: sha256HexSchema.optional(),
     units: z.array(unitSchema).min(1),
   })
   .refine((s) => uniqueBy(s.units, (u) => u.order), { message: 'duplicateOrder', path: ['units'] });
@@ -54,6 +68,8 @@ export const courseSchema = z
     targetLanguage: languageCodeSchema,
     baseLanguage: languageCodeSchema,
     version: semverSchema,
+    /** The spine the course follows (FR-086). */
+    spineId: idSchema,
     sections: z.array(sectionSchema).min(1),
   })
   .superRefine((c, ctx) => checkCourseIds(c.sections, ctx));

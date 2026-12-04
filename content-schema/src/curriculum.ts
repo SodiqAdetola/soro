@@ -9,6 +9,9 @@ import type { CefrLevel, Course, Lesson, Section, Unit } from './course.ts';
 import { cefrLevelSchema, unitsInOrder } from './course.ts';
 import { demandOf, type Exercise } from './exercise.ts';
 import type { LearningItem } from './learning-item.ts';
+import { phrasesFirstViolations, type ItemKind } from './phrases-first.ts';
+import type { Sentence } from './sentence.ts';
+import { spineUnitsInOrder, type Spine } from './spine.ts';
 import { TIP_MAX_BLOCKS, type Tip } from './tip.ts';
 
 export type ViolationCode =
@@ -23,11 +26,23 @@ export type ViolationCode =
   | 'INTRODUCTION_OUTSIDE_UNIT'
   | 'CEFR_ORDER'
   | 'TIP_INVALID'
-  | 'PRACTISES_MISSING';
+  | 'PRACTISES_MISSING'
+  // Curriculum design (FR-087 to FR-089, FR-091; T263). The first three and the last two are
+  // build-only: they need the spine and sentences, which packs do not carry.
+  | 'SPINE_UNIT_UNKNOWN'
+  | 'SPINE_UNIT_TWICE'
+  | 'SPINE_ORDER'
+  | 'PHRASES_FIRST'
+  | 'GRAMMAR_FIRST_UNIT'
+  | 'GRAMMAR_ONLY'
+  | 'ITEM_WITHOUT_SENTENCE'
+  | 'SENTENCE_ITEM_LATER';
 
 export type Violation = {
   code: ViolationCode;
   sectionId?: string;
+  unitId?: string;
+  sentenceId?: string;
   lessonId?: string;
   exerciseId?: string;
   learningItemId?: string;
@@ -37,9 +52,14 @@ export type Violation = {
 /** The parts of the course data the check reads. */
 export type CurriculumInput = {
   course: {
+    /** The spine the course follows; checked only with the spine (build-only). */
+    spineId?: string | undefined;
     sections: (Pick<Section, 'sectionId' | 'order'> & {
       cefrLevel: CefrLevel;
-      units: (Pick<Unit, 'unitId' | 'order' | 'lessons'> & { tipIds: string[] })[];
+      units: (Pick<Unit, 'unitId' | 'order' | 'lessons'> & {
+        tipIds: string[];
+        spineUnitId?: string | undefined;
+      })[];
     })[];
   };
   lessons: Pick<Lesson, 'lessonId' | 'unitId' | 'exerciseIds'>[];
@@ -47,19 +67,32 @@ export type CurriculumInput = {
     practises: string[];
     introduces: string[];
     replacementExerciseId?: string | undefined;
+    /** A generated exercise names the sentence it was made from (FR-092). */
+    generated?: { sentenceId?: string | undefined } | undefined;
   })[];
-  learningItems: (Pick<LearningItem, 'learningItemId' | 'unitId'> & { prerequisites: string[] })[];
+  learningItems: (Pick<LearningItem, 'learningItemId' | 'unitId'> & {
+    kind: ItemKind;
+    prerequisites: string[];
+  })[];
   tips: (Pick<Tip, 'tipId' | 'unitId' | 'blocks'> & { explainsLearningItemIds?: string[] })[];
+};
+
+/** What only `soro pack build` has: the course's sentences and the full spine. Given both, the
+ * build-only codes run; `content verify` passes neither. */
+export type CurriculumBuildInput = {
+  sentences?: Pick<Sentence, 'sentenceId' | 'unitId' | 'learningItemIds'>[];
+  spine?: Pick<Spine, 'spineId' | 'sections'>;
 };
 
 type C = CurriculumInput;
 
 export function checkCurriculum(
-  course: C['course'] | Pick<Course, 'sections'>,
+  course: C['course'] | Pick<Course, 'sections' | 'spineId'>,
   lessons: C['lessons'],
   exercises: C['exercises'],
   learningItems: C['learningItems'],
   tips: C['tips'],
+  build: CurriculumBuildInput = {},
 ): Violation[] {
   const out: Violation[] = [];
   const items = new Map(learningItems.map((li) => [li.learningItemId, li]));
@@ -100,10 +133,24 @@ export function checkCurriculum(
   const notIntroducedReported = new Set<string>();
   const firstUse = new Map<string, { lessonId: string; exerciseId: string }>();
   const usedWithoutIntro = new Set<string>();
+  const introducedIn = new Map<string, string[]>(units.map((u) => [u.unitId, []]));
+  const sentenceById = new Map((build.sentences ?? []).map((x) => [x.sentenceId, x]));
   const checkAt = (e: C['exercises'][number], unitId: string, lessonId: string) => {
     const at = { lessonId, exerciseId: e.exerciseId };
     if (learningItems.length && e.practises.length === 0) {
       out.push({ code: 'PRACTISES_MISSING', ...at });
+    }
+    // An exercise that practises a grammar point also practises a word or phrase (FR-089).
+    const kinds = e.practises.map((id) => items.get(id)?.kind).filter((k) => k !== undefined);
+    if (kinds.includes('grammar') && kinds.every((k) => k === 'grammar')) {
+      out.push({ code: 'GRAMMAR_ONLY', ...at });
+    }
+    // A sentence is used only once all of its items are introduced (FR-091).
+    const sentence = e.generated?.sentenceId ? sentenceById.get(e.generated.sentenceId) : undefined;
+    for (const id of sentence?.learningItemIds ?? []) {
+      if (items.has(id) && !introduced.has(id) && !e.introduces.includes(id)) {
+        out.push({ code: 'SENTENCE_ITEM_LATER', ...at, learningItemId: id });
+      }
     }
     const canIntroduce = e.modality === 'readWrite' && demandOf(e.type) === 'recognition';
     for (const id of e.introduces) {
@@ -137,7 +184,10 @@ export function checkCurriculum(
         usedWithoutIntro.add(id);
       }
     }
-    for (const id of e.introduces) if (items.has(id)) introduced.add(id);
+    for (const id of e.introduces) {
+      if (items.has(id) && !introduced.has(id)) introducedIn.get(unitId)?.push(id);
+      if (items.has(id)) introduced.add(id);
+    }
   };
 
   for (const unit of units) {
@@ -165,6 +215,45 @@ export function checkCurriculum(
     }
   }
 
+  // Useful phrases first (FR-089), over the items each unit introduces, in teaching order.
+  const unitSection = new Map(
+    course.sections.flatMap((sec) => sec.units.map((u) => [u.unitId, sec.sectionId] as const)),
+  );
+  for (const v of phrasesFirstViolations(
+    units.map((u, i) => ({
+      unitId: u.unitId,
+      first: i === 0,
+      items: (introducedIn.get(u.unitId) ?? []).map((id) => ({ kind: items.get(id)!.kind })),
+    })),
+  )) {
+    out.push({ ...v, sectionId: unitSection.get(v.unitId)! });
+  }
+
+  // Build-only: spine order (FR-087) and sentences (FR-089, FR-091).
+  if (build.spine) out.push(...spineViolations(course, units, build.spine));
+  if (build.sentences) {
+    for (const x of build.sentences) {
+      const at = unitIndex.get(x.unitId);
+      for (const id of x.learningItemIds) {
+        const li = items.get(id);
+        const from = li ? unitIndex.get(li.unitId) : undefined;
+        if (at !== undefined && from !== undefined && from > at) {
+          out.push({ code: 'SENTENCE_ITEM_LATER', sentenceId: x.sentenceId, learningItemId: id });
+        }
+      }
+    }
+    for (const u of units) {
+      const used = new Set(
+        build.sentences.filter((x) => x.unitId === u.unitId).flatMap((x) => x.learningItemIds),
+      );
+      for (const id of introducedIn.get(u.unitId) ?? []) {
+        if (items.get(id)?.kind === 'word' && !used.has(id)) {
+          out.push({ code: 'ITEM_WITHOUT_SENTENCE', unitId: u.unitId, learningItemId: id });
+        }
+      }
+    }
+  }
+
   // Tips: listed by their unit, 1–6 blocks, and naming only known learning items.
   const tipIds = new Set(tips.map((t) => t.tipId));
   const unitById = new Map(units.map((u) => [u.unitId, u]));
@@ -185,6 +274,43 @@ export function checkCurriculum(
   }
   for (const u of units) {
     for (const id of u.tipIds) if (!tipIds.has(id)) out.push({ code: 'TIP_INVALID', tipId: id });
+  }
+  return out;
+}
+
+/** Units map to spine units one to one, in spine order, as far as the course has reached; a
+ * unit's section has its spine section's level; and the course names this spine (FR-087). */
+function spineViolations(
+  course: C['course'] | Pick<Course, 'sections' | 'spineId'>,
+  units: readonly { unitId: string; spineUnitId?: string | undefined }[],
+  spine: Pick<Spine, 'spineId' | 'sections'>,
+): Violation[] {
+  const out: Violation[] = [];
+  const spineUnits = spineUnitsInOrder(spine);
+  const index = new Map(spineUnits.map((u, i) => [u.spineUnitId, i]));
+  const sectionOf = new Map(
+    course.sections.flatMap((s) => s.units.map((u) => [u.unitId, s] as const)),
+  );
+  const sameSpine = course.spineId === undefined || course.spineId === spine.spineId;
+  const used = new Set<string>();
+  let expected = 0;
+  for (const u of units) {
+    const section = sectionOf.get(u.unitId)!;
+    const v = { sectionId: section.sectionId, unitId: u.unitId };
+    const i = sameSpine && u.spineUnitId !== undefined ? index.get(u.spineUnitId) : undefined;
+    if (i === undefined) {
+      out.push({ code: 'SPINE_UNIT_UNKNOWN', ...v });
+      continue;
+    }
+    if (used.has(u.spineUnitId!)) {
+      out.push({ code: 'SPINE_UNIT_TWICE', ...v });
+      continue;
+    }
+    used.add(u.spineUnitId!);
+    if (i !== expected || spineUnits[i]!.cefrLevel !== section.cefrLevel) {
+      out.push({ code: 'SPINE_ORDER', ...v });
+    }
+    expected = Math.max(expected, i + 1);
   }
   return out;
 }

@@ -163,6 +163,7 @@ describe('synthesizeCached', () => {
       signingKey: { keyId: 'dev-test', secretKey: generateSecretKey() },
       contentRoot: path.join(repoRoot, 'content'),
       fixturesRoot: path.join(repoRoot, 'content/fixtures'),
+      spineFile: path.join(repoRoot, 'content/fixtures/spine/spine.json'),
       now: () => new Date('2026-11-28T12:00:00Z'),
     };
     expect((await buildPacks(opts)).ok).toBe(true);

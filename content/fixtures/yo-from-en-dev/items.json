@@ -1864,6 +1864,402 @@
     "withdrawn": false
   },
   {
+    "itemId": "en.scenario.u1",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test scenario: a made-up situation for unit 1",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.en.scenario.u1.v1",
+        "itemId": "en.scenario.u1",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tile.test",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "test",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.en.tile.test.v1",
+        "itemId": "en.tile.test",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tile.phrase",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "phrase",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.en.tile.phrase.v1",
+        "itemId": "en.tile.phrase",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tile.AB",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "AB",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.en.tile.AB.v1",
+        "itemId": "en.tile.AB",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tile.CE",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "CE",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.en.tile.CE.v1",
+        "itemId": "en.tile.CE",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
+    "itemId": "en.tile.DF",
+    "version": 1,
+    "languageCode": "en",
+    "kind": "text",
+    "text": "DF",
+    "provenance": {
+      "origin": "humanAuthored",
+      "author": "fixture-author",
+      "createdAt": "2026-11-28T12:00:00Z"
+    },
+    "approval": {
+      "status": "approved",
+      "baseline": "Standard Yoruba",
+      "validation": {
+        "runId": "fixture.en.tile.DF.v1",
+        "itemId": "en.tile.DF",
+        "itemVersion": 1,
+        "at": "2026-11-28T12:00:00Z",
+        "score": 1,
+        "verdict": "approve",
+        "checks": [
+          {
+            "checkId": "nfc",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "schema",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "marks",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          },
+          {
+            "checkId": "lexicon",
+            "adapter": "core",
+            "adapterVersion": "1",
+            "verdict": "pass",
+            "score": 1
+          }
+        ]
+      },
+      "approver": {
+        "kind": "human",
+        "reviewerId": "fixture-reviewer"
+      },
+      "policy": {
+        "policyId": "en.approval",
+        "policyVersion": 1,
+        "contentType": "text",
+        "mode": "shadow"
+      },
+      "approvedAt": "2026-11-28T12:00:00Z"
+    },
+    "withdrawn": false
+  },
+  {
     "itemId": "en.tip.start.title",
     "version": 1,
     "languageCode": "en",

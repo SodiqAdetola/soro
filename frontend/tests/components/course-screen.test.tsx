@@ -125,6 +125,8 @@ describe('CourseScreen', () => {
             order: 1,
             stage: 'mixed',
             canDoItemId: 'en.cando.u1',
+            scenarioItemId: 'en.scenario.u1',
+            spineUnitId: 'fx.u3',
             tipIds: ['tip.u2'],
             // l1 to l3 are unit u1's lessons; l4 is a lesson of this made-up section.
             lessons: ['l4'],

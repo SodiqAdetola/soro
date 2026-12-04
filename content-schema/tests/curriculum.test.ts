@@ -10,6 +10,12 @@ const PREFIXES = ['yo', 'zz-synthetic'] as const;
 
 const run = (c: CurriculumInput) =>
   checkCurriculum(c.course, c.lessons, c.exercises, c.learningItems, c.tips);
+/** As `soro pack build` runs it: with sentences and the spine, so the build-only codes run. */
+const runBuild = (c: ReturnType<typeof conformingCourse>) =>
+  checkCurriculum(c.course, c.lessons, c.exercises, c.learningItems, c.tips, {
+    sentences: c.sentences,
+    spine: c.spine,
+  });
 const codes = (v: Violation[]) => v.map((x) => x.code);
 const exercise = (c: CurriculumInput, id: string) => c.exercises.find((e) => e.exerciseId === id)!;
 const item = (c: CurriculumInput, id: string) =>
@@ -297,7 +303,7 @@ describe('property: moving a use ahead of its introduction is caught', () => {
         const ids: string[] = [];
         for (let k = 0; k < u.items; k++) {
           const id = `li.${ui}.${k}`;
-          c.learningItems.push({ learningItemId: id, unitId, prerequisites: [] });
+          c.learningItems.push({ learningItemId: id, kind: 'phrase', unitId, prerequisites: [] });
           const exId = `${lessonId}.i${k}`;
           c.exercises.push({
             exerciseId: exId,
@@ -351,5 +357,147 @@ describe('property: moving a use ahead of its introduction is caught', () => {
         );
       }),
     );
+  });
+});
+
+// T263 (TDD): goals, scenarios, spine order and useful phrases first (FR-087 to FR-089, FR-091).
+describe.each(PREFIXES)('curriculum design codes over %s data', (prefix) => {
+  const li = (n: string) => `${prefix}.li.${n}`;
+  const unit = (c: ReturnType<typeof conformingCourse>, id: string) =>
+    c.course.sections.flatMap((s) => s.units).find((u) => u.unitId === id)!;
+
+  it('passes a conforming course with sentences and the spine', () => {
+    expect(runBuild(conformingCourse(prefix))).toEqual([]);
+  });
+
+  describe('build-only codes', () => {
+    it('SPINE_UNIT_UNKNOWN: a unit names no spine unit, or the course names another spine', () => {
+      const c = conformingCourse(prefix);
+      unit(c, 'u2').spineUnitId = 'nope';
+      expect(runBuild(c)).toContainEqual(
+        expect.objectContaining({ code: 'SPINE_UNIT_UNKNOWN', sectionId: 's1' }),
+      );
+      expect(codes(run(c))).not.toContain('SPINE_UNIT_UNKNOWN');
+      const d = conformingCourse(prefix);
+      d.course.spineId = 'other';
+      expect(codes(runBuild(d))).toContain('SPINE_UNIT_UNKNOWN');
+    });
+
+    it('SPINE_UNIT_TWICE: two units name the same spine unit', () => {
+      const c = conformingCourse(prefix);
+      unit(c, 'u2').spineUnitId = 'cx.u1';
+      expect(codes(runBuild(c))).toContain('SPINE_UNIT_TWICE');
+    });
+
+    it('SPINE_ORDER: units out of spine order, a spine unit skipped, or another level', () => {
+      const c = conformingCourse(prefix);
+      unit(c, 'u1').order = 2;
+      unit(c, 'u2').order = 1;
+      expect(codes(runBuild(c))).toContain('SPINE_ORDER');
+      const d = conformingCourse(prefix);
+      d.course.sections[1]!.cefrLevel = 'A1';
+      expect(codes(runBuild(d))).toContain('SPINE_ORDER');
+      const e = conformingCourse(prefix);
+      unit(e, 'u2').spineUnitId = 'cx.u3';
+      expect(codes(runBuild(e))).toContain('SPINE_ORDER');
+    });
+
+    it('ITEM_WITHOUT_SENTENCE: a word used in no sentence of its introducing unit', () => {
+      const c = conformingCourse(prefix);
+      c.sentences = [{ sentenceId: 's3', unitId: 'u3', learningItemIds: [li('c')] }];
+      expect(runBuild(c)).toContainEqual(
+        expect.objectContaining({ code: 'ITEM_WITHOUT_SENTENCE', learningItemId: li('g') }),
+      );
+      expect(codes(run(c))).not.toContain('ITEM_WITHOUT_SENTENCE');
+      // A phrase needs no sentence.
+      const d = conformingCourse(prefix);
+      item(d, li('g')).kind = 'phrase';
+      d.sentences = [];
+      expect(codes(runBuild(d))).not.toContain('ITEM_WITHOUT_SENTENCE');
+    });
+
+    it('SENTENCE_ITEM_LATER: a sentence uses an item from a later unit', () => {
+      const c = conformingCourse(prefix);
+      c.sentences.push({ sentenceId: 's2', unitId: 'u2', learningItemIds: [li('c'), li('g')] });
+      expect(runBuild(c)).toContainEqual(
+        expect.objectContaining({ code: 'SENTENCE_ITEM_LATER', learningItemId: li('g') }),
+      );
+    });
+
+    it('SENTENCE_ITEM_LATER: an exercise uses a sentence before all its items are introduced', () => {
+      const c = conformingCourse(prefix);
+      c.sentences[0]!.unitId = 'u2';
+      c.sentences[0]!.learningItemIds = [li('c')];
+      c.sentences.push({ sentenceId: 'sg', unitId: 'u3', learningItemIds: [li('g')] });
+      exercise(c, 'l2.e2').generated = { sentenceId: 'sg' };
+      expect(runBuild(c)).toContainEqual(
+        expect.objectContaining({ code: 'SENTENCE_ITEM_LATER', exerciseId: 'l2.e2' }),
+      );
+    });
+  });
+
+  describe('useful phrases first (also in content verify)', () => {
+    it('PHRASES_FIRST: the first item introduced is not a phrase', () => {
+      const c = conformingCourse(prefix);
+      item(c, li('a')).kind = 'word';
+      c.sentences.push({ sentenceId: 's1', unitId: 'u1', learningItemIds: [li('a')] });
+      expect(codes(run(c))).toContain('PHRASES_FIRST');
+    });
+
+    it('PHRASES_FIRST: fewer than half of the first unit are phrases', () => {
+      const c = conformingCourse(prefix);
+      // u1 introduces a and b; make the second a word: 1 of 2 is half, so still fine.
+      item(c, li('b')).kind = 'word';
+      c.sentences.push({ sentenceId: 's1', unitId: 'u1', learningItemIds: [li('a'), li('b')] });
+      expect(codes(runBuild(c))).not.toContain('PHRASES_FIRST');
+      // Add a third, a word, introduced in u1: 1 of 3.
+      c.learningItems.push({
+        learningItemId: li('x'),
+        kind: 'word',
+        unitId: 'u1',
+        prerequisites: [],
+      });
+      exercise(c, 'l1.e4').introduces = [li('x')];
+      exercise(c, 'l1.e4').type = 'chooseTranslation';
+      exercise(c, 'l1.e4').practises = [li('x')];
+      expect(codes(run(c))).toContain('PHRASES_FIRST');
+    });
+
+    it('GRAMMAR_FIRST_UNIT: the first unit introduces a grammar point', () => {
+      const c = conformingCourse(prefix);
+      c.learningItems.push({
+        learningItemId: li('h'),
+        kind: 'grammar',
+        unitId: 'u1',
+        prerequisites: [],
+      });
+      exercise(c, 'l1.e4').introduces = [li('h')];
+      exercise(c, 'l1.e4').type = 'chooseTranslation';
+      exercise(c, 'l1.e4').practises = [li('h'), li('a')];
+      exercise(c, 'l1.e2').introduces = [li('b')];
+      expect(codes(run(c))).toContain('GRAMMAR_FIRST_UNIT');
+    });
+
+    it('GRAMMAR_ONLY: a unit introduces only grammar points', () => {
+      const c = conformingCourse(prefix);
+      item(c, li('c')).kind = 'grammar';
+      expect(run(c)).toContainEqual(expect.objectContaining({ code: 'GRAMMAR_ONLY' }));
+    });
+
+    it('GRAMMAR_ONLY: an exercise practises a grammar point and no word or phrase', () => {
+      const c = conformingCourse(prefix);
+      c.learningItems.push({
+        learningItemId: li('h'),
+        kind: 'grammar',
+        unitId: 'u3',
+        prerequisites: [],
+      });
+      exercise(c, 'l3.e1').introduces = [li('g'), li('h')];
+      exercise(c, 'l3.e1').practises = [li('g'), li('h')];
+      exercise(c, 'l3.e2').practises = [li('h')];
+      expect(run(c)).toContainEqual(
+        expect.objectContaining({ code: 'GRAMMAR_ONLY', exerciseId: 'l3.e2' }),
+      );
+    });
   });
 });

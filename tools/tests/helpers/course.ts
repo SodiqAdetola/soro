@@ -93,6 +93,8 @@ export type CourseFiles = {
   items: Json[];
   learningItems: Json[];
   tips: Json[];
+  /** `sentences.json`; null leaves the file out (a build without it fails, T263). */
+  sentences?: Json[] | null;
   media: Record<string, Uint8Array>;
   /** False: write the items as they are, without adding clips (tests of missing audio). */
   clips?: boolean;
@@ -142,6 +144,8 @@ export function defaultCourse(n = 10): CourseFiles {
       targetLanguage: 'yo',
       baseLanguage: 'en',
       version: '1.0.0',
+      // The fixture spine (content/fixtures/spine/spine.json), passed by the tests as --spine.
+      spineId: 'fixture-spine',
       sections: [
         {
           sectionId: 's1',
@@ -153,6 +157,8 @@ export function defaultCourse(n = 10): CourseFiles {
               order: 1,
               stage: 'recognition',
               canDoItemId: 'en.cando.u1',
+              scenarioItemId: 'en.scenario.u1',
+              spineUnitId: 'fx.u1',
               lessons: ['l1'],
             },
           ],
@@ -168,17 +174,20 @@ export function defaultCourse(n = 10): CourseFiles {
       textItem('en.w2', 'test word two', 'en'),
       textItem('en.unused', 'not in any exercise', 'en'),
       textItem('en.cando.u1', 'test can-do statement', 'en'),
+      textItem('en.scenario.u1', 'test scenario', 'en'),
     ],
     learningItems: [
       {
         learningItemId: 'li.w1',
-        kind: 'word',
+        // A phrase: a course starts with useful phrases (FR-089), and needs no sentence.
+        kind: 'phrase',
         unitId: 'u1',
         formItemIds: ['yo.w1'],
         meaningItemId: 'en.w1',
       },
     ],
     tips: [],
+    sentences: [],
     media: {},
   };
 }
@@ -214,6 +223,9 @@ export function writeCourse(
   writeFileSync(path.join(dir, 'items.json'), JSON.stringify(c.items, null, 2));
   writeFileSync(path.join(dir, 'learning-items.json'), JSON.stringify(c.learningItems, null, 2));
   writeFileSync(path.join(dir, 'tips.json'), JSON.stringify(c.tips, null, 2));
+  if (c.sentences !== null) {
+    writeFileSync(path.join(dir, 'sentences.json'), JSON.stringify(c.sentences ?? [], null, 2));
+  }
   for (const [rel, bytes] of Object.entries(c.media)) {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     writeFileSync(path.join(dir, rel), bytes);

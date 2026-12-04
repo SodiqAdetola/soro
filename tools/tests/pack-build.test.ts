@@ -32,6 +32,7 @@ import {
 } from './helpers/course.ts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const FIXTURE_SPINE = path.join(repoRoot, 'content/fixtures/spine/spine.json');
 const secretKey = generateSecretKey();
 const key = { keyId: 'dev-test', secretKey };
 
@@ -43,6 +44,7 @@ function opts(courseDir: string, over: Partial<BuildOptions> = {}): BuildOptions
     signingKey: key,
     contentRoot: path.join(repoRoot, 'content'),
     fixturesRoot: path.join(repoRoot, 'content/fixtures'),
+    spineFile: FIXTURE_SPINE,
     now: () => new Date('2026-11-28T12:00:00Z'),
     ...over,
   };
@@ -134,7 +136,11 @@ describe('soro pack build', () => {
         },
         baseLanguage: { profile: readProfile('en') },
         // The whole course outline, so the course screen works offline (T059).
-        outline: { courseVersion: expect.any(String), sections: expect.any(Array) },
+        outline: {
+          courseVersion: expect.any(String),
+          sections: expect.any(Array),
+          spine: expect.any(Object),
+        },
       });
       expect(verified.value.courseConfig?.outline.sections[0]).toMatchObject({
         sectionId: 's1',
@@ -817,8 +823,17 @@ describe('soro pack build', () => {
         order: 1,
         stage: 'recognition',
         canDo: { itemId: 'en.cando.u1', version: 1, text: 'test can-do statement' },
+        scenario: { itemId: 'en.scenario.u1', version: 1, text: 'test scenario' },
+        spineUnitId: 'fx.u1',
+        points: 10,
         tipIds: ['tip1'],
         lessons: ['l1'],
+      });
+      // The spine's settings travel in the outline, so scores and tests work offline.
+      expect(config.outline.spine).toEqual({
+        bands: [{ cefrLevel: 'A1', fromScore: 0 }],
+        jumpAhead: { questions: 20, passShare: 0.85, minAnswered: 10 },
+        sectionReview: { questions: 20 },
       });
       const lesson = read('lesson.json');
       expect(lesson.learningItems.map((l: { learningItemId: string }) => l.learningItemId)).toEqual(
@@ -829,7 +844,7 @@ describe('soro pack build', () => {
       expect(itemIds).toEqual(expect.arrayContaining(['en.tip.title', 'en.tip.body', 'yo.w1']));
       const manifest = read('manifest.json');
       const listed = manifest.items.map((i: { itemId: string }) => i.itemId);
-      expect(listed).toEqual(expect.arrayContaining([...itemIds, 'en.cando.u1']));
+      expect(listed).toEqual(expect.arrayContaining([...itemIds, 'en.cando.u1', 'en.scenario.u1']));
     });
 
     it('never puts cefrRef in the outline', async () => {
@@ -847,6 +862,85 @@ describe('soro pack build', () => {
         for (const e of c.exercises) e.type = 'chooseTranslation';
       });
       expect(codes(result.warnings)).toContain('STAGE_MIX');
+    });
+  });
+
+  describe('goals, scenarios, spine order and useful phrases first (T263; FR-087 to FR-091)', () => {
+    it('fails without a spine, and with an unreadable one (SPINE_NOT_FOUND)', async () => {
+      const missing = await build(() => {}, { spineFile: undefined });
+      expect(codes(missing.result.errors)).toContain('SPINE_NOT_FOUND');
+      const gone = await build(() => {}, { spineFile: path.join(tmpdir(), 'no-spine.json') });
+      expect(codes(gone.result.errors)).toContain('SPINE_NOT_FOUND');
+    });
+
+    it('fails without sentences.json (SENTENCES_MISSING)', async () => {
+      const { result } = await build((c) => (c.sentences = null));
+      expect(codes(result.errors)).toContain('SENTENCES_MISSING');
+    });
+
+    it.each([
+      [
+        'missing',
+        (c: CourseFiles) => (c.items = c.items.filter((i) => i.itemId !== 'en.scenario.u1')),
+      ],
+      [
+        'not base-language text',
+        (c: CourseFiles) => {
+          const item = c.items.find((i) => i.itemId === 'en.scenario.u1')!;
+          item.languageCode = 'yo';
+          item.approval.policy.policyId = 'yo.approval';
+        },
+      ],
+      [
+        'over 200 grapheme clusters',
+        (c: CourseFiles) =>
+          (c.items.find((i) => i.itemId === 'en.scenario.u1')!.text = 'x'.repeat(201)),
+      ],
+    ])('fails when the scenario item is %s', async (_label, change) => {
+      const { result } = await build(change);
+      expect(result.ok).toBe(false);
+      expect(result.errors.some((e) => e.itemId === 'en.scenario.u1')).toBe(true);
+    });
+
+    it('counts the scenario in grapheme clusters (200 marked letters pass)', async () => {
+      const { result } = await build(
+        (c) =>
+          (c.items.find((i) => i.itemId === 'en.scenario.u1')!.text = '\u1EB9\u0301'.repeat(200)),
+      );
+      expect(result.errors).toEqual([]);
+    });
+
+    it.each([
+      [
+        'SPINE_UNIT_UNKNOWN',
+        (c: CourseFiles) => (c.course.sections[0].units[0].spineUnitId = 'nope'),
+      ],
+      ['SPINE_ORDER', (c: CourseFiles) => (c.course.sections[0].units[0].spineUnitId = 'fx.u2')],
+      [
+        'ITEM_WITHOUT_SENTENCE',
+        (c: CourseFiles) => {
+          c.learningItems.push({
+            learningItemId: 'li.w2',
+            kind: 'word',
+            unitId: 'u1',
+            formItemIds: ['yo.w1'],
+            meaningItemId: 'en.w2',
+          });
+          c.exercises[1]!.introduces = ['li.w2'];
+          c.exercises[1]!.practises = ['li.w2'];
+          c.exercises[1]!.dependsOnItemIds.push('en.w2');
+        },
+      ],
+    ])('fails the build on the build-only code %s', async (code, change) => {
+      const { result } = await build(change);
+      expect(codes(result.errors)).toContain(code);
+    });
+
+    it('fails on PHRASES_FIRST: a course that starts with a word', async () => {
+      const { result } = await build((c) => {
+        c.learningItems[0]!.kind = 'word';
+      });
+      expect(codes(result.errors)).toContain('PHRASES_FIRST');
     });
   });
 });

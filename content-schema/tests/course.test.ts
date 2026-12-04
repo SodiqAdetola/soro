@@ -103,6 +103,11 @@ describe('unitSchema', () => {
     const { canDoItemId: _c, ...u } = validUnit();
     expect(unitSchema.safeParse(u).success).toBe(false);
   });
+  it.each(['spineUnitId', 'scenarioItemId'])('requires %s (FR-087, FR-088; T263)', (field) => {
+    const u: Record<string, unknown> = validUnit();
+    delete u[field];
+    expect(unitSchema.safeParse(u).success).toBe(false);
+  });
   it('defaults tipIds to empty', () => {
     expect(unitSchema.parse(validUnit()).tipIds).toEqual([]);
     expect(unitSchema.parse(validUnit({ tipIds: ['t1', 't2'] })).tipIds).toEqual(['t1', 't2']);
@@ -117,6 +122,19 @@ describe('unitSchema', () => {
       unitSchema.safeParse(validUnit({ cefrRef: 'CV2020 Overall spoken interaction A1' })).success,
     ).toBe(true);
     expect(unitSchema.safeParse(validUnit({ cefrRef: '' })).success).toBe(false);
+  });
+});
+
+describe('course and section design fields (T263)', () => {
+  it('requires spineId on the course', () => {
+    const { spineId: _s, ...c } = validCourse();
+    expect(courseSchema.safeParse(c).success).toBe(false);
+  });
+  it('accepts an optional section designHash, as a SHA-256', () => {
+    const ok = { ...validCourse(), sections: [validSection({ designHash: 'a'.repeat(64) })] };
+    expect(courseSchema.safeParse(ok).success).toBe(true);
+    const bad = { ...validCourse(), sections: [validSection({ designHash: 'xyz' })] };
+    expect(courseSchema.safeParse(bad).success).toBe(false);
   });
 });
 

@@ -3,6 +3,7 @@
   "targetLanguage": "yo",
   "baseLanguage": "en",
   "version": "1.2.0",
+  "spineId": "fixture-spine",
   "sections": [
     {
       "sectionId": "a1",
@@ -14,6 +15,8 @@
           "order": 1,
           "stage": "recognition",
           "canDoItemId": "en.cando.u1",
+          "scenarioItemId": "en.scenario.u1",
+          "spineUnitId": "fx.u1",
           "tipIds": ["tip.u1.start", "tip.u1.marks"],
           "lessons": ["l1", "l2", "l3"]
         }

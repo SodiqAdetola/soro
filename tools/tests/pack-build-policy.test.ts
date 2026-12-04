@@ -115,6 +115,7 @@ function opts(courseDir: string, root: string, over: Partial<BuildOptions> = {})
     contentRoot: root,
     registry,
     fixturesRoot: path.join(repoRoot, 'content/fixtures'),
+    spineFile: path.join(repoRoot, 'content/fixtures/spine/spine.json'),
     now: () => new Date('2026-12-20T12:00:00Z'),
     ...over,
   };

@@ -28,6 +28,7 @@ async function built() {
     signingKey: { keyId: 'k1', secretKey },
     contentRoot: path.join(repoRoot, 'content'),
     fixturesRoot: path.join(repoRoot, 'content/fixtures'),
+    spineFile: path.join(repoRoot, 'content/fixtures/spine/spine.json'),
   });
   expect(r.errors).toEqual([]);
   return { outDir, pack: r.packs[0]! };
@@ -125,6 +126,7 @@ describe('verifyPacks', () => {
       signingKey: { keyId: 'k1', secretKey },
       contentRoot: root,
       fixturesRoot: path.join(repoRoot, 'content/fixtures'),
+      spineFile: path.join(repoRoot, 'content/fixtures/spine/spine.json'),
     });
     expect(r.errors).toEqual([]);
     expect(
@@ -282,6 +284,25 @@ describe('verifyPacks: teach before test over the signed packs (T197)', () => {
     );
   });
 
+  it('reports PHRASES_FIRST, GRAMMAR_FIRST_UNIT and GRAMMAR_ONLY over the packs, without the spine (T263)', async () => {
+    const { outDir, pack } = await built();
+    resignLesson(pack.dir, (l) => {
+      l.learningItems[0].kind = 'grammar';
+    });
+    const o = verifyPacks({
+      contentRoot: path.join(repoRoot, 'content'),
+      packsDir: outDir,
+      trustedKeys,
+      revokedKeyIds: [],
+    });
+    expect(codes(o)).toEqual(
+      expect.arrayContaining(['PHRASES_FIRST', 'GRAMMAR_FIRST_UNIT', 'GRAMMAR_ONLY']),
+    );
+    // Build-only codes are never reported here: packs carry no spine or sentences.
+    expect(codes(o)).not.toContain('SPINE_UNIT_UNKNOWN');
+    expect(codes(o)).not.toContain('ITEM_WITHOUT_SENTENCE');
+  });
+
   it('passes the curriculum check for freshly built packs', async () => {
     const { outDir } = await built();
     expect(
@@ -310,7 +331,18 @@ describe('pnpm soro pack build → content verify (dev)', () => {
 
     expect(
       await main(
-        ['pack', 'build', '--course', 'yo-from-en-test', '--content', content, '--out', out],
+        [
+          'pack',
+          'build',
+          '--course',
+          'yo-from-en-test',
+          '--content',
+          content,
+          '--out',
+          out,
+          '--spine',
+          path.join(repoRoot, 'content/fixtures/spine/spine.json'),
+        ],
         ctx,
         io,
       ),
@@ -352,7 +384,7 @@ describe('dev fixtures (T036, T037)', () => {
     '%s builds with no errors or warnings and verifies',
     async (courseId) => {
       const content = mkdtempSync(path.join(tmpdir(), 'soro-fixtures-'));
-      for (const d of ['languages', 'keys', `fixtures/${courseId}`]) {
+      for (const d of ['languages', 'keys', 'fixtures/spine', `fixtures/${courseId}`]) {
         cpSync(path.join(repoRoot, 'content', d), path.join(content, d), { recursive: true });
       }
       const out = mkdtempSync(path.join(tmpdir(), 'soro-fixture-packs-'));
@@ -363,6 +395,7 @@ describe('dev fixtures (T036, T037)', () => {
         signingKey: { keyId: 'k1', secretKey },
         contentRoot: content,
         fixturesRoot: path.join(content, 'fixtures'),
+        spineFile: path.join(content, 'fixtures/spine/spine.json'),
       });
       expect([r.errors, r.warnings]).toEqual([[], []]);
       expect(r.packs.map((p) => p.lessonId)).toEqual(['l1', 'l2', 'l3']);
@@ -381,7 +414,7 @@ describe('dev fixtures (T036, T037)', () => {
     '%s: the build rejects a use moved ahead of its introduction (T197, SC-024)',
     async (courseId) => {
       const content = mkdtempSync(path.join(tmpdir(), 'soro-fixtures-'));
-      for (const d of ['languages', 'keys', `fixtures/${courseId}`]) {
+      for (const d of ['languages', 'keys', 'fixtures/spine', `fixtures/${courseId}`]) {
         cpSync(path.join(repoRoot, 'content', d), path.join(content, d), { recursive: true });
       }
       const dir = path.join(content, 'fixtures', courseId);
@@ -399,6 +432,7 @@ describe('dev fixtures (T036, T037)', () => {
         signingKey: { keyId: 'k1', secretKey },
         contentRoot: content,
         fixturesRoot: path.join(content, 'fixtures'),
+        spineFile: path.join(content, 'fixtures/spine/spine.json'),
       });
       expect(r.ok).toBe(false);
       expect(r.errors).toEqual([

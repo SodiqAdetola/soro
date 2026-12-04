@@ -2093,7 +2093,7 @@ reopen.
   `PlanUnit.recycledItems`; `RECYCLE_INVALID` for a recycled item no earlier plan unit introduces,
   or one listed twice in a unit; and, for approval, `SYLLABUS_INCOMPLETE` also for a unit after the
   course's first with no recycled item. Depends on T261.
-- [ ] T263 **(TDD)** Goals, scenarios, spine order and useful phrases first in the course data and
+- [X] T263 **(TDD)** Goals, scenarios, spine order and useful phrases first in the course data and
   `checkCurriculum` (data-model.md "Teach-before-test check"; FR-087 to FR-089, FR-091). Add
   `scenarioItemId` and `spineUnitId` to units (data-model.md `Unit.scenarioItemId`,
   `Unit.spineUnitId`), `spineId` to courses (`Course.spineId`) and `designHash` to sections

@@ -165,6 +165,8 @@ export const validUnit = (over: Record<string, unknown> = {}) => ({
   order: 1,
   stage: 'recognition',
   canDoItemId: 'en.cando.u1',
+  scenarioItemId: 'en.scenario.u1',
+  spineUnitId: 'fx.u1',
   lessons: ['l1', 'l2'],
   ...over,
 });
@@ -182,6 +184,7 @@ export const validCourse = () => ({
   targetLanguage: 'xx-test',
   baseLanguage: 'en',
   version: '1.0.0',
+  spineId: 'fixture-spine',
   sections: [validSection()],
 });
 

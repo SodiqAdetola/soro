@@ -39,7 +39,16 @@ start and `l3` plays its ten exercises as before; with "can't listen now" and a 
 
 ## Curriculum structure (T199; FR-069 to FR-072)
 
-- **Can-do**: unit `u1` has the can-do item `en.cando.u1` (made-up fixture text).
+- **Can-do and scenario**: unit `u1` has the can-do item `en.cando.u1` and the scenario item
+  `en.scenario.u1` (made-up fixture text; FR-088).
+- **Spine** (T263): both courses follow the fixture spine `spine/spine.json` (`fixture-spine`), a
+  made-up two-section spine that names no language. `u1` teaches spine unit `fx.u1`. Courses under
+  `content/fixtures/` always use this spine (`soro pack build` needs one).
+- **Useful phrases first** (FR-089): `li.wA`, `li.wB` and `li.wC` are phrases, so the first item
+  the course introduces (A) is a phrase and half of `u1`'s items are. The rest are words.
+- **Sentences** (`sentences.json`, T263): `s.p1` to `s.p3` are the phrases `p1` to `p3` (A B, C E,
+  D F), so every word `u1` introduces is used in a sentence of `u1` (`ITEM_WITHOUT_SENTENCE`).
+  Their base-language tiles are `en.tile.test`, `en.tile.phrase` and `en.tile.AB` (`CE`, `DF`).
 - **Learning items** (`learning-items.json`): one word item per test word, `li.wA` to `li.wH`, each
   with its target form and base-language meaning. `li.wE` has the prerequisite `li.wC`. `li.wG`
   and `li.wH` only appear as distractors, so no exercise practises them.
