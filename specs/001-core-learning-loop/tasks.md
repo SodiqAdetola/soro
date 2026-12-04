@@ -1826,7 +1826,7 @@ T177, so those finish during 8c. No task here calls a live provider.
   item twice makes one call; a second lesson using the same form makes none; a changed setting,
   voice, provider or `speechInput` makes a new fingerprint; a whitespace or NFC-only difference
   in the displayed text does not; a full pack rebuild makes zero calls.
-- [ ] T233 **(TDD)** Audio provenance (data-model.md `ContentItem.provenance`; FR-010, FR-012).
+- [X] T233 **(TDD)** Audio provenance (data-model.md `ContentItem.provenance`; FR-010, FR-012).
   Add the `aiSynthesized` origin to `provenanceSchema` in `content-schema/src/item.ts`, with
   `provider`, `model`, `voiceId`, `settings`, `speechInput` (`{ kind: "text" }` by default;
   phoneme input is added by T243) and the source text item and version. An `audio` item
@@ -1840,6 +1840,14 @@ T177, so those finish during 8c. No task here calls a live provider.
   `content-schema/tests/provenance.test.ts` and `tools/tests/synthesize.test.ts`. Depends on T125,
   T244 and T247; live clips also wait on T135.
   - *Progress (2026-11-30)*: the `aiSynthesized` provenance and the audio-must-be-synthesised rule are done (`content-schema/tests/provenance.test.ts`; fixtures and helpers migrated). Open: `soro content synthesize`, which needs T244 (`tts.json`) and T247 (the generation cache), now just above.
+  - *Done (2026-12-04)*: `soro content synthesize --course <id> --items …` in
+    `tools/src/commands/synthesize.ts`: approved, spoken, target-language text items only; clips
+    through the cache and the `tts.synthesize` budget (checked before each provider call, every call
+    logged with its fingerprint); a drafted `audio` item per clip (the next version of the text's
+    current clip, else `<itemId>.audio`) with its master beside the run file, submitted with
+    `content_submit_drafts`; an unchanged fingerprint is skipped. No adapter is registered until
+    T245, so nothing can be called live; `--input phonemes` is refused until T243. Masters stay in
+    the local clip cache until T248.
 - [ ] T234 **(TDD)** A language with no text-to-speech provider (FR-010, FR-028, FR-032).
   `content/languages/<code>/tts.json` is defined by T244 (contracts/language-bundle.md
   "`tts.json`"); `soro language add` scaffolds `provider: "none"`. With

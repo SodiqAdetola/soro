@@ -17,6 +17,7 @@ import { packPublishCommand } from './commands/pack-publish.ts';
 import { policyCommands } from './commands/policy.ts';
 import { reviewCommands } from './commands/review.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
+import { defaultSynthesizeDeps, synthesizeCommand } from './commands/synthesize.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
 import { UsageError, type Command, type Context, type Outcome } from './lib/command.ts';
 import type { Issue } from './lib/issues.ts';
@@ -34,6 +35,7 @@ export const COMMANDS: Command[] = [
   supportRecoverCommand(),
   ...policyCommands(),
   draftCommand(defaultDraftDeps()),
+  synthesizeCommand(defaultSynthesizeDeps()),
   ...reviewCommands((u, i) => fetch(u, i)),
   ...contentLifecycleCommands((u, i) => fetch(u, i)),
   packPublishCommand((u, i) => fetch(u, i)),
