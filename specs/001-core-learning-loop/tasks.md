@@ -2258,9 +2258,9 @@ reopen.
   `content_policy_check`**, which today only checks the shape of the policy `tools/` sends, so that
   the server compares it with `approval_policy_state`. T181 must pass. It
   depends on T128.
-- [ ] T183 [P] Implement `soro report agreement` in `tools/src/commands/report.ts`, with a fixture
+- [X] T183 [P] Implement `soro report agreement` in `tools/src/commands/report.ts`, with a fixture
   test in `tools/tests/report.test.ts` (per language, content type and check, with sample sizes; `--json`).
-- [ ] T184 [P] Implement `soro review audit list|decide` in `tools/src/commands/review.ts`. A
+- [X] T184 [P] Implement `soro review audit list|decide` in `tools/src/commands/review.ts`. A
   rejection prompts `content correct` or `content withdraw` (T132). Add a test in
   `tools/tests/review-audit.test.ts`.
 - [ ] T185 **(TDD)** Write the end-to-end proof in `tools/tests/e2e/synthetic-bundle.test.ts`

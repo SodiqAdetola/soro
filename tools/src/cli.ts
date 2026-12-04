@@ -18,7 +18,8 @@ import { localesLintCommand, localesPseudoCommand } from './commands/locales-lin
 import { packBuildCommand } from './commands/pack-build.ts';
 import { packPublishCommand } from './commands/pack-publish.ts';
 import { policyCommands } from './commands/policy.ts';
-import { reviewCommands } from './commands/review.ts';
+import { reportCommands } from './commands/report.ts';
+import { reviewAuditCommands, reviewCommands } from './commands/review.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { defaultSynthesizeDeps, synthesizeCommand } from './commands/synthesize.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
@@ -42,6 +43,8 @@ export const COMMANDS: Command[] = [
   synthesizeCommand(defaultSynthesizeDeps()),
   ...reviewCommands((u, i) => fetch(u, i)),
   checkCommand((u, i) => fetch(u, i)),
+  ...reviewAuditCommands((u, i) => fetch(u, i)),
+  ...reportCommands((u, i) => fetch(u, i)),
   ...contentLifecycleCommands((u, i) => fetch(u, i)),
   packPublishCommand((u, i) => fetch(u, i)),
   contentPullCommand((u, i) => fetch(u, i)),

@@ -441,3 +441,107 @@ export function reviewCommands(fetchFn: FetchFn): Command[] {
 
   return [queue, assign, decide];
 }
+
+/** `soro review audit list|decide` (T184; contracts/tools-cli.md; FR-063): sampled automated
+ * approvals. A rejection is followed by `content correct` or `content withdraw`; when agreement
+ * falls below the bar the backend reverts the type to shadow, and the command says so. */
+export function reviewAuditCommands(fetchFn: FetchFn): Command[] {
+  const list: Command = {
+    name: 'review audit list',
+    summary: 'List sampled automated approvals waiting for an audit decision.',
+    usage: 'soro review audit list [--language <code>]',
+    options: { language: { type: 'string' } },
+    async run(values, ctx): Promise<Outcome> {
+      const lang =
+        typeof values.language === 'string'
+          ? `&language_code=eq.${encodeURIComponent(values.language)}`
+          : '';
+      const r = await get(
+        fetchFn,
+        ctx,
+        `/rest/v1/content_audit_queue?select=item_id,version,language_code,content_type,sampled_at,policy_id,policy_version&decision=is.null${lang}&order=sampled_at`,
+      );
+      if (!r.ok) return r.outcome;
+      const rows = r.data as {
+        item_id: string;
+        version: number;
+        language_code: string;
+        content_type: string;
+        sampled_at: string;
+        policy_id: string;
+        policy_version: number;
+      }[];
+      return {
+        ok: true,
+        data: rows.map((x) => ({
+          itemId: x.item_id,
+          version: x.version,
+          languageCode: x.language_code,
+          contentType: x.content_type,
+          sampledAt: x.sampled_at,
+          policy: { policyId: x.policy_id, policyVersion: x.policy_version },
+        })),
+        errors: [],
+        warnings: [],
+      };
+    },
+  };
+
+  const decide: Command = {
+    name: 'review audit decide',
+    summary: 'Confirm or reject a sampled automated approval.',
+    usage:
+      'soro review audit decide --item <id> --version <n> (--confirm | --reject --note <text>)',
+    options: {
+      item: { type: 'string' },
+      version: { type: 'string' },
+      confirm: { type: 'boolean' },
+      reject: { type: 'boolean' },
+      note: { type: 'string' },
+    },
+    async run(values, ctx): Promise<Outcome> {
+      if (typeof values.item !== 'string') throw new UsageError('--item is required');
+      const version = Number(values.version);
+      if (!Number.isInteger(version) || version < 1) throw new UsageError('--version is required');
+      if (Boolean(values.confirm) === Boolean(values.reject)) {
+        throw new UsageError('give exactly one of --confirm and --reject');
+      }
+      const note = typeof values.note === 'string' && values.note.trim() ? values.note : null;
+      if (values.reject && !note) throw new UsageError('a rejection needs --note');
+      const r = await post(fetchFn, ctx, '/rest/v1/rpc/content_audit_decision', {
+        item_id: values.item,
+        version,
+        decision: values.confirm ? 'confirm' : 'reject',
+        note,
+      });
+      if (!r.ok) return r.outcome;
+      const res = r.data as { agreement: number; sample: number; reverted: boolean };
+      const warnings = res.reverted
+        ? [
+            {
+              code: 'POLICY_REVERTED',
+              message:
+                'agreement fell below the bar: this content type is back in shadow. Run `soro policy sync` to record it in the bundle.',
+            },
+          ]
+        : [];
+      return {
+        ok: true,
+        data: {
+          ...res,
+          ...(values.reject
+            ? {
+                next: [
+                  `soro content correct --item ${values.item}`,
+                  `soro content withdraw --item ${values.item} --reason <reason>`,
+                ],
+              }
+            : {}),
+        },
+        errors: [],
+        warnings,
+      };
+    },
+  };
+  return [list, decide];
+}
