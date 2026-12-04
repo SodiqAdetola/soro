@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { a11yContrastCommand } from './commands/a11y-contrast.ts';
+import { checkCommand } from './commands/check.ts';
 import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
 import { contentPullCommand } from './commands/content-pull.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
@@ -40,6 +41,7 @@ export const COMMANDS: Command[] = [
   draftCommand(defaultDraftDeps()),
   synthesizeCommand(defaultSynthesizeDeps()),
   ...reviewCommands((u, i) => fetch(u, i)),
+  checkCommand((u, i) => fetch(u, i)),
   ...contentLifecycleCommands((u, i) => fetch(u, i)),
   packPublishCommand((u, i) => fetch(u, i)),
   contentPullCommand((u, i) => fetch(u, i)),

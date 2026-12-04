@@ -1656,7 +1656,7 @@ without recorded evidence.
   validates against content-schema, writes to `content/drafts/` with provenance (data-model.md
   `ContentItem.provenance`), then calls `content_submit_drafts`. Add a fixture test in
   `tools/tests/draft.test.ts`.
-- [ ] T130 [P] Implement `soro check` in `tools/src/commands/check.ts`. It runs every draft
+- [X] T130 [P] Implement `soro check` in `tools/src/commands/check.ts`. It runs every draft
   through the validator registry (T177): the core checks (NFC, schema, profile dimension marks
   and the lexicon cross-check against approved items) plus the validators in the item's bundle
   (the AI tone and diacritic check becomes the `ai-tone-diacritics` adapter). It records each
@@ -1664,7 +1664,9 @@ without recorded evidence.
   `auto_with_audit` and the verdict is `approve` does it call `content_auto_approve` (T182).
   Under `human` and `shadow` it never requests approval. Add a test in
   `tools/tests/check.test.ts` covering all three modes with recorded fixtures. It depends on T177.
-  - *Not started (2026-11-30)*: depends on T177 (Phase 8c validator registry) and T182 (`content_auto_approve`), which are outside 8b.
+  - *Done (2026-12-04, with 8c.2, since T185 and T260 need it)*: `tools/src/commands/check.ts`. Core
+    checks weigh 1 each; bundle validators use their configured weight; the threshold is the policy
+    entry's for the item's exact content type; the seed for audit sampling is the run ID.
 - [X] T131 [P] **Blocked by T159 for real items** (no real content item may be approved before
   the Yoruba profile review). Implement `soro review assign` and `soro review decide` in
   `tools/src/commands/review.ts`, calling the backend functions (contracts/tools-cli.md). The
