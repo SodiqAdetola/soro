@@ -1772,13 +1772,20 @@ T255 → T256; T257 and T258 any time after T252; T290 before T259. T255 and T25
 and plan schemas and the course-data changes (T261, T262, T263), T259 needs T262, and T260 needs
 T177, so those finish during 8c. No task here calls a live provider.
 
-- [ ] T270 **(TDD)** Fix attempt sync since T235. The engine saves `missed` in every attempt state, but
+- [X] T270 **(TDD)** Fix attempt sync since T235. The engine saves `missed` in every attempt state, but
   `sync_valid_op` (migration 0004) does not list it, so `putAttempt` ops are refused as `VALIDATION`
   and their whole batch with them (found by reading the code, 2026-11-30; not reproduced yet). Write
   the failing pgTAP and parity cases first, using `Session.serialize()` output, then allow `missed`
   (a list of IDs) in a new migration, and add a test that keeps the server's key list equal to the
   engine's `AttemptState` (data-model.md `lesson_attempts.state`, `attempts.state`). **Done first and
   alone**, in its own pull request, before any other task in this section starts.
+  - *Done (2026-12-04)*: reproduced first (pgTAP: the engine's serialized state with `missed` was
+    refused as `VALIDATION` and the rest of its batch lost; the Deno parity test failed the same
+    way). Fixed in `0011_attempt_missed.sql` (0008 to 0010 are reserved by T139, T182 and T248),
+    which allows `missed` as a list of IDs. `backend/tests/fixtures/attempt-state.json` is real
+    `Session.serialize()` output; `tools/tests/attempt-state-sync.test.ts` keeps the fixture, the
+    pgTAP case and the server's key list equal to the engine's `AttemptState`. Committed on
+    `001-core-learning-loop` (draft PR #1), as the maintainer asked, not in a pull request of its own.
 
 - [ ] T244 **(TDD)** Text-to-speech settings as bundle data (contracts/language-bundle.md
   "`tts.json`"). Add the `tts.json` schema to `content-schema/src/bundle.ts` and `loadBundle`:

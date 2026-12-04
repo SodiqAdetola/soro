@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "lessonId": "l1",
+  "queue": ["e4", "e1"],
+  "answered": ["e2"],
+  "skipped": [
+    {
+      "exerciseId": "e3",
+      "reason": "modality"
+    }
+  ],
+  "skippedModalities": ["listening"],
+  "position": 2,
+  "seenItems": ["li.e1", "li.e2"],
+  "missed": ["e1"]
+}

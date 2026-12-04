@@ -2,7 +2,7 @@
 -- 0004_sync_rpc.sql; data-model.md §2; contracts/backend-api.md "Sync").
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(53);
+select plan(58);
 
 -- Two registered learners (progress rows belong to learner_identities since T090).
 insert into auth.users (id, aud, role) values
@@ -110,6 +110,26 @@ select pg_temp.push(jsonb_build_array(
   pg_temp.op('putAttempt', '0190a000-0000-7000-8000-000000000013', 21, '{"lessonId":"l2","state":null}', 'dev-b')));
 select is((select state from public.lesson_attempts where lesson_id = 'l2'), 'null'::jsonb,
   'an HLC tie is broken by device ID (dev-b > dev-a), and a cleared attempt is stored');
+
+-- T270: the state the engine saves (Session.serialize(), backend/tests/fixtures/attempt-state.json)
+-- is accepted, `missed` included; before 0011 it was refused as VALIDATION, with its whole batch.
+select lives_ok($$ select pg_temp.push(jsonb_build_array(
+  pg_temp.op('completeLesson', '0190a000-0000-7000-8000-000000000030', 26, '{"lessonId":"l7"}'),
+  pg_temp.op('putAttempt', '0190a000-0000-7000-8000-000000000031', 26,
+    '{"lessonId":"l1","state":{"v":1,"lessonId":"l1","queue":["e4","e1"],"answered":["e2"],"skipped":[{"exerciseId":"e3","reason":"modality"}],"skippedModalities":["listening"],"position":2,"seenItems":["li.e1","li.e2"],"missed":["e1"]}}'))) $$,
+  'an attempt state as the engine serializes it, with missed, is accepted');
+select is((select state from public.lesson_attempts where lesson_id = 'l1'),
+  '{"v":1,"lessonId":"l1","queue":["e4","e1"],"answered":["e2"],"skipped":[{"exerciseId":"e3","reason":"modality"}],"skippedModalities":["listening"],"position":2,"seenItems":["li.e1","li.e2"],"missed":["e1"]}'::jsonb, 'and stored as sent');
+select is((select count(*)::int from public.lesson_completions where lesson_id = 'l7'), 1,
+  'and the rest of its batch is applied');
+select throws_ok($$ select pg_temp.push(jsonb_build_array(
+  pg_temp.op('putAttempt', '0190a000-0000-7000-8000-000000000032', 27,
+    '{"lessonId":"l1","state":{"v":1,"missed":["the answer was ọmọ"]}}'))) $$,
+  'P0001', 'VALIDATION', 'free text in missed is rejected: it is a list of IDs');
+select throws_ok($$ select pg_temp.push(jsonb_build_array(
+  pg_temp.op('putAttempt', '0190a000-0000-7000-8000-000000000033', 27,
+    '{"lessonId":"l1","state":{"v":1,"missed":"e1"}}'))) $$,
+  'P0001', 'VALIDATION', 'missed that is not a list is rejected');
 
 -- Payload validation: nothing that could carry answer text (FR-073).
 select throws_ok($$ select pg_temp.push(jsonb_build_array(

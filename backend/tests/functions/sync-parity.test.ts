@@ -16,6 +16,9 @@ import {
   type ProgressState,
   type SyncOp,
 } from '@soro/engine/sync/merge.ts';
+// A real Session.serialize() output, `missed` included (T270; checked by
+// tools/tests/attempt-state-sync.test.ts).
+import serializedAttempt from '../fixtures/attempt-state.json' with { type: 'json' };
 
 const DB_URL =
   Deno.env.get('SORO_TEST_DB_URL') ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -47,6 +50,7 @@ const arbBody: fc.Arbitrary<Body> = fc.oneof(
     state: fc.oneof(
       fc.constant(null),
       fc.record({ v: fc.constant(1), position: fc.nat(20), queue: fc.subarray(['e1', 'e2']) }),
+      fc.constant(serializedAttempt),
     ),
   }),
   fc.record({
