@@ -9,6 +9,7 @@ import { a11yContrastCommand } from './commands/a11y-contrast.ts';
 import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
 import { contentPullCommand } from './commands/content-pull.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
+import { designCommands } from './commands/design.ts';
 import { defaultDraftDeps, draftCommand } from './commands/draft.ts';
 import { defaultEvalDeps, evalCommands } from './commands/eval.ts';
 import { languageAddCommand, languageExportCommand } from './commands/language-add.ts';
@@ -35,6 +36,7 @@ export const COMMANDS: Command[] = [
   supportOpenCommand(),
   supportRecoverCommand(),
   ...policyCommands(),
+  ...designCommands(),
   draftCommand(defaultDraftDeps()),
   synthesizeCommand(defaultSynthesizeDeps()),
   ...reviewCommands((u, i) => fetch(u, i)),

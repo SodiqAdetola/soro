@@ -2111,7 +2111,7 @@ reopen.
   on the built packs still reports `PHRASES_FIRST`, `GRAMMAR_FIRST_UNIT` and `GRAMMAR_ONLY` cases, and
   does not need the spine. Update both dev fixtures, the fixture README and the dev seed in
   the same pull request, so CI stays green. Depends on T252, T261 and T262.
-- [ ] T264 **(TDD)** `soro spine check|approve` and `soro plan check|approve` in
+- [X] T264 **(TDD)** `soro spine check|approve` and `soro plan check|approve` in
   `tools/src/commands/design.ts` (contracts/tools-cli.md). Only `approve` adds an approval
   (data-model.md `DesignApproval.contentHash`, `DesignApproval.spineSectionHash`), to one section
   (`--section`) or to the spine's settings (`--settings`); it needs `--by`, a pseudonymous ID
