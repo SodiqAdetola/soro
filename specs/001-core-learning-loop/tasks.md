@@ -2132,6 +2132,8 @@ reopen.
   each), as they are the launch scope. Claude may draft suggestions in a private draft file; the
   maintainer sets the order. `soro spine check` passes, including `SPINE_NAMES_LANGUAGE`. It is not
   approved yet: that happens at the end of T267. Depends on T261, T264 and T265.
+  **Drafted 2026-12-04** by Claude Code (A1 in 4 sections of 5 units, A2 in 3 of 6; passes `soro spine
+  check`). Awaiting the maintainer's review (soro-content `review/curriculum-draft-review.md`).
 - [ ] T267 Write `content/spine/spine-rationale.md` in the private repository: for each spine unit, why
   it is there and in that position, and what it was benchmarked against (named, not quoted); how points
   and bands were set; and an originality check confirming that no source text was copied. **Ends
@@ -2140,6 +2142,7 @@ reopen.
   `SpineSection.approvals`). A later edit to the rationale's reasoning for a section means re-approving
   that section: a manual rule for the maintainer, not enforced by any check (decided 2026-12-04).
   Depends on T266.
+  **Rationale drafted 2026-12-04**; nothing approved. Awaiting the maintainer's review.
 - [ ] T268 **Maintainer decides.** Write the structure of the Yoruba course plan,
   `courses/yo-from-en/plan.json`, in the private repository (FR-087): sections in spine order, each
   naming one spine section (at least the two launch sections), with can-do goals, scenarios, stages
@@ -2148,6 +2151,8 @@ reopen.
   useful phrases. `targetItems` and `keyPhraseIds` may stay empty here; T269 fills them. `soro plan
   check` passes. Record in the rationale what heritage learners are expected to know already and
   where jump-ahead tests fall (at launch: the start of section 2). Depends on T262, T264 and T267.
+  **Drafted 2026-12-04** for the two launch sections (`plan.json`, `plan-rationale.md`; passes `soro
+  plan check`). Not approved.
 - [ ] T269 **Maintainer decides, as `rev-yo-01`. Blocked by T159** (the profile review). Fill in the
   **syllabus**: each plan unit's target items in teaching order (with fixed forms where the
   maintainer gives them), prerequisites, key phrases and Tip topics (data-model.md
@@ -2161,6 +2166,8 @@ reopen.
   (`SYLLABUS_INCOMPLETE`). The first section's approval **unblocks**
   the eval sets and candidate runs of T134 and T135, the drafting budget decision, and stage 2
   drafting (T137) for that section. Depends on T268.
+  **Syllabus drafted 2026-12-04** for both launch sections (125 items, recycled items in units 2–10;
+  would pass the approval check). The FSI course was not used (not cleared by T179). Not approved.
 - [X] T294 **(TDD)** Planned recycling in the course data and `checkCurriculum` (data-model.md
   `Unit.recycledItemIds`, "Teach-before-test check"; FR-104, SC-037; added 2026-12-04). Add
   `recycledItemIds` to units and the codes `RECYCLE_SHARE` (after the course's first unit, a core
