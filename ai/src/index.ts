@@ -8,3 +8,5 @@ export * from './network-guard.ts';
 export * from './prompts.ts';
 export * from './client.ts';
 export * from './providers/fixture/text.ts';
+export * from './providers/fixture/tts.ts';
+export * from './tts-providers.ts';

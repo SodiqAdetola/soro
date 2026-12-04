@@ -132,6 +132,8 @@ export type TtsVoiceConfig = {
   pitch: number;
   sampleRateHz: number;
   phoneticInput: { supported: boolean; formats: string[] };
+  /** Provider-specific settings, validated by the adapter's own schema. */
+  providerSettings?: Record<string, unknown>;
 };
 
 /** What the provider is given (FR-084): the fully marked displayed text, or a phonetic

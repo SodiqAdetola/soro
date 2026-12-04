@@ -13,6 +13,9 @@ import {
   resourceSchema,
   resourcesFileSchema,
   speechConfigSchema,
+  TTS_VOICE_TO_CONFIRM,
+  ttsConfigSchema,
+  ttsVoiceOf,
   undeclaredContentTypes,
   validatorsFileSchema,
 } from '../src/bundle.ts';
@@ -351,6 +354,7 @@ describe.each(LANGS)('languageBundleSchema (%s)', (lang) => {
     validators: { validators: [] },
     resources: { resources: [] },
     speech: { languageCode: lang as string, source: 'none' },
+    tts: { languageCode: lang as string, provider: 'none' },
   });
 
   it('accepts a bundle with approval files only', () => {
@@ -362,6 +366,7 @@ describe.each(LANGS)('languageBundleSchema (%s)', (lang) => {
     for (const mutate of [
       (b: ReturnType<typeof bundle>) => (b.approvalPolicy.languageCode = other),
       (b: ReturnType<typeof bundle>) => (b.speech.languageCode = other),
+      (b: ReturnType<typeof bundle>) => (b.tts.languageCode = other),
       (b: ReturnType<typeof bundle>) =>
         Object.assign(b, { aiRouting: { languageCode: other, tasks: {} } }),
     ]) {
@@ -379,5 +384,73 @@ describe.each(LANGS)('languageBundleSchema (%s)', (lang) => {
       ],
     };
     expect(messages(languageBundleSchema.safeParse(b))).toContain('unknownResource');
+  });
+});
+
+// T244 (TDD): text-to-speech settings as bundle data (contracts/language-bundle.md "tts.json").
+describe.each(LANGS)('tts.json (%s)', (lang) => {
+  const voice = (over: Record<string, unknown> = {}) => ({
+    languageCode: lang,
+    provider: 'p1',
+    model: 'm1',
+    voiceName: 'v1',
+    voiceLocale: 'en-US',
+    styleInstruction: 'Speak clearly.',
+    speakingRate: 1,
+    pitch: 0,
+    sampleRateHz: 24000,
+    phoneticInput: { supported: false, formats: [] },
+    g2p: null,
+    ...over,
+  });
+
+  it('accepts a full voice, with or without g2p and provider settings', () => {
+    expect(ttsConfigSchema.safeParse(voice()).success).toBe(true);
+    expect(
+      ttsConfigSchema.safeParse(voice({ g2p: { adapter: 'g1', format: 'ipa' } })).success,
+    ).toBe(true);
+    const { g2p: _g, ...noG2p } = voice();
+    expect(ttsConfigSchema.safeParse(noG2p).success).toBe(true);
+    expect(ttsConfigSchema.safeParse(voice({ providerSettings: { stability: 0.5 } })).success).toBe(
+      true,
+    );
+    expect(ttsConfigSchema.safeParse(voice({ styleInstruction: null })).success).toBe(true);
+  });
+
+  it('accepts provider "none" with no other field, and nothing else beside it', () => {
+    expect(ttsConfigSchema.safeParse({ languageCode: lang, provider: 'none' }).success).toBe(true);
+    expect(
+      ttsConfigSchema.safeParse({ languageCode: lang, provider: 'none', model: 'm1' }).success,
+    ).toBe(false);
+  });
+
+  it('accepts the TO_CONFIRM placeholder voice name (synthesis refuses it)', () => {
+    expect(TTS_VOICE_TO_CONFIRM).toBe('TO_CONFIRM');
+    expect(ttsConfigSchema.safeParse(voice({ voiceName: 'TO_CONFIRM' })).success).toBe(true);
+  });
+
+  it.each([
+    ['an unknown field', { extra: 1 }],
+    ['a missing model', { model: undefined }],
+    ['an empty voice name', { voiceName: '' }],
+    ['a speaking rate of 0', { speakingRate: 0 }],
+    ['a fractional sample rate', { sampleRateHz: 22050.5 }],
+    [
+      'phonetic input supported with no format',
+      { phoneticInput: { supported: true, formats: [] } },
+    ],
+    ['formats listed but not supported', { phoneticInput: { supported: false, formats: ['ipa'] } }],
+    ['a g2p with no format', { g2p: { adapter: 'g1' } }],
+  ])('rejects %s', (_name, over) => {
+    expect(ttsConfigSchema.safeParse(voice(over)).success).toBe(false);
+  });
+
+  it('ttsVoiceOf gives the voice settings without languageCode and g2p, or null for none', () => {
+    const parsed = ttsConfigSchema.parse(voice({ g2p: { adapter: 'g1', format: 'ipa' } }));
+    const v = ttsVoiceOf(parsed);
+    expect(v).not.toHaveProperty('languageCode');
+    expect(v).not.toHaveProperty('g2p');
+    expect(v?.provider).toBe('p1');
+    expect(ttsVoiceOf(ttsConfigSchema.parse({ languageCode: lang, provider: 'none' }))).toBeNull();
   });
 });

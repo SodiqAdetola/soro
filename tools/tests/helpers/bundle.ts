@@ -75,6 +75,7 @@ export type BundleParts = {
   resources?: Json | null;
   speech?: Json | null;
   aiRouting?: Json | null;
+  tts?: Json | null;
 };
 
 const FILES: Record<keyof BundleParts, string> = {
@@ -85,6 +86,7 @@ const FILES: Record<keyof BundleParts, string> = {
   resources: 'resources.json',
   speech: 'speech.json',
   aiRouting: 'ai-routing.json',
+  tts: 'tts.json',
 };
 
 /** The parts of a complete, valid bundle with the launch defaults (shadow everywhere). */
@@ -104,6 +106,7 @@ export function defaultParts(
     resources: null,
     speech: null,
     aiRouting: null,
+    tts: null,
   };
 }
 

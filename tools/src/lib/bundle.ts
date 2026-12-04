@@ -15,11 +15,14 @@ import {
   policyHistoryFrom,
   resourcesFileSchema,
   speechConfigSchema,
+  TTS_NO_PROVIDER,
+  ttsConfigSchema,
   validatorApplies,
   validatorsFileSchema,
   type LanguageBundle,
   type PolicyHistory,
 } from '@soro/content-schema';
+import { TTS_PROVIDERS } from '@soro/ai';
 import { defaultRegistry, type AdapterRegistry } from '../validators/registry.ts';
 
 export type BundleErrorCode =
@@ -30,6 +33,7 @@ export type BundleErrorCode =
   | 'PART_INVALID'
   | 'DIRECTORY_MISMATCH'
   | 'UNKNOWN_ADAPTER'
+  | 'UNKNOWN_TTS_PROVIDER'
   | 'AUTO_WITHOUT_VALIDATORS'
   | 'POLICY_HISTORY_INVALID'
   | 'POLICY_VERSION_MISMATCH';
@@ -50,6 +54,8 @@ export type LoadOptions = {
   /** A course's target and base languages need a profile (contracts/language-bundle.md). */
   requireProfile?: boolean;
   registry?: AdapterRegistry;
+  /** Text-to-speech adapter names `tts.json` may use (default: those `ai/` registers). */
+  ttsProviders?: readonly string[];
 };
 
 export const PART_FILES = {
@@ -60,6 +66,7 @@ export const PART_FILES = {
   resources: 'resources.json',
   speech: 'speech.json',
   aiRouting: 'ai-routing.json',
+  tts: 'tts.json',
 } as const;
 
 type SafeParser = {
@@ -78,6 +85,7 @@ const PART_SCHEMAS: Record<keyof typeof PART_FILES, SafeParser> = {
   resources: resourcesFileSchema,
   speech: speechConfigSchema,
   aiRouting: aiRoutingSchema,
+  tts: ttsConfigSchema,
 };
 
 export const bundlesDir = (contentRoot: string) => path.join(contentRoot, 'languages');
@@ -150,6 +158,7 @@ export function loadBundle(
     resources: parts.resources ?? { resources: [] },
     speech: parts.speech ?? { languageCode, source: 'none' },
     ...(parts.aiRouting ? { aiRouting: parts.aiRouting } : {}),
+    tts: parts.tts ?? { languageCode, provider: TTS_NO_PROVIDER },
   });
   if (!assembled.success) {
     for (const i of assembled.error.issues) {
@@ -163,6 +172,10 @@ export function loadBundle(
     if (!registry.lookup(v.adapter)) {
       err('UNKNOWN_ADAPTER', PART_FILES.validators, `${v.id}: ${v.adapter}`);
     }
+  }
+  const ttsProviders = opts.ttsProviders ?? TTS_PROVIDERS;
+  if (bundle.tts.provider !== TTS_NO_PROVIDER && !ttsProviders.includes(bundle.tts.provider)) {
+    err('UNKNOWN_TTS_PROVIDER', PART_FILES.tts, bundle.tts.provider);
   }
   // FR-066: auto_with_audit needs at least one scoring validator for that content type.
   for (const [type, entry] of Object.entries(bundle.approvalPolicy.contentTypes)) {

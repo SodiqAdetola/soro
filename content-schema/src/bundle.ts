@@ -233,6 +233,67 @@ export const aiRoutingSchema = z.strictObject({
 });
 export type AiRouting = z.infer<typeof aiRoutingSchema>;
 
+/** `tts.json`'s placeholder voice name until the maintainer supplies one. The schema accepts it;
+ * synthesis refuses it (`VOICE_NOT_CONFIRMED`) before any provider call (T244). */
+export const TTS_VOICE_TO_CONFIRM = 'TO_CONFIRM';
+/** `tts.json`'s provider for a language with no text-to-speech (no audio; T234). */
+export const TTS_NO_PROVIDER = 'none';
+
+/** A grapheme-to-phoneme adapter for phoneme input (FR-084, T243). */
+export const g2pConfigSchema = z.strictObject({
+  adapter: z.string().min(1),
+  format: z.string().min(1),
+});
+
+/** `tts.json` with a provider: every field is part of each clip's fingerprint (T247). */
+export const ttsVoiceConfigSchema = z
+  .strictObject({
+    languageCode: languageCodeSchema,
+    /** A text-to-speech adapter registered in `ai/` (checked by the loader). */
+    provider: z
+      .string()
+      .min(1)
+      .refine((p) => p !== TTS_NO_PROVIDER, { message: 'providerNone' }),
+    model: z.string().min(1),
+    voiceName: z.string().min(1),
+    /** The voice's own locale, which may differ from the language (R-13). */
+    voiceLocale: z.string().min(1),
+    /** A natural-language style prompt, for providers that take one; else null. */
+    styleInstruction: z.string().min(1).nullable(),
+    speakingRate: z.number().positive(),
+    pitch: z.number(),
+    sampleRateHz: z.int().positive(),
+    phoneticInput: z.strictObject({
+      supported: z.boolean(),
+      formats: z.array(z.string().min(1)),
+    }),
+    g2p: g2pConfigSchema.nullable().optional(),
+    /** Settings with no field here, validated by the adapter's own schema. */
+    providerSettings: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine((t) => t.phoneticInput.supported === t.phoneticInput.formats.length > 0, {
+    message: 'phoneticFormats',
+    path: ['phoneticInput'],
+  });
+export type TtsVoiceSettings = z.infer<typeof ttsVoiceConfigSchema>;
+
+export const ttsNoneConfigSchema = z.strictObject({
+  languageCode: languageCodeSchema,
+  provider: z.literal(TTS_NO_PROVIDER),
+});
+
+/** `tts.json` (contracts/language-bundle.md; T244). Absent, it is `{ provider: "none" }`. */
+export const ttsConfigSchema = z.union([ttsNoneConfigSchema, ttsVoiceConfigSchema]);
+export type TtsConfig = z.infer<typeof ttsConfigSchema>;
+
+/** The voice settings a provider is given (the `TextToSpeech` `voice`): `tts.json` minus
+ * `languageCode` and `g2p`. Null when the language has no provider. */
+export function ttsVoiceOf(tts: TtsConfig): Omit<TtsVoiceSettings, 'languageCode' | 'g2p'> | null {
+  if (tts.provider === TTS_NO_PROVIDER) return null;
+  const { languageCode: _l, g2p: _g, ...voice } = tts as TtsVoiceSettings;
+  return voice;
+}
+
 /** A whole bundle, after defaults for absent optional parts (FR-066). */
 export const languageBundleSchema = z
   .strictObject({
@@ -244,6 +305,7 @@ export const languageBundleSchema = z
     resources: resourcesFileSchema,
     speech: speechConfigSchema,
     aiRouting: aiRoutingSchema.optional(),
+    tts: ttsConfigSchema,
   })
   .superRefine((b, ctx) => {
     const parts: [string, string | undefined][] = [
@@ -251,6 +313,7 @@ export const languageBundleSchema = z
       ['approvalPolicy', b.approvalPolicy.languageCode],
       ['speech', b.speech.languageCode],
       ['aiRouting', b.aiRouting?.languageCode],
+      ['tts', b.tts.languageCode],
     ];
     for (const [part, code] of parts) {
       if (code !== undefined && code !== b.languageCode) {

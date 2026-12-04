@@ -1794,7 +1794,7 @@ T177, so those finish during 8c. No task here calls a live provider.
     pgTAP case and the server's key list equal to the engine's `AttemptState`. Committed on
     `001-core-learning-loop` (draft PR #1), as the maintainer asked, not in a pull request of its own.
 
-- [ ] T244 **(TDD)** Text-to-speech settings as bundle data (contracts/language-bundle.md
+- [X] T244 **(TDD)** Text-to-speech settings as bundle data (contracts/language-bundle.md
   "`tts.json`"). Add the `tts.json` schema to `content-schema/src/bundle.ts` and `loadBundle`:
   `provider` (a registered adapter name, or `"none"`), `model`, `voiceName`, `voiceLocale`,
   `styleInstruction` (or null), `speakingRate`, `pitch`, `sampleRateHz`, `phoneticInput`
@@ -1809,7 +1809,14 @@ T177, so those finish during 8c. No task here calls a live provider.
   the temporary content root changed).
   **Voice names (TODO, maintainer; 2026-11-30)**: `voiceName` is written as `TO_CONFIRM`. The schema
   accepts it, and synthesis refuses it (`VOICE_NOT_CONFIRMED`) before any provider call; add a test.
-- [ ] T247 **(TDD)** The audio generation cache in `tools/src/lib/audio-cache.ts`. A clip's
+  - *Done (2026-12-04)*: `ttsConfigSchema` (with `ttsVoiceOf`), `loadBundle` reads `tts.json`
+    (default `provider: "none"`; an unregistered provider is `UNKNOWN_TTS_PROVIDER`, against
+    `TTS_PROVIDERS` in `ai/src/tts-providers.ts`), `tools/src/lib/tts.ts` routes synthesis by the
+    bundle, and `createFixtureTts` is the recorded-fixture provider. `content/languages/yo/tts.json`
+    is the primary candidate (voice still `TO_CONFIRM`, refused) and `zz-synthetic/tts.json` names
+    fixture voices. The swap proof is `tools/tests/tts-swap.test.ts`. Voice names remain the
+    maintainer's TODO.
+- [X] T247 **(TDD)** The audio generation cache in `tools/src/lib/audio-cache.ts`. A clip's
   **fingerprint** is the SHA-256 of a canonical JSON of: the displayed text (NFC), the
   `speechInput` (FR-084), the provider, model, voice name, voice locale and every other setting in
   `tts.json`. `synthesize` reuses any existing clip with the same fingerprint, and calls a provider

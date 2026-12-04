@@ -20,7 +20,7 @@ import { findLanguageLiterals } from './helpers/language-literals.ts';
 
 const registry = registryOf({ stub: { testOnly: true }, real: { testOnly: false } });
 const load = (root: string, code: string, opts: { requireProfile?: boolean } = {}) =>
-  loadBundle(root, code, { registry, ...opts });
+  loadBundle(root, code, { registry, ttsProviders: ['p1', 'p2'], ...opts });
 const codes = (r: ReturnType<typeof load>) => (r.ok ? [] : r.error.map((e) => e.code));
 
 const validator = (over: Record<string, unknown> = {}) => ({
@@ -216,6 +216,55 @@ describe('loadBundle', () => {
         policyChangelog: wrongFrom,
       });
       expect(codes(load(root, 'zz-beta'))).toContain('POLICY_HISTORY_INVALID');
+    });
+  });
+
+  describe('tts.json (T244)', () => {
+    const tts = (code: string, over: Record<string, unknown> = {}) => ({
+      languageCode: code,
+      provider: 'p1',
+      model: 'm1',
+      voiceName: 'v1',
+      voiceLocale: 'en-US',
+      styleInstruction: null,
+      speakingRate: 1,
+      pitch: 0,
+      sampleRateHz: 24000,
+      phoneticInput: { supported: false, formats: [] },
+      g2p: null,
+      ...over,
+    });
+
+    it('loads the voice settings', () => {
+      const root = tempContentRoot();
+      writeBundle(root, 'zz-alpha', { tts: tts('zz-alpha') });
+      const r = load(root, 'zz-alpha');
+      if (!r.ok) throw new Error(JSON.stringify(r.error));
+      expect(r.value.tts).toMatchObject({ provider: 'p1', voiceName: 'v1' });
+    });
+
+    it('defaults to provider "none" when absent', () => {
+      const root = tempContentRoot();
+      writeBundle(root, 'zz-alpha');
+      const r = load(root, 'zz-alpha');
+      expect(r.ok && r.value.tts).toEqual({ languageCode: 'zz-alpha', provider: 'none' });
+    });
+
+    it('fails closed on an unregistered provider, an invalid file or another language', () => {
+      const root = tempContentRoot();
+      writeBundle(root, 'zz-alpha', { tts: tts('zz-alpha', { provider: 'p9' }) });
+      expect(codes(load(root, 'zz-alpha'))).toEqual(['UNKNOWN_TTS_PROVIDER']);
+      writeBundle(root, 'zz-beta', { tts: tts('zz-beta', { speakingRate: -1 }) });
+      expect(codes(load(root, 'zz-beta'))).toEqual(['PART_INVALID']);
+      writeBundle(root, 'zz-gamma', { tts: tts('zz-alpha') });
+      expect(codes(load(root, 'zz-gamma'))).toContain('DIRECTORY_MISMATCH');
+    });
+
+    it('the real bundles load with the registered providers', () => {
+      for (const code of ['yo', 'zz-synthetic']) {
+        const r = loadBundle(path.join(repoRoot, 'content'), code);
+        if (!r.ok) throw new Error(JSON.stringify(r.error));
+      }
     });
   });
 
