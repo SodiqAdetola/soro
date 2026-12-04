@@ -1965,7 +1965,8 @@ T269's first section is approved, T134 (R-12), the drafting budget and the eval 
 reopen.
 
 - [ ] T261 **(TDD)** The spine schema, `checkSpine` and per-section approval (data-model.md "Spine",
-  `SpineSection.approvals`, `Spine.settings`, `DesignApproval`; FR-086, FR-087, FR-100, FR-102) in
+  `SpineSection.approvals`, `Spine.settings`, `Band.fromScore`, `Spine.settings.jumpAhead` (its
+  `questions`, `passShare` and `minAnswered` ranges), `DesignApproval`; FR-086, FR-087, FR-100, FR-102) in
   `content-schema/src/spine.ts` and `content-schema/src/design-approval.ts`, with a two-section fixture
   spine in `content/fixtures/spine/spine.json`. Tests in `content-schema/tests/spine.test.ts` and
   `design-approval.test.ts`: every rule, including bands reachable and increasing, at least one
@@ -2008,7 +2009,8 @@ reopen.
 - [ ] T264 **(TDD)** `soro spine check|approve` and `soro plan check|approve` in
   `tools/src/commands/design.ts` (contracts/tools-cli.md). Only `approve` adds an approval
   (data-model.md `DesignApproval.contentHash`, `DesignApproval.spineSectionHash`), to one section
-  (`--section`) or to the spine's settings (`--settings`); it needs `--by`, refuses a file that fails
+  (`--section`) or to the spine's settings (`--settings`); it needs `--by`, a pseudonymous ID
+  (data-model.md `DesignApproval.approvedBy`), refuses a file that fails
   its check, refuses a plan section with an incomplete syllabus (`SYLLABUS_INCOMPLETE`), and refuses a
   plan section whose spine section or spine settings are not approved as they stand. Both commands
   take `--spine` (T261's resolver). Tests in `tools/tests/design.test.ts`.
@@ -2293,7 +2295,8 @@ ships.
 **Quality loop**
 
 - [ ] T278 **(TDD)** Spot checks (data-model.md `SpotCheck.learningItemIds`, `SpotCheck.sentenceIds`,
-  `SpotCheck.audioItemIds`, `SpotCheck.sameAsApprover`; FR-097, SC-036): the schema in
+  `SpotCheck.audioItemIds`, `SpotCheck.sameAsApprover`, `SpotCheck.result`, `SpotCheck.reviewerId`;
+  FR-097, SC-036): the schema in
   `content-schema/src/spot-check.ts`, `soro review spot-check record`, and the `--env prod` build rules
   `SPOT_CHECK_MISSING` and `SPOT_CHECK_STALE`. A check covers the unit's introduced items, all its
   sentences and every clip they use; IDs, not versions, are compared, so a correction needs no new
@@ -2307,9 +2310,13 @@ ships.
   `rev-yo-02` row and the decision log to match.
 - [ ] T279 **(TDD)** Problem reports on the server (contracts/backend-api.md "Problem reports and error
   rates"; data-model.md `content_problem_reports.report_id`, `content_problem_reports.typed_answer`,
-  `content_problem_reports.at`; FR-098, SC-035): write `backend/tests/pgtap/problem-reports.test.sql`
+  `content_problem_reports.at`, `content_problem_reports.reason`, `content_problem_reports.status`;
+  FR-098, SC-035): write `backend/tests/pgtap/problem-reports.test.sql`
   first: exact fields only; `report_id` must be a UUIDv4 (a UUIDv7 or other version is refused);
-  `typed_answer` null or NFC and at most 200 characters (201 refused); idempotent; only the date kept;
+  `typed_answer` null or NFC and at most 200 Unicode code points counted after NFC (`char_length`; 201
+  refused), including a test where 200 code points end in a stacked-mark Yoruba letter such as ẹ́
+  (two or more code points after NFC) and a test that one more such letter is refused; unknown
+  `reason` and `status` values refused; idempotent; only the date kept;
   **nothing links a report to a sender**: no identity, device or HLC column, no per-identity quota
   table, and no table keyed by identity is written by `report_problem`; the caps (100 open per
   exercise, 2,000 a day in all) return `RATE_LIMITED`; reviewers see only their languages and see typed
@@ -2324,20 +2331,27 @@ ships.
   nothing is cut; for tiles, choices and speech it includes none. **The sheet shows
   exactly what will be sent**, the typed answer included, before the learner sends or cancels, and
   says that a sent report cannot be linked to them, so deleting the account cannot remove it. The
-  `reportId` is a fresh UUIDv4; no identity, device ID or HLC is sent. At most 20 sent a day, counted
-  on the device only; once sent, the payload is cleared and the ID replaced. Works offline and for
+  `reportId` is a fresh UUIDv4; no identity, device ID or HLC is sent. At most 20 a day, counted on the
+  device only: once the limit is reached, the sheet says so and nothing is queued. A report the server
+  refuses with `RATE_LIMITED` is dropped quietly, with no retry. Once sent, the payload is cleared and
+  the ID replaced. Works offline and for
   every exercise type and lesson kind, never changes the attempt. Tests: the payload equals what the
   sheet showed, cancel sends nothing, a 200-character answer sent whole, no typed answer for non-typed exercises,
-  UUIDv4, offline queue, sent once, the daily device count, screen-reader labels, both themes and RTL.
+  UUIDv4, offline queue, sent once, the daily device count, the 21st report of a day shown as over the
+  limit and not queued, a server `RATE_LIMITED` dropping the report with no retry, screen-reader
+  labels, both themes and RTL.
   Depends on T274 and T279. Built with the design system (see "Design system" above; FR-077, FR-078).
 - [ ] T292 **(TDD)** Cap typed answers at 200 characters (FR-098; decided 2026-12-04). In
-  `frontend/src/ui/AnswerField.tsx`, every typed exercise's answer field accepts at most 200
-  characters (counted as the report counts them, after NFC) and simply stops accepting more, including
-  on paste; no message, no cutting later. Add `ANSWER_TOO_LONG` to `soro pack build`
+  `frontend/src/ui/AnswerField.tsx`, every typed exercise's answer field accepts at most 200 Unicode
+  code points counted after NFC normalisation (the same count as the report and the database check,
+  T279) and simply stops accepting more, including on paste; no message, no cutting later. The pack
+  build counts accepted answers the same way. Add `ANSWER_TOO_LONG` to `soro pack build`
   (contracts/lesson-pack.md "Build-time rules"): a typed exercise with an accepted answer over 200
-  characters fails (data-model.md `Exercise.accepted`). Tests in
-  `frontend/tests/components/answer-field.test.tsx` (typing and pasting past 200, Yoruba text with
-  combining marks) and `tools/tests/pack-build.test.ts`. Built with the design system (see "Design
+  code points fails (data-model.md `Exercise.accepted[]`). Tests in
+  `frontend/tests/components/answer-field.test.tsx` (typing and pasting past 200; a stacked-mark Yoruba
+  letter such as ẹ́, typed decomposed, counts as its code points after NFC and is refused whole when it
+  would pass 200) and `tools/tests/pack-build.test.ts` (an accepted answer of 200 code points ending in
+  ẹ́ passes; 201 fails). Built with the design system (see "Design
   system" above; FR-077, FR-078). Any time; T280 relies on it.
 - [ ] T281 `soro review reports list|resolve` in `tools/src/commands/review.ts`, next to `review
   queue` (not parallel with T278, which edits the same file), showing each report's reason and typed
@@ -2354,9 +2368,11 @@ ships.
   skipped outcomes and excluded lessons are left out; nothing per-learner is returned or stored.
   Depends on T141 (which syncs the setting) and T279.
 - [ ] T283 [P] `soro report error-rates --month <YYYY-MM> [--outliers]` in
-  `tools/src/commands/report.ts`, maintainer session only, passing the course's jump-ahead lesson IDs
-  as `excludeLessonIds`; output to the terminal only. Outlier rule as in contracts/tools-cli.md. Test
-  in `tools/tests/report-error-rates.test.ts`. Depends on T282.
+  `tools/src/commands/report.ts`, maintainer session only; output to the terminal only. It builds
+  `excludeLessonIds` itself from the course outline: every section's `jumpAheadLessonId` (data-model.md
+  `Section.jumpAheadLessonId`), never from a flag. Outlier rule as in contracts/tools-cli.md. Tests in
+  `tools/tests/report-error-rates.test.ts`, including one that every jump-ahead lesson in the outline is
+  always in `excludeLessonIds`, for a course with several sections. Depends on T282.
 
 **Progress**
 
@@ -2412,7 +2428,7 @@ speaking off, takes problem reports back to the reviewer, and shows the same sco
 - [ ] T141 Implement the telemetry client in `frontend/src/telemetry/events.ts`. It writes to the
   data-model.md `event_outbox`. The default is off for 13–17s and on for adults, with a settings
   toggle. Turning it off purges the outbox (FR-055). The setting is the synced `learningEvents` key
-  (data-model.md `settings.learningEvents`, `learner_settings.key`), written with its value as soon as
+  (the `learningEvents` key of data-model.md `settings.key`, and `learner_settings.key`), written with its value as soon as
   the age band is known and on every change, so the server never has to guess it (T282 relies on
   this). Add a test in
   `frontend/tests/telemetry/events.test.ts`. Built with the design system (see "Design system" above; FR-077, FR-078).

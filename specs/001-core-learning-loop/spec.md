@@ -1005,16 +1005,22 @@ No rule in this group or the next two may name a language. "The maintainer" is t
 - **FR-098**: Every exercise MUST offer **Report a problem**, with four reasons: wrong answer
   accepted, correct answer rejected, audio wrong, other.
   - A report contains only the reason, the course, lesson, pack version, exercise, the exercise's
-    content items and, where the learner typed an answer to that exercise, that answer as typed.
+    content items and, where the learner typed an answer to that exercise, that answer as typed. It
+    MUST NOT contain recordings, what was spoken, a separate comment, or anything else that identifies
+    the learner or device.
   - Every typed exercise's answer field MUST accept at most 200 characters and simply stop accepting
     more (decided 2026-12-04), so a typed answer, and a report, is never longer and is never cut. No
-    typed exercise may expect an answer longer than 200 characters; the pack build MUST reject one. It MUST NOT contain recordings, what was spoken, a separate comment, or anything else
-    that identifies the learner or device.
+    typed exercise may expect an answer longer than 200 characters; the pack build MUST reject one.
+    Here, and wherever this limit is checked (answer field, report, database), a **character** is a
+    Unicode code point counted after NFC normalisation, so a letter with stacked marks that has no
+    single precomposed form (for example ẹ́) counts as more than one.
   - It MUST NOT be stored with, or be linkable to, an account, identity or device. Its ID MUST NOT
     encode a time, only its date is kept, and rate limiting MUST NOT record who sent which report.
   - The report screen MUST show exactly what will be sent, the typed answer included, before the
     learner sends it, and the learner can cancel. Nothing else about the answer is sent.
   - Reports work offline, are sent once, are rate-limited, and never affect the lesson or progress.
+    When the device's daily limit is reached, the report screen says so and nothing is queued. A
+    report the server refuses for its own rate limits is dropped quietly and not retried.
     Reporting is an explicit act, so it does not depend on the learning-events setting (FR-055).
   - Reports MUST appear in the reviewer's queue for the language, grouped by exercise, until the
     reviewer resolves them. They are deleted after a stated retention period (Assumptions).
@@ -1355,7 +1361,7 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   benchmarks only. The spine and course plans are part of the product, so they are kept with the
   approved course content and all drafts, in the private repository.
 - **Content production order** (2026-11-30): the text provider (R-12), the drafting budget and both
-  eval sets wait for the approved Yoruba syllabus. Drafting stays blocked until then.
+  eval sets wait for the first approved section of the Yoruba syllabus. Drafting stays blocked until then.
 - **Future specs (recorded, out of scope here)**: spaced-repetition review sessions scheduled for
   each learner; a full placement test that estimates a level. (The unit review node and the
   per-section jump-ahead test came into scope on 2026-11-30.) Each will

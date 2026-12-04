@@ -55,7 +55,7 @@
   works offline (FR-005, FR-074). **Amended 2026-11-30**: each outline unit also carries its
   `scenario` (`{itemId, version, text}`, covered by the manifest like `canDo`), `spineUnitId`,
   `points`, `keyPhraseIds` and `reviewLessonId`; each section its `jumpAheadLessonId`; and the
-  outline the spine's `bands` and `jumpAhead` settings. So the goal, scenario, score, milestone
+  outline the spine's `settings.bands` and `settings.jumpAhead` (data-model.md `Spine.settings`). So the goal, scenario, score, milestone
   card and jump-ahead entry all work offline (FR-088, FR-100 to FR-102). `tipIds` lets the course screen offer a unit's Tips, or say
   they need downloading, before any of its lessons is installed (T205; added 2026-11-29). Each unit's `canDo` is `{itemId, version, text}`, copied from its approved can-do item,
   and those items are listed in `items[]` so the one signature covers them (amended 2026-11-29). When online, a newer standalone outline may replace it
