@@ -91,8 +91,13 @@ describe('the Yoruba voices (FR-106)', () => {
     JSON.parse(readFileSync(path.join(repoRoot, 'content/languages/yo/tts.json'), 'utf8')),
   );
 
-  it('are Tola, Kẹ́mi and Bísí on gemini-3.8-flash-tts, with the agreed style', () => {
-    expect(yo).toMatchObject({ provider: 'google', model: 'gemini-3.8-flash-tts' });
+  // Decided 2026-12-05: no style prompt (the designed voices carry their accents), temperature 1.
+  it('are Tola, Kẹ́mi and Bísí on gemini-3.8-flash-tts, with no style and temperature 1', () => {
+    expect(yo).toMatchObject({
+      provider: 'google',
+      model: 'gemini-3.8-flash-tts',
+      providerSettings: { temperature: 1 },
+    });
     const voices = ttsVoicesOf(yo);
     expect(voices.map((v) => [v.key, v.character.normalize('NFC'), v.voiceId])).toEqual([
       ['tola', 'Tola', 'voice_hnw6tcazuaqa'],
@@ -100,7 +105,7 @@ describe('the Yoruba voices (FR-106)', () => {
       ['bisi', 'Bísí'.normalize('NFC'), 'voice_zhc5qgocq71n'],
     ]);
     for (const v of voices) {
-      expect(v.style).toBe('Speak clearly and naturally, at a slightly slow pace.');
+      expect(v.style).toBeNull();
       expect(v.design.startsWith('docs/audio/voice-characters.md')).toBe(true);
       expect(v.voiceId).not.toBe('TO_CONFIRM');
     }

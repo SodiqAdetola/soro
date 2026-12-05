@@ -31,37 +31,52 @@ export type TtsSmokeDeps = {
 
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-/** A 0.4 s, 24 kHz, 16-bit mono 220 Hz tone as a WAV: stands in for provider audio in fixtures. */
-function toneWav(): Buffer {
-  const rate = 24000;
+/** 0.4 s of a 220 Hz tone, 16-bit mono at `rate`: raw PCM, or as a WAV. Stands in for provider
+ * audio in fixtures. */
+function tone(rate: number, asWav: boolean): Buffer {
   const n = Math.round(rate * 0.4);
-  const out = Buffer.alloc(44 + n * 2);
-  out.write('RIFF', 0, 'ascii');
-  out.writeUInt32LE(36 + n * 2, 4);
-  out.write('WAVEfmt ', 8, 'ascii');
-  out.writeUInt32LE(16, 16);
-  out.writeUInt16LE(1, 20);
-  out.writeUInt16LE(1, 22);
-  out.writeUInt32LE(rate, 24);
-  out.writeUInt32LE(rate * 2, 28);
-  out.writeUInt16LE(2, 32);
-  out.writeUInt16LE(16, 34);
-  out.write('data', 36, 'ascii');
-  out.writeUInt32LE(n * 2, 40);
+  const pcm = Buffer.alloc(n * 2);
   for (let i = 0; i < n; i++) {
-    out.writeInt16LE(Math.round(3000 * Math.sin((2 * Math.PI * 220 * i) / rate)), 44 + i * 2);
+    pcm.writeInt16LE(Math.round(3000 * Math.sin((2 * Math.PI * 220 * i) / rate)), i * 2);
   }
-  return out;
+  if (!asWav) return pcm;
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0, 'ascii');
+  head.writeUInt32LE(36 + pcm.length, 4);
+  head.write('WAVEfmt ', 8, 'ascii');
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate * 2, 28);
+  head.writeUInt16LE(2, 32);
+  head.writeUInt16LE(16, 34);
+  head.write('data', 36, 'ascii');
+  head.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([head, pcm]);
 }
 
-/** A copy of a response body with every base64 audio `data` replaced by `replace(data)`. */
-function mapAudio(body: unknown, replace: (data: string) => string): unknown {
+/** A tone in the same format as `mimeType`, base64. */
+const toneFor = (mimeType: string) => {
+  const m = mimeType.toLowerCase();
+  const rate = Number(/rate=(\d+)/.exec(m)?.[1] ?? 24000);
+  return tone(rate, !(m.startsWith('audio/l16') || m.startsWith('audio/pcm'))).toString('base64');
+};
+
+/** A copy of a generateContent response with each audio part's base64 `data` replaced by
+ * `replace(data, mimeType)`. */
+function mapAudio(body: unknown, replace: (data: string, mimeType: string) => string): unknown {
   const b = structuredClone(body) as {
-    steps?: { content?: { type?: string; data?: unknown }[] }[];
+    candidates?: {
+      content?: { parts?: { inlineData?: { mimeType?: unknown; data?: unknown } }[] };
+    }[];
   };
-  for (const step of b.steps ?? []) {
-    for (const c of step.content ?? []) {
-      if (c.type === 'audio' && typeof c.data === 'string') c.data = replace(c.data);
+  for (const c of b.candidates ?? []) {
+    for (const p of c.content?.parts ?? []) {
+      const d = p.inlineData;
+      if (d && typeof d.data === 'string') {
+        d.data = replace(d.data, typeof d.mimeType === 'string' ? d.mimeType : '');
+      }
     }
   }
   return b;
@@ -73,6 +88,7 @@ const slug = (s: string) =>
     .normalize('NFC')
     .trim()
     .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/[.,;!?]+$/u, '')
     .replace(/\s+/g, '-')
     .slice(0, 40);
 
@@ -233,10 +249,9 @@ export function ttsSmokeCommand(deps: TtsSmokeDeps): Command {
             JSON.stringify({ voice: job.voice.key, text: job.text, response: usageOnly }) + '\n',
           );
           if (!recorded) {
-            const tone = toneWav().toString('base64');
             const fixture = {
-              $comment: `Recorded from a real ${tts.provider} response on ${iso(now)} (soro tts smoke: "${job.text}", voice ${job.voice.key}). The audio is replaced by a 0.4 s tone: provider audio never goes in this public repository.`,
-              ...(mapAudio(body, () => tone) as object),
+              $comment: `Recorded from a real ${tts.provider} response on ${iso(now)} (soro tts smoke: "${job.text}", voice ${job.voice.key}). The audio is replaced by a 0.4 s tone in the same format: provider audio never goes in this public repository.`,
+              ...(mapAudio(body, (_d, mimeType) => toneFor(mimeType)) as object),
             };
             const file = path.resolve(values['record-fixture'] as string);
             mkdirSync(path.dirname(file), { recursive: true });

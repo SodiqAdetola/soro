@@ -2385,11 +2385,15 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
 
 - [X] T245 [P] **(TDD)** Google text-to-speech adapter in `ai/src/providers/google/tts.ts`, behind
   `TextToSpeech` (contracts/ai-interface.md). **Amended 2026-12-05**: it uses the **Gemini API**
-  (the Interactions endpoint) with `gemini-3.8-flash-tts` and the item's **designed voice ID**, so
+  with `gemini-3.8-flash-tts` and the item's **designed voice ID**, so
   the maintainer's Google spend cap (which covers Gemini) applies, and Soro's own $5 monthly cap
-  still applies and fails closed. It sends the text verbatim, the voice's `style` as a
-  `speech_metadata` annotation, asks for WAV at the bundle's sample rate for the master (T248), and
-  sends `store: false`. It refuses phoneme input (Gemini TTS documents none) and refuses
+  still applies and fails closed. **Amended again 2026-12-05 (the maintainer)**: the request matches
+  AI Studio's "Get code": `generateContent` on v1beta, the text alone with **no style** (each
+  voice's `style` is null; a non-null style is refused), `temperature` 1 (tts.json
+  `providerSettings`), audio out, the voice ID in `speechConfig.voiceConfig.voice`, and no language
+  code or other setting; the 16-bit PCM is saved as a 24 kHz mono WAV master (T248). Calls are
+  spaced to stay under the project's 10 requests a minute, and an HTTP 429 is retried after the
+  wait Google asks for (at most twice). It refuses phoneme input (Gemini TTS documents none) and refuses
   `speakingRate`, `pitch` and `providerSettings` (Gemini has no such controls). Cost comes
   from the response's `usage`, else from the clip length at 25 tokens per second, at the prices in
   `ai/config/tts-providers.json` for the call's date; `estimateCostUsd` gives an upper bound for the
@@ -2413,9 +2417,16 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
     (pnpm re-quoting the argument; fixed with `--reference-file`) $0.0111140. The first real
     response is `ai/tests/fixtures/google-tts/response-recorded.json` (audio replaced by a tone).
     **Rate limit**: the soro project is on Tier 1, **10 requests a minute** for
-    `gemini-3.8-flash-tts`; a longer run stops with HTTP 429 and is simply run again (finished clips
-    come from the cache at no cost). Pacing calls to the limit is a follow-up before course-scale
-    synthesis. **Open**: the maintainer's listening check of the 12 clips.
+    `gemini-3.8-flash-tts`.
+  - *No style, generateContent (2026-12-05, the maintainer)*: the adapter now matches AI Studio's
+    "Get code" with no style, and paces calls (6.6 s apart) with retries after a 429. The smoke run
+    was repeated with no style: per voice, ọkọ, ọkọ̀, ọkọ́ and oko alone and in the carrier sentence
+    "Ọ̀rọ̀ náà ni: …", plus the reference script (27 calls, no 429, **$0.0239475**), into soro-content
+    `evals/tts/yo/smoke-2026-12-05-no-style/`; the new reference clips replace the old in
+    `audio/voices/`, and the style-prompt clips are kept in `evals/tts/yo/smoke-2026-12-05-style-prompt/`
+    for comparison. The designed-voice field `speechConfig.voiceConfig.voice` is confirmed by these
+    calls, and `response-recorded.json` is now a real generateContent response. **Open**: the
+    maintainer's listening check of the no-style clips.
 - [ ] T246 [P] **(TDD)** ElevenLabs adapter (fallback only: not subscribed, decided 2026-11-30;
   built and tested against recorded fixtures, never called live without a new decision) in `ai/src/providers/elevenlabs/tts.ts`, behind the same
   interface, with the same kind of recorded-fixture tests in

@@ -1,13 +1,17 @@
 // The Google text-to-speech adapter (T245; contracts/ai-interface.md "TextToSpeech"; decided
-// 2026-12-05). It calls the Gemini API's Interactions endpoint with a designed voice, so the
-// maintainer's Google spend cap applies, and Soro's own budget guard (tools/) is checked before each
-// call with `estimateCostUsd`. `tools/` only: neither the app nor the backend calls it.
+// 2026-12-05). It calls the Gemini API's generateContent with a designed voice, so the maintainer's
+// Google spend cap applies, and Soro's own budget guard (tools/) is checked before each call with
+// `estimateCostUsd`. `tools/` only: neither the app nor the backend calls it.
 //
-// Request (aistudio.google.com/docs/speech-generation, read 2026-12-05): the text is read verbatim,
-// the voice's style goes in a `speech_metadata` annotation, the designed voice ID in
-// `generation_config.speech_config[0].voice`, WAV at the bundle's sample rate, and `store: false`
-// (Soro keeps its own masters; Google need not store the interaction). The key is sent only in the
-// `x-goog-api-key` header, from GEMINI_API_KEY in the environment.
+// The request matches AI Studio's "Get code" for the designed voices (the maintainer, 2026-12-05):
+// v1beta, the text alone (no style: the designed voices carry their accents, and a style prompt gave
+// Tola and Kẹ́mi a Yoruba accent in English), `temperature` from tts.json's providerSettings,
+// `responseModalities: ["AUDIO"]` and the voice ID in `speechConfig.voiceConfig.voice` (the
+// generateContent reference: "Voice ID for stored voices"). Nothing else is sent: no language code,
+// sample rate or style. The 16-bit PCM returned is wrapped as a WAV master. Calls are spaced to stay
+// under the model's requests a minute (ai/config/tts-providers.json), and an HTTP 429 is retried
+// after the wait Google asks for. The key is sent only in the `x-goog-api-key` header, from
+// GEMINI_API_KEY in the environment.
 import type {
   AiError,
   AiResult,
@@ -18,12 +22,15 @@ import type {
 import { assertLiveAllowed, guardedFetch, type Env, type FetchLike } from '../../network-guard.ts';
 import { makeProvenance } from '../../provenance.ts';
 
-export const GEMINI_INTERACTIONS_URL =
-  'https://generativelanguage.googleapis.com/v1beta/interactions';
+export const geminiGenerateContentUrl = (model: string) =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-/** One model's prices, from ai/config/tts-providers.json. Each price applies from its UTC date. */
+/** One model's prices and rate limit, from ai/config/tts-providers.json. Each price applies from
+ * its UTC date. */
 export type TtsModelPricing = {
   audioTokensPerSecond: number;
+  /** The project's limit for this model; calls are spaced 10% wider than 60 s / limit. */
+  requestsPerMinute?: number;
   prices: { from: string; inputUsdPerMTok: number; outputAudioUsdPerMTok: number }[];
 };
 
@@ -58,7 +65,7 @@ function fromBase64(s: string): Uint8Array | undefined {
   let acc = 0;
   let o = 0;
   for (const c of clean) {
-    acc = (acc << 6) | B64.indexOf(c);
+    acc = ((acc << 6) | B64.indexOf(c)) & 0xffffff;
     bits += 6;
     if (bits >= 8) {
       bits -= 8;
@@ -66,6 +73,29 @@ function fromBase64(s: string): Uint8Array | undefined {
     }
   }
   return out.subarray(0, o);
+}
+
+/** A 16-bit mono PCM WAV around `pcm`. */
+function wavOf(pcm: Uint8Array, sampleRateHz: number): Uint8Array {
+  const out = new Uint8Array(44 + pcm.length);
+  const v = new DataView(out.buffer);
+  const ascii = (at: number, s: string) =>
+    [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  ascii(0, 'RIFF');
+  v.setUint32(4, 36 + pcm.length, true);
+  ascii(8, 'WAVE');
+  ascii(12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRateHz, true);
+  v.setUint32(28, sampleRateHz * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  ascii(36, 'data');
+  v.setUint32(40, pcm.length, true);
+  out.set(pcm, 44);
+  return out;
 }
 
 /** A PCM WAV's format and length; undefined if it is not one. */
@@ -96,28 +126,40 @@ function readWav(b: Uint8Array): { sampleRateHz: number; seconds: number } | und
   return undefined;
 }
 
-type Usage = {
-  total_input_tokens?: unknown;
-  output_tokens_by_modality?: { modality?: unknown; tokens?: unknown }[];
-};
-type Interaction = {
-  id?: unknown;
-  status?: unknown;
-  steps?: { type?: unknown; content?: { type?: unknown; data?: unknown; mime_type?: unknown }[] }[];
-  usage?: Usage;
+/** The audio as a WAV: raw 16-bit PCM (`audio/L16;…rate=N` or `audio/pcm`) is wrapped; a WAV is
+ * kept; anything else is refused. */
+function toWav(mimeType: string, bytes: Uint8Array, defaultRate: number): Uint8Array | undefined {
+  const m = mimeType.toLowerCase();
+  if (m.startsWith('audio/wav') || m.startsWith('audio/x-wav')) return bytes;
+  if (m.startsWith('audio/l16') || m.startsWith('audio/pcm')) {
+    const rate = Number(/rate=(\d+)/.exec(m)?.[1] ?? defaultRate);
+    return rate > 0 && bytes.length % 2 === 0 ? wavOf(bytes, rate) : undefined;
+  }
+  return undefined;
+}
+
+type GenerateContentResponse = {
+  responseId?: unknown;
+  candidates?: {
+    content?: { parts?: { inlineData?: { mimeType?: unknown; data?: unknown } }[] };
+  }[];
+  usageMetadata?: {
+    promptTokenCount?: unknown;
+    candidatesTokenCount?: unknown;
+    candidatesTokensDetails?: { modality?: unknown; tokenCount?: unknown }[];
+  };
 };
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined);
 
-function audioOf(r: Interaction): { data: string; mimeType?: string } | undefined {
-  for (const step of r.steps ?? []) {
-    if (step.type !== 'model_output') continue;
-    for (const c of step.content ?? []) {
-      if (c.type === 'audio' && typeof c.data === 'string') {
-        return {
-          data: c.data,
-          ...(typeof c.mime_type === 'string' ? { mimeType: c.mime_type } : {}),
-        };
+function audioOf(r: GenerateContentResponse): { data: string; mimeType: string } | undefined {
+  for (const c of r.candidates ?? []) {
+    for (const p of c.content?.parts ?? []) {
+      const d = p.inlineData;
+      if (d && typeof d.data === 'string' && typeof d.mimeType === 'string') {
+        if (d.mimeType.toLowerCase().startsWith('audio/')) {
+          return { data: d.data, mimeType: d.mimeType };
+        }
       }
     }
   }
@@ -125,21 +167,31 @@ function audioOf(r: Interaction): { data: string; mimeType?: string } | undefine
 }
 
 /** Google's message from an error body, shortened; never the request (which holds no key). */
-async function errorDetail(res: { status: number; text(): Promise<string> }): Promise<string> {
-  let message = '';
+async function errorMessage(res: { text(): Promise<string> }): Promise<string> {
   try {
     const raw = await res.text();
     try {
       const j = JSON.parse(raw) as { error?: { message?: unknown } };
-      message = typeof j.error?.message === 'string' ? j.error.message : raw;
+      return typeof j.error?.message === 'string' ? j.error.message : raw;
     } catch {
-      message = raw;
+      return raw;
     }
   } catch {
-    /* no body */
+    return '';
   }
-  return `HTTP ${res.status}${message ? `: ${message.slice(0, 300)}` : ''}`;
 }
+
+/** The settings this adapter takes in tts.json's `providerSettings`. */
+function temperatureOf(voice: TtsVoiceConfig): number | undefined | 'invalid' {
+  const settings = voice.providerSettings ?? {};
+  const keys = Object.keys(settings);
+  if (keys.some((k) => k !== 'temperature')) return 'invalid';
+  const t = settings.temperature;
+  if (t === undefined) return undefined;
+  return typeof t === 'number' && t >= 0 && t <= 2 ? t : 'invalid';
+}
+
+const RETRIES_AFTER_429 = 2;
 
 export type GoogleTts = TextToSpeech & {
   readonly name: 'google';
@@ -152,16 +204,37 @@ export function createGoogleTts(opts: {
   /** `google.models` from ai/config/tts-providers.json. */
   pricing: Readonly<Record<string, TtsModelPricing>>;
   now?: () => Date;
-  /** Milliseconds, for latency. */
+  /** Milliseconds, for latency and pacing. */
   clock?: () => number;
+  sleep?: (ms: number) => Promise<void>;
   /** Called with each successful response body (for usage logs and recording fixtures). */
   onResponse?: (body: unknown) => void;
 }): GoogleTts {
   const now = opts.now ?? (() => new Date());
-  const clock = opts.clock ?? (() => now().getTime());
+  const clock = opts.clock ?? (() => Date.now());
+  const sleep =
+    opts.sleep ??
+    ((ms: number) =>
+      new Promise<void>((resolve) => {
+        (globalThis as { setTimeout?: (f: () => void, ms: number) => unknown }).setTimeout!(
+          resolve,
+          ms,
+        );
+      }));
   const fetch = guardedFetch(opts.env, opts.fetchFn);
   const fail = (error: AiError, detail: string) => ({ ok: false as const, error, detail });
-  const inputText = (text: string, voice: TtsVoiceConfig) => text + (voice.style ?? '');
+  /** When the last request was sent, per model, for pacing. */
+  const lastSent = new Map<string, number>();
+
+  async function paced(model: string): Promise<void> {
+    const rpm = opts.pricing[model]?.requestsPerMinute;
+    const last = lastSent.get(model);
+    if (rpm && last !== undefined) {
+      const wait = last + Math.ceil(66_000 / rpm) - clock();
+      if (wait > 0) await sleep(wait);
+    }
+    lastSent.set(model, clock());
+  }
 
   return {
     name: 'google',
@@ -174,7 +247,7 @@ export function createGoogleTts(opts: {
       if (!pricing || !price) return Number.POSITIVE_INFINITY;
       const seconds = 2 + [...text].length / 4;
       const audioTokens = Math.ceil(seconds * pricing.audioTokensPerSecond);
-      const inputTokens = utf8Bytes(inputText(text, voice)) + 64;
+      const inputTokens = utf8Bytes(text) + 64;
       return (
         (inputTokens * price.inputUsdPerMTok + audioTokens * price.outputAudioUsdPerMTok) / 1e6
       );
@@ -186,11 +259,15 @@ export function createGoogleTts(opts: {
       if (req.speechInput.kind !== 'text') {
         return fail('UNSUPPORTED_INPUT', 'Gemini TTS documents no phoneme input');
       }
-      if (voice.speakingRate !== undefined || voice.pitch !== undefined) {
-        return fail('UNSUPPORTED_SETTING', 'Gemini TTS has no speaking rate or pitch; use style');
+      if (voice.style !== null) {
+        return fail('UNSUPPORTED_SETTING', 'no style is sent (decided 2026-12-05); set it to null');
       }
-      if (voice.providerSettings && Object.keys(voice.providerSettings).length) {
-        return fail('UNSUPPORTED_SETTING', 'the Google adapter takes no provider settings');
+      if (voice.speakingRate !== undefined || voice.pitch !== undefined) {
+        return fail('UNSUPPORTED_SETTING', 'Gemini TTS has no speaking rate or pitch');
+      }
+      const temperature = temperatureOf(voice);
+      if (temperature === 'invalid') {
+        return fail('UNSUPPORTED_SETTING', 'providerSettings takes only temperature (0 to 2)');
       }
       const pricing = opts.pricing[voice.model];
       const at = now();
@@ -202,52 +279,64 @@ export function createGoogleTts(opts: {
       const key = opts.env.GEMINI_API_KEY;
       if (!key) return fail('PROVIDER_ERROR', 'GEMINI_API_KEY is not set');
 
-      const content: Record<string, unknown> = { type: 'text', text: req.text };
-      if (voice.style) content.annotations = [{ type: 'speech_metadata', style: voice.style }];
-      const body = {
-        model: voice.model,
-        input: [{ type: 'user_input', content: [content] }],
-        response_format: { type: 'audio', mime_type: 'audio/wav', sample_rate: voice.sampleRateHz },
-        generation_config: { speech_config: [{ voice: voice.voiceId }] },
-        store: false,
-      };
+      const body = JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: req.text }] }],
+        generationConfig: {
+          ...(temperature !== undefined ? { temperature } : {}),
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { voice: voice.voiceId } },
+        },
+      });
 
-      const started = clock();
       let res;
-      try {
-        res = await fetch(GEMINI_INTERACTIONS_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify(body),
-        });
-      } catch (e) {
-        if (e instanceof Error && e.name === 'LiveCallRefused') throw e;
-        return fail('PROVIDER_ERROR', `network: ${e instanceof Error ? e.message : String(e)}`);
+      let started: number;
+      for (let attempt = 0; ; attempt++) {
+        await paced(voice.model);
+        started = clock();
+        try {
+          res = await fetch(geminiGenerateContentUrl(voice.model), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+            body,
+          });
+        } catch (e) {
+          if (e instanceof Error && e.name === 'LiveCallRefused') throw e;
+          return fail('PROVIDER_ERROR', `network: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        if (res.ok) break;
+        const message = await errorMessage(res);
+        if (res.status === 429 && attempt < RETRIES_AFTER_429) {
+          const seconds = Number(/retry in (\d+(?:\.\d+)?)\s*s/i.exec(message)?.[1] ?? 59);
+          await sleep(Math.ceil(seconds + 1) * 1000);
+          continue;
+        }
+        return fail(
+          'PROVIDER_ERROR',
+          `HTTP ${res.status}${message ? `: ${message.slice(0, 300)}` : ''}`,
+        );
       }
-      if (!res.ok) return fail('PROVIDER_ERROR', await errorDetail(res));
 
-      let r: Interaction;
+      let r: GenerateContentResponse;
       try {
-        r = (await res.json()) as Interaction;
+        r = (await res.json()) as GenerateContentResponse;
       } catch {
         return fail('PROVIDER_ERROR', 'the response is not JSON');
       }
       opts.onResponse?.(r);
-      if (r.status !== undefined && r.status !== 'completed') {
-        return fail('PROVIDER_ERROR', `interaction status ${String(r.status)}`);
-      }
       const found = audioOf(r);
       if (!found) return fail('PROVIDER_ERROR', 'no audio in the response');
-      if (found.mimeType !== undefined && !found.mimeType.startsWith('audio/wav')) {
-        return fail('PROVIDER_ERROR', `audio is ${found.mimeType}, not audio/wav`);
-      }
-      const audio = fromBase64(found.data);
+      const bytes = fromBase64(found.data);
+      const audio = bytes && toWav(found.mimeType, bytes, voice.sampleRateHz);
       const wav = audio && readWav(audio);
-      if (!audio || !wav) return fail('PROVIDER_ERROR', 'the audio is not a PCM WAV');
+      if (!audio || !wav) {
+        return fail('PROVIDER_ERROR', `audio ${found.mimeType} is not 16-bit PCM or WAV`);
+      }
 
-      const inputTokens = num(r.usage?.total_input_tokens) ?? utf8Bytes(inputText(req.text, voice));
+      const u = r.usageMetadata;
+      const inputTokens = num(u?.promptTokenCount) ?? utf8Bytes(req.text);
       const audioTokens =
-        num(r.usage?.output_tokens_by_modality?.find((m) => m.modality === 'audio')?.tokens) ??
+        num(u?.candidatesTokensDetails?.find((m) => m.modality === 'AUDIO')?.tokenCount) ??
+        num(u?.candidatesTokenCount) ??
         Math.ceil(wav.seconds * pricing.audioTokensPerSecond);
       const costUsd =
         (inputTokens * price.inputUsdPerMTok + audioTokens * price.outputAudioUsdPerMTok) / 1e6;
@@ -263,7 +352,10 @@ export function createGoogleTts(opts: {
         provenance: makeProvenance({
           provider: 'google',
           model: voice.model,
-          requestId: typeof r.id === 'string' && r.id ? r.id : `google-${at.getTime()}`,
+          requestId:
+            typeof r.responseId === 'string' && r.responseId
+              ? r.responseId
+              : `google-${at.getTime()}`,
           at,
           costUsd,
           latencyMs: clock() - started,

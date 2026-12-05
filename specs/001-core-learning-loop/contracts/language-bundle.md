@@ -289,11 +289,12 @@ Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; sever
       "role": "London cousin",
       "voiceId": "voice_hnw6tcazuaqa",
       "design": "docs/audio/voice-characters.md#tola",
-      "style": "Speak clearly and naturally, at a slightly slow pace."
+      "style": null
     }
   ],
   "sampleRateHz": 24000,
   "phoneticInput": { "supported": false, "formats": [] },
+  "providerSettings": { "temperature": 1 },
   "g2p": null
 }
 ```
@@ -311,8 +312,10 @@ Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; sever
     any provider call.
   - `design`: where the voice's design description is recorded (docs/audio/voice-characters.md),
     so the voice can be recreated if the provider deletes it.
-  - `style`: the natural-language style passed with every line (Gemini's `speech_metadata`
-    style), or null for providers that take none.
+  - `style`: a natural-language style for providers that take one, or null. **Null for Yoruba**
+    (decided 2026-12-05: the designed voices carry their accents, and a style prompt gave Tola and
+    Kẹ́mi a Yoruba accent in English). The field stays for future use; the Google adapter refuses a
+    non-null style rather than send it.
   Keys and voice IDs are unique within the list.
 - **Voice assignment** (FR-106; T298): each spoken text item (a learning-item form or a sentence)
   gets the voice whose key scores highest in a SHA-256 hash of the item ID and the key
@@ -320,9 +323,10 @@ Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; sever
   an item has a clip, its next versions keep that clip's voice (`provenance.voiceKey`) for as long
   as the key is listed. There is one clip per item, whatever the number of voices.
 - `speakingRate` and `pitch` are optional, for providers that have them. The Google adapter refuses
-  them (Gemini TTS has no such controls; pace is set in `style`).
+  them (Gemini TTS has no such controls).
 - Provider-specific settings that have no field here go in an optional `providerSettings` object
-  (for ElevenLabs: `stability`, `similarityBoost`, `style`), validated by the adapter's own schema.
+  (for ElevenLabs: `stability`, `similarityBoost`, `style`; for Google: `temperature` only, 1 as AI
+  Studio sends it), validated by the adapter's own schema.
 - `phoneticInput.formats` lists the phoneme formats the provider accepts for these voices (for
   example `"ipa"`), as R-13 found. `--input phonemes` (T243) is refused when it is empty.
 - `g2p` is `{ "adapter": "<registered name>", "format": "ipa" }` or null (FR-084, T243).

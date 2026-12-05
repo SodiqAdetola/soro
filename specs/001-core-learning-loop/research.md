@@ -823,6 +823,17 @@ $0.005 (about 22 s of audio). The real response has no `id`, no `user_input` ste
 `sample_rate` on the audio, and reports audio tokens in `output_tokens_by_modality`. The project's
 Tier 1 limit is **10 requests a minute**.
 
+**No style; generateContent (the maintainer, 2026-12-05)**: with a style prompt, Tola and Kẹ́mi
+used a Yoruba accent in their English. With an empty style, the maintainer confirmed in AI Studio
+that all three voices have the right English accent and pass the tone test. The adapter now sends
+exactly what AI Studio's "Get code" sends: `generateContent` on v1beta, the text alone,
+`temperature` 1 (the reference says temperature is ignored on Gemini 3.6 Flash and newer; it is
+sent to match), `responseModalities: ["AUDIO"]` and the voice ID in
+`speechConfig.voiceConfig.voice`. The repeat smoke run (27 calls, $0.0239475) confirmed the field;
+the audio came back as `audio/wav` (24 kHz, 16-bit mono). The design descriptions in
+docs/audio/voice-characters.md are the intent: the voices were made from Gemini-enhanced versions,
+so the reference clips are the authoritative record of each voice.
+
 **Supersedes** the 2026-11-29 table above for Google: the provider is now the Gemini API (not
 Cloud Text-to-Speech), with designed voices, not an English prebuilt voice with an accent prompt.
 

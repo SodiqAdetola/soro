@@ -1,33 +1,21 @@
 {
-  "model": "gemini-3.8-flash-tts",
-  "input": [
+  "contents": [
     {
-      "type": "user_input",
-      "content": [
+      "role": "user",
+      "parts": [
         {
-          "type": "text",
-          "text": "ọkọ̀",
-          "annotations": [
-            {
-              "type": "speech_metadata",
-              "style": "Speak clearly and naturally, at a slightly slow pace."
-            }
-          ]
+          "text": "ọkọ̀"
         }
       ]
     }
   ],
-  "response_format": {
-    "type": "audio",
-    "mime_type": "audio/wav",
-    "sample_rate": 24000
-  },
-  "generation_config": {
-    "speech_config": [
-      {
+  "generationConfig": {
+    "temperature": 1,
+    "responseModalities": ["AUDIO"],
+    "speechConfig": {
+      "voiceConfig": {
         "voice": "voice_hnw6tcazuaqa"
       }
-    ]
-  },
-  "store": false
+    }
+  }
 }

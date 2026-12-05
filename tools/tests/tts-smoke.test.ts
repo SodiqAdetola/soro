@@ -56,6 +56,7 @@ function setup(opts: { google?: 'fixture' | 'stub'; budgetUsd?: number } = {}) {
               fetchFn: stubFetch,
               pricing: loadTtsPricing(ctx).google,
               now: () => new Date('2026-12-05T12:00:00Z'),
+              sleep: async () => {},
               ...hooks,
             }),
           }
@@ -157,15 +158,16 @@ describe('soro tts smoke', () => {
       .split('\n')
       .map((l) => JSON.parse(l));
     expect(responses).toHaveLength(2);
-    expect(responses[0].response.usage.total_input_tokens).toBe(20);
-    expect(JSON.stringify(responses)).not.toContain('UklGR'); // no base64 WAV in the log
+    expect(responses[0].response.usageMetadata.promptTokenCount).toBe(20);
+    expect(JSON.stringify(responses)).toContain('base64 characters omitted'); // no audio in the log
     const recorded = JSON.parse(readFileSync(fixtureFile, 'utf8'));
     const original = JSON.parse(okResponse);
-    expect(recorded.usage).toEqual(original.usage);
-    expect(recorded.id).toBe(original.id);
-    const audio = recorded.steps[1].content[0];
-    expect(audio.data).not.toBe(original.steps[1].content[0].data);
-    expect(Buffer.from(audio.data, 'base64').subarray(0, 4).toString()).toBe('RIFF');
+    expect(recorded.usageMetadata).toEqual(original.usageMetadata);
+    expect(recorded.responseId).toBe(original.responseId);
+    const audio = recorded.candidates[0].content.parts[0].inlineData;
+    expect(audio.mimeType).toBe('audio/L16;codec=pcm;rate=24000');
+    // Replaced by a tone in the same format: 0.4 s of raw 16-bit PCM at 24 kHz.
+    expect(Buffer.from(audio.data, 'base64').length).toBe(24000 * 0.4 * 2);
     expect(recorded.$comment).toMatch(/replaced/);
   });
 

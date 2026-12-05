@@ -1,12 +1,21 @@
 {
-  "$comment": "Text-to-speech provider data (T245, T246): prices per model, as data, never code. Google prices are from the Gemini API pricing page (https://ai.google.dev/gemini-api/docs/pricing, now aistudio.google.com/docs/pricing), Standard paid tier, read 2026-12-05: gemini-3.8-flash-tts is $0.50 per million text input tokens and $9.00 per million audio output tokens through 2026-12-31, then $1.00 and $18.00 from 2027-01-01. Audio is 25 tokens per second. Each price applies from its date (UTC) until the next; a call before the first date, or for an unlisted model, is refused.",
+  "$comment": "Text-to-speech provider data (T245, T246): prices per model, as data, never code. Google prices are from the Gemini API pricing page (https://ai.google.dev/gemini-api/docs/pricing, now aistudio.google.com/docs/pricing), Standard paid tier, read 2026-12-05: gemini-3.8-flash-tts is $0.50 per million text input tokens and $9.00 per million audio output tokens through 2026-12-31, then $1.00 and $18.00 from 2027-01-01. Audio is 25 tokens per second. Each price applies from its date (UTC) until the next; a call before the first date, or for an unlisted model, is refused. requestsPerMinute is the soro project's Tier 1 limit (HTTP 429 on 2026-12-05 said 10 a minute); the adapter spaces calls 10% wider.",
   "google": {
     "models": {
       "gemini-3.8-flash-tts": {
         "audioTokensPerSecond": 25,
+        "requestsPerMinute": 10,
         "prices": [
-          { "from": "2026-12-05", "inputUsdPerMTok": 0.5, "outputAudioUsdPerMTok": 9.0 },
-          { "from": "2027-01-01", "inputUsdPerMTok": 1.0, "outputAudioUsdPerMTok": 18.0 }
+          {
+            "from": "2026-12-05",
+            "inputUsdPerMTok": 0.5,
+            "outputAudioUsdPerMTok": 9.0
+          },
+          {
+            "from": "2027-01-01",
+            "inputUsdPerMTok": 1.0,
+            "outputAudioUsdPerMTok": 18.0
+          }
         ]
       }
     }

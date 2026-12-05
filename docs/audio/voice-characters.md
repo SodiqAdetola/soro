@@ -13,7 +13,16 @@ required before release.
 
 ## Yoruba
 
-Style for all three, sent with every line: **"Speak clearly and naturally, at a slightly slow pace."**
+**No style prompt** (decided 2026-12-05). The designed voices already carry their accents: with a
+style prompt ("Speak clearly and naturally, at a slightly slow pace.") Tola and Kẹ́mi used a Yoruba
+accent in their English. With an empty style, the maintainer confirmed in AI Studio that all three
+have the right English accent and pass the ọkọ / ọkọ̀ / ọkọ́ / oko tone test. Each voice's `style` in
+`tts.json` is null (the field stays for future use), and the request matches AI Studio's "Get code":
+`generateContent` on v1beta, temperature 1, audio out, the voice ID, nothing else.
+
+**The reference clips are the authoritative record of each voice.** The voices were created from
+Gemini-enhanced versions of the descriptions below, so the exact design text is not known; the
+descriptions record the intent, and the reference clips record the sound.
 
 | Key    | Character | Role            | Voice ID             | Voice                                                 |
 | ------ | --------- | --------------- | -------------------- | ----------------------------------------------------- |
@@ -26,7 +35,7 @@ Style for all three, sent with every line: **"Speak clearly and naturally, at a 
 - **Key**: `tola`
 - **Role**: the learner's London cousin.
 - **Voice ID**: `voice_hnw6tcazuaqa` (created in the soro Google Cloud project).
-- **Design description** (the exact text given to voice design):
+- **Design description** (the description written for the voice; voice design was given a Gemini-enhanced version of it, whose exact text is not known):
 
   > A cheerful, easy-going Nigerian-British man, 21, born and raised in south London (Peckham) to Nigerian parents. Speaks English with a pure Multicultural London English (MLE) accent: relaxed, rhythmic, youthful London street speech, with no Nigerian accent in his English. When he speaks Yoruba, he switches naturally to a native Yoruba accent, with correct pronunciation and accurate tones, as he grew up speaking it at home. Upbeat, warm and funny, like a favourite cousin.
 
@@ -38,7 +47,7 @@ Style for all three, sent with every line: **"Speak clearly and naturally, at a 
 - **Key**: `kemi`
 - **Role**: the learner's New York friend.
 - **Voice ID**: `voice_wmcmaeay74ry` (created in the soro Google Cloud project).
-- **Design description** (the exact text given to voice design):
+- **Design description** (the description written for the voice; voice design was given a Gemini-enhanced version of it, whose exact text is not known):
 
   > A bright, confident Nigerian-American woman, 23, born and raised in New York City (Brooklyn) to Nigerian parents. Speaks English with a pure New York accent, with no Nigerian accent in her English. When she speaks Yoruba, she switches naturally to a native Yoruba accent, with correct pronunciation and accurate tones, as she grew up speaking it at home. Lively, warm and encouraging, like a best friend cheering you on.
 
@@ -50,7 +59,7 @@ Style for all three, sent with every line: **"Speak clearly and naturally, at a 
 - **Key**: `bisi`
 - **Role**: a native Yoruba tutor.
 - **Voice ID**: `voice_zhc5qgocq71n` (created in the soro Google Cloud project).
-- **Design description** (the exact text given to voice design):
+- **Design description** (the description written for the voice; voice design was given a Gemini-enhanced version of it, whose exact text is not known):
 
   > A warm, patient Nigerian woman, 30, a native Yoruba speaker born and raised in Lagos, who works as a Yoruba teacher. Speaks English with a clear, educated Nigerian accent. Speaks Yoruba crisply and correctly, with a natural native accent, correct pronunciation and accurate tones, at a calm, slightly slow pace. Kind, encouraging and clear, like a favourite tutor.
 
@@ -65,21 +74,24 @@ hold at most 200 stored voices.
 
 For each voice we keep:
 
-1. Its **design description** and settings, above, exactly as given to voice design.
-2. A **reference sample clip** in the private `soro-content` repository at
-   `audio/voices/<key>/reference.wav`: the `sample_audio` voice design returned, or a clip of the
-   tone test (ọkọ, ọkọ̀, ọkọ́, oko) in that voice. These are provider output and never go in this
-   public repository.
+1. Its **design description** and settings, above (the intent, not the exact text voice design
+   was given).
+2. A **reference clip**, the authoritative record of how the voice sounds, in the private `soro-content` repository at
+   `audio/voices/<key>/reference.wav`: the maintainer's test script in that voice, made with no
+   style prompt by `soro tts smoke`. These are provider output and never go in this public
+   repository.
 
 To check that a voice still exists: `GET https://generativelanguage.googleapis.com/v1beta/voices/<voice ID>`
 with the API key in `x-goog-api-key`. It costs nothing.
 
 ## Recreating a voice
 
-1. Create a new voice with the same design description and settings: in Google AI Studio (voice
+1. Create a new voice from the design description and settings (Gemini may enhance the text, as it
+   did for the originals): in Google AI Studio (voice
    design), or `POST /v1beta/voices` with
    `{"store": true, "voice": {"model": "gemini-3.8-flash-tts", "type": "prompted", "display_name": "<Character>", "gender": "…", "language_code": "…", "prompted": {"input": "<design description>"}}}`.
-2. **It may sound slightly different.** Compare it with the reference clip and run the tone test
+2. **It may sound slightly different.** Compare it with the reference clip (the authoritative
+   record), with the same script and no style prompt, and run the tone test
    (ọkọ / ọkọ̀ / ọkọ́ / oko) before using it. If it fails, adjust the description and try again;
    record the new description here.
 3. Put the new voice ID in `tts.json` under the same `key` (never a new key: the key is what

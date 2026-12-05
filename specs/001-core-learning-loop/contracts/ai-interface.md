@@ -42,11 +42,13 @@ interface TextToSpeech {
   // Optional: an upper-bound cost for one call, checked against the budget before the call.
   estimateCostUsd?(req: { text: string; voice: TtsVoiceConfig }): number;
 }
-// Google (T245; decided 2026-12-05): the Gemini API's Interactions endpoint
-// (POST https://generativelanguage.googleapis.com/v1beta/interactions, key in `x-goog-api-key`
-// from GEMINI_API_KEY), model `gemini-3.8-flash-tts`, the designed voice ID as
-// generation_config.speech_config[0].voice, the style as a `speech_metadata` annotation, a WAV
-// response, and `store: false`. Prices are data in ai/config/tts-providers.json.
+// Google (T245; decided 2026-12-05): the Gemini API's generateContent, matching AI Studio's
+// "Get code" (POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent,
+// key in `x-goog-api-key` from GEMINI_API_KEY): the text alone, `temperature` 1,
+// `responseModalities: ["AUDIO"]`, the designed voice ID in speechConfig.voiceConfig.voice, and
+// nothing else (no style, language code or sample rate). The 16-bit PCM returned is wrapped as a
+// 24 kHz mono WAV master. Calls are spaced under the project's requests a minute, and a 429 is
+// retried. Prices and the rate limit are data in ai/config/tts-providers.json.
 // The master is uncompressed or lossless; tools/ encodes the pack version (AAC-LC .m4a, research A12).
 // Which models list which languages, and which phoneme formats they accept, is data in
 // ai/config/tts-providers.json, never code.
