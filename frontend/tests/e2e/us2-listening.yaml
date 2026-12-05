@@ -123,7 +123,8 @@ appId: ${APP_ID}
 - tapOn: 'Check'
 - tapOn: 'Continue'
 - assertVisible: 'Lesson complete!'
-- assertVisible: "You've finished every lesson in this course."
+# l3 is not the course's last lesson: unit u1's review node (r1) comes next (T271, T276).
+- assertVisible: 'The next lesson is now unlocked.'
 - tapOn: 'Back to the course'
 - assertVisible: 'Lesson 3, Completed'
 

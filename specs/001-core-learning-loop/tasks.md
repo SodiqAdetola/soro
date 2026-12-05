@@ -2662,7 +2662,7 @@ ships.
   earlier unit is incomplete. A pass shows one result screen listing the units marked complete, not
   their sections' milestone cards. Not-passed and no-result copy is neutral. Tests in `frontend/tests/components/jump-ahead.test.tsx`. Depends on T273, T274 and T286.
   Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T288 Write the Maestro flow `frontend/tests/e2e/us6-course.yaml` for User Story 6 (score and
+- [X] T288 Write the Maestro flow `frontend/tests/e2e/us6-course.yaml` for User Story 6 (score and
   milestone offline, review node, section review node, jump-ahead on a second emulator, a report), and add it and the new
   automated gates to quickstart.md.
 - [ ] T289 [P] Bring the other documents into line: `docs/curriculum/authoring.md` (four stages, plans,

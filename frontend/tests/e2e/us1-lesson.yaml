@@ -11,7 +11,7 @@
 #
 # Curriculum (T207): the course screen shows the A1 section and the unit's can-do goal; the
 # unit-start Tip appears and is dismissed; the introducing exercise shows the "new" marker and
-# meaning; the Tips button opens the Tip sheet mid-lesson.
+# meaning; the Guidebook button (its testID is still lesson-tips) opens the guidebook mid-lesson.
 #
 # The fixture lessons open with their introductions (T199), so l1 runs e10, e11, e08, e09, e07,
 # e06, e12, e01, e02, e03, e04, e05, and l2 runs e12, e01, e02, e03, e04, ...
@@ -60,7 +60,7 @@ appId: ${APP_ID}
 - tapOn: 'Check'
 - tapOn: 'Continue'
 
-# The Tips button opens the Tip sheet mid-lesson, with the on-demand Tip; closing it keeps the
+# The Guidebook button opens the guidebook mid-lesson: key phrases, then the on-demand Tip; closing it keeps the
 # exercise where it was.
 - tapOn:
     id: lesson-tips
