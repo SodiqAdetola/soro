@@ -2510,7 +2510,7 @@ ships.
   phrases show text, meaning and a play button; withdrawn ones are hidden. Extend
   `frontend/tests/components/course-screen.test.tsx`; add `guidebook.test.tsx`. Copy in locale files.
   Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T296 **(TDD)** Keep completed units' packs and restore missing ones (FR-039, FR-105, SC-038;
+- [X] T296 **(TDD)** Keep completed units' packs and restore missing ones (FR-039, FR-105, SC-038;
   contracts/lesson-pack.md "Kept and restored"; added 2026-12-04). Extends the pack manager (T077),
   update client (T078) and downloads UI (T081), which are done:
   - the app never deletes an installed pack on its own (no eviction for space or age); only the

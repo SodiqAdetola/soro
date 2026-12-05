@@ -17,5 +17,8 @@
     "STORAGE_FULL": "‮There isn’t enough storage on this device. Free some space and try again.‬",
     "NETWORK": "‮The download stopped. Try again and it will continue where it left off.‬",
     "VERIFY_FAILED": "‮This download couldn’t be checked, so it wasn’t installed. Try again.‬"
-  }
+  },
+  "reviewsUse": "‮Reviews use this lesson. If you delete it, they leave it out until you download it again.‬",
+  "keep": "‮Keep it‬",
+  "deleteAnyway": "‮Delete anyway‬"
 }

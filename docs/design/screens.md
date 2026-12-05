@@ -103,6 +103,8 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 - **Settings**: the "Download on Wi-Fi only" switch is in the Lessons group (off by default).
 - **Not yet**: downloading a whole unit at once, and storage totals.
 
+- **Built** (T296): deleting a lesson of a completed unit asks first, in place on its card: "Reviews use this lesson. If you delete it, they leave it out until you download it again.", then a `secondary` "Delete anyway" and a ghost "Keep it". Other lessons delete at once, as before. The app never deletes a download by itself; missing packs of completed units come back quietly in the background, never ones the learner deleted.
+
 ## 12. Listening exercises (Phase 6, T108; not from a mockup)
 - Type, choose and build what you hear share one layout: the instruction in `title` ("Type what you hear", "Choose what you hear", "Build what you hear from the words below"), the listen card (screens.md 4's play and slow-play buttons, "0.7×", on a `surface` card), then the answer: an `AnswerField`, `ChoiceOption`s, or the word bank's answer line and tiles.
 - Below the answer, the accessible alternative as a ghost button (FR-032): "Skip this exercise" skips it without penalty. Only while a screen reader is running, or with "I can't use audio" on, an exercise whose alternative is a text version shows "Show as text" instead, which reveals a `surface-sunken` "Text version" card (decided 2026-11-29: the text version is not offered to everyone, so it cannot be used to bypass listening practice).

@@ -1,7 +1,8 @@
 // Background sync while the app is open (T080, T078, T190; SC-014): at start, on reconnect, on
 // return to the foreground and every 60 seconds (startSync). Each run pushes and pulls progress,
 // reads the content revision feed (withdrawals at once, corrections queued), downloads queued
-// corrections the connection allows, and refreshes each installed course's outline.
+// corrections the connection allows, restores missing packs of completed units (T296), and
+// refreshes each installed course's outline.
 // With no backend yet (no session before T092, or no configuration) a run does nothing, so the
 // app keeps working offline from installed packs.
 import { useEffect } from 'react';
@@ -14,6 +15,8 @@ import { expoStagingStore } from '../packs/expo-file-source.ts';
 import { loadInstalledCourses } from '../packs/installed.ts';
 import type { ManagerDeps } from '../packs/manager.ts';
 import { refreshOutline } from '../packs/outline.ts';
+import { restoreCompletedPacks } from '../packs/restore.ts';
+import { networkSensitiveActive } from '../net/sensitive.ts';
 import { backendOutlineRemote, backendPackRemote } from '../packs/remote.ts';
 import { appTrustedKeys } from '../packs/trusted-keys.ts';
 import { applyContentUpdates, processPendingUpdates, type Revision } from '../packs/updates.ts';
@@ -63,6 +66,13 @@ export async function runSyncOnce(db: Db): Promise<void> {
       );
     },
   });
+  // Keep completed units' packs: restore any that are missing, one at a time (T296; FR-105).
+  await restoreCompletedPacks({
+    manager,
+    courses,
+    listPacks: (courseId) => manager.remote.listPacks(courseId),
+    busy: networkSensitiveActive,
+  }).catch(() => {});
   const outlines = backendOutlineRemote(b);
   for (const c of courses) {
     await refreshOutline(

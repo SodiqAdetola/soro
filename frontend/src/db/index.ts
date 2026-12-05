@@ -5,6 +5,7 @@ import init from './migrations/001_init.sql';
 import curriculum from './migrations/002_curriculum.sql';
 import sync from './migrations/003_sync.sql';
 import identity from './migrations/004_identity.sql';
+import review from './migrations/005_review.sql';
 
 export type BindValue = string | number | null | Uint8Array;
 
@@ -27,6 +28,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 2, name: '002_curriculum', sql: curriculum },
   { version: 3, name: '003_sync', sql: sync },
   { version: 4, name: '004_identity', sql: identity },
+  { version: 5, name: '005_review', sql: review },
 ];
 
 export const DATABASE_NAME = 'soro.db';

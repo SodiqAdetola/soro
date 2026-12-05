@@ -199,15 +199,26 @@ export async function downloadPack(
   // Rule 4: one rename, then record. A kill in between is repaired on the next attempt.
   await store.moveDir(staging, finalDir);
   await recordIfValid(deps, target.packId, finalDir);
+  // Downloaded again: the background restore may look after it from now on (FR-105).
+  await db.runAsync('DELETE FROM pack_deletions WHERE pack_id = ?', target.packId);
   return { ok: true };
 }
 
-/** Deletes a downloaded pack and any partial download of it (FR-039). Progress tables are never
- * touched: completions, unlocks and attempts stay as they are. */
+/** Deletes a downloaded pack and any partial download of it (FR-039), at the learner's request:
+ * the only way an installed pack is ever removed (FR-105). Progress tables are never touched:
+ * completions, unlocks and attempts stay as they are. */
 export async function deleteDownload(db: Db, store: StagingStore, packId: string): Promise<void> {
   const row = await db.getFirstAsync<{ path: string }>(
     'SELECT path FROM packs WHERE pack_id = ?',
     packId,
+  );
+  // The learner's own delete: the background restore leaves this pack alone until they download
+  // it again (FR-105; T296).
+  await db.runAsync(
+    'INSERT INTO pack_deletions (pack_id, at) VALUES (?, ?) ' +
+      'ON CONFLICT (pack_id) DO UPDATE SET at = excluded.at',
+    packId,
+    new Date().toISOString(),
   );
   await db.runAsync('DELETE FROM packs WHERE pack_id = ?', packId);
   if (row) await store.removeDir(row.path);

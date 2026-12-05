@@ -87,6 +87,38 @@ it('deletes a download (progress is kept by the pack manager, FR-039)', async ()
   expect(source.removed).toEqual(['c.u1.l1']);
 });
 
+it("asks before deleting a completed unit's lesson, saying reviews use it (T296; FR-105)", async () => {
+  const source = fakeSource({
+    list: async () => [
+      {
+        packId: 'c.u1.l1',
+        lessonId: 'l1',
+        unit: 1,
+        order: 1,
+        installed: !source.removed.includes('c.u1.l1'),
+        bytes: 900_000,
+        completedUnit: true,
+      },
+    ],
+  });
+  await show(source);
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete download, Unit 1 · Lesson 1' }));
+  expect(
+    screen.getByText(
+      'Reviews use this lesson. If you delete it, they leave it out until you download it again.',
+    ),
+  ).toBeTruthy();
+  expect(source.removed).toEqual([]);
+  // Keep: nothing is deleted.
+  await fireEvent.press(screen.getByRole('button', { name: 'Keep it' }));
+  expect(source.removed).toEqual([]);
+  // Delete anyway.
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete download, Unit 1 · Lesson 1' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete anyway' }));
+  await waitFor(() => expect(source.removed).toEqual(['c.u1.l1']));
+  expectAccessible(screen);
+});
+
 it.each([
   [
     'WIFI_REQUIRED',

@@ -25,6 +25,8 @@ import {
   type PackTarget,
 } from '../../src/packs/manager.ts';
 import { backendPackRemote } from '../../src/packs/remote.ts';
+import { completedUnitLessons } from '../../src/packs/restore.ts';
+import { readProgress } from '../../src/sync/local-progress.ts';
 import { useBack } from '../../src/navigation/useBack.ts';
 import { unitsInOrder } from '@soro/content-schema';
 import { Button } from '../../src/ui/Button.tsx';
@@ -44,6 +46,8 @@ export type DownloadRow = {
   bytes: number;
   /** What `list_packs` offers for a lesson not yet downloaded; absent when offline. */
   target?: PackTarget;
+  /** The lesson's unit is complete, so its reviews use this pack (T296; FR-105). */
+  completedUnit?: boolean;
 };
 
 export interface DownloadsSource {
@@ -76,7 +80,11 @@ export function appDownloadsSource(db: Db, env: ContentEnv): DownloadsSource {
         ).map((r) => [r.pack_id, r.bytes]),
       );
       const rows: DownloadRow[] = [];
+      const { completed } = await readProgress(db);
       for (const course of courses) {
+        const kept = new Set(
+          completedUnitLessons(course.outline, completed).map((x) => x.lessonId),
+        );
         const offered = await remote()
           ?.listPacks(course.courseId)
           .catch(() => undefined);
@@ -98,6 +106,7 @@ export function appDownloadsSource(db: Db, env: ContentEnv): DownloadsSource {
               installed: !!installed,
               bytes: sizes.get(packId) ?? target?.totalBytes ?? 0,
               ...(target ? { target } : {}),
+              ...(kept.has(lessonId) ? { completedUnit: true } : {}),
             });
           }),
         );
@@ -135,6 +144,8 @@ export function DownloadsScreen({ source }: { source?: DownloadsSource }) {
   const [src] = useState(() => source ?? appDownloadsSource(db, env));
   const [rows, setRows] = useState<DownloadRow[] | null>(null);
   const [state, setState] = useState<Record<string, RowState>>({});
+  /** The completed unit's lesson whose delete is being confirmed (T296). */
+  const [confirming, setConfirming] = useState<string>();
 
   const reload = useCallback(async () => setRows(await src.list()), [src]);
   useEffect(() => {
@@ -157,7 +168,9 @@ export function DownloadsScreen({ source }: { source?: DownloadsSource }) {
     await reload();
   };
 
-  const remove = async (r: DownloadRow) => {
+  const remove = async (r: DownloadRow, confirmed = false) => {
+    if (r.completedUnit && !confirmed) return setConfirming(r.packId);
+    setConfirming(undefined);
     await src.remove(r.packId);
     await reload();
   };
@@ -195,13 +208,30 @@ export function DownloadsScreen({ source }: { source?: DownloadsSource }) {
                         {t('downloads.available')}
                       </Text>
                     </View>
-                    <Button
-                      variant="secondary"
-                      icon="delete"
-                      label={t('downloads.delete')}
-                      accessibilityLabel={t('downloads.deleteA11y', { lesson: label })}
-                      onPress={() => void remove(r)}
-                    />
+                    {confirming === r.packId ? (
+                      <View style={styles.confirm} accessibilityLiveRegion="polite">
+                        <Text>{t('downloads.reviewsUse')}</Text>
+                        <Button
+                          variant="secondary"
+                          icon="delete"
+                          label={t('downloads.deleteAnyway')}
+                          onPress={() => void remove(r, true)}
+                        />
+                        <Button
+                          variant="ghost"
+                          label={t('downloads.keep')}
+                          onPress={() => setConfirming(undefined)}
+                        />
+                      </View>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        icon="delete"
+                        label={t('downloads.delete')}
+                        accessibilityLabel={t('downloads.deleteA11y', { lesson: label })}
+                        onPress={() => void remove(r)}
+                      />
+                    )}
                   </>
                 ) : s.progress ? (
                   <ProgressBar
@@ -259,4 +289,5 @@ const makeStyles = (t: Theme) =>
     },
     row: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
     grow: { flex: 1 },
+    confirm: { gap: t.space[2] },
   });

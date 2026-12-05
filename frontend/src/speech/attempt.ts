@@ -4,6 +4,7 @@
 // leaves mid-recording: recordings are used only to judge the current answer and are never
 // played back, stored or shared (FR-026). A failed capture or check means speech checking is
 // unavailable (FR-025).
+import { networkSensitive } from '../net/sensitive.ts';
 import type { SpeechCapture, SpeechCheck, SpeechSource } from '@soro/ai/interfaces';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -56,10 +57,12 @@ export function useSpeechAttempt(
     let result: SpeechCheck;
     try {
       await c.stop();
-      result = await speech.source.check(c, {
-        expectedPhrases: [...expectedPhrases],
-        languageCode: speech.languageCode,
-      });
+      result = await networkSensitive(() =>
+        speech.source.check(c, {
+          expectedPhrases: [...expectedPhrases],
+          languageCode: speech.languageCode,
+        }),
+      );
     } catch {
       result = { ok: false, reason: 'error' };
     } finally {

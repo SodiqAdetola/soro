@@ -21,6 +21,10 @@ const TABLES = [
   'fetched_outlines',
   'invitation_state',
   'wipe_guard',
+  // 005_review (T296, T280, T285).
+  'pack_deletions',
+  'report_outbox',
+  'milestones_seen',
 ];
 
 async function columns(db: ReturnType<typeof memoryDb>, table: string) {
