@@ -146,5 +146,5 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 - Result (`.so-result`): icon disc, `display-l` title, body, then the list of units marked complete (passed only), then the buttons, as in README "Jump-ahead test and result". No medallion, no milestone cards.
 
 ## 20. Report a problem (T274; not from a mockup)
-- The flag button sits in the lesson header after the Tips button, on every exercise.
+- "Report a problem" (flag icon and words, a ghost button) sits at the end of the feedback panel after every answer, on every exercise (decided 2026-12-05). It is not in the lesson header.
 - The sheet: title, the four reasons, "What will be sent", the note that a report can't be linked to the learner, "Send report" and "Cancel". At the daily limit: a single InfoCard with Close.

@@ -330,7 +330,7 @@ earlier units complete on the first, and report a problem and see it in the revi
    every earlier unit and every earlier section review node is marked complete, the section's first lesson unlocks, and the score
    includes those units. **When** they do not pass, **Then** nothing is lost or locked, and they
    can try again. **Given** every earlier unit is already complete, **Then** no test is offered.
-8. **Given** any exercise, **When** the learner chooses "Report a problem" and one of: wrong answer
+8. **Given** any exercise the learner has answered, **When** they choose "Report a problem" in the feedback panel and one of: wrong answer
    accepted, correct answer rejected, audio wrong, other, **Then** the report is kept on the device
    until it can be sent, the lesson carries on where it was, and the reviewer sees the exercise, its
    content items and, for a typed answer, what was typed, but nothing that links the report to the
@@ -1049,7 +1049,8 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   second fluent speaker is found; the record MUST then show that checker and approver are the same
   person. Finding a second fluent speaker is a goal before launch, not a release gate (decided
   2026-12-04).
-- **FR-098**: Every exercise MUST offer **Report a problem**, with four reasons: wrong answer
+- **FR-098**: Every exercise MUST offer **Report a problem** once answered, in the feedback panel shown
+  after the answer (decided 2026-12-05), with four reasons: wrong answer
   accepted, correct answer rejected, audio wrong, other.
   - A report contains only the reason, the course, lesson, pack version, exercise, the exercise's
     content items and, where the learner typed an answer to that exercise, that answer as typed. It

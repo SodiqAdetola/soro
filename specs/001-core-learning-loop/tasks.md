@@ -2586,7 +2586,8 @@ ships.
   answers; retention job; learners cannot read. Then the migration with `content_problem_reports`,
   `report_problem`, `problem_reports_list` and `problem_reports_resolve` (no quota table). It takes the
   next free migration number when built.
-- [ ] T280 "Report a problem" on every exercise (FR-098): the sheet, `report_outbox` (a device
+- [ ] T280 "Report a problem" on every exercise, in the feedback panel once answered (FR-098; decided
+  2026-12-05): the sheet, `report_outbox` (a device
   migration; data-model.md `report_outbox.payload`, `report_outbox.day`) and sending from the existing
   background sync, in `frontend/src/lesson/ReportProblem.tsx` and `frontend/src/sync/reports.ts`. Four
   reasons and no comment field. For a typed exercise the report includes the learner's typed answer
