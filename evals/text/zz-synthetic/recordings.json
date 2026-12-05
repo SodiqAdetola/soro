@@ -10,8 +10,18 @@
     "costUsd": 0.001
   },
   {
+    "task": "draft.item",
+    "response": "{\"items\": [{\"learningItemId\": \"li.a\", \"form\": \"בָּכ\", \"meaning\": \"test word A\", \"acceptedMeanings\": []}]}",
+    "costUsd": 0.001
+  },
+  {
     "task": "draft.sentence",
-    "response": "{\"sentences\": [{\"text\": \"בָּכ\", \"meaning\": \"test word A\"}]}",
+    "response": "{\"sentences\": [{\"text\": \"כָפּבָּכ\", \"meaning\": \"test phrase BA\", \"learningItemIds\": [\"li.b\", \"li.a\"]}]}",
     "costUsd": 0.002
+  },
+  {
+    "task": "draft.alternatives",
+    "response": "{\"alternatives\": [\"test word a\"]}",
+    "costUsd": 0.001
   }
 ]

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AI_OUTPUT_SCHEMAS } from '@soro/content-schema';
 import { parsePrompt, PromptError, renderPrompt } from '../src/prompts.ts';
-import { TASKS } from '../src/tasks.ts';
+import { RETIRED_TASKS, TASKS } from '../src/tasks.ts';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../prompts');
 const lock = JSON.parse(readFileSync(path.join(dir, 'versions.lock.json'), 'utf8')) as {
@@ -47,11 +47,40 @@ describe.each(files)('$task/$version', ({ task, version, file }) => {
     expect(parsed.frontmatter.task).toBe(task);
     expect(parsed.frontmatter.version).toBe(version);
     expect(version).toMatch(/^[1-9]\d*$/);
-    expect(Object.hasOwn(TASKS, task), `unknown task ${task}`).toBe(true);
+    // A retired task's locked versions stay (T259: draft.distractors), but it is no longer callable.
+    expect(Object.hasOwn(TASKS, task) || RETIRED_TASKS.includes(task), `unknown task ${task}`).toBe(
+      true,
+    );
     expect(Object.keys(AI_OUTPUT_SCHEMAS)).toContain(parsed.frontmatter.outputSchema);
     expect(parsed.frontmatter.languageCodes.length).toBeGreaterThan(0);
     expect(parsed.frontmatter.changelog.length).toBeGreaterThan(0);
     expect(parsed.body.length).toBeGreaterThan(0);
+  });
+});
+
+describe('drafting by item and sentence (T259)', () => {
+  const latest = (task: string) =>
+    Math.max(...files.filter((f) => f.task === task).map((f) => Number(f.version)));
+  const frontmatter = (task: string, version: number) =>
+    parsePrompt(readFileSync(path.join(dir, task, `${version}.md`), 'utf8')).frontmatter;
+
+  it('draft.item has a first version, and sentence and alternatives a second', () => {
+    expect(frontmatter('draft.item', 1).outputSchema).toBe('draftItemOutput');
+    expect(latest('draft.sentence')).toBeGreaterThanOrEqual(2);
+    expect(frontmatter('draft.sentence', 2).outputSchema).toBe('draftSentenceOutputV2');
+    expect(latest('draft.alternatives')).toBeGreaterThanOrEqual(2);
+  });
+
+  it("draft.sentence 2 is given the scenario and the unit's recycled items", () => {
+    const body = parsePrompt(readFileSync(path.join(dir, 'draft.sentence', '2.md'), 'utf8')).body;
+    expect(body).toContain('{{scenario}}');
+    expect(body).toContain('{{recycledItems}}');
+  });
+
+  it('draft.distractors keeps its locked prompt file but is retired', () => {
+    expect(lock.versions['draft.distractors/1']).toBeDefined();
+    expect(Object.hasOwn(TASKS, 'draft.distractors')).toBe(false);
+    expect(RETIRED_TASKS).toContain('draft.distractors');
   });
 });
 

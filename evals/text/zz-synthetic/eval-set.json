@@ -21,19 +21,65 @@
       "reference": "בָּכ"
     },
     {
+      "evalId": "item-1",
+      "task": "draft.item",
+      "input": {
+        "canDo": "test can-do",
+        "scenario": "test scenario",
+        "baseline": "Synthetic Standard",
+        "targetItems": [
+          {
+            "learningItemId": "li.a",
+            "kind": "word",
+            "gloss": "test word A"
+          }
+        ],
+        "knownItems": []
+      }
+    },
+    {
       "evalId": "draft-1",
       "task": "draft.sentence",
       "input": {
         "canDo": "test can-do",
+        "scenario": "test scenario",
+        "baseline": "Synthetic Standard",
+        "count": 1,
         "learningItems": [
           {
+            "learningItemId": "li.b",
+            "kind": "word",
+            "forms": ["כָפּ"],
+            "meaning": "test word B"
+          }
+        ],
+        "recycledItems": [
+          {
+            "learningItemId": "li.a",
+            "kind": "word",
             "forms": ["בָּכ"],
             "meaning": "test word A"
           }
         ],
-        "knownItems": [],
-        "count": 1,
-        "baseline": "Synthetic Standard"
+        "knownItems": []
+      }
+    },
+    {
+      "evalId": "alt-1",
+      "task": "draft.alternatives",
+      "input": {
+        "source": "בָּכ",
+        "answer": "test word A",
+        "sourceLanguageName": "zz-synthetic",
+        "answerLanguageName": "English",
+        "knownItems": [
+          {
+            "learningItemId": "li.a",
+            "kind": "word",
+            "forms": ["בָּכ"],
+            "meaning": "test word A"
+          }
+        ]
       }
     }
   ]

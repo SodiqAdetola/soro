@@ -45,7 +45,7 @@ export const TASKS = defineTasks({
     producesTargetLanguage: true,
     allowedCallers: ['tools'],
   },
-  'draft.distractors': {
+  'draft.item': {
     learnerFacing: false,
     producesTargetLanguage: true,
     allowedCallers: ['tools'],
@@ -76,6 +76,11 @@ export const TASKS = defineTasks({
 });
 
 export type TaskId = keyof typeof TASKS;
+
+/** Tasks no longer in the registry whose locked prompt versions are kept, because a used version is
+ * never deleted (ai/prompts/README.md). `draft.distractors` was retired with T259: options come
+ * from approved items at generation (FR-092). */
+export const RETIRED_TASKS: readonly string[] = ['draft.distractors'];
 
 export function authorizeTask(
   registry: TaskRegistry,

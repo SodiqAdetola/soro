@@ -194,9 +194,11 @@ describe('client', () => {
   it('refuses a task the caller may not use, and an unrouted task', async () => {
     const { ai } = client(provider([{ sentence: 'a' }]));
     expect(await ai.generate({ ...req, task: 'tts.synthesize' })).toMatchObject({ ok: false });
-    expect(await ai.generate({ ...req, task: 'draft.distractors' })).toEqual({
+    expect(await ai.generate({ ...req, task: 'draft.item' })).toEqual({
       ok: false,
       error: 'UNSUPPORTED_LANGUAGE',
     });
+    // A retired task is not in the registry, so it is refused before routing (T259).
+    expect(await ai.generate({ ...req, task: 'draft.distractors' })).toMatchObject({ ok: false });
   });
 });

@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { AiOutputSchemaName } from '@soro/content-schema';
 import {
   createAi,
   createBudgetGuard,
@@ -183,6 +184,8 @@ async function runText(
         candidate,
         generator,
         promptVersion: (t) => latestPromptVersion(ctx, t) ?? '1',
+        outputSchema: (t, v) =>
+          fsPromptStore(ctx).load(t, v).frontmatter?.outputSchema as AiOutputSchemaName,
         commonInput: {
           languageName: languageName(suite.languageCode, baseLanguage),
           baseLanguageName: languageName(baseLanguage, baseLanguage),

@@ -18,7 +18,41 @@ export const draftSentenceOutputSchema = z.strictObject({
     .max(20),
 });
 
-/** `draft.distractors`: plausible wrong options for a choice exercise. */
+/** `draft.sentence` version 2 onward (T259; FR-090, FR-104): each sentence also names the learning
+ * items it uses, from those it was offered. */
+export const draftSentenceOutputV2Schema = z.strictObject({
+  sentences: z
+    .array(
+      z.strictObject({
+        text,
+        meaning: text,
+        learningItemIds: z.array(z.string().min(1)).min(1),
+        notes: z.string().optional(),
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+
+/** `draft.item` (T259; FR-090): for each target item of a plan unit, its form (unless the plan fixes
+ * it), meaning and other accepted meanings. */
+export const draftItemOutputSchema = z.strictObject({
+  items: z
+    .array(
+      z.strictObject({
+        learningItemId: z.string().min(1),
+        form: text.optional(),
+        meaning: text,
+        acceptedMeanings: z.array(text).max(10).default([]),
+        notes: z.string().optional(),
+      }),
+    )
+    .min(1)
+    .max(40),
+});
+
+/** `draft.distractors` (retired with T259; kept for its locked prompt version): plausible wrong
+ * options for a choice exercise. */
 export const draftDistractorsOutputSchema = z.strictObject({
   distractors: z
     .array(z.strictObject({ text, whyWrong: z.string().min(1) }))
@@ -26,7 +60,7 @@ export const draftDistractorsOutputSchema = z.strictObject({
     .max(10),
 });
 
-/** `draft.alternatives`: other correct renderings to accept for a sentence. */
+/** `draft.alternatives`: other correct answers to accept for a sentence or item, in one direction. */
 export const draftAlternativesOutputSchema = z.strictObject({
   alternatives: z.array(text).max(20),
 });
@@ -48,6 +82,8 @@ export const checkToneDiacriticsOutputSchema = z.strictObject({
 /** By the name used in prompt frontmatter (`outputSchema`). */
 export const AI_OUTPUT_SCHEMAS = {
   draftSentenceOutput: draftSentenceOutputSchema,
+  draftSentenceOutputV2: draftSentenceOutputV2Schema,
+  draftItemOutput: draftItemOutputSchema,
   draftDistractorsOutput: draftDistractorsOutputSchema,
   draftAlternativesOutput: draftAlternativesOutputSchema,
   checkToneDiacriticsOutput: checkToneDiacriticsOutputSchema,

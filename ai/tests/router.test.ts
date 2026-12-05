@@ -12,7 +12,7 @@ const defaultRouting = JSON.parse(
 const defaults: RoutingConfig = {
   tasks: {
     'draft.sentence': { provider: 'alpha', model: 'a-1' },
-    'draft.distractors': { provider: 'alpha', model: 'a-1' },
+    'draft.item': { provider: 'alpha', model: 'a-1' },
     'speech.check': { provider: 'beta', model: 'b-1', zeroRetention: true },
   },
 };
@@ -38,7 +38,7 @@ describe('router', () => {
       route: { provider: 'gamma', model: 'g-2' },
     });
     // Other tasks in that language keep the default.
-    expect(r.resolve('draft.distractors', 'xx')).toMatchObject({ route: { provider: 'alpha' } });
+    expect(r.resolve('draft.item', 'xx')).toMatchObject({ route: { provider: 'alpha' } });
     // Other languages keep the default.
     expect(r.resolve('draft.sentence', 'qq')).toMatchObject({ route: { provider: 'alpha' } });
   });

@@ -90,7 +90,10 @@ describe('soro eval run <text suite>', () => {
       costUsd: 0.002,
       costPer100Usd: 0.1,
     });
+    // Drafting by item and sentence (T259), each with its latest prompt version's schema.
+    expect(tasks['draft.item']).toMatchObject({ items: 1, validOutputRate: 1 });
     expect(tasks['draft.sentence']).toMatchObject({ items: 1, validOutputRate: 1 });
+    expect(tasks['draft.alternatives']).toMatchObject({ items: 1, validOutputRate: 1 });
     const sheet = readFileSync(data.ratingSheet, 'utf8');
     expect(sheet.split('\n')[0]).toBe('evalId,candidate,task,output,rating');
     expect(sheet).toContain('draft-1,fixture-a,draft.sentence');

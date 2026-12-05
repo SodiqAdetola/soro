@@ -47,4 +47,9 @@ To add a version, write the file and add its hash in the same pull request:
 shasum -a 256 ai/prompts/<task>/<version>.md
 ```
 
+A retired task (`RETIRED_TASKS` in `ai/src/tasks.ts`, for example `draft.distractors`) keeps its
+locked files but is no longer in the task registry, so it cannot be called. `soro draft` also
+refuses a version that drafted per exercise (`PROMPT_RETIRED`: `draft.sentence` 1 and
+`draft.alternatives` 1).
+
 Provenance records `promptId` (the task folder) and `promptVersion` on every drafted item.

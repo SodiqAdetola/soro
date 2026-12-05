@@ -67,12 +67,9 @@ export type CandidateReport = {
   results: ItemResult[];
 };
 
-export const PROMPT_SCHEMA: Readonly<Record<string, AiOutputSchemaName>> = {
-  'draft.sentence': 'draftSentenceOutput',
-  'draft.distractors': 'draftDistractorsOutput',
-  'draft.alternatives': 'draftAlternativesOutput',
-  'check.toneDiacritics': 'checkToneDiacriticsOutput',
-};
+/** A prompt version's output schema, read from its frontmatter (`outputSchema`), since a task's
+ * schema can change between versions (T259: `draft.sentence` 2). */
+export type OutputSchemaOf = (task: string, version: string) => AiOutputSchemaName | undefined;
 
 type CheckOutput = { words: { index: number; ok: boolean; suggestion?: string }[] };
 
@@ -144,6 +141,7 @@ export async function runTextEval(opts: {
   candidate: Candidate;
   generator: TextGenerator;
   promptVersion: (task: string) => string;
+  outputSchema: OutputSchemaOf;
   /** Added to every item's input (language names, profile rules). */
   commonInput: Record<string, unknown>;
   /** Native-speaker ratings (1–5) by eval ID, for drafted output. */
@@ -151,12 +149,15 @@ export async function runTextEval(opts: {
 }): Promise<CandidateReport> {
   const results: ItemResult[] = [];
   for (const item of opts.set.items) {
-    const schemaName = PROMPT_SCHEMA[item.task];
-    if (!schemaName) throw new Error(`${item.evalId}: no prompt schema for ${item.task}`);
+    const version = opts.promptVersion(item.task);
+    const schemaName = opts.outputSchema(item.task, version);
+    if (!schemaName || !Object.hasOwn(AI_OUTPUT_SCHEMAS, schemaName)) {
+      throw new Error(`${item.evalId}: no output schema for ${item.task}/${version}`);
+    }
     const t0 = Date.now();
     const r = await opts.generator.generate({
       task: item.task,
-      promptRef: { id: item.task, version: opts.promptVersion(item.task) },
+      promptRef: { id: item.task, version },
       input: { ...opts.commonInput, ...item.input },
       schema: AI_OUTPUT_SCHEMAS[schemaName] as never,
       languageCode: opts.set.languageCode,

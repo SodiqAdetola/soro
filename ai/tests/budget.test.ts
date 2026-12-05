@@ -54,7 +54,7 @@ describe('budget guard', () => {
 
   it('fails closed for a task with no configured limit', async () => {
     const g = createBudgetGuard({ limits, log: memoryCostLog(), env: 'dev', now: () => NOW });
-    expect(await g.check('draft.distractors', 0)).toEqual({ ok: false, error: 'BUDGET_EXCEEDED' });
+    expect(await g.check('draft.item', 0)).toEqual({ ok: false, error: 'BUDGET_EXCEEDED' });
   });
 
   it('fails closed when the cost log cannot be read', async () => {

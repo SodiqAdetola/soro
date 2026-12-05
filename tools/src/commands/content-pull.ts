@@ -6,8 +6,9 @@
 // anything else is reported and left out. For each item it keeps the highest version, so a
 // newer local version is never replaced by an older one, and items the backend does not list are
 // kept. Running it twice changes nothing. A course directory inside this public repository is
-// refused, except under `content/fixtures/`. Bringing drafted learning items and sentences in
-// arrives with item and sentence drafting (T259), which writes their records.
+// refused, except under `content/fixtures/`. Bringing drafted learning items and sentences in is
+// not done here yet: `soro draft` (T259) writes their records to each run file in the drafts
+// directory, ready for it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { contentItemSchema, isApprovalValid, type ContentItem } from '@soro/content-schema';

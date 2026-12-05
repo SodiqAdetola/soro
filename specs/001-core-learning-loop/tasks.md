@@ -2012,7 +2012,7 @@ T177, so those finish during 8c. No task here calls a live provider.
     replacing a newer local one, never dropping local items), writes `items.json` only when it
     changes, and refuses a course inside this repository outside `content/fixtures/`. Not here:
     media files (Storage, T248) and drafted learning items and sentences, whose records T259 writes.
-- [ ] T259 **(TDD)** Move drafting to items and sentences (FR-090; contracts/ai-interface.md "Drafting
+- [X] T259 **(TDD)** Move drafting to items and sentences (FR-090; contracts/ai-interface.md "Drafting
   tasks"). In `ai/src/tasks.ts`, `content-schema/src/ai-output.ts` and `tools/src/commands/draft.ts`:
   - add `draft.item` (prompt version 1) and new versions of `draft.sentence` (adds the scenario and
     the target items each sentence uses) and `draft.alternatives` (per item or sentence and
@@ -2032,6 +2032,17 @@ T177, so those finish during 8c. No task here calls a live provider.
   Update the text eval harness (`tools/src/eval-harness/text.ts`, `evals/text/zz-synthetic/`) for the
   new tasks. Tests in `tools/tests/draft.test.ts`, `ai/tests/tasks.test.ts` and `ai/tests/prompts.test.ts`.
   Drafting stays blocked for real use (no provider or budget; T134). Depends on T252, T262 and T290.
+  **Done 2026-12-05**: prompts `draft.item/1`, `draft.sentence/2` and `draft.alternatives/2` (locked);
+  `draft.distractors` is in `RETIRED_TASKS` and its prompt file stays; `soro draft` refuses the
+  per-exercise versions (`PROMPT_RETIRED`). Units are read from `plan.json` and the spine, refused
+  unless approved as they stand, before any call. `draft.item` keeps the plan's items and order
+  (`DRAFT_ITEMS_MISMATCH`) and a fixed form as given (authored by the design's approver,
+  `FIXED_FORM_KEPT` warning). `draft.sentence` tiles each sentence against the offered forms
+  (`SENTENCE_UNTILED` sentences are left out) and fails on an unused recycled item
+  (`RECYCLE_UNUSED`); base tile IDs are a hash of the token, so one per distinct token. Each run
+  file holds the content items plus `learningItems`, `sentences` and `alternatives`. The eval
+  harness reads each version's output schema from its frontmatter. **Not done here**: `soro content
+  pull` reading those records into the course (T258's follow-up).
 - [X] T260 **(TDD)** Validators for items and sentences, as core checks in
   `tools/src/validators/core.ts` (T177): every word of a sentence belongs to a learning item its unit
   or an earlier one introduces (`SENTENCE_UNKNOWN_WORD`, FR-091; data-model.md

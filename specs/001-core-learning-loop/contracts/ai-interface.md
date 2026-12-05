@@ -7,7 +7,7 @@ adapters. The frontend calls the gateway only through the backend contract.
 ```ts
 interface TextGenerator {
   generate<T>(req: {
-    task: TaskId;                 // e.g. 'draft.sentence', 'draft.distractors', 'check.toneDiacritics'
+    task: TaskId;                 // e.g. 'draft.item', 'draft.sentence', 'check.toneDiacritics'
     promptRef: { id: string; version: string };   // file in ai/prompts/<id>/<version>.md
     input: Record<string, unknown>;
     schema: ZodType<T>;           // from content-schema; output validated, retried ≤2, else error
