@@ -1792,7 +1792,8 @@ without recorded evidence.
   learning items with meanings and prerequisites, introductions before recall, and Tips only where
   exposure alone would not teach the rule (FR-069 to FR-072). It also depends on T198 and T211, and
   (2026-11-30) on T256 to T260, T263, T271, T272, T278 and T290, and, because the launch includes a
-  jump-ahead test, on T287.
+  jump-ahead test, on T287. It also depends on T297 (2026-12-05: bringing approved drafted learning
+  items, sentences and accepted answers into the course files).
 
 ### 8b follow-up: audio settings, and drafting and generation by stage (added 2026-11-30)
 
@@ -1803,7 +1804,7 @@ FR-092).
 
 **Order** (amended 2026-12-04): **T270 first, alone** (moved here from 8e: it fixes a sync fault that
 already affects every attempt). Then T244 → T247 → T233 → T234; T252 → (T253, T254 in parallel) →
-T255 → T256; T257 and T258 any time after T252; T290 before T259. T255 and T256 also need the spine
+T255 → T256; T257 and T258 any time after T252; T290 before T259; (T258, T259) → T297, before T137. T255 and T256 also need the spine
 and plan schemas and the course-data changes (T261, T262, T263), T259 needs T262, and T260 needs
 T177, so those finish during 8c. No task here calls a live provider.
 
@@ -2069,6 +2070,22 @@ T177, so those finish during 8c. No task here calls a live provider.
     `--drafts`). `soro policy lint` checks fixtures only. **Not done here**: `soro check` checking
     drafts for declared content types, because `soro check` does not exist yet (T130, which waits
     on T177); T130 must include it.
+
+- [ ] T297 **(TDD)** Bring approved drafted records into the course files (FR-090; contracts/tools-cli.md
+  `soro content pull`; added 2026-12-05). T258 pulls approved items but not the records that say how
+  they fit together, and T259 writes those records only to the draft run files. Extend `soro content
+  pull` (`tools/src/commands/content-pull.ts`) to read the run files in the private drafts directory
+  (`DraftRun.learningItems`, `.sentences`, `.alternatives`) and write into the course's
+  `learning-items.json` and `sentences.json`, and add accepted answers to the right lists
+  (`Sentence.acceptedTargetItemIds` / `acceptedMeaningItemIds`, `LearningItem.formItemIds` /
+  `acceptedMeaningItemIds`, by direction). A record is brought in only when **every** content item it
+  references is approved, not withdrawn and has a valid approval record (the same checks as T258);
+  otherwise it is left out and reported. A learning item's ID must be one of its plan unit's target
+  items, and a sentence must still pass the T260 core checks against the course. It never replaces a
+  newer local record, never drops a local one, writes a file only when it changes, is idempotent, and
+  keeps T258's refusal of any directory inside this repository except `content/fixtures/`. Tests first
+  in `tools/tests/content-pull.test.ts`, with `zz-synthetic` run files. Depends on T258 and T259;
+  **blocks T137**.
 
 **Checkpoint**: text-to-speech settings are bundle data, and an approved plan plus approved items and
 sentences become a playable course with no exercise written or reviewed by hand, for the synthetic
@@ -2814,7 +2831,7 @@ core lesson, keeps and restores completed units' packs, works with speaking off,
     (T188, T189), not by CI.
   - **R-19 (T179)** blocks T178, T180 for Yoruba data, T186, and the yoruba-g2p adapter in T243.
   - **8b follow-up** (amended 2026-12-04): **T270 first, alone**. Then T244 → T247 → T233 → T234;
-    T252 → (T253, T254) → T255 → T256; T255 and T256 also need T261, T262 and T263; T259 needs T262
+    T252 → (T253, T254) → T255 → T256; (T258, T259) → T297; T255 and T256 also need T261, T262 and T263; T259 needs T262
     and T290; T260 needs T177. T257 and T258 follow T252. T272 later extends T256's proof.
   - **8c.1** (2026-11-30): T261 → T262 → (T263, T264); T263 → T294 (planned recycling, 2026-12-04); T265 → T266 → T267 (spine and rationale
     approved together) → T268 → T269. T266 is blocked by T157's open step (the local clone of the
@@ -2830,7 +2847,8 @@ core lesson, keeps and restores completed units' packs, works with speaking off,
     approves the cost (T135).
   - T137 (launch content: two short A1 sections) depends on T134, T135, T159, T173, T182, T233 (its
     audio is AI-generated and approved clip by clip; T234 applies if no provider passes R-13), T287
-    (the launch has a jump-ahead test), T290 and T295 (planned recycling in generation; 2026-12-04).
+    (the launch has a jump-ahead test), T290, T295 (planned recycling in generation; 2026-12-04) and
+    T297 (approved drafted records into the course files; 2026-12-05).
   - The engine work in Phases 3–7 reads profiles through the test helpers that T164 updates. Do
     T164 before starting new engine suites, so that paths change once.
 - **T159** (native-speaker review of `yo.json`) blocks every approval of a real content item and
