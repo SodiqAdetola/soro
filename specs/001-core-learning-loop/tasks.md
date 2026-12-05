@@ -2505,7 +2505,7 @@ ships.
   (added 2026-12-04), the score chip, the milestone
   card, the jump-ahead entry and result, and the report-a-problem sheet, in `README.md`, `bundle.css`
   and `screens.md`. The score and milestone are not game rewards: no streaks, gems or comparison.
-- [ ] T275 Unit header and guidebook (FR-088, FR-094) in `frontend/app/(tabs)/course.tsx` and
+- [X] T275 Unit header and guidebook (FR-088, FR-094) in `frontend/app/(tabs)/course.tsx` and
   `frontend/src/lesson/Guidebook.tsx`, replacing the Tips action where a unit has key phrases. Key
   phrases show text, meaning and a play button; withdrawn ones are hidden. Extend
   `frontend/tests/components/course-screen.test.tsx`; add `guidebook.test.tsx`. Copy in locale files.

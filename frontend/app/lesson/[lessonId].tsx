@@ -46,7 +46,7 @@
 // after every answer.
 import type { SpeechSource } from '@soro/ai/interfaces';
 import type { Exercise, LearningItem, Tip } from '@soro/content-schema';
-import { isAudioDependent, modalityOf } from '@soro/content-schema';
+import { isAudioDependent, modalityOf, unitsInOrder } from '@soro/content-schema';
 import {
   attributeItemOutcomes,
   createLessonSession,
@@ -91,7 +91,8 @@ import { useContentEnv } from '../../src/packs/context.tsx';
 import { isLessonInstalled, loadInstalledLesson, mediaUriIn } from '../../src/packs/installed.ts';
 import type { NetworkState } from '../../src/packs/manager.ts';
 import { currentNetwork } from '../../src/net/network.ts';
-import { TipSheet, visibleTips } from '../../src/lesson/Tips.tsx';
+import { keyPhrases } from '../../src/lesson/Guidebook.tsx';
+import { TipSheet, visibleTips, type GuidePhrase } from '../../src/lesson/Tips.tsx';
 import {
   markTipSeen,
   saveAnswer,
@@ -127,6 +128,10 @@ type Ready = {
   /** The unit's visible Tips (FR-072), and the ones the sheet is showing, if open. */
   tips: Tip[];
   openTips?: Tip[] | undefined;
+  /** The unit's guidebook (FR-094; T275), when the unit has key phrases. */
+  guide?: { unitNumber: number; phrases: GuidePhrase[] } | undefined;
+  /** The sheet was opened from the header, as the guidebook (not a unit-start Tip). */
+  guideOpen?: boolean;
   session: Session;
   answers: SavedAnswer[];
   /** The "I can't use audio" setting: listening exercises offer their text version (FR-032). */
@@ -217,6 +222,18 @@ export function LessonRunner({
       const s = restored?.ok ? restored.value : createLessonSession(lesson, exercises, opts);
       const answers = restored?.ok ? (saved!.answers as SavedAnswer[]) : [];
       const tips = visibleTips(found.lesson.pack.lesson.tips, ctx.items, withdrawn);
+      const units = unitsInOrder(found.course.outline.sections);
+      const unitIndex = units.findIndex((u) => u.lessons.includes(lessonId));
+      const unit = units[unitIndex];
+      const phrases = unit?.keyPhraseIds?.length
+        ? keyPhrases(
+            unit.keyPhraseIds,
+            found.lesson.pack.lesson,
+            ctx.items,
+            withdrawn,
+            mediaUriIn(found.lesson.dir),
+          )
+        : [];
       // A unit-start Tip shows once, before the first exercise of the first lesson started.
       const seenTips = await seenTipIds(db);
       const startTips = tips.filter((tip) => tip.showAtUnitStart && !seenTips.has(tip.tipId));
@@ -235,6 +252,7 @@ export function LessonRunner({
         withdrawn,
         tips,
         openTips: startTips.length ? startTips : undefined,
+        guide: phrases.length ? { unitNumber: unitIndex + 1, phrases } : undefined,
         session: s,
         answers,
         cantUseAudio,
@@ -274,7 +292,7 @@ export function LessonRunner({
   const closeTips = useCallback(async () => {
     if (state.kind !== 'ready' || !state.openTips) return;
     const shown = state.openTips;
-    setState({ ...state, openTips: undefined });
+    setState({ ...state, openTips: undefined, guideOpen: false });
     for (const tip of shown) if (tip.showAtUnitStart) await markTipSeen(db, tip.tipId);
   }, [state, db]);
 
@@ -517,11 +535,11 @@ export function LessonRunner({
           <View style={styles.progress}>
             <ProgressBar done={done} total={total} accessibilityLabel={t('lesson.progressLabel')} />
           </View>
-          {state.tips.length > 0 && (
+          {(state.tips.length > 0 || state.guide) && (
             <IconButton
-              icon="tip"
-              accessibilityLabel={t('tips.open')}
-              onPress={() => setState({ ...state, openTips: state.tips })}
+              icon={state.guide ? 'guidebook' : 'tip'}
+              accessibilityLabel={state.guide ? t('tips.guidebook') : t('tips.open')}
+              onPress={() => setState({ ...state, openTips: state.tips, guideOpen: true })}
               testID="lesson-tips"
             />
           )}
@@ -589,6 +607,7 @@ export function LessonRunner({
             base={state.ctx.base}
             onClose={() => void closeTips()}
             mediaUri={mediaUri}
+            {...(state.guide && state.guideOpen ? { guidebook: state.guide } : {})}
           />
         ) : null}
       </Screen>

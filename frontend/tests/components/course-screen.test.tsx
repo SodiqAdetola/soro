@@ -174,7 +174,7 @@ describe('CourseScreen', () => {
     it("plays a Tip example's audio from the installed pack (decided 2026-11-29)", async () => {
       players.length = 0;
       await renderScreen(<CourseScreen />, await installedContent());
-      await fireEvent.press(await screen.findByRole('button', { name: 'Tips' }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'Guidebook' }));
       const sheet = await screen.findByTestId('tip-sheet');
       await fireEvent.press(within(sheet).getByRole('button', { name: 'Play the example' }));
       await waitFor(() => expect(players.at(-1)?.play).toHaveBeenCalled());
@@ -183,7 +183,7 @@ describe('CourseScreen', () => {
 
     it("opens the unit's Tips from the course screen", async () => {
       await renderScreen(<CourseScreen />, await installedContent());
-      await fireEvent.press(await screen.findByRole('button', { name: 'Tips' }));
+      await fireEvent.press(await screen.findByRole('button', { name: 'Guidebook' }));
       const sheet = await screen.findByTestId('tip-sheet');
       expect(within(sheet).getByText('test tip: getting started')).toBeTruthy();
       expect(within(sheet).getByText('test tip: marks')).toBeTruthy();
@@ -219,8 +219,41 @@ describe('CourseScreen', () => {
     it('renders sections and Tips accessibly in RTL', async () => {
       const c = await installedContent();
       const s = await renderScreen(<CourseScreen />, { ...c, locale: 'qps-rtl' });
-      expect(await screen.findByRole('button', { name: pseudo('Tips') })).toBeTruthy();
+      expect(await screen.findByRole('button', { name: pseudo('Guidebook') })).toBeTruthy();
       expectAccessible(s);
     });
+  });
+});
+
+describe('unit header (T275; FR-088, FR-094)', () => {
+  it("shows the unit's scenario under its can-do goal, in the base language", async () => {
+    await renderScreen(<CourseScreen />, await installedContent());
+    const scenario = await screen.findByTestId('scenario-u1');
+    expect(
+      within(scenario).getByText('test scenario: a made-up situation for unit 1'),
+    ).toBeTruthy();
+  });
+
+  it('hides a withdrawn scenario', async () => {
+    const c = await installedContent();
+    await c.db.runAsync(
+      "INSERT INTO withdrawn_items (item_id, revision) VALUES ('en.scenario.u1', 1)",
+    );
+    await renderScreen(<CourseScreen />, c);
+    await screen.findByTestId('unit-u1');
+    expect(screen.queryByTestId('scenario-u1')).toBeNull();
+  });
+
+  it('offers the Guidebook in place of Tips where the unit has key phrases', async () => {
+    await renderScreen(<CourseScreen />, await installedContent());
+    expect((await screen.findByTestId('guidebook-u1')).props.accessibilityLabel).toBe('Guidebook');
+    expect(screen.queryByTestId('tips-u1')).toBeNull();
+  });
+
+  it('says the guidebook needs a download when none of the unit is installed', async () => {
+    await renderScreen(<CourseScreen />, await installedContent());
+    const action = await screen.findByTestId('guidebook-u3');
+    expect(action.props.accessibilityLabel).toBe('Download a lesson to open the guidebook');
+    expect(action.props.accessibilityState.disabled).toBe(true);
   });
 });

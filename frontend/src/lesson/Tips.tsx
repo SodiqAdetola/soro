@@ -14,6 +14,7 @@ import { useT } from '../i18n/index.ts';
 import { useClipPlayer } from './audio.ts';
 import { Button } from '../ui/Button.tsx';
 import { IconButton } from '../ui/IconButton.tsx';
+import { SpeakerButton } from '../ui/SpeakerButton.tsx';
 import { useBottomInset } from '../ui/Screen.tsx';
 import { TargetText } from '../ui/TargetText.tsx';
 import { Text } from '../ui/Text.tsx';
@@ -38,6 +39,17 @@ export type TipSheetProps = {
   /** The file URI of an audio item inside the installed pack. Without it, examples are text
    * only. */
   mediaUri?: (item: ContentItem) => string | undefined;
+  /** As the unit's guidebook (FR-094; T275): its key phrases, shown before the Tips, with the
+   * sheet titled "Guidebook" under a "Unit N" eyebrow. */
+  guidebook?: { unitNumber: number; phrases: readonly GuidePhrase[] };
+};
+
+/** A key phrase as the guidebook shows it: its form, its meaning and, when packed, its clip. */
+export type GuidePhrase = {
+  learningItemId: string;
+  form: string;
+  meaning: string;
+  clipUri?: string | undefined;
 };
 
 function useReduceMotion() {
@@ -56,7 +68,16 @@ function useReduceMotion() {
   return reduce;
 }
 
-export function TipSheet({ visible, tips, items, target, base, onClose, mediaUri }: TipSheetProps) {
+export function TipSheet({
+  visible,
+  tips,
+  items,
+  target,
+  base,
+  onClose,
+  mediaUri,
+  guidebook,
+}: TipSheetProps) {
   const t = useT();
   const styles = useStyles(makeStyles);
   const bottom = useBottomInset();
@@ -80,9 +101,16 @@ export function TipSheet({ visible, tips, items, target, base, onClose, mediaUri
           testID="tip-sheet"
         >
           <View style={styles.head}>
-            <Text variant="title" accessibilityRole="header" style={styles.flex}>
-              {t('tips.title')}
-            </Text>
+            <View style={styles.flex}>
+              {guidebook ? (
+                <Text variant="label" color="textMuted">
+                  {t('tips.unitEyebrow', { order: guidebook.unitNumber })}
+                </Text>
+              ) : null}
+              <Text variant="title" accessibilityRole="header">
+                {guidebook ? t('tips.guidebook') : t('tips.title')}
+              </Text>
+            </View>
             <IconButton
               icon="close"
               accessibilityLabel={t('tips.close')}
@@ -91,6 +119,38 @@ export function TipSheet({ visible, tips, items, target, base, onClose, mediaUri
             />
           </View>
           <ScrollView contentContainerStyle={styles.content}>
+            {guidebook && guidebook.phrases.length > 0 ? (
+              <View style={styles.tip}>
+                <Text variant="label" color="textMuted" accessibilityRole="header">
+                  {t('tips.keyPhrases')}
+                </Text>
+                {guidebook.phrases.map((p) => (
+                  <View
+                    key={p.learningItemId}
+                    style={styles.example}
+                    testID={`phrase-${p.learningItemId}`}
+                  >
+                    {p.clipUri ? (
+                      <SpeakerButton
+                        accessibilityLabel={t('tips.playPhrase', { form: p.form })}
+                        onPress={() => play(p.clipUri)}
+                      />
+                    ) : null}
+                    <View style={styles.flex}>
+                      <TargetText text={p.form} profile={target} variant="targetBody" />
+                      <Text color="textMuted" accessibilityLanguage={base.screenReaderLang}>
+                        {p.meaning}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {guidebook && guidebook.phrases.length > 0 && tips.length > 0 ? (
+              <Text variant="label" color="textMuted" accessibilityRole="header">
+                {t('tips.tipsHeading')}
+              </Text>
+            ) : null}
             {tips.map((tip) => (
               <View key={tip.tipId} style={styles.tip} testID={`tip-${tip.tipId}`}>
                 <Text

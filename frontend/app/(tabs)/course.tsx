@@ -8,19 +8,16 @@
 // lessons as nodes on a winding path. It is the Learn tab (T229): the TabBar below it leads to
 // Settings, and the Downloads button pushes the downloads screen. The course switcher comes with
 // the feature that needs it.
-import type { OutlineUnit, Tip } from '@soro/content-schema';
+
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useDb } from '../../src/db/context.tsx';
 import { useT } from '../../src/i18n/index.ts';
-import { TipSheet, visibleTips } from '../../src/lesson/Tips.tsx';
+import { unitGuide } from '../../src/lesson/Guidebook.tsx';
+import { TipSheet } from '../../src/lesson/Tips.tsx';
 import { useContentEnv } from '../../src/packs/context.tsx';
-import {
-  loadInstalledCourses,
-  mediaUriIn,
-  type InstalledCourse,
-} from '../../src/packs/installed.ts';
+import { loadInstalledCourses, type InstalledCourse } from '../../src/packs/installed.ts';
 import { isUnlocked, readProgress, type Progress } from '../../src/sync/local-progress.ts';
 import { Icon } from '../../src/ui/Icon.tsx';
 import { IconButton } from '../../src/ui/IconButton.tsx';
@@ -33,33 +30,19 @@ import { useStyles, useTheme, type Theme } from '../../src/ui/theme.tsx';
 
 type Loaded = { courses: InstalledCourse[]; progress: Progress };
 
-/** A unit's visible Tips, from any installed lesson of the unit (every lesson carries them). */
-function unitTips(course: InstalledCourse, unit: OutlineUnit) {
-  for (const id of unit.lessons) {
-    const lesson = course.lessons.get(id);
-    if (!lesson) continue;
-    const { tips, items } = lesson.pack.lesson;
-    const byId = new Map(items.map((i) => [i.itemId, i]));
-    return {
-      tips: visibleTips(tips, byId, course.withdrawn),
-      items: byId,
-      mediaUri: mediaUriIn(lesson.dir),
-    };
-  }
-  return undefined;
-}
-
 /** The unit card's Tips action (docs/design/README.md "Unit card … Tips action"). */
 function TipsAction({
   label,
   disabled,
   onPress,
   testID,
+  icon = 'tip',
 }: {
   label: string;
   disabled: boolean;
   onPress: () => void;
   testID: string;
+  icon?: 'tip' | 'guidebook';
 }) {
   const styles = useStyles(makeStyles);
   return (
@@ -72,7 +55,7 @@ function TipsAction({
       style={styles.action}
       testID={testID}
     >
-      <Icon name="tip" color="onBrand" />
+      <Icon name={icon} color="onBrand" />
       <Text variant="bodyStrong" color="onBrand" style={styles.actionLabel}>
         {label}
       </Text>
@@ -142,12 +125,13 @@ export function CourseScreen() {
   const theme = useTheme();
   const styles = useStyles(makeStyles);
   const [loaded, setLoaded] = useState<Loaded>();
-  const [sheet, setSheet] = useState<{
-    course: InstalledCourse;
-    tips: Tip[];
-    items: NonNullable<ReturnType<typeof unitTips>>['items'];
-    mediaUri: NonNullable<ReturnType<typeof unitTips>>['mediaUri'];
-  }>();
+  const [sheet, setSheet] = useState<
+    NonNullable<ReturnType<typeof unitGuide>> & {
+      course: InstalledCourse;
+      /** Set when the sheet is the unit's guidebook (FR-094). */
+      unitNumber?: number;
+    }
+  >();
 
   useFocusEffect(
     useCallback(() => {
@@ -218,10 +202,16 @@ export function CourseScreen() {
                     const current = unit.lessons.find(
                       (id, i) => statuses[i] === 'unlocked' && course.lessons.has(id),
                     );
-                    const tips = unit.tipIds.length ? unitTips(course, unit) : undefined;
+                    const guide = unitGuide(course, unit);
+                    const hasPhrases = (unit.keyPhraseIds ?? []).length > 0;
                     const canDo = course.withdrawn.has(unit.canDo.itemId)
                       ? undefined
                       : unit.canDo.text;
+                    const scenario =
+                      unit.scenario && !course.withdrawn.has(unit.scenario.itemId)
+                        ? unit.scenario.text
+                        : undefined;
+                    const thisUnit = unitNumber;
                     return (
                       <View
                         key={`${course.courseId}/${unit.unitId}`}
@@ -242,18 +232,44 @@ export function CourseScreen() {
                               {canDo}
                             </Text>
                           ) : null}
+                          {scenario ? (
+                            <View style={styles.scenario} testID={`scenario-${unit.unitId}`}>
+                              <Icon name="scenario" color="onBrandMuted" size={16} />
+                              <Text
+                                variant="bodyS"
+                                color="onBrand"
+                                accessibilityLanguage={course.baseProfile.screenReaderLang}
+                                style={styles.flex}
+                              >
+                                {scenario}
+                              </Text>
+                            </View>
+                          ) : null}
                           <Text variant="bodyS" color="onBrandMuted">
                             {t('course.unitProgress', {
                               done: doneCount,
                               total: unit.lessons.length,
                             })}
                           </Text>
-                          {unit.tipIds.length > 0 && (!tips || tips.tips.length > 0) ? (
+                          {hasPhrases &&
+                          (!guide || guide.phrases.length + guide.tips.length > 0) ? (
+                            <TipsAction
+                              testID={`guidebook-${unit.unitId}`}
+                              icon="guidebook"
+                              label={guide ? t('tips.guidebook') : t('tips.guidebookNeedDownload')}
+                              disabled={!guide}
+                              onPress={() =>
+                                guide && setSheet({ course, ...guide, unitNumber: thisUnit })
+                              }
+                            />
+                          ) : !hasPhrases &&
+                            unit.tipIds.length > 0 &&
+                            (!guide || guide.tips.length > 0) ? (
                             <TipsAction
                               testID={`tips-${unit.unitId}`}
-                              label={tips ? t('tips.open') : t('tips.needDownload')}
-                              disabled={!tips}
-                              onPress={() => tips && setSheet({ course, ...tips })}
+                              label={guide ? t('tips.open') : t('tips.needDownload')}
+                              disabled={!guide}
+                              onPress={() => guide && setSheet({ course, ...guide })}
                             />
                           ) : null}
                         </View>
@@ -295,6 +311,9 @@ export function CourseScreen() {
           base={sheet.course.baseProfile}
           onClose={() => setSheet(undefined)}
           mediaUri={sheet.mediaUri}
+          {...(sheet.unitNumber !== undefined
+            ? { guidebook: { unitNumber: sheet.unitNumber, phrases: sheet.phrases } }
+            : {})}
         />
       ) : null}
     </Screen>
@@ -336,6 +355,8 @@ const makeStyles = (t: Theme) =>
       borderColor: t.color.onBrandMuted,
     },
     actionLabel: { flexShrink: 1 },
+    scenario: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space[1] },
+    flex: { flex: 1 },
     unitCard: {
       gap: t.space[1],
       padding: t.space[5],

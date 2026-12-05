@@ -180,7 +180,7 @@ describe('Tips in the lesson runner', () => {
     await c.db.runAsync("INSERT INTO tips_seen (tip_id, at) VALUES ('tip.u1.start', 'x')");
     await renderScreen(<LessonRunner lessonId="l1" />, c);
     await screen.findByRole('button', { name: 'Check' });
-    await fireEvent.press(screen.getByRole('button', { name: 'Tips' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guidebook' }));
     const sheet = await screen.findByTestId('tip-sheet');
     await fireEvent.press(within(sheet).getByRole('button', { name: 'Play the example' }));
     await waitFor(() => expect(players.at(-1)?.play).toHaveBeenCalled());
@@ -193,7 +193,7 @@ describe('Tips in the lesson runner', () => {
     await renderScreen(<LessonRunner lessonId="l1" />, c);
     await screen.findByRole('button', { name: 'Check' });
     expect(screen.queryByTestId('tip-sheet')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Tips' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guidebook' }));
     const sheet = await screen.findByTestId('tip-sheet');
     expect(within(sheet).getByText('test tip: getting started')).toBeTruthy();
     expect(within(sheet).getByText('test tip: marks')).toBeTruthy();
@@ -210,6 +210,21 @@ describe('Tips in the lesson runner', () => {
     await renderScreen(<LessonRunner lessonId="l1" />, c);
     await screen.findByRole('button', { name: 'Check' });
     expect(screen.queryByTestId('tip-sheet')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Tips' })).toBeNull();
+    // The unit's key phrases remain, so the guidebook still opens, with no Tips in it (T275).
+    await fireEvent.press(screen.getByRole('button', { name: 'Guidebook' }));
+    const sheet = await screen.findByTestId('tip-sheet');
+    expect(within(sheet).queryByTestId(/^tip-tip\./)).toBeNull();
+    expect(within(sheet).getByText('Key phrases')).toBeTruthy();
+  });
+
+  it("T275: the guidebook opens from the lesson header of any of the unit's lessons", async () => {
+    const c = await installedContent();
+    await c.db.runAsync("INSERT INTO tips_seen (tip_id, at) VALUES ('tip.u1.start', 'x')");
+    await renderScreen(<LessonRunner lessonId="l2" />, c);
+    await screen.findByRole('button', { name: 'Check' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Guidebook' }));
+    const sheet = await screen.findByTestId('tip-sheet');
+    expect(within(sheet).getByRole('header', { name: 'Guidebook' })).toBeTruthy();
+    expect(within(sheet).getByTestId('phrase-li.wA')).toBeTruthy();
   });
 });

@@ -136,6 +136,7 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 ## 17. Guidebook sheet (T274; not from a mockup)
 - The Tip sheet's frame: close button, "Unit N" eyebrow, "Guidebook" title.
 - "Key phrases": one row per phrase: play button, form (`target-body`), meaning (`text-muted`). Then "Tips": each Tip as in screen 10. "Got it" at the bottom. Scrolls when long; the button stays above the home indicator.
+- **Built** (T275): the guidebook is the Tip sheet with a "Unit N" eyebrow, the "Guidebook" title and the key phrases first. It opens from the unit card's Guidebook action and from the lesson header's button (book icon, "Guidebook") in any lesson of a unit with key phrases; a unit-start Tip still opens by itself as a plain Tip. A unit with Tips but no key phrases keeps the Tips action. The unit card shows the scenario under the can-do goal, after a map-pin icon.
 
 ## 18. Review and section review lessons (T274; not from a mockup)
 - The usual lesson screen. Exercises from earlier units look like any other; "Missed earlier" works as in a lesson. The header count is "3 of 10" (or "of 20" for a section review).

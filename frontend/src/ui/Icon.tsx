@@ -21,6 +21,10 @@ import {
   Trash2,
   Trophy,
   Volume2,
+  MapPin,
+  Layers,
+  Flag,
+  BookMarked,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -47,6 +51,10 @@ const ICONS = {
   mic: Mic,
   stop: Square,
   notRecognised: Circle,
+  scenario: MapPin,
+  sectionReview: Layers,
+  report: Flag,
+  guidebook: BookMarked,
 } satisfies Record<string, LucideIcon>;
 
 /** Icons that point along the reading direction, so they mirror in a right-to-left layout. */
