@@ -40,7 +40,8 @@ async function identity(db: Db, over: { anonymous?: boolean; band?: string; safe
 
 async function complete(c: Awaited<ReturnType<typeof installedContent>>, lessonId: string) {
   const r = await renderScreen(<LessonComplete lessonId={lessonId} />, c);
-  await screen.findByText('Lesson complete!');
+  // "Lesson complete!", or "Review complete" after a review node (T276).
+  await screen.findByText(/complete/);
   await waitFor(async () =>
     expect(
       await c.db.getFirstAsync('SELECT 1 FROM completions WHERE lesson_id = ?', lessonId),

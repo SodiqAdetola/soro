@@ -165,6 +165,7 @@ function matchers(actual: unknown, negate: boolean) {
     toBeGreaterThan: (n: number) => check((actual as number) > n, `to be > ${n}`),
     toBeGreaterThanOrEqual: (n: number) => check((actual as number) >= n, `to be >= ${n}`),
     toBeLessThanOrEqual: (n: number) => check((actual as number) <= n, `to be <= ${n}`),
+    toBeLessThan: (n: number) => check((actual as number) < n, `to be < ${n}`),
     toBeUndefined: () => check(actual === undefined, 'to be undefined'),
     toHaveProperty: (path: string | readonly string[]) => {
       const keys = typeof path === 'string' ? path.split('.') : path;

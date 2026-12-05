@@ -93,12 +93,14 @@ select is(public.problem_reports_list('{"status": "open"}') -> 0 -> 'reasons' ->
   'with reason counts');
 select ok(public.problem_reports_list('{"status": "open"}') -> 0 -> 'answers' @> '[{"typedAnswer": "test answer"}]',
   'and the typed answers');
+-- The yo report IDs, kept for rev-qq-01's attempt to resolve them (it cannot read them).
+create temp table yo_ids as select jsonb_agg(report_id) as ids from public.content_problem_reports;
 select pg_temp.rev_qq();
 select is((select count(*) from public.content_problem_reports)::int, 0, 'rev-qq-01 reads no yo reports');
 select is(jsonb_array_length(public.problem_reports_list('{"languageCode": "yo", "status": "open"}')), 0,
   'and lists none');
 select throws_ok($$ select public.problem_reports_resolve(jsonb_build_object('exerciseId', 'l1.e01',
-  'reportIds', (select jsonb_agg(report_id) from public.content_problem_reports), 'resolution', 'noAction', 'note', 'x')) $$,
+  'reportIds', (select ids from yo_ids), 'resolution', 'noAction', 'note', 'x')) $$,
   'FORBIDDEN', 'nor resolves them');
 select pg_temp.learner();
 select throws_ok($$ select public.problem_reports_list('{"status": "open"}') $$, 'FORBIDDEN',
