@@ -97,3 +97,15 @@ export {
   type PlanUnitRef,
   type SectionPoolArgs,
 } from './generate/assemble.ts';
+export {
+  EARLIER_SHARE,
+  jumpAheadResult,
+  rankWeakItems,
+  selectJumpAhead,
+  selectReview,
+  selectSectionReview,
+  type OutcomeForRanking,
+  type SelectJumpAheadArgs,
+  type SelectReviewArgs,
+  type SelectSectionReviewArgs,
+} from './progress/weak.ts';

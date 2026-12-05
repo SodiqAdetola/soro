@@ -11,7 +11,8 @@ const lessons = (lessonsJson as unknown[]).map((l) => lessonSchema.parse(l));
 const exercises = (exercisesJson as unknown[]).map((e) => exerciseSchema.parse(e));
 
 describe('lesson session (zz-synthetic fixture course)', () => {
-  it.each(lessons.map((l) => [l.lessonId, l] as const))(
+  // A jump-ahead test never re-queues (FR-102); session-kinds.test.ts covers it.
+  it.each(lessons.filter((l) => l.kind !== 'jumpAhead').map((l) => [l.lessonId, l] as const))(
     'runs lesson %s to completion',
     (_id, lesson) => {
       let s = createLessonSession(lesson, exercises);
@@ -28,6 +29,15 @@ describe('lesson session (zz-synthetic fixture course)', () => {
       expect(s.serialize().answered.at(-1)).toBe(first.exerciseId);
     },
   );
+
+  it('runs the jump-ahead test j1b once through, a wrong answer leaving the queue', () => {
+    const lesson = lessons.find((l) => l.kind === 'jumpAhead')!;
+    let s = createLessonSession(lesson, exercises);
+    s = s.submit(s.next()!.exerciseId, 'incorrect');
+    while (!s.isComplete()) s = s.submit(s.next()!.exerciseId, 'correct');
+    expect(s.serialize().answered).toHaveLength(lesson.exerciseIds.length - 1);
+    expect(s.serialize().missed).toHaveLength(1);
+  });
 });
 
 describe('newItems over the zz-synthetic fixture course (T201)', () => {

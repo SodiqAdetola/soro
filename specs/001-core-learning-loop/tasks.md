@@ -2460,7 +2460,7 @@ ships.
   `zz-synthetic` course with review nodes, section review nodes and a jump-ahead test, and plays
   each. Depends on T255, T256
   and T271.
-- [ ] T273 **(TDD)** Weak items, selection and session kinds (contracts/engine-api.md "Weak items and
+- [X] T273 **(TDD)** Weak items, selection and session kinds (contracts/engine-api.md "Weak items and
   pools", "Lesson runner"; FR-095, FR-102, FR-103): `rankWeakItems`, `selectReview`,
   `selectSectionReview` (added 2026-12-04), `selectJumpAhead` and `jumpAheadResult` in
   `engine/src/progress/`, and the `review`, `sectionReview` and `jumpAhead` kinds in

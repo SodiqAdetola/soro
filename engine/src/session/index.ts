@@ -59,6 +59,9 @@ export type SessionOptions = SpeakingOptions & {
   /** The listening setting (FR-028). False skips listening as "can't listen now" does, from the
    * start of the attempt. Defaults to true. */
   listeningEnabled?: boolean;
+  /** For a pool lesson (review, sectionReview, jumpAhead), the selected exercise IDs (T273);
+   * they may come from other packs, so `exercises` must include them. Ignored for core lessons. */
+  queue?: readonly string[];
 };
 
 export type RestoreError = 'invalidState' | 'lessonMismatch';
@@ -93,6 +96,8 @@ type Catalogue = ReadonlyMap<string, Exercise>;
 
 type Env = {
   catalogue: Catalogue;
+  /** A jump-ahead test never re-queues and shows no new items (FR-102). */
+  jumpAhead: boolean;
   /** Items with a recorded outcome on this device (FR-071). */
   seenOnDevice: ReadonlySet<string>;
   /** Exercises that depend on a withdrawn item (FR-013). */
@@ -145,14 +150,14 @@ function makeSession(state: AttemptState, env: Env): Session {
     },
     newItems: (exerciseId) => {
       const e = catalogue.get(exerciseId);
-      if (!e) return [];
+      if (!e || env.jumpAhead) return [];
       const shown = new Set(frozen.seenItems);
       const fallback = e.practises.filter(
         (id) => !e.introduces.includes(id) && !seenOnDevice.has(id) && !shown.has(id),
       );
       return [...new Set([...e.introduces, ...fallback])];
     },
-    missedEarlier: (exerciseId) => frozen.missed!.includes(exerciseId),
+    missedEarlier: (exerciseId) => !env.jumpAhead && frozen.missed!.includes(exerciseId),
     submit: (exerciseId, outcome) => {
       if (head() !== exerciseId) {
         throw new Error(`submit: ${exerciseId} is not the current exercise (${head() ?? 'none'})`);
@@ -161,7 +166,7 @@ function makeSession(state: AttemptState, env: Env): Session {
       s.queue.shift();
       s.position += 1;
       if (outcome === 'incorrect') {
-        s.queue.push(exerciseId);
+        if (!env.jumpAhead) s.queue.push(exerciseId);
         if (!s.missed!.includes(exerciseId)) s.missed!.push(exerciseId);
       } else if (!s.answered.includes(exerciseId)) s.answered.push(exerciseId);
       const practised = catalogue.get(exerciseId)!.practises;
@@ -196,9 +201,15 @@ function catalogueOf(exercises: readonly Exercise[]): Catalogue {
   return new Map(exercises.map((e) => [e.exerciseId, e]));
 }
 
-function envOf(catalogue: Catalogue, exercises: readonly Exercise[], opts: SessionOptions): Env {
+function envOf(
+  lesson: Lesson,
+  catalogue: Catalogue,
+  exercises: readonly Exercise[],
+  opts: SessionOptions,
+): Env {
   return {
     catalogue,
+    jumpAhead: lesson.kind === 'jumpAhead',
     seenOnDevice: new Set(opts.seenLearningItemIds ?? []),
     withdrawn: withdrawnExerciseIds(exercises, new Set(opts.withdrawnItemIds ?? [])),
   };
@@ -218,14 +229,16 @@ export function createLessonSession(
   opts: SessionOptions = {},
 ): Session {
   const catalogue = catalogueOf(exercises);
-  for (const id of lesson.exerciseIds) {
+  const pool = lesson.kind !== undefined && lesson.kind !== 'core';
+  const queue = pool && opts.queue ? [...opts.queue] : [...lesson.exerciseIds];
+  for (const id of queue) {
     if (!catalogue.has(id)) throw new Error(`createLessonSession: exercise ${id} was not supplied`);
   }
-  const env = envOf(catalogue, exercises, opts);
+  const env = envOf(lesson, catalogue, exercises, opts);
   const state: AttemptState = {
     v: 1,
     lessonId: lesson.lessonId,
-    queue: [...lesson.exerciseIds],
+    queue,
     answered: [],
     skipped: [],
     skippedModalities: [],
@@ -304,6 +317,6 @@ export function restoreLessonSession(
   if (state.lessonId !== lesson.lessonId || !ids.every((id) => catalogue.has(id))) {
     return { ok: false, error: 'lessonMismatch' };
   }
-  const env = envOf(catalogue, exercises, opts);
+  const env = envOf(lesson, catalogue, exercises, opts);
   return { ok: true, value: makeSession(normalise(withSettings(state, opts), env), env) };
 }
