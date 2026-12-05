@@ -190,6 +190,10 @@ export async function wipeAccountData(db: Db, { everything = false } = {}): Prom
       'item_outcomes',
       'tips_seen',
       'invitation_state',
+      // Phase 8e (T280, T285): unsent problem reports and the milestones seen. Pack deletions
+      // are the device's, not the identity's, and stay.
+      'report_outbox',
+      'milestones_seen',
       'identity',
     ]) {
       await db.runAsync(`DELETE FROM ${table}`);

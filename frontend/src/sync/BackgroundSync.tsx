@@ -16,6 +16,7 @@ import { loadInstalledCourses } from '../packs/installed.ts';
 import type { ManagerDeps } from '../packs/manager.ts';
 import { refreshOutline } from '../packs/outline.ts';
 import { restoreCompletedPacks } from '../packs/restore.ts';
+import { sendQueuedReports } from './reports.ts';
 import { networkSensitiveActive } from '../net/sensitive.ts';
 import { backendOutlineRemote, backendPackRemote } from '../packs/remote.ts';
 import { appTrustedKeys } from '../packs/trusted-keys.ts';
@@ -73,6 +74,8 @@ export async function runSyncOnce(db: Db): Promise<void> {
     listPacks: (courseId) => manager.remote.listPacks(courseId),
     busy: networkSensitiveActive,
   }).catch(() => {});
+  // Problem reports (T280; FR-098): each queued report is sent once.
+  await sendQueuedReports(db, (p) => b.rpc('report_problem', { p })).catch(() => {});
   const outlines = backendOutlineRemote(b);
   for (const c of courses) {
     await refreshOutline(

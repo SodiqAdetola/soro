@@ -121,7 +121,19 @@ const SHEET = {
 const TYPO_LOOK = { icon: 'alert', fg: 'accepted' } as const;
 const TYPO_SHEET = { ground: 'acceptedSubtle', tone: 'primary' } as const;
 
-export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: () => void }) {
+export function Feedback({
+  graded,
+  onContinue,
+  onReport,
+  reported,
+}: {
+  graded: Graded;
+  onContinue: () => void;
+  /** Opens "Report a problem" (T280; FR-098): on every answered exercise. */
+  onReport?: () => void;
+  /** A report about this exercise was saved. */
+  reported?: boolean;
+}) {
   const t = useT();
   const tKey = useTDynamic();
   const { color: c } = useTheme();
@@ -195,6 +207,24 @@ export function Feedback({ graded, onContinue }: { graded: Graded; onContinue: (
         tone={sheet.tone}
         block
       />
+      {reported ? (
+        <Text
+          variant="bodyS"
+          color="textMuted"
+          accessibilityLiveRegion="polite"
+          testID="report-saved"
+        >
+          {t('lesson.report.saved')}
+        </Text>
+      ) : onReport ? (
+        <Button
+          variant="ghost"
+          icon="report"
+          label={t('lesson.report.open')}
+          onPress={onReport}
+          testID="feedback-report"
+        />
+      ) : null}
     </View>
   );
 }

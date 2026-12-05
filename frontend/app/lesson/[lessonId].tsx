@@ -98,6 +98,7 @@ import { selectReviewQueue, withoutMissingExercises } from '../../src/lesson/rev
 import type { NetworkState } from '../../src/packs/manager.ts';
 import { currentNetwork } from '../../src/net/network.ts';
 import { keyPhrases } from '../../src/lesson/Guidebook.tsx';
+import { ReportProblemSheet, type ReportTarget } from '../../src/lesson/ReportProblem.tsx';
 import { TipSheet, visibleTips, type GuidePhrase } from '../../src/lesson/Tips.tsx';
 import {
   markTipSeen,
@@ -128,6 +129,12 @@ type Ready = {
   ctx: GradeContext;
   courseId: string;
   packDir: string;
+  /** For problem reports (T280): the pack version and the course's target language. */
+  packVersion: number;
+  languageCode: string;
+  /** The report sheet, when open, and whether this exercise was reported. */
+  report?: ReportTarget | undefined;
+  reported?: boolean;
   /** Items from earlier units' packs in a review, and the pack directory holding each (T276). */
   itemDirs: Map<string, string>;
   learningItems: ReadonlyMap<string, LearningItem>;
@@ -304,6 +311,8 @@ export function LessonRunner({
         packDir: found.lesson.dir,
         learningItems: new Map(allLearningItems.map((l) => [l.learningItemId, l])),
         itemDirs,
+        packVersion: found.lesson.pack.manifest.packVersion,
+        languageCode: found.course.profile.languageCode,
         withdrawn,
         tips,
         openTips: startTips.length ? startTips : undefined,
@@ -385,7 +394,7 @@ export function LessonRunner({
         });
         const answers = [...state.answers, answered(exercise.exerciseId, graded, items)];
         await save(next, answers, state.courseId); // saved before feedback shows (FR-036)
-        setState({ ...state, answers, feedback: { graded, next } });
+        setState({ ...state, answers, feedback: { graded, next }, reported: false });
       } finally {
         busy.current = false;
       }
@@ -657,7 +666,41 @@ export function LessonRunner({
             </WordHintScope>
           ) : null}
         </View>
-        {state.feedback && <Feedback graded={state.feedback.graded} onContinue={onContinue} />}
+        {state.feedback && (
+          <Feedback
+            graded={state.feedback.graded}
+            onContinue={onContinue}
+            reported={state.reported}
+            onReport={() =>
+              exercise &&
+              setState({
+                ...state,
+                report: {
+                  base: {
+                    languageCode: state.languageCode,
+                    courseId: state.courseId,
+                    lessonId,
+                    packVersion: state.packVersion,
+                    exerciseId: exercise.exerciseId,
+                    itemIds: exercise.dependsOnItemIds,
+                  },
+                  input: state.feedback!.graded.input,
+                  answerProfile: state.feedback!.graded.profile,
+                  lessonLabel: lessonId,
+                  exerciseLabel: t('lesson.report.exerciseOf', { done: done + 1, total }),
+                },
+              })
+            }
+          />
+        )}
+        {state.report ? (
+          <ReportProblemSheet
+            db={db}
+            target={state.report}
+            onClose={() => setState({ ...state, report: undefined })}
+            onQueued={() => setState({ ...state, report: undefined, reported: true })}
+          />
+        ) : null}
         {state.openTips ? (
           <TipSheet
             visible

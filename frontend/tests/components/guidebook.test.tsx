@@ -18,7 +18,7 @@ jest.mock('expo-router', () => {
 });
 
 async function openGuidebook(c: Awaited<ReturnType<typeof installedContent>>, theme?: 'dark') {
-  const s = await renderScreen(<CourseScreen />, { ...c, ...(theme ? { theme } : {}) });
+  const s = await renderScreen(<CourseScreen />, { ...c, ...(theme ? { scheme: theme } : {}) });
   await fireEvent.press(await screen.findByTestId('guidebook-u1'));
   return { s, sheet: await screen.findByTestId('tip-sheet') };
 }

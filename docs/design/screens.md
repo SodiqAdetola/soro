@@ -153,3 +153,4 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 ## 20. Report a problem (T274; not from a mockup)
 - "Report a problem" (flag icon and words, a ghost button) sits at the end of the feedback panel after every answer, on every exercise (decided 2026-12-05). It is not in the lesson header.
 - The sheet: title, the four reasons, "What will be sent", the note that a report can't be linked to the learner, "Send report" and "Cancel". At the daily limit: a single InfoCard with Close.
+- **Built** (T280): the ghost "Report a problem" (flag icon) sits under Continue in the feedback panel; once a report is saved it is replaced by the `body-s` notice "Report saved. It's sent when you're online." The sheet's reasons are `ChoiceOption`s in interface text; "What will be sent" names the reason, the lesson ID and "Exercise N of M", and the typed answer in `target-body`. Reports are sent by the background sync; the attempt is unchanged.

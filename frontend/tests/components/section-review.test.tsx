@@ -62,7 +62,7 @@ describe('the section review node (T276)', () => {
     'is shown after the last unit, with review nodes captioned (theme %s)',
     async (theme) => {
       const c = await installedContent(['l1', 'r1', 'sr1']);
-      const s = await renderScreen(<CourseScreen />, { ...c, ...(theme ? { theme } : {}) });
+      const s = await renderScreen(<CourseScreen />, { ...c, ...(theme ? { scheme: theme } : {}) });
       expect((await screen.findByTestId('lesson-r1')).props.accessibilityLabel).toBe(
         'Unit review, Locked',
       );

@@ -30,5 +30,29 @@
     "toDownloads": "‮Go to Downloads‬"
   },
   "cantListen": "‮Can’t listen now‬",
-  "missedEarlier": "‮Missed earlier‬"
+  "missedEarlier": "‮Missed earlier‬",
+  "report": {
+    "open": "‮Report a problem‬",
+    "title": "‮Report a problem‬",
+    "reasonsLabel": "‮What is wrong?‬",
+    "reason": {
+      "wrongAccepted": "‮A wrong answer was accepted‬",
+      "correctRejected": "‮A correct answer was marked wrong‬",
+      "audioWrong": "‮The audio is wrong‬",
+      "other": "‮Something else‬"
+    },
+    "whatSent": "‮What will be sent‬",
+    "fieldReason": "‮Reason‬",
+    "fieldLesson": "‮Lesson‬",
+    "fieldExercise": "‮Exercise‬",
+    "fieldAnswer": "‮Your answer‬",
+    "note": "‮This report can''t be linked to you, so deleting your account can''t remove it once sent.‬",
+    "send": "‮Send report‬",
+    "cancel": "‮Cancel‬",
+    "limitTitle": "‮You''ve sent 20 reports today‬",
+    "limitBody": "‮You can send more tomorrow. Thank you for helping.‬",
+    "close": "‮Close‬",
+    "saved": "‮Report saved. It''s sent when you''re online.‬",
+    "exerciseOf": "‮Exercise ‬{done}‮ of ‬{total}"
+  }
 }
