@@ -2650,7 +2650,7 @@ ships.
   screen instead). Teen
   copy is neutral (FR-044). Tests in `frontend/tests/components/score.test.tsx` and `milestone.test.tsx`.
   Depends on T274 and T284. Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T286 **(TDD)** Passing a jump-ahead test on the device (FR-102): `recordJumpAhead` in
+- [X] T286 **(TDD)** Passing a jump-ahead test on the device (FR-102): `recordJumpAhead` in
   `frontend/src/sync/local-progress.ts` writes the completions (every lesson of every earlier unit
   and, amended 2026-12-04, every earlier section's section review node) and the unlock, with their
   ops, in one transaction (data-model.md `completions.lesson_id`, `unlocks.lesson_id`). The test itself is not

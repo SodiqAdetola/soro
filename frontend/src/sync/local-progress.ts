@@ -3,7 +3,7 @@
 // replayed lesson never loses anything. Every write appends its sync op in the same transaction
 // and stores the op's HLC on the row (T080, outbox.ts). A finished or abandoned attempt is kept as
 // a cleared attempt (`state` JSON null) with its HLC, so the clear syncs like any other write.
-import { courseLessonOrder, type CourseOutline } from '@soro/content-schema';
+import { courseLessonOrder, unitsInOrder, type CourseOutline } from '@soro/content-schema';
 import type { Db } from '../db/index.ts';
 import { appendOp } from './outbox.ts';
 
@@ -67,6 +67,47 @@ export async function recordCompletion(
     }
     await writeAttempt(db, lessonId, null);
   });
+}
+
+/** Records a passed jump-ahead test (T286; FR-102): a completion for every lesson of every unit
+ * before the test's section and for every earlier section's section review node, and the unlock
+ * of the section's first lesson, each with its op, in one transaction. The test itself is not a
+ * completion and no item outcome is recorded. Completions are grow-only, so lessons completed
+ * before keep their HLC. Returns the units marked complete, for the result screen. */
+export async function recordJumpAhead(
+  db: Db,
+  outline: CourseOutline,
+  jumpLessonId: string,
+): Promise<{ completedUnits: string[] }> {
+  const sections = [...outline.sections].sort((a, b) => a.order - b.order);
+  const section = sections.find((s) => s.jumpAheadLessonId === jumpLessonId);
+  if (!section) throw new Error(`recordJumpAhead: ${jumpLessonId} is not a jump-ahead test`);
+  const earlier = sections.filter((s) => s.order < section.order);
+  const units = unitsInOrder(earlier);
+  const lessons = courseLessonOrder(earlier);
+  const first = unitsInOrder([section])[0]?.lessons[0];
+  await db.withTransactionAsync(async () => {
+    for (const lessonId of lessons) {
+      const hlc = await appendOp(db, { kind: 'completeLesson', lessonId });
+      await db.runAsync(
+        'INSERT INTO completions (lesson_id, hlc) VALUES (?, ?) ' +
+          'ON CONFLICT (lesson_id) DO UPDATE SET hlc = coalesce(completions.hlc, excluded.hlc)',
+        lessonId,
+        hlc,
+      );
+    }
+    if (first) {
+      const hlc = await appendOp(db, { kind: 'unlockLesson', lessonId: first });
+      await db.runAsync(
+        'INSERT INTO unlocks (lesson_id, hlc) VALUES (?, ?) ' +
+          'ON CONFLICT (lesson_id) DO UPDATE SET hlc = coalesce(unlocks.hlc, excluded.hlc)',
+        first,
+        hlc,
+      );
+    }
+    await writeAttempt(db, jumpLessonId, null);
+  });
+  return { completedUnits: units.map((u) => u.unitId) };
 }
 
 /** Writes `attempts` and appends its putAttempt op. Call inside a transaction. Only the engine
