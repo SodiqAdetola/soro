@@ -58,7 +58,11 @@ describe('the route table', () => {
   });
 
   it('keeps lessons modal: no swipe-back, full screen, left only by their close button', () => {
-    expect(routesOfKind('modal')).toEqual(['lesson/[lessonId]', 'lesson/complete', 'lesson/jump-result']);
+    expect(routesOfKind('modal')).toEqual([
+      'lesson/[lessonId]',
+      'lesson/complete',
+      'lesson/jump-result',
+    ]);
     for (const name of routesOfKind('modal'))
       expect(stackScreenOptions(name)).toMatchObject({
         presentation: 'fullScreenModal',

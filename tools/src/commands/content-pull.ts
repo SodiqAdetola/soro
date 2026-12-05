@@ -6,17 +6,33 @@
 // anything else is reported and left out. For each item it keeps the highest version, so a
 // newer local version is never replaced by an older one, and items the backend does not list are
 // kept. Running it twice changes nothing. A course directory inside this public repository is
-// refused, except under `content/fixtures/`. Bringing drafted learning items and sentences in is
-// not done here yet: `soro draft` (T259) writes their records to each run file in the drafts
-// directory, ready for it.
-import { readFileSync, writeFileSync } from 'node:fs';
+// refused, except under `content/fixtures/`.
+//
+// With a drafts directory (`--drafts`, `SORO_DRAFTS_ROOT`, or beside the courses root), it then
+// brings the drafted records `soro draft` (T259) wrote to each run file into the course (T297;
+// FR-090): learning items into `learning-items.json`, sentences into `sentences.json`, and
+// accepted answers into the right lists by direction. A record comes in only when every content
+// item it references is approved, not withdrawn and validly approved (the checks above); a
+// learning item must be one of its plan unit's target items, and a sentence must pass the core
+// checks (T260) against the course. Anything else is left out and reported. A local record is
+// never replaced or dropped, and a file is written only when it changes.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { contentItemSchema, isApprovalValid, type ContentItem } from '@soro/content-schema';
 import { get, type FetchFn } from '../lib/backend.ts';
 import { loadBundle, type LoadedBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
-import { contentRoot, coursesRoot, findCourseDir, isPublicLocation } from '../lib/paths.ts';
+import {
+  contentRoot,
+  coursesRoot,
+  draftsRoot,
+  findCourseDir,
+  isPublicLocation,
+} from '../lib/paths.ts';
+import { sentenceChecks } from '../validators/core.ts';
+import type { LearningItem, Sentence } from '@soro/content-schema';
+import type { DraftRun } from './draft.ts';
 
 type Row = {
   item_id: string;
@@ -56,9 +72,10 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
     name: 'content pull',
     summary:
       'Write approved items, with their approval records, from the backend into the course’s items.json.',
-    usage: 'soro content pull --course <id> [--courses <dir>] [--content <dir>]',
+    usage: 'soro content pull --course <id> [--drafts <dir>] [--courses <dir>] [--content <dir>]',
     options: {
       course: { type: 'string' },
+      drafts: { type: 'string' },
       courses: { type: 'string' },
       content: { type: 'string' },
     },
@@ -146,7 +163,186 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
       }
       const after = JSON.stringify(next, null, 2) + '\n';
       if (after !== before && (added || updated)) writeFileSync(file, after);
-      return { ok: true, data: { file, added, updated, unchanged }, errors: [], warnings };
+
+      // Drafted records (T297), when a drafts directory is known.
+      const drafts = draftsRoot(values, ctx);
+      let records: { learningItems: number; sentences: number; alternatives: number } | null = null;
+      if (drafts.ok) {
+        const usable = (id: string) => {
+          const item = next.find((i) => i.itemId === id);
+          if (!item || item.approval.status !== 'approved' || item.withdrawn) return false;
+          const bundle = bundles.get(item.languageCode);
+          return !!bundle && isApprovalValid(item.approval, bundle.history).valid;
+        };
+        records = pullRecords({
+          courseDir,
+          runsDir: path.join(drafts.dir, values.course),
+          usable,
+          text: (id) => next.find((i) => i.itemId === id)?.text,
+          profiles: {
+            target: bundles.get(course.targetLanguage)!.profile!,
+            base: bundles.get(course.baseLanguage)!.profile!,
+          },
+          warnings,
+        });
+      }
+      return {
+        ok: true,
+        data: { file, added, updated, unchanged, records },
+        errors: [],
+        warnings,
+      };
     },
   };
+}
+
+const readJsonList = <T>(f: string): T[] =>
+  existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as T[]) : [];
+/** Writes the list only when its content differs from the file's (formatting aside). */
+const writeIfChanged = (f: string, list: unknown[]) => {
+  const now = JSON.stringify(list);
+  if (existsSync(f) && JSON.stringify(JSON.parse(readFileSync(f, 'utf8'))) === now) return;
+  writeFileSync(f, JSON.stringify(list, null, 2) + '\n');
+};
+
+/** Brings the drafted records of every run file into the course files (T297). */
+function pullRecords(args: {
+  courseDir: string;
+  runsDir: string;
+  usable: (itemId: string) => boolean;
+  text: (itemId: string) => string | undefined;
+  profiles: {
+    target: NonNullable<LoadedBundle['profile']>;
+    base: NonNullable<LoadedBundle['profile']>;
+  };
+  warnings: Issue[];
+}): { learningItems: number; sentences: number; alternatives: number } {
+  const { courseDir, warnings } = args;
+  const counts = { learningItems: 0, sentences: 0, alternatives: 0 };
+  if (!existsSync(args.runsDir)) return counts;
+  const runs = readdirSync(args.runsDir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(path.join(args.runsDir, f), 'utf8')) as DraftRun);
+  const planFile = path.join(courseDir, 'plan.json');
+  if (!existsSync(planFile)) {
+    if (runs.length) warnings.push({ code: 'PLAN_NOT_FOUND', path: planFile });
+    return counts;
+  }
+  // The parts of the plan the pull reads: units in course order and their target items.
+  const plan = JSON.parse(readFileSync(planFile, 'utf8')) as {
+    sections: {
+      order: number;
+      units: { unitId: string; order: number; targetItems: { learningItemId: string }[] }[];
+    }[];
+  };
+  const planUnits = [...plan.sections]
+    .sort((a, b) => a.order - b.order)
+    .flatMap((sec) => [...sec.units].sort((a, b) => a.order - b.order));
+  const targets = new Map(
+    planUnits.map((u) => [u.unitId, new Set(u.targetItems.map((t) => t.learningItemId))]),
+  );
+  const liFile = path.join(courseDir, 'learning-items.json');
+  const sFile = path.join(courseDir, 'sentences.json');
+  const learningItems = readJsonList<LearningItem>(liFile);
+  const sentences = readJsonList<Sentence>(sFile);
+  const missing = (ids: readonly string[]) => ids.find((id) => !args.usable(id));
+
+  for (const li of runs.flatMap((r) => r.learningItems ?? [])) {
+    if (learningItems.some((l) => l.learningItemId === li.learningItemId)) continue;
+    const where = { learningItemId: li.learningItemId, unitId: li.unitId };
+    if (!targets.get(li.unitId)?.has(li.learningItemId)) {
+      warnings.push({ code: 'RECORD_NOT_IN_PLAN', ...where });
+      continue;
+    }
+    const bad = missing([
+      ...li.formItemIds,
+      li.meaningItemId,
+      ...(li.acceptedMeaningItemIds ?? []),
+    ]);
+    if (bad) {
+      warnings.push({ code: 'RECORD_NOT_READY', ...where, itemId: bad });
+      continue;
+    }
+    learningItems.push(li);
+    counts.learningItems++;
+  }
+
+  const unitOrder = planUnits.map((u) => u.unitId);
+  for (const x of runs.flatMap((r) => r.sentences ?? [])) {
+    if (sentences.some((y) => y.sentenceId === x.sentenceId)) continue;
+    const where = { sentenceId: x.sentenceId, unitId: x.unitId };
+    const bad = missing([
+      x.targetItemId,
+      x.meaningItemId,
+      ...x.acceptedTargetItemIds,
+      ...x.acceptedMeaningItemIds,
+      ...x.targetTileItemIds,
+      ...x.baseTileItemIds,
+    ]);
+    if (bad) {
+      warnings.push({ code: 'RECORD_NOT_READY', ...where, itemId: bad });
+      continue;
+    }
+    const failed = sentenceChecks(x, {
+      text: args.text,
+      learningItems,
+      unitOrder,
+      target: args.profiles.target,
+      base: args.profiles.base,
+    }).filter((c) => c.verdict === 'fail');
+    if (failed.length) {
+      warnings.push({
+        code: 'SENTENCE_CHECK_FAILED',
+        ...where,
+        message: failed.map((c) => c.checkId).join(', '),
+      });
+      continue;
+    }
+    sentences.push(x);
+    counts.sentences++;
+  }
+
+  // Accepted answers, by direction: into the target side for baseToTarget, else the base side.
+  const add = (list: string[] | undefined, ids: readonly string[]) => {
+    const out = [...(list ?? [])];
+    for (const id of ids) if (!out.includes(id)) out.push(id);
+    return out;
+  };
+  for (const a of runs.flatMap((r) => r.alternatives ?? [])) {
+    const ok = a.itemIds.filter((id) => args.usable(id));
+    for (const id of a.itemIds.filter((i) => !ok.includes(i))) {
+      warnings.push({
+        code: 'RECORD_NOT_READY',
+        itemId: id,
+        ...(a.sentenceId ? { sentenceId: a.sentenceId } : {}),
+        ...(a.learningItemId ? { learningItemId: a.learningItemId } : {}),
+      });
+    }
+    if (!ok.length) continue;
+    if (a.sentenceId) {
+      const x = sentences.find((y) => y.sentenceId === a.sentenceId);
+      if (!x) continue;
+      const key =
+        a.direction === 'baseToTarget' ? 'acceptedTargetItemIds' : 'acceptedMeaningItemIds';
+      const next = add(x[key], ok);
+      if (next.length !== x[key].length) counts.alternatives += next.length - x[key].length;
+      x[key] = next;
+    } else if (a.learningItemId) {
+      const li = learningItems.find((l) => l.learningItemId === a.learningItemId);
+      if (!li) continue;
+      if (a.direction === 'baseToTarget') {
+        const next = add(li.formItemIds, ok);
+        counts.alternatives += next.length - li.formItemIds.length;
+        li.formItemIds = next;
+      } else {
+        const before = li.acceptedMeaningItemIds?.length ?? 0;
+        li.acceptedMeaningItemIds = add(li.acceptedMeaningItemIds, ok);
+        counts.alternatives += li.acceptedMeaningItemIds.length - before;
+      }
+    }
+  }
+  writeIfChanged(liFile, learningItems);
+  writeIfChanged(sFile, sentences);
+  return counts;
 }

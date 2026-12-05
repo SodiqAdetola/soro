@@ -2071,7 +2071,7 @@ T177, so those finish during 8c. No task here calls a live provider.
     drafts for declared content types, because `soro check` does not exist yet (T130, which waits
     on T177); T130 must include it.
 
-- [ ] T297 **(TDD)** Bring approved drafted records into the course files (FR-090; contracts/tools-cli.md
+- [X] T297 **(TDD)** Bring approved drafted records into the course files (FR-090; contracts/tools-cli.md
   `soro content pull`; added 2026-12-05). T258 pulls approved items but not the records that say how
   they fit together, and T259 writes those records only to the draft run files. Extend `soro content
   pull` (`tools/src/commands/content-pull.ts`) to read the run files in the private drafts directory

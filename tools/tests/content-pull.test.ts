@@ -2,7 +2,8 @@
 // into a course's items.json. Only approved, non-withdrawn items with a valid approval record are
 // written; a course directory inside this public repository (except under content/fixtures/) is
 // refused; running it twice changes nothing. The backend is a fake fetch: no network.
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { main, type Io } from '../src/cli.ts';
@@ -56,6 +57,7 @@ function setup(where: 'fixtures' | 'courses' = 'fixtures') {
   const out: string[] = [];
   const io: Io = { out: (s) => out.push(s), err: () => {} };
   const ctx = { repoRoot: root, env: backendEnv, homeDir: root };
+  const courseDirOut = courseDir;
   const run = (args: string[] = []) =>
     main(['content', 'pull', '--course', COURSE, ...args, '--json'], ctx, io, [
       contentPullCommand(fetchFn),
@@ -64,6 +66,7 @@ function setup(where: 'fixtures' | 'courses' = 'fixtures') {
     JSON.parse(out.at(-1)!) as { ok: boolean; data?: Json; errors: Json[]; warnings: Json[] };
   return {
     root,
+    courseDir: courseDirOut,
     itemsFile,
     items,
     byId,
@@ -170,5 +173,198 @@ describe('soro content pull (T258)', () => {
     );
     expect(code).toBe(1);
     expect(s.items().find((i) => i.itemId === 'zz.wB')!.version).toBe(1);
+  });
+});
+
+// T297 (TDD): approved drafted records come into the course files (FR-090). `soro draft` writes
+// each run's learning items, sentences and alternatives to `<drafts>/<courseId>/<runId>.json`; a
+// record is brought in only when every content item it references is approved, not withdrawn and
+// validly approved, a learning item is one of its plan unit's target items, and a sentence passes
+// the core checks against the course. Local records are never replaced or dropped.
+describe('content pull: drafted records (T297)', () => {
+  /** A backend row for a new approved item, its approval record copied from `like`. */
+  const approved = (
+    s: ReturnType<typeof setup>,
+    itemId: string,
+    text: string,
+    like: string,
+    over: Json = {},
+  ) => {
+    const base = s.byId.get(like)!;
+    return row({
+      ...base,
+      itemId,
+      text,
+      audioItemId: undefined,
+      approval: { ...base.approval, validation: { ...base.approval.validation, itemId } },
+      ...over,
+    });
+  };
+  const textOf = (s: ReturnType<typeof setup>, id: string) => s.byId.get(id)!.text as string;
+  const readJson = (s: ReturnType<typeof setup>, f: string) =>
+    JSON.parse(readFileSync(path.join(s.courseDir, f), 'utf8')) as Json[];
+
+  /** A plan (the parts the pull reads), drafted items served as approved, and one run file. */
+  function drafted(run: Json, serveOver: (s: ReturnType<typeof setup>) => Json[] = () => []) {
+    const s = setup();
+    writeFileSync(
+      path.join(s.courseDir, 'plan.json'),
+      JSON.stringify({
+        courseId: COURSE,
+        sections: [
+          {
+            sectionId: 'a1',
+            order: 1,
+            units: [
+              { unitId: 'u1', order: 1, targetItems: [] },
+              { unitId: 'u2', order: 2, targetItems: [] },
+            ],
+          },
+          {
+            sectionId: 'a1b',
+            order: 2,
+            units: [{ unitId: 'u3', order: 1, targetItems: [{ learningItemId: 'li.wI' }] }],
+          },
+        ],
+      }),
+    );
+    const iText = '\u05E4\u05E4';
+    s.serve([
+      approved(s, 'zz.wI', iText, 'zz.wB'),
+      approved(s, 'en.wI', 'test word I', 'en.wB'),
+      approved(s, 'zz.p6', iText + textOf(s, 'zz.wA'), 'zz.wB'),
+      approved(s, 'en.p6', 'test phrase IA', 'en.wB'),
+      approved(s, 'en.tile.IA', 'IA', 'en.wB'),
+      approved(s, 'en.p6b', 'test phrase I A', 'en.wB'),
+      ...serveOver(s),
+    ]);
+    const drafts = mkdtempSync(path.join(tmpdir(), 'soro-drafts-'));
+    mkdirSync(path.join(drafts, COURSE));
+    writeFileSync(path.join(drafts, COURSE, 'run1.json'), JSON.stringify(run));
+    return { s, drafts };
+  }
+  const liI = {
+    learningItemId: 'li.wI',
+    kind: 'phrase',
+    unitId: 'u3',
+    formItemIds: ['zz.wI'],
+    meaningItemId: 'en.wI',
+    prerequisites: [],
+  };
+  const sP6 = {
+    sentenceId: 's.p6',
+    unitId: 'u3',
+    targetItemId: 'zz.p6',
+    meaningItemId: 'en.p6',
+    acceptedTargetItemIds: [],
+    acceptedMeaningItemIds: [],
+    learningItemIds: ['li.wI', 'li.wA'],
+    targetTileItemIds: ['zz.wI', 'zz.wA'],
+    baseTileItemIds: ['en.tile.test', 'en.tile.phrase', 'en.tile.IA'],
+  };
+  const runOf = (over: Json) => ({
+    runId: 'run1',
+    courseId: COURSE,
+    task: 'draft.item',
+    unitId: 'u3',
+    promptRef: { id: 'draft.item', version: '1' },
+    createdAt: '2026-12-05T10:00:00Z',
+    items: [],
+    learningItems: [],
+    sentences: [],
+    alternatives: [],
+    notes: [],
+    ...over,
+  });
+
+  it('brings in a learning item and a sentence whose items are all approved', async () => {
+    const { s, drafts } = drafted(runOf({ learningItems: [liI], sentences: [sP6] }));
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    expect(readJson(s, 'learning-items.json').find((l) => l.learningItemId === 'li.wI')).toEqual(
+      liI,
+    );
+    expect(readJson(s, 'sentences.json').find((x) => x.sentenceId === 's.p6')).toEqual(sP6);
+    expect(s.result().data).toMatchObject({
+      records: { learningItems: 1, sentences: 1, alternatives: 0 },
+    });
+  });
+
+  it('leaves out and reports a record with an item that is not approved', async () => {
+    const { s, drafts } = drafted(
+      runOf({ learningItems: [{ ...liI, meaningItemId: 'en.wMissing' }] }),
+    );
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    expect(readJson(s, 'learning-items.json').some((l) => l.learningItemId === 'li.wI')).toBe(
+      false,
+    );
+    expect(s.result().warnings).toContainEqual(
+      expect.objectContaining({
+        code: 'RECORD_NOT_READY',
+        learningItemId: 'li.wI',
+        itemId: 'en.wMissing',
+      }),
+    );
+  });
+
+  it("refuses a learning item that is not one of its plan unit's target items", async () => {
+    const { s, drafts } = drafted(runOf({ learningItems: [{ ...liI, unitId: 'u2' }] }));
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    expect(readJson(s, 'learning-items.json').some((l) => l.learningItemId === 'li.wI')).toBe(
+      false,
+    );
+    expect(s.result().warnings).toContainEqual(
+      expect.objectContaining({ code: 'RECORD_NOT_IN_PLAN', learningItemId: 'li.wI' }),
+    );
+  });
+
+  it('leaves out a sentence that fails the core checks against the course', async () => {
+    const bad = { ...sP6, learningItemIds: ['li.wI'] }; // A's word is not covered
+    const { s, drafts } = drafted(runOf({ learningItems: [liI], sentences: [bad] }));
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    expect(readJson(s, 'sentences.json').some((x) => x.sentenceId === 's.p6')).toBe(false);
+    expect(s.result().warnings).toContainEqual(
+      expect.objectContaining({ code: 'SENTENCE_CHECK_FAILED', sentenceId: 's.p6' }),
+    );
+  });
+
+  it('adds accepted answers to the right list by direction', async () => {
+    const { s, drafts } = drafted(
+      runOf({
+        learningItems: [liI],
+        sentences: [sP6],
+        alternatives: [
+          { sentenceId: 's.p6', direction: 'targetToBase', itemIds: ['en.p6b'] },
+          { learningItemId: 'li.wA', direction: 'targetToBase', itemIds: ['en.wI'] },
+        ],
+      }),
+    );
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    expect(
+      readJson(s, 'sentences.json').find((x) => x.sentenceId === 's.p6')!.acceptedMeaningItemIds,
+    ).toEqual(['en.p6b']);
+    expect(
+      readJson(s, 'learning-items.json').find((l) => l.learningItemId === 'li.wA')!
+        .acceptedMeaningItemIds,
+    ).toEqual(['en.wI']);
+  });
+
+  it('is idempotent, never replaces or drops a local record, and writes a file only when it changes', async () => {
+    const local = { ...liI, formItemIds: ['zz.wA'] };
+    const { s, drafts } = drafted(runOf({ learningItems: [liI], sentences: [sP6] }));
+    const lif = path.join(s.courseDir, 'learning-items.json');
+    writeFileSync(
+      lif,
+      JSON.stringify([...readJson(s, 'learning-items.json'), local], null, 2) + '\n',
+    );
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    expect(readJson(s, 'learning-items.json').find((l) => l.learningItemId === 'li.wI')).toEqual(
+      local,
+    );
+    const before = readFileSync(lif, 'utf8');
+    const sentences = readFileSync(path.join(s.courseDir, 'sentences.json'), 'utf8');
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    expect(readFileSync(lif, 'utf8')).toBe(before);
+    expect(readFileSync(path.join(s.courseDir, 'sentences.json'), 'utf8')).toBe(sentences);
+    expect(readJson(s, 'learning-items.json').some((l) => l.learningItemId === 'li.wA')).toBe(true);
   });
 });
