@@ -20,7 +20,7 @@ import { Screen } from '../../src/ui/Screen.tsx';
 import { Text } from '../../src/ui/Text.tsx';
 import { useStyles, useTheme, type Theme } from '../../src/ui/theme.tsx';
 
-type Done = { count: number; next?: string; nextInstalled: boolean };
+type Done = { count: number; next?: string; nextInstalled: boolean; review?: boolean };
 type Invite = { ageBand: '13-17' | 'adult' | null; reinstallSafe: boolean };
 
 /** The medallion: a `brand-field` disc with a `celebrate` centre and a check. Decorative; the
@@ -86,7 +86,13 @@ export function LessonComplete({ lessonId, answered }: { lessonId: string; answe
         if (live) setInvite({ ageBand: identity!.ageBand, reinstallSafe: identity!.reinstallSafe });
       }
       if (live) {
-        setDone({ count: answered ?? 0, next, nextInstalled });
+        const kind = found.lesson.pack.lesson.lesson.kind;
+        setDone({
+          count: answered ?? 0,
+          next,
+          nextInstalled,
+          review: kind === 'review' || kind === 'sectionReview',
+        });
       }
     })().catch(() => live && setDone({ count: 0, nextInstalled: false }));
     return () => {
@@ -99,7 +105,7 @@ export function LessonComplete({ lessonId, answered }: { lessonId: string; answe
       <View style={styles.hero}>
         <Celebration />
         <Text variant="displayXl" accessibilityRole="header" style={styles.centred}>
-          {t('lesson.complete.title')}
+          {done?.review ? t('lesson.complete.reviewTitle') : t('lesson.complete.title')}
         </Text>
         {done && (
           <View style={styles.text} accessible>

@@ -73,6 +73,7 @@ function LessonRow({
   current,
   onOpen,
   lessonId,
+  kind = 'core',
 }: {
   number: number;
   status: Status;
@@ -80,6 +81,8 @@ function LessonRow({
   current: boolean;
   onOpen: () => void;
   lessonId: string;
+  /** A unit's review node or a section review node (T276; README "Review node"). */
+  kind?: 'core' | 'review' | 'sectionReview';
 }) {
   const t = useT();
   const styles = useStyles(makeStyles);
@@ -99,14 +102,28 @@ function LessonRow({
       : current
         ? 'current'
         : 'available';
-  const wind = WIND[(number - 1) % WIND.length]!;
+  const wind = kind === 'core' ? WIND[(number - 1) % WIND.length]! : 0;
+  const caption =
+    kind === 'review'
+      ? t('course.unitReview')
+      : kind === 'sectionReview'
+        ? t('course.sectionReview')
+        : t('course.lessonTitle', { order: number });
+  const a11y =
+    kind === 'review'
+      ? t('course.unitReviewA11y', { status: statusText })
+      : kind === 'sectionReview'
+        ? t('course.sectionReviewA11y', { status: statusText })
+        : t('course.lessonA11y', { order: number, status: statusText });
   return (
     <View style={wind > 0 ? styles.windEnd : wind < 0 ? styles.windStart : undefined}>
       <LessonNode
         testID={`lesson-${lessonId}`}
         state={state}
-        caption={t('course.lessonTitle', { order: number })}
-        accessibilityLabel={t('course.lessonA11y', { order: number, status: statusText })}
+        caption={caption}
+        accessibilityLabel={a11y}
+        {...(kind === 'review' ? { icon: 'retry' as const } : {})}
+        {...(kind === 'sectionReview' ? { icon: 'sectionReview' as const, large: true } : {})}
         disabled={!open}
         onPress={onOpen}
         {...(deletedCompleted
@@ -275,11 +292,13 @@ export function CourseScreen() {
                         </View>
                         <View style={styles.path}>
                           {unit.lessons.map((lessonId, i) => {
-                            number += 1;
+                            const review = lessonId === unit.reviewLessonId;
+                            if (!review) number += 1;
                             return (
                               <LessonRow
                                 key={lessonId}
                                 lessonId={lessonId}
+                                kind={review ? 'review' : 'core'}
                                 number={number}
                                 status={statuses[i]!}
                                 installed={course.lessons.has(lessonId)}
@@ -297,6 +316,36 @@ export function CourseScreen() {
                       </View>
                     );
                   })}
+                {section.reviewLessonId ? (
+                  <>
+                    <View style={styles.divider} />
+                    <View style={styles.path}>
+                      <LessonRow
+                        lessonId={section.reviewLessonId}
+                        kind="sectionReview"
+                        number={number}
+                        status={
+                          loaded.progress.completed.has(section.reviewLessonId)
+                            ? 'completed'
+                            : isUnlocked(course.outline, loaded.progress, section.reviewLessonId)
+                              ? 'unlocked'
+                              : 'locked'
+                        }
+                        installed={course.lessons.has(section.reviewLessonId)}
+                        current={
+                          !loaded.progress.completed.has(section.reviewLessonId) &&
+                          isUnlocked(course.outline, loaded.progress, section.reviewLessonId)
+                        }
+                        onOpen={() =>
+                          router.push({
+                            pathname: '/lesson/[lessonId]',
+                            params: { lessonId: section.reviewLessonId! },
+                          })
+                        }
+                      />
+                    </View>
+                  </>
+                ) : null}
               </View>
             ));
           })
@@ -365,6 +414,7 @@ const makeStyles = (t: Theme) =>
       overflow: 'hidden',
     },
     path: { alignItems: 'center', gap: t.space[5], paddingVertical: t.space[4] },
+    divider: { borderTopWidth: 1, borderColor: t.color.border },
     // Logical margins, so the path mirrors in right-to-left layouts.
     windEnd: { marginStart: t.space[12] * 2 },
     windStart: { marginEnd: t.space[12] * 2 },

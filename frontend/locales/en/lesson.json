@@ -15,7 +15,8 @@
     "courseDone": "You've finished every lesson in this course.",
     "next": "Next lesson",
     "replay": "Practise again",
-    "toCourse": "Back to the course"
+    "toCourse": "Back to the course",
+    "reviewTitle": "Review complete"
   },
   "newItem": {
     "label": "New",

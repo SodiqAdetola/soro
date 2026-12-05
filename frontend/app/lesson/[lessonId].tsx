@@ -45,7 +45,7 @@
 // partial lesson. After a force-quit the runner resumes from `attempts.state`, which is written
 // after every answer.
 import type { SpeechSource } from '@soro/ai/interfaces';
-import type { Exercise, LearningItem, Tip } from '@soro/content-schema';
+import type { ContentItem, Exercise, LearningItem, Tip } from '@soro/content-schema';
 import { isAudioDependent, modalityOf, unitsInOrder } from '@soro/content-schema';
 import {
   attributeItemOutcomes,
@@ -88,7 +88,13 @@ import {
   type Graded,
 } from '../../src/lesson/grade.ts';
 import { useContentEnv } from '../../src/packs/context.tsx';
-import { isLessonInstalled, loadInstalledLesson, mediaUriIn } from '../../src/packs/installed.ts';
+import {
+  isLessonInstalled,
+  loadInstalledCourses,
+  loadInstalledLesson,
+  mediaUriIn,
+} from '../../src/packs/installed.ts';
+import { selectReviewQueue, withoutMissingExercises } from '../../src/lesson/review.ts';
 import type { NetworkState } from '../../src/packs/manager.ts';
 import { currentNetwork } from '../../src/net/network.ts';
 import { keyPhrases } from '../../src/lesson/Guidebook.tsx';
@@ -122,6 +128,8 @@ type Ready = {
   ctx: GradeContext;
   courseId: string;
   packDir: string;
+  /** Items from earlier units' packs in a review, and the pack directory holding each (T276). */
+  itemDirs: Map<string, string>;
   learningItems: ReadonlyMap<string, LearningItem>;
   /** Items withdrawn on this device: never presented (FR-013). */
   withdrawn: ReadonlySet<string>;
@@ -196,8 +204,9 @@ export function LessonRunner({
         return live && setState({ kind: 'needsDownload', offline });
       }
       const { lesson, exercises, items, learningItems } = found.lesson.pack.lesson;
+      const itemMap = new Map(items.map((i) => [i.itemId, i]));
       const ctx: GradeContext = {
-        items: new Map(items.map((i) => [i.itemId, i])),
+        items: itemMap,
         target: found.course.profile,
         base: found.course.baseProfile,
         lessonDefault: lesson.defaultStrictness,
@@ -215,11 +224,56 @@ export function LessonRunner({
         speechSource: sessionSpeechSource(speechSource),
         speakingEnabled: await getSetting(db, SPEAKING_SETTING_KEY, true),
       };
+      // A review node or section review node (T276): its queue mixes its own pool with
+      // exercises of earlier units' installed packs, chosen offline from the item history.
+      let allExercises = exercises;
+      let allLearningItems = learningItems;
+      const itemDirs = new Map<string, string>();
+      let queue: string[] | undefined;
+      if (lesson.kind === 'review' || lesson.kind === 'sectionReview') {
+        const full =
+          (await loadInstalledCourses({ db, source: store, trustedKeys })).find(
+            (c) => c.courseId === courseId,
+          ) ?? found.course;
+        const speaking = opts.speechSource !== 'none' && opts.speakingEnabled;
+        const sel = await selectReviewQueue({
+          db,
+          course: full,
+          lesson,
+          pool: exercises,
+          poolLearningItems: learningItems,
+          playable: (e) =>
+            !e.dependsOnItemIds.some((id) => withdrawn.has(id) || full.withdrawn.has(id)) &&
+            (e.modality !== 'listening' || opts.listeningEnabled) &&
+            (e.modality !== 'speaking' || speaking),
+        });
+        queue = sel.queue;
+        allExercises = [...exercises, ...sel.material.exercises];
+        allLearningItems = [
+          ...learningItems,
+          ...sel.material.learningItems.filter(
+            (l) => !learningItems.some((x) => x.learningItemId === l.learningItemId),
+          ),
+        ];
+        for (const i of sel.material.items) {
+          if (!itemMap.has(i.itemId)) {
+            itemMap.set(i.itemId, i);
+            itemDirs.set(i.itemId, sel.material.itemDirs.get(i.itemId)!);
+          }
+        }
+      }
       const saved = await loadAttempt(db, lessonId);
       const restored = saved
-        ? restoreLessonSession(lesson, exercises, saved.session, opts)
+        ? restoreLessonSession(
+            lesson,
+            allExercises,
+            withoutMissingExercises(saved.session, allExercises),
+            opts,
+          )
         : undefined;
-      const s = restored?.ok ? restored.value : createLessonSession(lesson, exercises, opts);
+      const s = restored?.ok
+        ? restored.value
+        : createLessonSession(lesson, allExercises, { ...opts, ...(queue ? { queue } : {}) });
       const answers = restored?.ok ? (saved!.answers as SavedAnswer[]) : [];
       const tips = visibleTips(found.lesson.pack.lesson.tips, ctx.items, withdrawn);
       const units = unitsInOrder(found.course.outline.sections);
@@ -248,7 +302,8 @@ export function LessonRunner({
         ctx,
         courseId,
         packDir: found.lesson.dir,
-        learningItems: new Map(learningItems.map((l) => [l.learningItemId, l])),
+        learningItems: new Map(allLearningItems.map((l) => [l.learningItemId, l])),
+        itemDirs,
         withdrawn,
         tips,
         openTips: startTips.length ? startTips : undefined,
@@ -437,7 +492,12 @@ export function LessonRunner({
   }, [unsupported, onMediaFailure]);
 
   const packDir = state.kind === 'ready' ? state.packDir : '';
-  const mediaUri = useMemo(() => mediaUriIn(packDir), [packDir]);
+  const itemDirs = state.kind === 'ready' ? state.itemDirs : undefined;
+  const mediaUri = useMemo(
+    () => (item: ContentItem) =>
+      mediaUriIn((item.itemId && itemDirs?.get(item.itemId)) || packDir)(item),
+    [packDir, itemDirs],
+  );
   const screenReader = useScreenReaderEnabled();
 
   if (state.kind === 'loading') {

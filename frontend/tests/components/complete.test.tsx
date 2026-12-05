@@ -111,4 +111,10 @@ describe('LessonComplete', () => {
     expect(await screen.findByRole('header', { name: pseudo('Lesson complete!') })).toBeTruthy();
     expectAccessible(s);
   });
+
+  it('says "Review complete" after a review node (T276)', async () => {
+    const c = await installedContent(['l1', 'r1']);
+    await renderScreen(<LessonComplete lessonId="r1" />, c);
+    expect(await screen.findByText('Review complete')).toBeTruthy();
+  });
 });

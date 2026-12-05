@@ -27,5 +27,9 @@
   },
   "sectionA11y": "Level {level}, {name}",
   "downloads": "Downloads",
-  "completedNotDownloaded": "Completed, not downloaded"
+  "completedNotDownloaded": "Completed, not downloaded",
+  "unitReview": "Unit review",
+  "unitReviewA11y": "Unit review, {status}",
+  "sectionReview": "Section review",
+  "sectionReviewA11y": "Section review, {status}"
 }

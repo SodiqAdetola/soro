@@ -29,8 +29,15 @@ export function LessonNode({
   disabled,
   testID,
   badge,
+  icon,
+  large,
 }: {
   state: NodeState;
+  /** In place of the play icon while open: the review node's rotate icon, the section review
+   * node's layers icon (T276; README "Review node"). */
+  icon?: IconName;
+  /** The section review node is 72px, the size of a node with its ring. */
+  large?: boolean;
   /** Shown under the node, e.g. "Lesson 2". */
   caption: string;
   accessibilityLabel: string;
@@ -56,12 +63,13 @@ export function LessonNode({
           onPress={onPress}
           style={({ pressed }) => [
             styles.node,
+            large && styles.large,
             { backgroundColor: c[look.bg] },
             state === 'available' && { borderWidth: 2, borderColor: c.borderStrong },
             edge(look.edge && c[look.edge], pressed, NODE_EDGE),
           ]}
         >
-          <Icon name={look.icon} size={28} color={look.fg} />
+          <Icon name={icon && look.icon === 'play' ? icon : look.icon} size={28} color={look.fg} />
         </Pressable>
       </View>
       <Text
@@ -116,4 +124,5 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    large: { width: t.size.node + 8, height: t.size.node + 8 },
   });

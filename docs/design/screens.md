@@ -135,6 +135,8 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 - After the section's last unit, a hairline and the **section review node** ("Section review", layers icon, 72px), centred. Completing it unlocks the next section.
 - Every section after the first opens with the **jump-ahead entry** card under its level header, while an earlier unit is incomplete.
 
+- **Built** (T276): each unit's last node is its review node ("Unit review", rotate icon; lesson numbers count core lessons only), and after the section's last unit a hairline and the 72px section review node ("Section review", layers icon). The completion screen of either is titled "Review complete". Not yet: the score chip (T285) and the jump-ahead entry (T287).
+
 ## 17. Guidebook sheet (T274; not from a mockup)
 - The Tip sheet's frame: close button, "Unit N" eyebrow, "Guidebook" title.
 - "Key phrases": one row per phrase: play button, form (`target-body`), meaning (`text-muted`). Then "Tips": each Tip as in screen 10. "Got it" at the bottom. Scrolls when long; the button stays above the home indicator.

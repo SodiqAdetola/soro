@@ -2530,7 +2530,7 @@ ships.
   again after the learner re-downloads it; Wi-Fi only respected; an interrupted restore resumes
   without re-fetching; low storage fails cleanly and retries; nothing is downloaded when the app
   starts a review; no automatic deletion path exists. Copy in locale files. Depends on T271 and T273.
-- [ ] T276 The review node and the section review node (FR-095, FR-103; section review added
+- [X] T276 The review node and the section review node (FR-095, FR-103; section review added
   2026-12-04) in the lesson runner and course screen (after T275, which edits the same course
   screen): selection from data-model.md `item_outcomes` at the start of the attempt, offline, with
   `selectReview` (about 70% from the unit, 30% from earlier units) or `selectSectionReview`. The
