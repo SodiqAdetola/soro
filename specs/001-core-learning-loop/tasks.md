@@ -2500,7 +2500,7 @@ ships.
   earlier unit's item, and returns `NOT_ENOUGH_RECYCLING` when the unit cannot reach it. *Done
   2026-12-05*: `earlierUnits`, and the recycling sentences placed in plan order across the core
   lessons, with the reserved slots shared round-robin over the recycled items.
-- [ ] T274 Add to `docs/design/` before any code (Principle X): the unit header (can-do goal and
+- [X] T274 Add to `docs/design/` before any code (Principle X): the unit header (can-do goal and
   scenario), the guidebook sheet (extends `TipSheet`), the review node, the section review node
   (added 2026-12-04), the score chip, the milestone
   card, the jump-ahead entry and result, and the report-a-problem sheet, in `README.md`, `bundle.css`

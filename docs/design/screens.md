@@ -125,3 +125,26 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 - **Tiles and options**: Yorùbá word-bank tiles and answer options show a small speaker icon after the word (16px, `text-muted`). The tap that places, removes or selects them also plays them; one clip plays at a time. With "I can't use audio" on there is no icon and nothing plays.
 - **Word hints**: in a Yorùbá prompt sentence, each word that is a learning item of the lesson has a dotted `border-strong` underline. Tapping it plays the word and opens a WordHint under the sentence, its pointer towards the word, with the meaning and a close button. Tapping another word moves it; tapping anywhere else, or close, dismisses it. A word whose meaning or form is the answer being tested has no hint. Screen readers read each hinted word as a button, "word, meaning".
 - **Settings → Lessons**: "Autoplay audio" (on by default, synced) sits after "Listening exercises" (7).
+
+## 16. Course path: unit header, review nodes and score (Phase 8e, T274; not from a mockup)
+- Top bar: the title, then the `ScoreChip` ("Score 25 · A1") under it at the start; the Downloads button stays at the end. The chip opens a short explanation sheet.
+- Each unit card: "Unit N", the can-do goal, the scenario (map-pin icon), "N of M done" (counting core lessons and the review node), then **Guidebook** (or Tips for a unit with Tips but no key phrases).
+- Each unit's path ends with its **review node** ("Unit review", rotate-ccw icon); it unlocks after the unit's last lesson.
+- After the section's last unit, a hairline and the **section review node** ("Section review", layers icon, 72px), centred. Completing it unlocks the next section.
+- Every section after the first opens with the **jump-ahead entry** card under its level header, while an earlier unit is incomplete.
+
+## 17. Guidebook sheet (T274; not from a mockup)
+- The Tip sheet's frame: close button, "Unit N" eyebrow, "Guidebook" title.
+- "Key phrases": one row per phrase: play button, form (`target-body`), meaning (`text-muted`). Then "Tips": each Tip as in screen 10. "Got it" at the bottom. Scrolls when long; the button stays above the home indicator.
+
+## 18. Review and section review lessons (T274; not from a mockup)
+- The usual lesson screen. Exercises from earlier units look like any other; "Missed earlier" works as in a lesson. The header count is "3 of 10" (or "of 20" for a section review).
+- Completion: the lesson-complete screen, titled "Review complete". After a section review node, the **milestone card** sits under the medallion in place of the unlock notice, then "Continue".
+
+## 19. Jump-ahead test and result (T274; not from a mockup)
+- The lesson screen, with "Jump-ahead test" in the header where Tips would be, no hints or markers. Questions answered wrong move on.
+- Result (`.so-result`): icon disc, `display-l` title, body, then the list of units marked complete (passed only), then the buttons, as in README "Jump-ahead test and result". No medallion, no milestone cards.
+
+## 20. Report a problem (T274; not from a mockup)
+- The flag button sits in the lesson header after the Tips button, on every exercise.
+- The sheet: title, the four reasons, "What will be sent", the note that a report can't be linked to the learner, "Send report" and "Cancel". At the daily limit: a single InfoCard with Close.
