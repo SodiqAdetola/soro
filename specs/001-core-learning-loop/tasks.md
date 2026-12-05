@@ -2643,7 +2643,7 @@ ships.
 - [X] T284 **(TDD)** `soroScore` in `engine/src/progress/score.ts` (contracts/engine-api.md "Soro Score";
   FR-100, SC-033): unit, property (never decreases; merge-order independent) and synthetic tests,
   including two courses on one spine scoring the same, and a lesson added to a completed unit.
-- [ ] T285 The score and the milestone card (FR-100, FR-101) on the course screen and after a section's
+- [X] T285 The score and the milestone card (FR-100, FR-101) on the course screen and after a section's
   section review node (amended 2026-12-04, FR-103; not after its last unit's review node), from
   completions and the outline, offline. data-model.md `milestones_seen` is
   device-only. Sections completed by a jump-ahead pass get no milestone cards (T287 shows the result

@@ -12,8 +12,17 @@ import { readIdentity } from '../../src/identity/bootstrap.ts';
 import { Invitation } from '../../src/identity/Invitation.tsx';
 import { inviteAfterCompletion } from '../../src/identity/invitation-schedule.ts';
 import { useContentEnv } from '../../src/packs/context.tsx';
-import { isLessonInstalled, loadInstalledLesson } from '../../src/packs/installed.ts';
-import { nextLessonId, recordCompletion } from '../../src/sync/local-progress.ts';
+import {
+  isLessonInstalled,
+  loadInstalledLesson,
+  type InstalledCourse,
+} from '../../src/packs/installed.ts';
+import { courseScore } from '../../src/progress/score.ts';
+import { nextLessonId, readProgress, recordCompletion } from '../../src/sync/local-progress.ts';
+import { InfoCard } from '../../src/ui/InfoCard.tsx';
+import { ScoreChip } from '../../src/ui/ScoreChip.tsx';
+import type { Db } from '../../src/db/index.ts';
+import type { CefrLevel } from '@soro/content-schema';
 import { Button } from '../../src/ui/Button.tsx';
 import { Icon } from '../../src/ui/Icon.tsx';
 import { Screen } from '../../src/ui/Screen.tsx';
@@ -21,6 +30,8 @@ import { Text } from '../../src/ui/Text.tsx';
 import { useStyles, useTheme, type Theme } from '../../src/ui/theme.tsx';
 
 type Done = { count: number; next?: string; nextInstalled: boolean; review?: boolean };
+/** The milestone card after a section review node (T285; FR-101). */
+type Milestone = { level: CefrLevel; goals: string[]; score?: { score: number; band: string } };
 type Invite = { ageBand: '13-17' | 'adult' | null; reinstallSafe: boolean };
 
 /** The medallion: a `brand-field` disc with a `celebrate` centre and a check. Decorative; the
@@ -71,6 +82,7 @@ export function LessonComplete({ lessonId, answered }: { lessonId: string; answe
   const styles = useStyles(makeStyles);
   const [done, setDone] = useState<Done>();
   const [invite, setInvite] = useState<Invite>();
+  const [milestone, setMilestone] = useState<Milestone>();
 
   useEffect(() => {
     let live = true;
@@ -87,6 +99,10 @@ export function LessonComplete({ lessonId, answered }: { lessonId: string; answe
       }
       if (live) {
         const kind = found.lesson.pack.lesson.lesson.kind;
+        if (kind === 'sectionReview') {
+          const m = await milestoneDue(db, found.course, found.lesson.pack.lesson.lesson.sectionId);
+          if (live && m) setMilestone(m);
+        }
         setDone({
           count: answered ?? 0,
           next,
@@ -112,13 +128,18 @@ export function LessonComplete({ lessonId, answered }: { lessonId: string; answe
             {done.count > 0 && (
               <Text style={styles.centred}>{t('lesson.complete.body', { count: done.count })}</Text>
             )}
-            <Text color="textMuted" style={styles.centred}>
-              {done.next ? t('lesson.complete.nextUnlocked') : t('lesson.complete.courseDone')}
-            </Text>
+            {milestone && done.next ? null : (
+              <Text color="textMuted" style={styles.centred}>
+                {done.next ? t('lesson.complete.nextUnlocked') : t('lesson.complete.courseDone')}
+              </Text>
+            )}
           </View>
         )}
       </View>
       <View style={styles.actions}>
+        {milestone ? (
+          <MilestoneCard milestone={milestone} onContinue={() => setMilestone(undefined)} />
+        ) : null}
         {invite && (
           <Invitation
             ageBand={invite.ageBand}
@@ -196,3 +217,69 @@ const makeStyles = (t: Theme) =>
     centred: { textAlign: 'center' },
     actions: { paddingHorizontal: t.space[5], paddingBottom: t.space[4], gap: t.space[3] },
   });
+
+/** The card is due once per section, when its section review node is first completed: its
+ * units' can-do goals (withdrawn ones hidden) and the score (FR-101). Recorded in
+ * `milestones_seen`, device-only. */
+async function milestoneDue(
+  db: Db,
+  course: InstalledCourse,
+  sectionId: string | undefined,
+): Promise<Milestone | undefined> {
+  const section = course.outline.sections.find((s) => s.sectionId === sectionId);
+  if (!section) return undefined;
+  const seen = await db.getFirstAsync(
+    'SELECT 1 FROM milestones_seen WHERE course_id = ? AND section_id = ?',
+    course.courseId,
+    section.sectionId,
+  );
+  if (seen) return undefined;
+  await db.runAsync(
+    'INSERT INTO milestones_seen (course_id, section_id, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+    course.courseId,
+    section.sectionId,
+    new Date().toISOString(),
+  );
+  const goals = [...section.units]
+    .sort((a, b) => a.order - b.order)
+    .filter((u) => !course.withdrawn.has(u.canDo.itemId))
+    .map((u) => u.canDo.text);
+  const score = courseScore(course.outline, (await readProgress(db)).completed);
+  return {
+    level: section.cefrLevel,
+    goals,
+    ...(score ? { score: { score: score.score, band: score.band } } : {}),
+  };
+}
+
+function MilestoneCard({
+  milestone,
+  onContinue,
+}: {
+  milestone: Milestone;
+  onContinue: () => void;
+}) {
+  const t = useT();
+  return (
+    <InfoCard title={t(`course.levelName.${milestone.level}`)} testID="milestone">
+      <Text variant="label" color="accentText">
+        {t('course.milestone.eyebrow')}
+      </Text>
+      <Text color="textMuted">{t('course.milestone.canNow')}</Text>
+      {milestone.goals.map((g, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+          <Icon name="check" color="correct" />
+          <Text style={{ flex: 1 }}>{g}</Text>
+        </View>
+      ))}
+      {milestone.score ? (
+        <ScoreChip
+          score={milestone.score.score}
+          band={milestone.score.band}
+          testID="milestone-score"
+        />
+      ) : null}
+      <Button label={t('course.milestone.continue')} onPress={onContinue} />
+    </InfoCard>
+  );
+}

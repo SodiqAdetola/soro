@@ -16,6 +16,7 @@ import {
   type LearningItem,
   type Lesson,
   type SpeechRoute,
+  type Spine,
   type Tip,
   type TrustedKey,
 } from '@soro/content-schema';
@@ -53,10 +54,15 @@ export function readFixture(courseId = 'yo-from-en-dev'): Fixture {
 /** The outline `soro pack build` writes for a fixture course. */
 export function fixtureOutline(fx: Fixture, courseVersion = fx.course.version) {
   const byId = new Map(fx.items.map((i) => [i.itemId, i]));
-  return courseOutlineFrom({ ...fx.course, version: courseVersion }, (id) => {
-    const i = byId.get(id);
-    return i?.text ? { version: i.version, text: i.text } : undefined;
-  });
+  // With the fixture spine's points and settings, as `soro pack build` writes it (T263, T285).
+  return courseOutlineFrom(
+    { ...fx.course, version: courseVersion },
+    (id) => {
+      const i = byId.get(id);
+      return i?.text ? { version: i.version, text: i.text } : undefined;
+    },
+    json('content/fixtures/spine/spine.json') as Spine,
+  );
 }
 
 export const profileJson = (code: string) =>

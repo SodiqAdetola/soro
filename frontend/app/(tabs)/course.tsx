@@ -16,6 +16,9 @@ import { useDb } from '../../src/db/context.tsx';
 import { useT } from '../../src/i18n/index.ts';
 import { unitGuide } from '../../src/lesson/Guidebook.tsx';
 import { TipSheet } from '../../src/lesson/Tips.tsx';
+import { courseScore } from '../../src/progress/score.ts';
+import { ScoreSheet } from '../../src/progress/ScoreSheet.tsx';
+import { ScoreChip } from '../../src/ui/ScoreChip.tsx';
 import { useContentEnv } from '../../src/packs/context.tsx';
 import { loadInstalledCourses, type InstalledCourse } from '../../src/packs/installed.ts';
 import { isUnlocked, readProgress, type Progress } from '../../src/sync/local-progress.ts';
@@ -142,6 +145,7 @@ export function CourseScreen() {
   const theme = useTheme();
   const styles = useStyles(makeStyles);
   const [loaded, setLoaded] = useState<Loaded>();
+  const [scoreOpen, setScoreOpen] = useState(false);
   const [sheet, setSheet] = useState<
     NonNullable<ReturnType<typeof unitGuide>> & {
       course: InstalledCourse;
@@ -184,6 +188,19 @@ export function CourseScreen() {
             onPress={() => router.push('/downloads')}
           />
         </View>
+        {loaded?.courses[0]
+          ? (() => {
+              const score = courseScore(loaded.courses[0].outline, loaded.progress.completed);
+              return score ? (
+                <ScoreChip
+                  score={score.score}
+                  band={score.band}
+                  onPress={() => setScoreOpen(true)}
+                  testID="score"
+                />
+              ) : null;
+            })()
+          : null}
         {!loaded ? (
           <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.color.primary} />
         ) : loaded.courses.length === 0 ? (
@@ -351,6 +368,7 @@ export function CourseScreen() {
           })
         )}
       </ScrollView>
+      {scoreOpen ? <ScoreSheet onClose={() => setScoreOpen(false)} /> : null}
       {sheet ? (
         <TipSheet
           visible

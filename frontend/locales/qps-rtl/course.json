@@ -31,5 +31,17 @@
   "unitReview": "‮Unit review‬",
   "unitReviewA11y": "‮Unit review, ‬{status}",
   "sectionReview": "‮Section review‬",
-  "sectionReviewA11y": "‮Section review, ‬{status}"
+  "sectionReviewA11y": "‮Section review, ‬{status}",
+  "score": {
+    "value": "‮Score ‬{score}",
+    "a11y": "‮Soro Score ‬{score}‮, level ‬{band}",
+    "title": "‮Your Soro Score‬",
+    "body": "‮Each unit you complete adds its points, and the score shows the level your course has reached. It never goes down. It measures your progress through the course; it is not a certificate.‬",
+    "done": "‮Got it‬"
+  },
+  "milestone": {
+    "eyebrow": "‮Section complete‬",
+    "canNow": "‮You can now:‬",
+    "continue": "‮Continue‬"
+  }
 }

@@ -6,6 +6,9 @@ const config: Config = {
   roots: ['<rootDir>/tests'],
   testMatch: ['**/*.test.ts', '**/*.test.tsx'],
   testPathIgnorePatterns: ['/node_modules/', '/tests/e2e/'],
+  // The first screen test in a file loads the screen and verifies its packs; under a full,
+  // parallel run on a slow machine that can pass 5 s. Assertions still use their own waits.
+  testTimeout: 15_000,
   transform: {
     '\\.sql$': '<rootDir>/tests/helpers/sql-jest-transform.js',
   },
