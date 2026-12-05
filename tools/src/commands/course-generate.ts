@@ -70,7 +70,9 @@ export function approvedDesignFromHistory(
         stdio: ['ignore', 'pipe', 'ignore'],
       });
       const plan = coursePlanSchema.safeParse(JSON.parse(text));
-      const s = plan.success ? plan.data.sections.find((x) => x.sectionId === sectionId) : undefined;
+      const s = plan.success
+        ? plan.data.sections.find((x) => x.sectionId === sectionId)
+        : undefined;
       if (s && designHash(s) === hash) return s;
     } catch {
       // A commit where plan.json did not parse: keep looking.
@@ -107,16 +109,18 @@ export type Generated = {
 export function generateCourse(input: CourseFilesIn): Generated {
   const errors: Issue[] = [];
   const held: string[] = [];
-  const approved = input.items.filter(
-    (i) => i.approval.status === 'approved' && !i.withdrawn,
-  );
+  const approved = input.items.filter((i) => i.approval.status === 'approved' && !i.withdrawn);
   const texts = Object.fromEntries(
-    approved.filter((i) => i.kind === 'text' && i.text !== undefined).map((i) => [i.itemId, i.text!]),
+    approved
+      .filter((i) => i.kind === 'text' && i.text !== undefined)
+      .map((i) => [i.itemId, i.text!]),
   );
   const approvedIds = new Set(approved.map((i) => i.itemId));
   const clips = Object.fromEntries(
     approved.flatMap((i) =>
-      i.kind === 'text' && i.audioItemId && approvedIds.has(i.audioItemId) ? [[i.itemId, i.audioItemId]] : [],
+      i.kind === 'text' && i.audioItemId && approvedIds.has(i.audioItemId)
+        ? [[i.itemId, i.audioItemId]]
+        : [],
     ),
   );
   const pool = input.learningItems.filter(
@@ -126,7 +130,9 @@ export function generateCourse(input: CourseFilesIn): Generated {
   const oldCourse = input.course;
   const oldSections = ((oldCourse.sections as Json[] | undefined) ?? []) as Json[];
   const oldUnits = new Map(
-    oldSections.flatMap((s) => ((s.units as Json[]) ?? []).map((u) => [u.unitId as string, u] as const)),
+    oldSections.flatMap((s) =>
+      ((s.units as Json[]) ?? []).map((u) => [u.unitId as string, u] as const),
+    ),
   );
   const lessonsOut = new Map(input.lessons.map((l) => [l.lessonId as string, l]));
   const exercisesOut = new Map(input.exercises.map((e) => [e.exerciseId, e]));
@@ -146,7 +152,10 @@ export function generateCourse(input: CourseFilesIn): Generated {
       isSectionApproved(planSection, spineSection)
     ) {
       design = planSection;
-    } else if (typeof old?.designHash === 'string' && wasSectionApproved(planSection, old.designHash)) {
+    } else if (
+      typeof old?.designHash === 'string' &&
+      wasSectionApproved(planSection, old.designHash)
+    ) {
       design = approvedDesignFromHistory(input.courseDir, planSection.sectionId, old.designHash);
     }
     if (!design || !spineSection) {
@@ -193,7 +202,11 @@ export function generateCourse(input: CourseFilesIn): Generated {
         }
         if (notEnough) {
           held.push(pu.unitId);
-          errors.push({ code: 'UNIT_HELD', unitId: pu.unitId, message: 'kept its last generated files' });
+          errors.push({
+            code: 'UNIT_HELD',
+            unitId: pu.unitId,
+            message: 'kept its last generated files',
+          });
         }
         keep();
         continue;
@@ -239,7 +252,9 @@ export function generateCourse(input: CourseFilesIn): Generated {
     spineId: input.plan.spineId,
     sections: sectionsOut,
   };
-  const ordered = (sectionsOut.flatMap((s) => (s.units as Json[]).flatMap((u) => u.lessons as string[])));
+  const ordered = sectionsOut.flatMap((s) =>
+    (s.units as Json[]).flatMap((u) => u.lessons as string[]),
+  );
   const lessons = [
     ...ordered.flatMap((id) => (lessonsOut.has(id) ? [lessonsOut.get(id)!] : [])),
     ...[...lessonsOut.values()].filter((l) => !ordered.includes(l.lessonId as string)),
@@ -281,7 +296,10 @@ export function loadGenerationInput(
     items: readJson<ContentItem[]>(path.join(courseDir, 'items.json'), []),
     learningItems: readJson<LearningItem[]>(path.join(courseDir, 'learning-items.json'), []),
     sentences: readJson<Sentence[]>(path.join(courseDir, 'sentences.json'), []),
-    templates: templates.data.templates.map((t) => ({ templateId: t.templateId, version: t.version })),
+    templates: templates.data.templates.map((t) => ({
+      templateId: t.templateId,
+      version: t.version,
+    })),
     profiles: { target: target.value.profile!, base: baseB.value.profile! },
     audio: target.value.tts.provider !== TTS_NO_PROVIDER,
     onlyUnit,
@@ -327,7 +345,10 @@ export const courseGenerateCommand: Command = {
         !same(out.course, input.course) ||
         !same(out.lessons, input.lessons) ||
         !same(out.exercises, input.exercises);
-      const errors = [...out.errors, ...(stale ? [{ code: 'GENERATED_STALE', message: 'run soro course generate' }] : [])];
+      const errors = [
+        ...out.errors,
+        ...(stale ? [{ code: 'GENERATED_STALE', message: 'run soro course generate' }] : []),
+      ];
       return { ok: errors.length === 0, errors, warnings: [] };
     }
     writeJson(path.join(courseDir, 'course.json'), out.course);

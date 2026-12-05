@@ -155,7 +155,11 @@ function generatedCourseRules(
   for (const e of generated) {
     const g = e.generated as { templateId?: string; templateVersion?: number };
     if (!approvedTpl.has(`${g.templateId}@${g.templateVersion}`)) {
-      errors.push({ code: 'TEMPLATE_NOT_APPROVED', exerciseId: String(e.exerciseId), message: `${g.templateId}@${g.templateVersion}` });
+      errors.push({
+        code: 'TEMPLATE_NOT_APPROVED',
+        exerciseId: String(e.exerciseId),
+        message: `${g.templateId}@${g.templateVersion}`,
+      });
     }
   }
 
@@ -175,11 +179,15 @@ function generatedCourseRules(
       lessonIds.some((l) => String(e.exerciseId).startsWith(`${l}.`)),
     );
     const blocked = unitExercises.some(
-      (e) => e.generated && ((e.dependsOnItemIds as string[] | undefined) ?? []).some((id) => !usable(id)),
+      (e) =>
+        e.generated &&
+        ((e.dependsOnItemIds as string[] | undefined) ?? []).some((id) => !usable(id)),
     );
     if (!blocked) continue;
     held.add(unitId);
-    const wasReleased = lessonIds.some((l) => Object.hasOwn(released, `${course.courseId}.${unitId}.${l}`));
+    const wasReleased = lessonIds.some((l) =>
+      Object.hasOwn(released, `${course.courseId}.${unitId}.${l}`),
+    );
     (wasReleased ? warnings : errors).push({
       code: 'UNIT_HELD',
       unitId,
@@ -195,7 +203,9 @@ function generatedCourseRules(
     const input = loadGenerationInput(opts.courseDir, opts.contentRoot, spinePath);
     if (!('ok' in input)) {
       const out = generateCourse(input);
-      const produced = new Map(out.exercises.filter((e) => e.generated).map((e) => [e.exerciseId, e]));
+      const produced = new Map(
+        out.exercises.filter((e) => e.generated).map((e) => [e.exerciseId, e]),
+      );
       const heldLessons = new Set([...held].flatMap((u) => lessonsOfUnit.get(u) ?? []));
       const inHeld = (id: string) => [...heldLessons].some((l) => id.startsWith(`${l}.`));
       for (const e of generated) {
@@ -464,7 +474,15 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
 
   // Generated courses (T256): approved templates, up-to-date generation, held units, and in prod
   // an approved design for every section.
-  const held = generatedCourseRules(opts, course.data, [...exercises.values()], items, spine, errors, warnings);
+  const held = generatedCourseRules(
+    opts,
+    course.data,
+    [...exercises.values()],
+    items,
+    spine,
+    errors,
+    warnings,
+  );
 
   const planned: PlannedPack[] = [];
   for (const unit of units) {

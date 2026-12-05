@@ -1960,7 +1960,7 @@ T177, so those finish during 8c. No task here calls a live provider.
   template versions in `content/templates/templates.json`.
   **Done 2026-12-04** (`engine/src/generate/assemble.ts`, property-tested). The template approval in
   `templates.json` is the maintainer's and is not done here.
-- [ ] T256 **(TDD)** `soro course generate` in `tools/src/commands/course-generate.ts`
+- [X] T256 **(TDD)** `soro course generate` in `tools/src/commands/course-generate.ts`
   (contracts/tools-cli.md), and the matching build rules `GENERATED_STALE`, `TEMPLATE_NOT_APPROVED` and
   `DESIGN_NOT_APPROVED` in `tools/src/commands/pack-build.ts` (contracts/lesson-pack.md). Approval is
   per section (data-model.md `DesignApproval`, `Section.designHash`): it generates a section only
@@ -1980,6 +1980,13 @@ T177, so those finish during 8c. No task here calls a live provider.
   held unit that was never released fails `pack build`.
   T272 extends this proof to review nodes and the jump-ahead test. Depends on T255, T261, T262 and
   T263.
+  **Done 2026-12-05**: `tools/src/commands/course-generate.ts` (`generateCourse`, pure apart from
+  reading the plan's git history for an edited section's approved version) and the build rules in
+  `pack-build.ts`. The synthetic proof covers generate, `--check`, build, verify and play; an edited
+  second section; a withdrawal holding only its unit (released: `UNIT_HELD` warning, unreleased:
+  error); `GENERATED_STALE`, `TEMPLATE_NOT_APPROVED` and prod `DESIGN_NOT_APPROVED`; hand-made
+  exercises kept; and `audio: false` for a `"none"` provider. Review nodes, section reviews and
+  jump-ahead tests are not generated yet (T271, T272).
 - [X] T257 [P] **(TDD)** Review by item and sentence, in two passes (FR-090; contracts/tools-cli.md):
   `soro review queue --by sentence --pass text|audio` and `soro review decide --sentence|--learning-item
   --pass text|audio` in `tools/src/commands/review.ts`. The text pass shows all text parts together
