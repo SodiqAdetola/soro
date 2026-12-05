@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Soro",
+    "slug": "soro",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Soro uses the microphone only to check what you say in speaking exercises. Each recording is deleted as soon as it has been checked."
+        }
+      ],
+      "expo-image",
+      "expo-localization",
+      "expo-asset",
+      "expo-font",
+      "expo-splash-screen"
+    ],
+    "scheme": "soro"
+  }
+}

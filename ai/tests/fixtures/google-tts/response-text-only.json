@@ -1,0 +1,35 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "I can't do that."
+          }
+        ]
+      },
+      "finishReason": "OTHER",
+      "index": 0
+    }
+  ],
+  "modelVersion": "gemini-3.8-flash-tts",
+  "responseId": "fixture-response-0001",
+  "usageMetadata": {
+    "promptTokenCount": 20,
+    "candidatesTokenCount": 10,
+    "totalTokenCount": 30,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 20
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "AUDIO",
+        "tokenCount": 10
+      }
+    ]
+  }
+}

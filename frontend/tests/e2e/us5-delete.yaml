@@ -1,0 +1,29 @@
+# T102, quickstart scenario 12 (US5-12, FR-048, FR-049, SC-015, SC-018): delete the account in
+# the app; the app is back at the age screen. That every server row is gone, usage events
+# included, is checked by backend/tests/pgtap/identity.test.sql; the web deletion path by
+# backend/tests/functions/accounts.test.ts, and by hand through backend/deletion-page/ (R-17).
+# Run after us5-account.yaml on the same device, with the same EMAIL.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 30000
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element: 'Delete account'
+- tapOn: 'Delete account'
+- assertVisible: 'Delete your account?'
+
+# Offline, nothing is deleted.
+- setAirplaneMode: enabled
+- tapOn: 'Delete permanently'
+- assertVisible: 'You need to be online to do this.'
+- setAirplaneMode: disabled
+
+- tapOn: 'Delete permanently'
+- extendedWaitUntil:
+    visible:
+      id: age-screen
+    timeout: 20000

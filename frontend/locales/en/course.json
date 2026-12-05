@@ -1,0 +1,52 @@
+{
+  "title": "Your course",
+  "unitHeading": "Unit {order}",
+  "lessonTitle": "Lesson {order}",
+  "lessonA11y": "Lesson {order}, {status}",
+  "notDownloaded": "Not downloaded",
+  "empty": {
+    "title": "No lessons yet",
+    "body": "Lessons appear here once they are on this device."
+  },
+  "unitProgress": "{done} of {total} done",
+  "level": {
+    "A1": "A1",
+    "A2": "A2",
+    "B1": "B1",
+    "B2": "B2",
+    "C1": "C1",
+    "C2": "C2"
+  },
+  "levelName": {
+    "A1": "Beginner",
+    "A2": "Elementary",
+    "B1": "Intermediate",
+    "B2": "Upper intermediate",
+    "C1": "Advanced",
+    "C2": "Proficient"
+  },
+  "sectionA11y": "Level {level}, {name}",
+  "downloads": "Downloads",
+  "completedNotDownloaded": "Completed, not downloaded",
+  "unitReview": "Unit review",
+  "unitReviewA11y": "Unit review, {status}",
+  "sectionReview": "Section review",
+  "sectionReviewA11y": "Section review, {status}",
+  "score": {
+    "value": "Score {score}",
+    "a11y": "Soro Score {score}, level {band}",
+    "title": "Your Soro Score",
+    "body": "Each unit you complete adds its points, and the score shows the level your course has reached. It never goes down. It measures your progress through the course; it is not a certificate.",
+    "done": "Got it"
+  },
+  "milestone": {
+    "eyebrow": "Section complete",
+    "canNow": "You can now:",
+    "continue": "Continue"
+  },
+  "jump": {
+    "title": "Already know this?",
+    "body": "Take a {count}-question test. Pass it to skip ahead to this section.",
+    "take": "Take the test"
+  }
+}

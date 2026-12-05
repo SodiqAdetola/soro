@@ -1,0 +1,27 @@
+[
+  {
+    "task": "check.toneDiacritics",
+    "response": "{\"verdict\": \"suspect\", \"words\": [{\"index\": 0, \"word\": \"ב\", \"ok\": false, \"suggestion\": \"בָּ\"}, {\"index\": 1, \"word\": \"כ\", \"ok\": true}]}",
+    "costUsd": 0.001
+  },
+  {
+    "task": "check.toneDiacritics",
+    "response": "{\"verdict\": \"suspect\", \"words\": [{\"index\": 0, \"word\": \"ב\", \"ok\": false, \"suggestion\": \"בָ\"}]}",
+    "costUsd": 0.001
+  },
+  {
+    "task": "draft.item",
+    "response": "{\"items\": [{\"learningItemId\": \"li.a\", \"form\": \"בָּכ\", \"meaning\": \"test word A\", \"acceptedMeanings\": []}]}",
+    "costUsd": 0.001
+  },
+  {
+    "task": "draft.sentence",
+    "response": "{\"sentences\": [{\"text\": \"כָפּבָּכ\", \"meaning\": \"test phrase BA\", \"learningItemIds\": [\"li.b\", \"li.a\"]}]}",
+    "costUsd": 0.002
+  },
+  {
+    "task": "draft.alternatives",
+    "response": "{\"alternatives\": [\"test word a\"]}",
+    "costUsd": 0.001
+  }
+]

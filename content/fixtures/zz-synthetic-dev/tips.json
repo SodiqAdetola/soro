@@ -1,0 +1,36 @@
+[
+  {
+    "tipId": "tip.u1.start",
+    "unitId": "u1",
+    "showAtUnitStart": true,
+    "titleItemId": "en.tip.start.title",
+    "blocks": [
+      {
+        "kind": "explanation",
+        "itemId": "en.tip.start.body"
+      },
+      {
+        "kind": "example",
+        "itemId": "zz.wA"
+      }
+    ],
+    "explainsLearningItemIds": ["li.wA"]
+  },
+  {
+    "tipId": "tip.u1.marks",
+    "unitId": "u1",
+    "showAtUnitStart": false,
+    "titleItemId": "en.tip.marks.title",
+    "blocks": [
+      {
+        "kind": "explanation",
+        "itemId": "en.tip.marks.body"
+      },
+      {
+        "kind": "example",
+        "itemId": "zz.p1",
+        "audioItemId": "zz.aP1"
+      }
+    ]
+  }
+]

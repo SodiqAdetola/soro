@@ -1,0 +1,70 @@
+{
+  "languageCode": "yo",
+  "version": "1.1.0",
+  "script": "Latn",
+  "direction": "ltr",
+  "segmentation": "space",
+  "dimensions": [
+    {
+      "id": "tone",
+      "labelKey": "dimension.tone",
+      "kind": "tone",
+      "marks": {
+        "combining": ["\u0301", "\u0300", "\u0304"],
+        "unmarkedValue": "mid",
+        "valueLabelKeys": {
+          "\u0301": "dimensionValue.tone.high",
+          "\u0300": "dimensionValue.tone.low",
+          "\u0304": "dimensionValue.tone.mid"
+        },
+        "unmarkedLabelKey": "dimensionValue.tone.mid"
+      },
+      "toneBearing": {
+        "vowels": ["a", "e", "\u1eb9", "i", "o", "\u1ecd", "u"],
+        "syllabicNasals": ["n", "m"]
+      }
+    },
+    {
+      "id": "underdot",
+      "labelKey": "dimension.underdot",
+      "kind": "letter",
+      "marks": {
+        "combining": ["\u0323", "\u0329"],
+        "baseLetters": ["e", "o", "s"],
+        "valueLabelKeys": {
+          "\u0323": "dimensionValue.underdot.dot",
+          "\u0329": "dimensionValue.underdot.line"
+        }
+      }
+    }
+  ],
+  "inputEquivalences": [
+    {
+      "typed": "o",
+      "canonical": "\u1ecd",
+      "dimension": "underdot"
+    },
+    {
+      "typed": "e",
+      "canonical": "\u1eb9",
+      "dimension": "underdot"
+    },
+    {
+      "typed": "s",
+      "canonical": "\u1e63",
+      "dimension": "underdot"
+    },
+    {
+      "typed": "sh",
+      "canonical": "\u1e63",
+      "dimension": "underdot"
+    }
+  ],
+  "speech": {
+    "stripDimensions": ["tone"],
+    "maxWordEditRatio": 0.34,
+    "defaultAcceptThreshold": 0.6
+  },
+  "reviewBaseline": "Standard Yoruba (Nigerian standard orthography)",
+  "screenReaderLang": "yo"
+}

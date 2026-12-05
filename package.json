@@ -1,0 +1,33 @@
+{
+  "name": "soro",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=9"
+  },
+  "scripts": {
+    "typecheck": "node scripts/run-all.mjs \"tsc (workspace)=tsc -b\" \"tsc (frontend)=pnpm --filter @soro/frontend exec tsc --noEmit\"",
+    "lint": "node scripts/run-all.mjs \"eslint=eslint .\" \"prettier=prettier --check .\" \"locales=pnpm -s soro locales lint\" \"theme=pnpm -s soro theme generate --check\"",
+    "format": "prettier --write .",
+    "test": "node scripts/run-all.mjs \"vitest (engine, content-schema, ai, tools)=vitest run\" \"jest (frontend)=pnpm --filter @soro/frontend test\"",
+    "test:hermes": "pnpm --filter @soro/engine run test:hermes",
+    "a11y": "pnpm -r --if-present run a11y",
+    "soro": "pnpm --filter @soro/tools exec tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "@eslint/compat": "^2.1.1",
+    "@eslint/js": "10",
+    "@types/node": "24",
+    "eslint": "10",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-native-a11y": "3.5.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "4.1.12"
+  }
+}

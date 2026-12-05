@@ -1,0 +1,24 @@
+{
+  "languages": {
+    "en": {
+      "speech": {
+        "source": "none"
+      },
+      "aiRouting": {}
+    },
+    "yo": {
+      "speech": {
+        "source": "none",
+        "onDeviceOnly": true
+      },
+      "aiRouting": {}
+    },
+    "zz-synthetic": {
+      "speech": {
+        "source": "none",
+        "onDeviceOnly": true
+      },
+      "aiRouting": {}
+    }
+  }
+}

@@ -1,0 +1,55 @@
+# T123: shared subflow. Answers dev-fixture lesson l3 correctly from l3.e01 to l3.e10, leaving the
+# learner on l3.e11 (listen and repeat) when the course has a usable speech source. With no
+# source (`none`, the dev course today) l3.e11 is skipped from the start, so this ends on the
+# completion screen instead. Strings are copied from us2-listening.yaml.
+appId: ${APP_ID}
+---
+# l3.e01 choose what you hear ("zọ́kẹ̀").
+- assertVisible: 'Choose what you hear'
+- tapOn: 'zọ́kẹ̀'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+# l3.e02 choose the translation.
+- tapOn: 'test word C'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+# l3.e03 type what you hear ("qẹ́lọ̀", lenient).
+- tapOn:
+    id: exercise-input
+- inputText: 'qelo'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+# l3.e04 match the picture.
+- tapOn: 'test picture B'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+# l3.e05 build what you hear ("zọ́kẹ̀ vàṣí").
+- tapOn: 'Add zọ́kẹ̀'
+- tapOn: 'Add vàṣí'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+# l3.e06 type the translation ("cẹ̀ṣọ́", lenient).
+- tapOn:
+    id: exercise-input
+- inputText: 'ceso'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+# l3.e07 choose what you hear ("ńzà").
+- tapOn: 'ńzà'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+# l3.e08 select the missing word.
+- tapOn: 'vàṣí'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+# l3.e09 word bank.
+- tapOn: 'Add xọ́ọ̀'
+- tapOn: 'Add cẹ̀ṣọ́'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+# l3.e10 type what you hear ("xọ́ọ̀", lenient).
+- tapOn:
+    id: exercise-input
+- inputText: 'xoo'
+- tapOn: 'Check'
+- tapOn: 'Continue'

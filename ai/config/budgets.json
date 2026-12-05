@@ -1,0 +1,4 @@
+{
+  "$comment": "Spending limits for the tools/ content pipeline (contracts/ai-interface.md \"Cost\"). A task with no limit here is refused (fail closed). A limit without env counts every environment. tts.synthesize: $5 per UTC calendar month, decided by the maintainer 2026-11-30.",
+  "limits": [{ "task": "tts.synthesize", "period": "month", "limitUsd": 5 }]
+}

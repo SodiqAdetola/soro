@@ -1,0 +1,20 @@
+{
+  "packs": {
+    "zz-synthetic-dev.u1.l1": {
+      "version": 10,
+      "contentHash": "eded48df56fda254f3d305d37db34e3452ea878dd83d4192bbfe62c38f615b81"
+    },
+    "zz-synthetic-dev.u1.l2": {
+      "version": 10,
+      "contentHash": "1c533b4608304a96267e88155065e476d174496360f96ca0f7b9d0993e9e8f1f"
+    },
+    "zz-synthetic-dev.u1.l3": {
+      "version": 7,
+      "contentHash": "a4983ff3f96a759e64d5fb8dd43350ce5f36d08b92c45b9610caa573d2879215"
+    },
+    "zz-synthetic-dev.u2.l4": {
+      "version": 1,
+      "contentHash": "52e7745b68d4a27aab02fc663de080029f7aeadaf8238b0a9da0903914490396"
+    }
+  }
+}

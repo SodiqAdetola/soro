@@ -1,0 +1,65 @@
+# T123: speaking when speech checking is unavailable (quickstart scenario 11; spec User Story 3
+# scenario 5; FR-024, FR-025, FR-026; SC-007). Part 1: the microphone permission is denied, so
+# after consent the speaking exercise is skipped (its replacement, read aloud, is itself
+# speaking) without penalty and the lesson completes. Part 2: with a gateway source, airplane
+# mode makes speech checking unavailable in the same way. Neither part ever offers replay of a
+# recording or a self-assessment control.
+#
+# PENDING: this flow needs a dev build whose dev course routes speech to a built source. Today
+# the dev course, like Yoruba, has `source: "none"` and no adapter exists (SPEECH_ADAPTERS is
+# empty until R-05, T119, selects a source and T120 or T121 builds it), so l3.e11 is never
+# presented and the first speaking assertion below fails. Part 2 needs a gateway source
+# (`gatewayTranscribe` or `gatewayVerify`, T121); with `platform` in on-device-only mode, airplane
+# mode does not make speech unavailable and part 2 does not apply.
+#
+# Run: maestro test -e APP_ID=<dev build bundle or package ID> frontend/tests/e2e/us3-speaking-unavailable.yaml
+appId: ${APP_ID}
+---
+# Part 1: microphone permission denied.
+- launchApp:
+    clearState: true
+    permissions:
+      microphone: deny
+- runFlow: _admit.yaml
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 60000
+- tapOn:
+    id: lesson-l1
+- tapOn: 'Got it'
+- runFlow: _finish-l1.yaml
+- tapOn: 'Back to the course'
+- tapOn:
+    id: lesson-l2
+- runFlow: _finish-l2.yaml
+- tapOn: 'Back to the course'
+- tapOn:
+    id: lesson-l3
+- runFlow: _l3-before-speaking.yaml
+
+# l3.e11 listen and repeat: consent comes first (FR-024).
+- assertVisible: 'Before you speak'
+- assertVisible: '.*never played back, kept or shared.*'
+- tapOn: 'Allow and continue'
+# The permission is denied: speech checking is unavailable, so the exercise is skipped (its
+# replacement is itself a speaking exercise) and the lesson completes, with no penalty.
+- assertNotVisible: 'Tap to speak'
+- assertVisible: 'Lesson complete!'
+- assertVisible: 'You answered 10 exercises.'
+- tapOn: 'Back to the course'
+- assertVisible: 'Lesson 3, Completed'
+
+# Part 2: a gateway source in airplane mode.
+- launchApp:
+    permissions:
+      microphone: allow
+- setAirplaneMode: enabled
+- tapOn:
+    id: lesson-l3
+- runFlow: _l3-before-speaking.yaml
+# Consent was given in part 1, so there is no consent card; the gateway is unreachable.
+- assertNotVisible: 'Before you speak'
+- assertNotVisible: 'Tap to speak'
+- assertVisible: 'Lesson complete!'
+- setAirplaneMode: disabled

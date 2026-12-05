@@ -1,0 +1,13 @@
+{
+  "status": {
+    "correct": "Correct",
+    "acceptedWithDifferences": "Correct",
+    "incorrect": "Incorrect",
+    "locked": "Locked",
+    "unlocked": "Unlocked",
+    "completed": "Completed"
+  },
+  "progress": {
+    "value": "{done} of {total}"
+  }
+}

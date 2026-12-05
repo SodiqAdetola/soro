@@ -1,0 +1,70 @@
+{
+  "$comment": "R-13 candidates (research.md \"R-13 results\" and \"R-13 voices and the Gemini API\"), each in the tts.json shape (T244) so either can become content/languages/yo/tts.json by copying. The primary is the Gemini API with three designed voices (Tola, Kẹ́mi, Bísí), chosen by the maintainer's informal test on 2026-12-05; the formal blind check (T135) still rates their real clips. The ElevenLabs fallback is not subscribed: its voice is TO_CONFIRM, a placeholder that is never synthesised with.",
+  "candidates": [
+    {
+      "id": "google-gemini-designed-voices",
+      "role": "primary",
+      "tts": {
+        "provider": "google",
+        "model": "gemini-3.8-flash-tts",
+        "voices": [
+          {
+            "key": "tola",
+            "character": "Tola",
+            "role": "London cousin",
+            "voiceId": "voice_hnw6tcazuaqa",
+            "design": "docs/audio/voice-characters.md#tola",
+            "style": null
+          },
+          {
+            "key": "kemi",
+            "character": "Kẹ́mi",
+            "role": "New York friend",
+            "voiceId": "voice_wmcmaeay74ry",
+            "design": "docs/audio/voice-characters.md#kẹ́mi",
+            "style": null
+          },
+          {
+            "key": "bisi",
+            "character": "Bísí",
+            "role": "native tutor",
+            "voiceId": "voice_zhc5qgocq71n",
+            "design": "docs/audio/voice-characters.md#bísí",
+            "style": null
+          }
+        ],
+        "sampleRateHz": 24000,
+        "phoneticInput": {
+          "supported": false,
+          "formats": []
+        },
+        "providerSettings": {
+          "temperature": 1
+        }
+      }
+    },
+    {
+      "id": "elevenlabs-v3",
+      "role": "fallback (not subscribed; fixture-tested only)",
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "voices": [
+          {
+            "key": "el-1",
+            "character": "ElevenLabs voice (to choose)",
+            "role": "fallback",
+            "voiceId": "TO_CONFIRM",
+            "design": "evals/tts/yo/README.md",
+            "style": null
+          }
+        ],
+        "sampleRateHz": 44100,
+        "phoneticInput": {
+          "supported": false,
+          "formats": []
+        }
+      }
+    }
+  ]
+}

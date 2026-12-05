@@ -1,0 +1,2616 @@
+[
+  {
+    "exerciseId": "l1.e01",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p1"],
+    "optionItemIds": ["zz.wA", "zz.wB", "zz.wC", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.p1"
+      }
+    ],
+    "dependsOnItemIds": ["en.p1", "zz.wA", "zz.wB", "zz.wC", "zz.wH", "zz.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l1.e02",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p2"],
+    "optionItemIds": ["zz.wC", "zz.wD", "zz.wE", "zz.wF"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.p2"
+      }
+    ],
+    "dependsOnItemIds": ["en.p2", "zz.wC", "zz.wD", "zz.wE", "zz.wF", "zz.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l1.e03",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wA"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db",
+        "itemId": "zz.wA"
+      }
+    ],
+    "dependsOnItemIds": ["en.wA", "zz.wA"],
+    "practises": ["li.wA"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l1.e04",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wB"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word B",
+        "itemId": "en.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wB", "en.wB"],
+    "practises": ["li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l1.e05",
+    "type": "typeMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1", "en.p1"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "en.p1", "zz.wB"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l1.e06",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wG"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "zz.wB", "zz.wC", "zz.wG"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l1.e07",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank2"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank2", "zz.wB", "zz.wC", "zz.wH", "en.wE"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": ["li.wE"]
+  },
+  {
+    "exerciseId": "l1.e08",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wC"],
+    "optionItemIds": ["en.wC", "en.wG", "en.wH"],
+    "accepted": [
+      {
+        "text": "test word C",
+        "itemId": "en.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wC", "en.wC", "en.wG", "en.wH"],
+    "practises": ["li.wC"],
+    "introduces": ["li.wC"]
+  },
+  {
+    "exerciseId": "l1.e09",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wF"],
+    "optionItemIds": ["zz.wF", "zz.wG", "zz.wA"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05b8\u05bc\u05d1",
+        "itemId": "zz.wF"
+      }
+    ],
+    "dependsOnItemIds": ["en.wF", "zz.wF", "zz.wG", "zz.wA"],
+    "practises": ["li.wF"],
+    "introduces": ["li.wF"]
+  },
+  {
+    "exerciseId": "l1.e10",
+    "type": "matchPicture",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wA"],
+    "optionItemIds": ["zz.picA", "zz.picB"],
+    "accepted": [
+      {
+        "text": "test picture A",
+        "itemId": "zz.picA"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wA", "zz.picA", "zz.picB", "en.wA"],
+    "practises": ["li.wA"],
+    "introduces": ["li.wA"]
+  },
+  {
+    "exerciseId": "l1.e11",
+    "type": "matchPicture",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wB"],
+    "optionItemIds": ["zz.picA", "zz.picB"],
+    "accepted": [
+      {
+        "text": "test picture B",
+        "itemId": "zz.picB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wB", "zz.picA", "zz.picB", "en.wB"],
+    "practises": ["li.wB"],
+    "introduces": ["li.wB"]
+  },
+  {
+    "exerciseId": "l1.e12",
+    "type": "matchPairs",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wA", "en.wB", "en.wC"],
+    "optionItemIds": ["zz.wC", "zz.wA", "zz.wB"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db",
+        "itemId": "zz.wA"
+      },
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      },
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["en.wA", "en.wB", "en.wC", "zz.wC", "zz.wA", "zz.wB"],
+    "practises": ["li.wA", "li.wB", "li.wC"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e01",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p2"],
+    "optionItemIds": ["zz.wD", "zz.wE", "zz.wF", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.p2"
+      }
+    ],
+    "dependsOnItemIds": ["en.p2", "zz.wD", "zz.wE", "zz.wF", "zz.wH", "zz.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e02",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p3"],
+    "optionItemIds": ["zz.wC", "zz.wD", "zz.wE", "zz.wF"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc\u05e4\u05b8\u05bc\u05d1",
+        "itemId": "zz.p3"
+      }
+    ],
+    "dependsOnItemIds": ["en.p3", "zz.wC", "zz.wD", "zz.wE", "zz.wF", "zz.p3"],
+    "practises": ["li.wD", "li.wF"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e03",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wD"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wD", "zz.wD"],
+    "practises": ["li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e04",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wE"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word E",
+        "itemId": "en.wE"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wE", "en.wE"],
+    "practises": ["li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e05",
+    "type": "typeMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank2", "en.p2"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank2", "en.p2", "zz.wC"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e06",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank2"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wG"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank2", "zz.wB", "zz.wC", "zz.wG"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e07",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "zz.wB", "zz.wC", "zz.wH"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e08",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wF"],
+    "optionItemIds": ["en.wF", "en.wG", "en.wH"],
+    "accepted": [
+      {
+        "text": "test word F",
+        "itemId": "en.wF"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wF", "en.wF", "en.wG", "en.wH"],
+    "practises": ["li.wF"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e09",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wF"],
+    "optionItemIds": ["zz.wF", "zz.wG", "zz.wA"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05b8\u05bc\u05d1",
+        "itemId": "zz.wF"
+      }
+    ],
+    "dependsOnItemIds": ["en.wF", "zz.wF", "zz.wG", "zz.wA"],
+    "practises": ["li.wF"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e10",
+    "type": "matchPicture",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wA"],
+    "optionItemIds": ["zz.picA", "zz.picB"],
+    "accepted": [
+      {
+        "text": "test picture A",
+        "itemId": "zz.picA"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wA", "zz.picA", "zz.picB"],
+    "practises": ["li.wA"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e11",
+    "type": "matchPicture",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wB"],
+    "optionItemIds": ["zz.picA", "zz.picB"],
+    "accepted": [
+      {
+        "text": "test picture B",
+        "itemId": "zz.picB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wB", "zz.picA", "zz.picB"],
+    "practises": ["li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l2.e12",
+    "type": "matchPairs",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wD", "en.wE", "en.wF"],
+    "optionItemIds": ["zz.wF", "zz.wD", "zz.wE"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      },
+      {
+        "text": "\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.wE"
+      },
+      {
+        "text": "\u05e4\u05b8\u05bc\u05d1",
+        "itemId": "zz.wF"
+      }
+    ],
+    "dependsOnItemIds": ["en.wD", "en.wE", "en.wF", "zz.wF", "zz.wD", "zz.wE"],
+    "practises": ["li.wD", "li.wE", "li.wF"],
+    "introduces": ["li.wD"]
+  },
+  {
+    "exerciseId": "l3.e01",
+    "type": "chooseWhatYouHear",
+    "modality": "listening",
+    "promptItemIds": ["zz.aA"],
+    "optionItemIds": ["zz.wA", "zz.wC", "zz.wE"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db",
+        "itemId": "zz.wA"
+      }
+    ],
+    "accessibleAlternative": {
+      "kind": "text",
+      "itemId": "en.wA"
+    },
+    "dependsOnItemIds": ["zz.aA", "zz.wA", "zz.wC", "zz.wE", "en.wA"],
+    "practises": ["li.wA"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e02",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wC"],
+    "optionItemIds": ["en.wC", "en.wA", "en.wE"],
+    "accepted": [
+      {
+        "text": "test word C",
+        "itemId": "en.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wC", "en.wC", "en.wA", "en.wE"],
+    "practises": ["li.wC"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e03",
+    "type": "typeWhatYouHear",
+    "modality": "listening",
+    "promptItemIds": ["zz.aC"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "accessibleAlternative": {
+      "kind": "text",
+      "itemId": "en.wC"
+    },
+    "dependsOnItemIds": ["zz.aC", "zz.wC", "en.wC"],
+    "practises": ["li.wC"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e04",
+    "type": "matchPicture",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wB"],
+    "optionItemIds": ["zz.picA", "zz.picB"],
+    "accepted": [
+      {
+        "text": "test picture B",
+        "itemId": "zz.picB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wB", "zz.picA", "zz.picB"],
+    "practises": ["li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e05",
+    "type": "buildWhatYouHear",
+    "modality": "listening",
+    "promptItemIds": ["zz.aP1"],
+    "optionItemIds": ["zz.wA", "zz.wB", "zz.wC", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.p1"
+      }
+    ],
+    "accessibleAlternative": {
+      "kind": "skip"
+    },
+    "dependsOnItemIds": ["zz.aP1", "zz.wA", "zz.wB", "zz.wC", "zz.wH", "zz.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e06",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wF"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05e4\u05b8\u05bc\u05d1",
+        "itemId": "zz.wF"
+      }
+    ],
+    "dependsOnItemIds": ["en.wF", "zz.wF"],
+    "practises": ["li.wF"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e07",
+    "type": "chooseWhatYouHear",
+    "modality": "listening",
+    "promptItemIds": ["zz.aE"],
+    "optionItemIds": ["zz.wE", "zz.wD", "zz.wB"],
+    "accepted": [
+      {
+        "text": "\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.wE"
+      }
+    ],
+    "accessibleAlternative": {
+      "kind": "text",
+      "itemId": "en.wE"
+    },
+    "dependsOnItemIds": ["zz.aE", "zz.wE", "zz.wD", "zz.wB", "en.wE"],
+    "practises": ["li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e08",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "zz.wB", "zz.wC", "zz.wH"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e09",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p3"],
+    "optionItemIds": ["zz.wD", "zz.wE", "zz.wF", "zz.wC"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc\u05e4\u05b8\u05bc\u05d1",
+        "itemId": "zz.p3"
+      }
+    ],
+    "dependsOnItemIds": ["en.p3", "zz.wD", "zz.wE", "zz.wF", "zz.wC", "zz.p3"],
+    "practises": ["li.wD", "li.wF"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e10",
+    "type": "typeWhatYouHear",
+    "modality": "listening",
+    "promptItemIds": ["zz.aD"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "accessibleAlternative": {
+      "kind": "skip"
+    },
+    "dependsOnItemIds": ["zz.aD", "zz.wD"],
+    "practises": ["li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e11",
+    "type": "listenRepeat",
+    "modality": "speaking",
+    "promptItemIds": ["zz.aP1", "zz.p1"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.p1"
+      }
+    ],
+    "replacementExerciseId": "l3.e12",
+    "dependsOnItemIds": ["zz.aP1", "zz.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l3.e12",
+    "type": "readAloud",
+    "modality": "speaking",
+    "promptItemIds": ["zz.p1"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.p1"
+      }
+    ],
+    "dependsOnItemIds": ["zz.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e01",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wH", "en.wA"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wH", "en.wA"],
+    "practises": ["li.wG"],
+    "introduces": ["li.wG"]
+  },
+  {
+    "exerciseId": "l4.e02",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": ["zz.wG", "zz.wH", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG", "zz.wH", "zz.wD"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e03",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e04",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e05",
+    "type": "matchPairs",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG", "en.wA", "en.wD"],
+    "optionItemIds": ["zz.wD", "zz.wG", "zz.wA"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      },
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db",
+        "itemId": "zz.wA"
+      },
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "en.wA", "en.wD", "zz.wD", "zz.wG", "zz.wA"],
+    "practises": ["li.wG", "li.wA", "li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e06",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wA"],
+    "optionItemIds": ["en.wA", "en.wG", "en.wB"],
+    "accepted": [
+      {
+        "text": "test word A",
+        "itemId": "en.wA"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wA", "en.wA", "en.wG", "en.wB"],
+    "practises": ["li.wA"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e07",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wD"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wD", "zz.wD"],
+    "practises": ["li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e08",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wD", "en.wF"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e09",
+    "type": "matchPairs",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG", "en.wB", "en.wC"],
+    "optionItemIds": ["zz.wC", "zz.wG", "zz.wB"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      },
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      },
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "en.wB", "en.wC", "zz.wC", "zz.wG", "zz.wB"],
+    "practises": ["li.wG", "li.wB", "li.wC"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l4.e10",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e01",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p1"],
+    "optionItemIds": ["zz.wA", "zz.wB", "zz.wC", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.p1"
+      }
+    ],
+    "dependsOnItemIds": ["en.p1", "zz.wA", "zz.wB", "zz.wC", "zz.wH", "zz.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e02",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p2"],
+    "optionItemIds": ["zz.wC", "zz.wD", "zz.wE", "zz.wF"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.p2"
+      }
+    ],
+    "dependsOnItemIds": ["en.p2", "zz.wC", "zz.wD", "zz.wE", "zz.wF", "zz.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e03",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wA"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db",
+        "itemId": "zz.wA"
+      }
+    ],
+    "dependsOnItemIds": ["en.wA", "zz.wA"],
+    "practises": ["li.wA"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e04",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wB"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word B",
+        "itemId": "en.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wB", "en.wB"],
+    "practises": ["li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e05",
+    "type": "typeMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1", "en.p1"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "en.p1", "zz.wB"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e06",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wG"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "zz.wB", "zz.wC", "zz.wG"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e07",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p2"],
+    "optionItemIds": ["zz.wD", "zz.wE", "zz.wF", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.p2"
+      }
+    ],
+    "dependsOnItemIds": ["en.p2", "zz.wD", "zz.wE", "zz.wF", "zz.wH", "zz.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e08",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p3"],
+    "optionItemIds": ["zz.wC", "zz.wD", "zz.wE", "zz.wF"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc\u05e4\u05b8\u05bc\u05d1",
+        "itemId": "zz.p3"
+      }
+    ],
+    "dependsOnItemIds": ["en.p3", "zz.wC", "zz.wD", "zz.wE", "zz.wF", "zz.p3"],
+    "practises": ["li.wD", "li.wF"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e09",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wD"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wD", "zz.wD"],
+    "practises": ["li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e10",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wE"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word E",
+        "itemId": "en.wE"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wE", "en.wE"],
+    "practises": ["li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e11",
+    "type": "typeMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank2", "en.p2"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank2", "en.p2", "zz.wC"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r1.e12",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank2"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wG"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank2", "zz.wB", "zz.wC", "zz.wG"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e01",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": ["zz.wG", "zz.wH", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG", "zz.wH", "zz.wD"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e02",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e03",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e04",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wD", "en.wF"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e05",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e06",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": ["zz.wG", "zz.wH", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG", "zz.wH", "zz.wD"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e07",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e08",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e09",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wD", "en.wF"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r2.e10",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e01",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p1"],
+    "optionItemIds": ["zz.wA", "zz.wB", "zz.wC", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.p1"
+      }
+    ],
+    "dependsOnItemIds": ["en.p1", "zz.wA", "zz.wB", "zz.wC", "zz.wH", "zz.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e02",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p2"],
+    "optionItemIds": ["zz.wC", "zz.wD", "zz.wE", "zz.wF"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.p2"
+      }
+    ],
+    "dependsOnItemIds": ["en.p2", "zz.wC", "zz.wD", "zz.wE", "zz.wF", "zz.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e03",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wA"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db",
+        "itemId": "zz.wA"
+      }
+    ],
+    "dependsOnItemIds": ["en.wA", "zz.wA"],
+    "practises": ["li.wA"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e04",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wB"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word B",
+        "itemId": "en.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wB", "en.wB"],
+    "practises": ["li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e05",
+    "type": "typeMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1", "en.p1"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "en.p1", "zz.wB"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e06",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wG"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "zz.wB", "zz.wC", "zz.wG"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e07",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p2"],
+    "optionItemIds": ["zz.wD", "zz.wE", "zz.wF", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.p2"
+      }
+    ],
+    "dependsOnItemIds": ["en.p2", "zz.wD", "zz.wE", "zz.wF", "zz.wH", "zz.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e08",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p3"],
+    "optionItemIds": ["zz.wC", "zz.wD", "zz.wE", "zz.wF"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc\u05e4\u05b8\u05bc\u05d1",
+        "itemId": "zz.p3"
+      }
+    ],
+    "dependsOnItemIds": ["en.p3", "zz.wC", "zz.wD", "zz.wE", "zz.wF", "zz.p3"],
+    "practises": ["li.wD", "li.wF"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e09",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wD"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wD", "zz.wD"],
+    "practises": ["li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e10",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wE"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word E",
+        "itemId": "en.wE"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wE", "en.wE"],
+    "practises": ["li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e11",
+    "type": "typeMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank2", "en.p2"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank2", "en.p2", "zz.wC"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e12",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank2"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wG"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank2", "zz.wB", "zz.wC", "zz.wG"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e13",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": ["zz.wG", "zz.wH", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG", "zz.wH", "zz.wD"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e14",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e15",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e16",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wD", "en.wF"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e17",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e18",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": ["zz.wG", "zz.wH", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG", "zz.wH", "zz.wD"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e19",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e20",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e21",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wD", "en.wF"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr1.e22",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e01",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p1"],
+    "optionItemIds": ["zz.wA", "zz.wB", "zz.wC", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.p1"
+      }
+    ],
+    "dependsOnItemIds": ["en.p1", "zz.wA", "zz.wB", "zz.wC", "zz.wH", "zz.p1"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e02",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p2"],
+    "optionItemIds": ["zz.wC", "zz.wD", "zz.wE", "zz.wF"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.p2"
+      }
+    ],
+    "dependsOnItemIds": ["en.p2", "zz.wC", "zz.wD", "zz.wE", "zz.wF", "zz.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e03",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wA"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db",
+        "itemId": "zz.wA"
+      }
+    ],
+    "dependsOnItemIds": ["en.wA", "zz.wA"],
+    "practises": ["li.wA"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e04",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wB"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word B",
+        "itemId": "en.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wB", "en.wB"],
+    "practises": ["li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e05",
+    "type": "typeMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1", "en.p1"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "en.p1", "zz.wB"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e06",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank1"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wG"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank1", "zz.wB", "zz.wC", "zz.wG"],
+    "practises": ["li.wA", "li.wB"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e07",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p2"],
+    "optionItemIds": ["zz.wD", "zz.wE", "zz.wF", "zz.wH"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc\u05db\u05b8\u05e4\u05bc",
+        "itemId": "zz.p2"
+      }
+    ],
+    "dependsOnItemIds": ["en.p2", "zz.wD", "zz.wE", "zz.wF", "zz.wH", "zz.p2"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e08",
+    "type": "wordBankBuild",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.p3"],
+    "optionItemIds": ["zz.wC", "zz.wD", "zz.wE", "zz.wF"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc\u05e4\u05b8\u05bc\u05d1",
+        "itemId": "zz.p3"
+      }
+    ],
+    "dependsOnItemIds": ["en.p3", "zz.wC", "zz.wD", "zz.wE", "zz.wF", "zz.p3"],
+    "practises": ["li.wD", "li.wF"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e09",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wD"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wD", "zz.wD"],
+    "practises": ["li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e10",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wE"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word E",
+        "itemId": "en.wE"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wE", "en.wE"],
+    "practises": ["li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e11",
+    "type": "typeMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank2", "en.p2"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank2", "en.p2", "zz.wC"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e12",
+    "type": "selectMissingWord",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.blank2"],
+    "optionItemIds": ["zz.wB", "zz.wC", "zz.wG"],
+    "accepted": [
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["zz.blank2", "zz.wB", "zz.wC", "zz.wG"],
+    "practises": ["li.wC", "li.wE"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e13",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": ["zz.wG", "zz.wH", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG", "zz.wH", "zz.wD"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e14",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e15",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e16",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wD", "en.wF"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e17",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e18",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": ["zz.wG", "zz.wH", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG", "zz.wH", "zz.wD"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e19",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e20",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e21",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wG"],
+    "optionItemIds": ["en.wG", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word G",
+        "itemId": "en.wG"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wG", "en.wG", "en.wD", "en.wF"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "j1b.e22",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wG"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05b8\u05db\u05b8",
+        "itemId": "zz.wG"
+      }
+    ],
+    "dependsOnItemIds": ["en.wG", "zz.wG"],
+    "practises": ["li.wG"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l5.e01",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": ["en.wH", "en.wG", "en.wA"],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH", "en.wG", "en.wA"],
+    "practises": ["li.wH"],
+    "introduces": ["li.wH"]
+  },
+  {
+    "exerciseId": "l5.e02",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": ["zz.wH", "zz.wG", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH", "zz.wG", "zz.wD"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l5.e03",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l5.e04",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l5.e05",
+    "type": "matchPairs",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH", "en.wA", "en.wD"],
+    "optionItemIds": ["zz.wD", "zz.wH", "zz.wA"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      },
+      {
+        "text": "\u05d1\u05b8\u05bc\u05db",
+        "itemId": "zz.wA"
+      },
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "en.wA", "en.wD", "zz.wD", "zz.wH", "zz.wA"],
+    "practises": ["li.wH", "li.wA", "li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l5.e06",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wA"],
+    "optionItemIds": ["en.wA", "en.wH", "en.wB"],
+    "accepted": [
+      {
+        "text": "test word A",
+        "itemId": "en.wA"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wA", "en.wA", "en.wH", "en.wB"],
+    "practises": ["li.wA"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l5.e07",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wD"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05d1\u05db\u05bc",
+        "itemId": "zz.wD"
+      }
+    ],
+    "dependsOnItemIds": ["en.wD", "zz.wD"],
+    "practises": ["li.wD"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l5.e08",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": ["en.wH", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH", "en.wD", "en.wF"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l5.e09",
+    "type": "matchPairs",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH", "en.wB", "en.wC"],
+    "optionItemIds": ["zz.wC", "zz.wH", "zz.wB"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      },
+      {
+        "text": "\u05db\u05bc\u05e4\u05b8",
+        "itemId": "zz.wB"
+      },
+      {
+        "text": "\u05e4\u05d1\u05b8\u05bc",
+        "itemId": "zz.wC"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "en.wB", "en.wC", "zz.wC", "zz.wH", "zz.wB"],
+    "practises": ["li.wH", "li.wB", "li.wC"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "l5.e10",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e01",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": ["zz.wH", "zz.wG", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH", "zz.wG", "zz.wD"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e02",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e03",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e04",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": ["en.wH", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH", "en.wD", "en.wF"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e05",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e06",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": ["zz.wH", "zz.wG", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH", "zz.wG", "zz.wD"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e07",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e08",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e09",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": ["en.wH", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH", "en.wD", "en.wF"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "r3.e10",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e01",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": ["zz.wH", "zz.wG", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH", "zz.wG", "zz.wD"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e02",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e03",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e04",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": ["en.wH", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH", "en.wD", "en.wF"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e05",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e06",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": ["zz.wH", "zz.wG", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH", "zz.wG", "zz.wD"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e07",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e08",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e09",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": ["en.wH", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH", "en.wD", "en.wF"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e10",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e11",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": ["zz.wH", "zz.wG", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH", "zz.wG", "zz.wD"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e12",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e13",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e14",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": ["en.wH", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH", "en.wD", "en.wF"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e15",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e16",
+    "type": "chooseTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": ["zz.wH", "zz.wG", "zz.wD"],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH", "zz.wG", "zz.wD"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e17",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e18",
+    "type": "typeTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e19",
+    "type": "chooseTranslation",
+    "direction": "targetToBase",
+    "modality": "readWrite",
+    "promptItemIds": ["zz.wH"],
+    "optionItemIds": ["en.wH", "en.wD", "en.wF"],
+    "accepted": [
+      {
+        "text": "test word H",
+        "itemId": "en.wH"
+      }
+    ],
+    "dependsOnItemIds": ["zz.wH", "en.wH", "en.wD", "en.wF"],
+    "practises": ["li.wH"],
+    "introduces": []
+  },
+  {
+    "exerciseId": "sr2.e20",
+    "type": "typeTranslation",
+    "direction": "baseToTarget",
+    "modality": "readWrite",
+    "promptItemIds": ["en.wH"],
+    "optionItemIds": [],
+    "accepted": [
+      {
+        "text": "\u05db\u05bc\u05e4\u05bc",
+        "itemId": "zz.wH"
+      }
+    ],
+    "dependsOnItemIds": ["en.wH", "zz.wH"],
+    "practises": ["li.wH"],
+    "introduces": []
+  }
+]

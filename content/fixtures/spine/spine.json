@@ -1,0 +1,52 @@
+{
+  "spineId": "fixture-spine",
+  "version": "1.0.0",
+  "sections": [
+    {
+      "spineSectionId": "fx.s1",
+      "order": 1,
+      "cefrLevel": "A1",
+      "units": [
+        {
+          "spineUnitId": "fx.u1",
+          "order": 1,
+          "canDo": "Can do fixture task one.",
+          "scenarioBrief": "Fixture scenario one.",
+          "points": 10,
+          "benchmarks": [{ "source": "cefr-cv-2020", "ref": "Overall spoken interaction" }]
+        },
+        {
+          "spineUnitId": "fx.u2",
+          "order": 2,
+          "canDo": "Can do fixture task two.",
+          "scenarioBrief": "Fixture scenario two.",
+          "points": 10,
+          "benchmarks": [{ "source": "ncssfl-actfl-can-do", "ref": "Interpersonal communication" }]
+        }
+      ],
+      "approvals": []
+    },
+    {
+      "spineSectionId": "fx.s2",
+      "order": 2,
+      "cefrLevel": "A1",
+      "units": [
+        {
+          "spineUnitId": "fx.u3",
+          "order": 1,
+          "canDo": "Can do fixture task three.",
+          "scenarioBrief": "Fixture scenario three.",
+          "points": 10,
+          "benchmarks": [{ "source": "bc-eaquals-core-inventory", "ref": "Functions" }]
+        }
+      ],
+      "approvals": []
+    }
+  ],
+  "settings": {
+    "bands": [{ "cefrLevel": "A1", "fromScore": 0 }],
+    "jumpAhead": { "questions": 20, "passShare": 0.85, "minAnswered": 10 },
+    "sectionReview": { "questions": 20 },
+    "approvals": []
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "engineUnavailable": {
+    "title": "‮Soro can''t check answers on this device‬",
+    "body": "‮Something on this device stops Soro from comparing text correctly, so it won''t mark any answers. Your progress is safe. Please update the app, or contact support.‬",
+    "a11yLabel": "‮Error: Soro can''t check answers on this device. Your progress is safe. Please update the app, or contact support.‬"
+  },
+  "databaseUnavailable": {
+    "title": "‮Soro couldn''t open its storage‬",
+    "body": "‮Please close and reopen the app. If this keeps happening, contact support.‬"
+  },
+  "backend": {
+    "RATE_LIMITED": "‮Too many attempts. Please wait a little and try again.‬",
+    "OFFLINE_REQUIRED": "‮You need to be online to do this.‬",
+    "FORBIDDEN": "‮You don''t have permission to do that.‬",
+    "NOT_FOUND": "‮We couldn''t find that.‬",
+    "CONFLICT": "‮That changed somewhere else. Please try again.‬",
+    "BUDGET_EXCEEDED": "‮This isn''t available right now. Please try again later.‬",
+    "VALIDATION": "‮Something in that request wasn''t valid. Please try again.‬"
+  }
+}

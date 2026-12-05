@@ -1,0 +1,8 @@
+packages:
+  - engine
+  - content-schema
+  - ai
+  - backend
+  - frontend
+  - tools
+  - evals

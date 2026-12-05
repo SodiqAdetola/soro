@@ -1,0 +1,40 @@
+{
+  "languageCode": "yo",
+  "provider": "google",
+  "model": "gemini-3.8-flash-tts",
+  "voices": [
+    {
+      "key": "tola",
+      "character": "Tola",
+      "role": "London cousin",
+      "voiceId": "voice_hnw6tcazuaqa",
+      "design": "docs/audio/voice-characters.md#tola",
+      "style": null
+    },
+    {
+      "key": "kemi",
+      "character": "Kẹ́mi",
+      "role": "New York friend",
+      "voiceId": "voice_wmcmaeay74ry",
+      "design": "docs/audio/voice-characters.md#kẹ́mi",
+      "style": null
+    },
+    {
+      "key": "bisi",
+      "character": "Bísí",
+      "role": "native tutor",
+      "voiceId": "voice_zhc5qgocq71n",
+      "design": "docs/audio/voice-characters.md#bísí",
+      "style": null
+    }
+  ],
+  "sampleRateHz": 24000,
+  "phoneticInput": {
+    "supported": false,
+    "formats": []
+  },
+  "providerSettings": {
+    "temperature": 1
+  },
+  "g2p": null
+}

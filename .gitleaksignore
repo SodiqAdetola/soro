@@ -1,0 +1,7 @@
+# Findings gitleaks may ignore. Each entry is a fingerprint: <commit>:<file>:<rule>:<line>.
+# Add an entry only for a value that is provably not a secret, with a comment saying why.
+
+# RFC 8032 §7.1 Ed25519 test vector 1 private seed (9d61b1…7f60). It is published in the RFC,
+# signs nothing real and is trusted by nothing in Soro. It was committed in a Hermes test and
+# removed in a later commit, so this entry only covers that historical commit.
+1de5344f469cbbc3dda00d4f40e71f3ce9ede260:engine/tests/hermes/pack-verify.test.ts:generic-api-key:6
