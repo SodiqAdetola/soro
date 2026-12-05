@@ -9,7 +9,8 @@
     "../src/**/*.ts",
     "**/*.ts",
     "../../content/languages/*/profile.json",
-    "../../content/fixtures/zz-synthetic-dev/*.json"
+    "../../content/fixtures/zz-synthetic-dev/*.json",
+    "../../content/fixtures/spine/*.json"
   ],
   "exclude": ["hermes/run.ts"],
   "references": [{ "path": "../../content-schema" }]
