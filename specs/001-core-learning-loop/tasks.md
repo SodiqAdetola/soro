@@ -2571,7 +2571,7 @@ ships.
   "recommended, non-blocking", and no longer "about 10% of each unit's items"); it covers items,
   sentences and clips; `rev-yo-01` may record it until a second fluent speaker is found; update the
   `rev-yo-02` row and the decision log to match.
-- [ ] T279 **(TDD)** Problem reports on the server (contracts/backend-api.md "Problem reports and error
+- [X] T279 **(TDD)** Problem reports on the server (contracts/backend-api.md "Problem reports and error
   rates"; data-model.md `content_problem_reports.report_id`, `content_problem_reports.typed_answer`,
   `content_problem_reports.at`, `content_problem_reports.reason`, `content_problem_reports.status`;
   FR-098, SC-035): write `backend/tests/pgtap/problem-reports.test.sql`
