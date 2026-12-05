@@ -2665,7 +2665,7 @@ ships.
 - [X] T288 Write the Maestro flow `frontend/tests/e2e/us6-course.yaml` for User Story 6 (score and
   milestone offline, review node, section review node, jump-ahead on a second emulator, a report), and add it and the new
   automated gates to quickstart.md.
-- [ ] T289 [P] Bring the other documents into line: `docs/curriculum/authoring.md` (four stages, plans,
+- [X] T289 [P] Bring the other documents into line: `docs/curriculum/authoring.md` (four stages, plans,
   sentences, templates, recycled items, every new code), research.md A15 and A20 (stages; review node,
   section review node, planned recycling and jump-ahead no longer future specs; full spaced
   repetition still is), `docs/dev/content-repository.md` (spine, plans, spot checks) and

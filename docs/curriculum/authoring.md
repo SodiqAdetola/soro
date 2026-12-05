@@ -1,20 +1,56 @@
-# Authoring a course: sections, units, learning items and Tips
+# Authoring a course: stages, plans, units, learning items, sentences and Tips
 
 For course authors and reviewers. The rules are enforced by `soro pack build` and
 `soro content verify` through `checkCurriculum` (`content-schema/src/curriculum.ts`; spec FR-069 to
 FR-074; data-model.md "Teach-before-test check"). Nothing here depends on the language: the same
 rules apply to every course.
 
+## Four stages (FR-085)
+
+1. **Curriculum design** (the maintainer): the spine and the course **plan** (`plan.json`), approved
+   section by section (`soro spine approve`, `soro plan approve`). AI may suggest, never decide.
+2. **Raw content**: `soro draft` drafts each unit's learning items and sentences, with accepted
+   answers and audio; validators check them, reviewers approve them under the policy in force, and
+   `soro content pull` brings the approved items and records into the course files.
+3. **Exercises**: `soro course generate` makes every exercise from approved items and sentences with
+   approved **templates** (`content/templates/templates.json`), deterministically: each unit's core
+   lessons and review node, each section's section review node, and each later section's jump-ahead
+   test. `soro pack build` refuses a stale generated exercise (`GENERATED_STALE`) or an unapproved
+   template version (`TEMPLATE_NOT_APPROVED`).
+4. **Personalisation** (on the device, no AI): missed exercises return in the lesson, and review
+   nodes bring back the learner's weakest items, including earlier units' ones.
+
+## Plans: the syllabus, recycling and key phrases
+
+A plan unit (data-model.md "CoursePlan") holds the unit's stage, can-do goal and scenario, its
+**syllabus** (`targetItems`, in teaching order), its **recycled items** (`recycledItems`: earlier
+units' items it reuses, in the order wanted; empty in the first unit), up to 8 **key phrases** for
+the guidebook, its Tips and its lesson count (4–6; the review node is extra). Approving a section
+needs a target item and a key phrase in each unit, and a recycled item in each unit after the
+first (`SYLLABUS_INCOMPLETE`). Drafting uses every recycled item in at least one of the unit's
+sentences; generation places those sentences so each core lesson has at least 30% of its exercises
+on earlier units' items (`NOT_ENOUGH_RECYCLING` when the unit cannot).
+
+## Sentences
+
+Sentences (`sentences.json`) hold references only: the target text and its meaning, accepted
+answers in each direction, the learning items used (in order), and the tiles of each side. Every
+word must fall inside a form of one of its learning items (`SENTENCE_UNKNOWN_WORD`), the tiles must
+join to the text, and no item may be introduced after the sentence's unit.
+
 ## Files in a course directory
 
-| File                  | Holds                                                                      |
-| --------------------- | -------------------------------------------------------------------------- |
-| `course.json`         | The course, with its sections and their units inline.                      |
-| `lessons.json`        | Lessons: `lessonId`, `unitId`, `order`, 10–15 `exerciseIds` in order.      |
-| `exercises.json`      | Exercises, each with `practises` and, where it teaches, `introduces`.      |
-| `items.json`          | Content items (text, audio, images). Everything shown is an approved item. |
-| `learning-items.json` | Learning items (optional: a course without it declares none).              |
-| `tips.json`           | Tips (optional).                                                           |
+| File                  | Holds                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `course.json`         | The course, with its sections and their units inline.                                                                |
+| `lessons.json`        | Lessons: `lessonId`, `kind`, `unitId` or `sectionId`, `order`, `exerciseIds` (10–15, or a pool with `presentCount`). |
+| `exercises.json`      | Exercises, each with `practises` and, where it teaches, `introduces`.                                                |
+| `items.json`          | Content items (text, audio, images). Everything shown is an approved item.                                           |
+| `learning-items.json` | Learning items (optional: a course without it declares none).                                                        |
+| `tips.json`           | Tips (optional).                                                                                                     |
+| `sentences.json`      | Sentences (required by the build; may be empty for a hand-made course).                                              |
+| `plan.json`           | The course plan (designed courses).                                                                                  |
+| `spot-checks.json`    | Spot checks per unit (required before release).                                                                      |
 
 ## Sections and levels
 
@@ -26,7 +62,8 @@ rules apply to every course.
 
 ## Units and can-do statements
 
-- A unit is `{unitId, order, stage, canDoItemId, cefrRef?, tipIds, lessons}`. `order` is unique in
+- A unit is `{unitId, order, stage, spineUnitId, canDoItemId, scenarioItemId, cefrRef?, tipIds,
+keyPhraseIds, recycledItemIds, lessons, reviewLessonId}`. `order` is unique in
   its section; `unitId` and lesson IDs are unique in the course.
 - `canDoItemId` names an approved **base-language text** item with the unit's goal, written by Soro
   in the CEFR style ("I can greet someone and say my name"). The build fails if it is missing,
@@ -36,6 +73,21 @@ rules apply to every course.
   [licence-audit.md](./licence-audit.md): the descriptors are not cleared for copying.
 - `stage` (`recognition`, `mixed`, `production`) guides the exercise mix. The build warns
   (`STAGE_MIX`) when a recognition unit is mostly recall, or a production unit mostly recognition.
+
+## Unit shape: review nodes, section review nodes and jump-ahead tests
+
+- Each unit's `lessons` ends with its **review node** (`reviewLessonId`, a lesson of kind `review`):
+  a pool of up to 60 exercises over the unit's own items, covering every one and introducing none,
+  presenting 10. Completing it completes the unit and adds its spine points to the score.
+- Each section ends with its **section review node** (`Section.reviewLessonId`, kind
+  `sectionReview`): a pool of up to 120 over every item its units introduce, presenting the spine's
+  `sectionReview.questions`; it unlocks the next section and shows the milestone card.
+- Every section after the first has a **jump-ahead test** (`Section.jumpAheadLessonId`, kind
+  `jumpAhead`): a pool of up to 120 reading and writing exercises over all earlier units, presenting
+  the spine's `jumpAhead.questions`. It is outside the unlock order.
+- Each unit lists 1–8 `keyPhraseIds`, items it introduces; with its Tips they are its guidebook.
+- Every unit must work with speaking off: no core lesson below 10 and no pool below what it
+  presents once speaking exercises are removed, and no item left without a recall exercise.
 
 ## Benchmarks: reference only
 
@@ -124,6 +176,12 @@ Principle III, decided 2026-12-04). So:
 `LEARNING_ITEM_UNKNOWN`, `PREREQUISITE_CYCLE`, `PREREQUISITE_LATER_UNIT`, `NOT_INTRODUCED`,
 `USED_BEFORE_INTRODUCTION`, `PREREQUISITE_NOT_TAUGHT`, `INTRODUCED_TWICE`,
 `INTRODUCTION_NOT_RECOGNITION`, `INTRODUCTION_OUTSIDE_UNIT`, `CEFR_ORDER`, `TIP_INVALID`,
-`PRACTISES_MISSING` (from `checkCurriculum`), and from the build: `CAN_DO_INVALID`,
-`DEPENDS_ON_INCOMPLETE`, `STAGE_MIX` (warning). Each error names the lesson, exercise and learning
-item (or Tip) involved.
+`PRACTISES_MISSING`, `SPINE_UNIT_UNKNOWN`, `SPINE_UNIT_TWICE`, `SPINE_ORDER`, `PHRASES_FIRST`,
+`GRAMMAR_FIRST_UNIT`, `GRAMMAR_ONLY`, `ITEM_WITHOUT_SENTENCE`, `SENTENCE_ITEM_LATER`,
+`RECYCLE_SHARE` (a warning per lesson, an error per unit), `RECYCLE_UNUSED`,
+`REVIEW_NODE_INVALID`, `SECTION_REVIEW_INVALID`, `JUMP_AHEAD_INVALID`, `GUIDEBOOK_INVALID`,
+`SPEAKING_DEPENDENT` and `UNIT_SHAPE` (a warning) (from `checkCurriculum`); and from the build:
+`CAN_DO_INVALID`, `SCENARIO_INVALID`, `DEPENDS_ON_INCOMPLETE`, `POOL_INVALID`, `GENERATED_STALE`,
+`TEMPLATE_NOT_APPROVED`, `ANSWER_TOO_LONG`, `UNIT_HELD`, `DESIGN_NOT_APPROVED`,
+`SPOT_CHECK_MISSING`, `SPOT_CHECK_STALE`, `SPOT_CHECK_SAME_APPROVER` (a warning) and `STAGE_MIX`
+(a warning). Each names the section, unit, lesson, exercise and learning item (or Tip) involved.

@@ -66,11 +66,21 @@ Work through the steps in order. Keep each box ticked in the pull request that a
 - [ ] Recruit native-speaker reviewers for the language and give them the reviewer role for it.
       Under `shadow` every item still needs a human approval.
 - [ ] One fluent native-speaker reviewer is enough to start (for Yoruba, the project owner is
-      reviewer one). When a second fluent reader is available, have them spot-check the profile
-      and about 10% of each unit's items; this is recommended, not blocking
-      (`docs/launch/reviewers.md`).
+      reviewer one). Every unit needs a spot check of all its items, sentences and clips before
+      release (`soro review spot-check record`; FR-097). Until a second fluent reader is found the
+      first may record it, and the build warns (`docs/launch/reviewers.md`).
 - [ ] Choose a text-to-speech provider and voice in a blind check that includes the language's
       minimal pairs (tone, vowel quality), and write every voice setting into `tts.json`.
+
+## 7a. A course plan and syllabus (FR-085 to FR-089)
+
+A new language teaches the same spine as every other course, so it needs no new curriculum design
+of its own, but it does need its own **course plan** (`courses/<courseId>/plan.json`, in the private
+content repository): one plan unit per spine unit, each with its stage, can-do goal and scenario in
+the base language, its **syllabus** (`targetItems`, in teaching order), its `recycledItems` from
+earlier units, up to 8 `keyPhraseIds` and its lesson count. The maintainer approves it section by
+section (`soro plan approve`); only then can `soro draft` and `soro course generate` use it. See
+[authoring.md](../curriculum/authoring.md).
 
 ## 8. The Shadow Mode baseline
 

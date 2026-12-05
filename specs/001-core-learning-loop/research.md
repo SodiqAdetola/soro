@@ -380,6 +380,13 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 
 ### A15. Content pipeline (`tools/`) and approval statuses
 
+- **Stages** (FR-085; amended 2026-11-30, recorded here 2026-12-05): content is made in four stages:
+  curriculum design by the maintainer (spine and plan), raw content drafted by AI and approved
+  under the policy (items, sentences, accepted answers, audio), exercises generated
+  deterministically from approved content (`soro course generate`, with review, section review and
+  jump-ahead pools), and personalisation on the device (re-queued exercises and review nodes chosen
+  from the item history). The statuses below apply to stage 2.
+
 - **Decision** (amended 2026-11-28 for constitution v2.0.0):
   - The status lifecycle is
     `drafted → auto_checked → (in_review → approved | changes_requested) | approved (automated)`,
@@ -589,8 +596,12 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
     exercise definition, and breaks when content is corrected or withdrawn;
   - Tips as a separate download: one more pack type and offline state for little gain;
   - building spaced repetition now: out of scope (YAGNI). It is a future spec.
-- **Future specs (recorded, not built here)**: spaced-repetition review sessions tailored to
-  each learner; a placement test and jump-ahead for heritage learners; unit checkpoints.
+- **Built since (2026-12-05, Phase 8e)**: each unit's review node and each section's section review
+  node, chosen on the device from the per-item history, weakest first, with about 30% from earlier
+  units' installed packs (FR-095, FR-103); planned recycling in every core lesson (FR-104); and a
+  jump-ahead test at the start of each later section (FR-102). These are no longer future specs.
+- **Future specs (recorded, not built here)**: full spaced repetition, scheduling reviews per item
+  over time for each learner, and a placement test beyond the jump-ahead test.
   Candidate schedulers, both to be licence-audited under R-19 before use:
   - **FSRS** (Free Spaced Repetition Scheduler, from the open-spaced-repetition project), which
     has TypeScript implementations (for example `ts-fsrs`). Its cost does not grow with usage

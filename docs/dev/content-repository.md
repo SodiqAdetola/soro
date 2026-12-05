@@ -6,10 +6,10 @@ committed here.
 
 ## What lives where
 
-| Where                    | What                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `soro` (public)          | `content/languages/` (every language bundle, including `zz-synthetic`), `content/policy/`, `content/keys/` (public release keys only), `content/fixtures/` (dev and test courses, never shipped), every schema in `content-schema/`, and all code.                                                                                                                                          |
-| `soro-content` (private) | `content/courses/<courseId>/`: the approved courses (`course.json`, `lessons.json`, `exercises.json`, `items.json`, `learning-items.json`, `tips.json`, `pack-versions.json`, `media/`). Also the spine (`content/spine/spine.json`), the drafts awaiting review (`content/drafts/`) and the R-05 speech-eval recordings (`evals/speech/<code>/recordings/`, see `evals/speech/README.md`). |
+| Where                    | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `soro` (public)          | `content/languages/` (every language bundle, including `zz-synthetic`), `content/policy/`, `content/keys/` (public release keys only), `content/fixtures/` (dev and test courses, never shipped), every schema in `content-schema/`, and all code.                                                                                                                                                                                                                                                                                                                            |
+| `soro-content` (private) | `content/courses/<courseId>/`: the approved courses (`course.json`, `lessons.json`, `exercises.json`, `items.json`, `learning-items.json`, `tips.json`, `pack-versions.json`, `media/`). Also, per course, its plan (`plan.json`), sentences (`sentences.json`) and spot checks (`spot-checks.json`); the spine (`content/spine/spine.json`), the drafts awaiting review (`content/drafts/`, whose run files `soro content pull` brings into the course once approved) and the R-05 speech-eval recordings (`evals/speech/<code>/recordings/`, see `evals/speech/README.md`). |
 
 `content/courses/` and `content/drafts/` are in this repository's `.gitignore`
 (`tools/tests/gitignore.test.ts`), and a test (`tools/tests/content-repository.test.ts`) fails if a
@@ -31,6 +31,18 @@ A course is looked up in the courses root first, then in `content/courses/` and
 repository's `content/` (`--content` overrides it). `soro content verify` needs no courses root:
 it checks built packs against the bundles. `soro draft`, `soro pack build` and
 `soro pack publish` accept `--courses`. Use absolute paths: `pnpm soro` runs inside `tools/`.
+
+## Spine, plans and spot checks
+
+- **The spine** (`content/spine/spine.json`) is the one language-neutral sequence of sections and
+  units every course follows, with each unit's points and the score bands, jump-ahead and section
+  review settings. The maintainer approves it per section (`soro spine approve`).
+- **A plan** (`courses/<courseId>/plan.json`) is a course's design on that spine: units, syllabus,
+  recycled items and key phrases. Approved per section (`soro plan approve`); `soro course
+generate` builds only from approved sections.
+- **Spot checks** (`courses/<courseId>/spot-checks.json`) are appended by `soro review spot-check
+record`. A prod build fails for a unit without a current one (`SPOT_CHECK_MISSING`,
+  `SPOT_CHECK_STALE`).
 
 ## Drafts are private
 
