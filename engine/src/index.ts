@@ -109,3 +109,4 @@ export {
   type SelectReviewArgs,
   type SelectSectionReviewArgs,
 } from './progress/weak.ts';
+export { soroScore, type ScoreUnit } from './progress/score.ts';

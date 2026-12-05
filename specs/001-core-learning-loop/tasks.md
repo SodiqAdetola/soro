@@ -2640,7 +2640,7 @@ ships.
 
 **Progress**
 
-- [ ] T284 **(TDD)** `soroScore` in `engine/src/progress/score.ts` (contracts/engine-api.md "Soro Score";
+- [X] T284 **(TDD)** `soroScore` in `engine/src/progress/score.ts` (contracts/engine-api.md "Soro Score";
   FR-100, SC-033): unit, property (never decreases; merge-order independent) and synthetic tests,
   including two courses on one spine scoring the same, and a lesson added to a completed unit.
 - [ ] T285 The score and the milestone card (FR-100, FR-101) on the course screen and after a section's
