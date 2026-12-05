@@ -1,6 +1,6 @@
 # Google (Gemini API) text-to-speech fixtures (T245)
 
-**Constructed, not recorded** (2026-12-05). Google publishes no full text-to-speech response for the
+**Constructed from the documented shape, except `response-recorded.json`** (2026-12-05). Google publishes no full text-to-speech response for the
 Interactions API, and no paid call has been approved yet, so these files follow the shapes documented
 on aistudio.google.com/docs/speech-generation and /api-reference/interactions-api:
 
@@ -12,5 +12,8 @@ on aistudio.google.com/docs/speech-generation and /api-reference/interactions-ap
 - `error-400.json`: an error body in Google's usual API error shape (assumed; not documented for
   this endpoint).
 
-**After the first approved live call**, save its real response (with the audio replaced by a short
-tone, as here) as `response-recorded.json` and check the adapter against it.
+- `response-recorded.json`: **recorded** from the first real call (2026-12-05, `soro tts smoke`,
+  "ọkọ" in Tola's voice), with only the audio replaced by a 0.4 s tone (provider audio never goes in
+  this public repository). Unlike the documented shape, it has no `id`, no `user_input` step and no
+  `sample_rate` on the audio, and it adds `service_tier`; its `usage` reports audio tokens under
+  `output_tokens_by_modality` (`modality: "audio"`).

@@ -149,6 +149,40 @@ describe('Google TTS adapter (T245): the response', () => {
   });
 });
 
+// The first real response (2026-12-05, "ọkọ" in Tola's voice), audio replaced by a tone. It has no
+// `id` and no `sample_rate` on the audio, unlike the documented shape.
+describe('Google TTS adapter (T245): the recorded response', () => {
+  it('parses it, and costs it from its usage', async () => {
+    const recorded = fixture('response-recorded.json') as {
+      usage: { total_input_tokens: number; output_tokens_by_modality: { tokens: number }[] };
+    };
+    const r = await adapter(stubFetch(200, recorded)).synthesize(req());
+    if (!r.ok) throw new Error(r.error);
+    expect(r.value.mimeType).toBe('audio/wav');
+    expect(r.value.sampleRateHz).toBe(24000);
+    expect(r.provenance.requestId).toMatch(/^google-\d+$/);
+    const input = recorded.usage.total_input_tokens;
+    const audio = recorded.usage.output_tokens_by_modality[0]!.tokens;
+    expect(r.provenance.costUsd).toBeCloseTo(input * 0.5e-6 + audio * 9e-6, 12);
+  });
+});
+
+describe('Google TTS adapter (T245): response hook', () => {
+  it('passes each successful response body to onResponse', async () => {
+    const seen: unknown[] = [];
+    const f = stubFetch(200, fixture('response-ok.json'));
+    const tts = createGoogleTts({
+      env: LIVE,
+      fetchFn: f.fn,
+      pricing,
+      now: DEC_2026,
+      onResponse: (b) => seen.push(b),
+    });
+    await tts.synthesize(req());
+    expect(seen).toEqual([fixture('response-ok.json')]);
+  });
+});
+
 describe('Google TTS adapter (T245): refusals and errors', () => {
   it('a provider error is PROVIDER_ERROR with Google’s message as detail', async () => {
     const f = stubFetch(400, fixture('error-400.json'));

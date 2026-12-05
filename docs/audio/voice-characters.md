@@ -28,10 +28,9 @@ Style for all three, sent with every line: **"Speak clearly and naturally, at a 
 - **Voice ID**: `voice_hnw6tcazuaqa` (created in the soro Google Cloud project).
 - **Design description** (the exact text given to voice design):
 
-  > TODO (maintainer): paste the exact design description used to create this voice.
+  > A cheerful, easy-going Nigerian-British man, 21, born and raised in south London (Peckham) to Nigerian parents. Speaks English with a pure Multicultural London English (MLE) accent: relaxed, rhythmic, youthful London street speech, with no Nigerian accent in his English. When he speaks Yoruba, he switches naturally to a native Yoruba accent, with correct pronunciation and accurate tones, as he grew up speaking it at home. Upbeat, warm and funny, like a favourite cousin.
 
-- **Design settings**: model `gemini-3.8-flash-tts`; gender male; language code: TODO
-  (maintainer).
+- **Design settings**: model `gemini-3.8-flash-tts`; gender male; language code `yo`.
 - **Reference clip**: `soro-content/audio/voices/tola/reference.wav` (private repository).
 
 ### Kẹ́mi
@@ -41,10 +40,9 @@ Style for all three, sent with every line: **"Speak clearly and naturally, at a 
 - **Voice ID**: `voice_wmcmaeay74ry` (created in the soro Google Cloud project).
 - **Design description** (the exact text given to voice design):
 
-  > TODO (maintainer): paste the exact design description used to create this voice.
+  > A bright, confident Nigerian-American woman, 23, born and raised in New York City (Brooklyn) to Nigerian parents. Speaks English with a pure New York accent, with no Nigerian accent in her English. When she speaks Yoruba, she switches naturally to a native Yoruba accent, with correct pronunciation and accurate tones, as she grew up speaking it at home. Lively, warm and encouraging, like a best friend cheering you on.
 
-- **Design settings**: model `gemini-3.8-flash-tts`; gender female; language code: TODO
-  (maintainer).
+- **Design settings**: model `gemini-3.8-flash-tts`; gender female; language code `yo`.
 - **Reference clip**: `soro-content/audio/voices/kemi/reference.wav` (private repository).
 
 ### Bísí
@@ -54,10 +52,9 @@ Style for all three, sent with every line: **"Speak clearly and naturally, at a 
 - **Voice ID**: `voice_zhc5qgocq71n` (created in the soro Google Cloud project).
 - **Design description** (the exact text given to voice design):
 
-  > TODO (maintainer): paste the exact design description used to create this voice.
+  > A warm, patient Nigerian woman, 30, a native Yoruba speaker born and raised in Lagos, who works as a Yoruba teacher. Speaks English with a clear, educated Nigerian accent. Speaks Yoruba crisply and correctly, with a natural native accent, correct pronunciation and accurate tones, at a calm, slightly slow pace. Kind, encouraging and clear, like a favourite tutor.
 
-- **Design settings**: model `gemini-3.8-flash-tts`; gender female; language code: TODO
-  (maintainer).
+- **Design settings**: model `gemini-3.8-flash-tts`; gender female; language code `yo`.
 - **Reference clip**: `soro-content/audio/voices/bisi/reference.wav` (private repository).
 
 ## Keeping the voices (T299)

@@ -154,6 +154,8 @@ export function createGoogleTts(opts: {
   now?: () => Date;
   /** Milliseconds, for latency. */
   clock?: () => number;
+  /** Called with each successful response body (for usage logs and recording fixtures). */
+  onResponse?: (body: unknown) => void;
 }): GoogleTts {
   const now = opts.now ?? (() => new Date());
   const clock = opts.clock ?? (() => now().getTime());
@@ -230,6 +232,7 @@ export function createGoogleTts(opts: {
       } catch {
         return fail('PROVIDER_ERROR', 'the response is not JSON');
       }
+      opts.onResponse?.(r);
       if (r.status !== undefined && r.status !== 'completed') {
         return fail('PROVIDER_ERROR', `interaction status ${String(r.status)}`);
       }

@@ -2404,8 +2404,18 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
   - *Done on fixtures (2026-12-05)*: `createGoogleTts` in `ai/src/providers/google/tts.ts`, prices
     in `ai/config/tts-providers.json`, tests in `ai/tests/providers/google-tts.test.ts`; registered
     by `envTtsProviders` only with `AI_LIVE=1` and `GEMINI_API_KEY`; the synthesize command checks
-    the adapter's estimate against the budget. Key setup: `docs/dev/gemini-api-key.md`. **Open**:
-    the first paid call (awaiting the maintainer's approval), then a recorded fixture from it.
+    the adapter's estimate against the budget. Key setup: `docs/dev/gemini-api-key.md`.
+  - *First paid calls (2026-12-05, approved by the maintainer)*: `soro tts smoke`
+    (`tools/src/commands/tts-smoke.ts`; tests in `tools/tests/tts-smoke.test.ts`) spoke ọkọ, ọkọ̀,
+    ọkọ́ and oko in all three voices (12 clips, in soro-content `evals/tts/yo/smoke-2026-12-05/`) and
+    a reference script per voice (T299). 17 calls cost **$0.0294065** in all: 12 word clips $0.0028050,
+    3 reference clips $0.0154875, and 2 reference clips made with a stray backslash before "!"
+    (pnpm re-quoting the argument; fixed with `--reference-file`) $0.0111140. The first real
+    response is `ai/tests/fixtures/google-tts/response-recorded.json` (audio replaced by a tone).
+    **Rate limit**: the soro project is on Tier 1, **10 requests a minute** for
+    `gemini-3.8-flash-tts`; a longer run stops with HTTP 429 and is simply run again (finished clips
+    come from the cache at no cost). Pacing calls to the limit is a follow-up before course-scale
+    synthesis. **Open**: the maintainer's listening check of the 12 clips.
 - [ ] T246 [P] **(TDD)** ElevenLabs adapter (fallback only: not subscribed, decided 2026-11-30;
   built and tested against recorded fixtures, never called live without a new decision) in `ai/src/providers/elevenlabs/tts.ts`, behind the same
   interface, with the same kind of recorded-fixture tests in
@@ -2447,13 +2457,16 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
   one clip per item whatever the number of voices, with the voice in provenance.
   - *Done (2026-12-05)*: `tools/src/lib/voices.ts`; provenance gains `voiceKey` (and
     `voiceLocale` becomes optional) in `content-schema/src/item.ts`.
-- [ ] T299 Keep the designed voices recoverable (decided 2026-12-05). Google deletes a designed voice
+- [X] T299 Keep the designed voices recoverable (decided 2026-12-05). Google deletes a designed voice
   after a year unused. `docs/audio/voice-characters.md` records each voice's character, voice ID
   and exact design description, and how to recreate a voice (it may sound slightly different: the
   new ID goes into `tts.json`, and `soro audio regenerate --where voice=<old ID>` (T249) makes new
   clips for approval). A reference sample clip per voice is kept in the private `soro-content`
   repository (`audio/voices/<key>/`), never in this one. **Maintainer**: paste the three design
   descriptions and add the three reference clips.
+  - *Done (2026-12-05)*: the descriptions (language code `yo`) are in
+    `docs/audio/voice-characters.md`; the reference clips (the maintainer's script, in each voice)
+    were made by `soro tts smoke` into soro-content `audio/voices/<key>/reference.wav`.
 - [ ] T251 [P] **(TDD)** Runtime guard: the `tts.synthesize` task is registered with
   `allowedCallers: ['tools']` only, so the gateway refuses it; and a lint test in
   `tools/tests/no-runtime-tts.test.ts` fails if `frontend/src` or `backend/supabase/functions`

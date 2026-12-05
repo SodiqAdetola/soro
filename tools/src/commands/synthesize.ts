@@ -350,13 +350,19 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
 export function envTtsProviders(
   ctx: Context,
   fetchFn: FetchLike = (u, i) => fetch(u, i),
+  hooks: { onResponse?: (body: unknown) => void } = {},
 ): TtsProviders {
   if (ctx.env.SORO_AI_FIXTURES) {
     return Object.fromEntries(TTS_PROVIDERS.map((name) => [name, createFixtureTts(name)]));
   }
   if (ctx.env.AI_LIVE !== '1' || !ctx.env.GEMINI_API_KEY) return {};
   return {
-    google: createGoogleTts({ env: ctx.env, fetchFn, pricing: loadTtsPricing(ctx).google }),
+    google: createGoogleTts({
+      env: ctx.env,
+      fetchFn,
+      pricing: loadTtsPricing(ctx).google,
+      ...hooks,
+    }),
   };
 }
 

@@ -816,6 +816,13 @@ costs about $0.0011 and a unit of about 300 clips about $0.35; the $5 monthly ca
 still applies on top of the maintainer's Google spend cap. Prices are data in
 `ai/config/tts-providers.json`.
 
+**First paid calls (2026-12-05)**: 17 calls through `soro tts smoke`, $0.0294065 in all, costed
+from the `usage` each response reported (for example "ọkọ" in Tola's voice: 4 text tokens, 21 audio
+tokens, $0.000191). A one-word clip costs about $0.0002 to $0.0003; the 41-word reference script about
+$0.005 (about 22 s of audio). The real response has no `id`, no `user_input` step and no
+`sample_rate` on the audio, and reports audio tokens in `output_tokens_by_modality`. The project's
+Tier 1 limit is **10 requests a minute**.
+
 **Supersedes** the 2026-11-29 table above for Google: the provider is now the Gemini API (not
 Cloud Text-to-Speech), with designed voices, not an English prebuilt voice with an accent prompt.
 
