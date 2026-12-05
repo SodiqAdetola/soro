@@ -2557,7 +2557,7 @@ ships.
 
 **Quality loop**
 
-- [ ] T278 **(TDD)** Spot checks (data-model.md `SpotCheck.learningItemIds`, `SpotCheck.sentenceIds`,
+- [X] T278 **(TDD)** Spot checks (data-model.md `SpotCheck.learningItemIds`, `SpotCheck.sentenceIds`,
   `SpotCheck.audioItemIds`, `SpotCheck.sameAsApprover`, `SpotCheck.result`, `SpotCheck.reviewerId`;
   FR-097, SC-036): the schema in
   `content-schema/src/spot-check.ts`, `soro review spot-check record`, and the `--env prod` build rules

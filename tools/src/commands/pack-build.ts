@@ -61,6 +61,7 @@ import {
 } from '@soro/content-schema';
 import { UsageError, failed, type Command } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
+import { spotCheckRules } from '../lib/spot-check.ts';
 import { generateCourse, loadGenerationInput } from './course-generate.ts';
 import type { Issue, Where } from '../lib/issues.ts';
 import { formatBundleError, loadBundle, type LoadedBundle } from '../lib/bundle.ts';
@@ -724,7 +725,11 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     }
   }
 
-  if (opts.env === 'prod') prodBundleRules(bundles, opts.registry ?? defaultRegistry, errors);
+  if (opts.env === 'prod') {
+    prodBundleRules(bundles, opts.registry ?? defaultRegistry, errors);
+    // Every unit has a spot check covering what it has now (FR-097; T278).
+    spotCheckRules(opts.courseDir, errors, warnings);
+  }
   if (errors.length) return done();
   const packs = writePacks(opts, planned);
   writeOutline(opts, courseId, outline, canDoItems);

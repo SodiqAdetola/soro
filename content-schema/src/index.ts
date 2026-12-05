@@ -23,3 +23,4 @@ export * from './design-approval.ts';
 export * from './spine.ts';
 export * from './phrases-first.ts';
 export * from './plan.ts';
+export * from './spot-check.ts';

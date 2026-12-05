@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { readCourseForSpotCheck, unitScope } from '../../src/lib/spot-check.ts';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -98,6 +99,8 @@ export type CourseFiles = {
   media: Record<string, Uint8Array>;
   /** False: write the items as they are, without adding clips (tests of missing audio). */
   clips?: boolean;
+  /** False: write no spot checks. By default every unit has one, so a prod build passes (T278). */
+  spotChecks?: boolean;
 };
 
 /** Adds a clip for `textItemId` (an approved `audio` item with the same text) and links it. */
@@ -260,6 +263,23 @@ export function writeCourse(
   for (const [rel, bytes] of Object.entries(c.media)) {
     mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     writeFileSync(path.join(dir, rel), bytes);
+  }
+  if (c.spotChecks !== false) {
+    const read = readCourseForSpotCheck(dir);
+    const checks = read.unitIds.map((unitId) => {
+      const s = unitScope(read, unitId);
+      return {
+        unitId,
+        reviewerId: 'rev-xx-99',
+        at: '2026-12-05T00:00:00Z',
+        learningItemIds: s.learningItemIds,
+        sentenceIds: s.sentenceIds,
+        audioItemIds: s.audioItemIds,
+        result: 'passed',
+        sameAsApprover: false,
+      };
+    });
+    writeFileSync(path.join(dir, 'spot-checks.json'), JSON.stringify(checks, null, 2));
   }
   return dir;
 }

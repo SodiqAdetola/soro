@@ -21,6 +21,7 @@ import { packPublishCommand } from './commands/pack-publish.ts';
 import { policyCommands } from './commands/policy.ts';
 import { reportCommands } from './commands/report.ts';
 import { reviewAuditCommands, reviewCommands } from './commands/review.ts';
+import { spotCheckRecordCommand } from './commands/spot-check.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { defaultSynthesizeDeps, synthesizeCommand } from './commands/synthesize.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
@@ -44,6 +45,7 @@ export const COMMANDS: Command[] = [
   draftCommand(defaultDraftDeps()),
   synthesizeCommand(defaultSynthesizeDeps()),
   ...reviewCommands((u, i) => fetch(u, i)),
+  spotCheckRecordCommand,
   checkCommand((u, i) => fetch(u, i)),
   ...reviewAuditCommands((u, i) => fetch(u, i)),
   ...reportCommands((u, i) => fetch(u, i)),
