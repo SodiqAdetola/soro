@@ -53,7 +53,10 @@
     "limitBody": "You can send more tomorrow. Thank you for helping.",
     "close": "Close",
     "saved": "Report saved. It's sent when you're online.",
-    "exerciseOf": "Exercise {done} of {total}"
+    "exerciseOf": "Exercise {done} of {total}",
+    "lessonLabel": "Unit {unit} · Lesson {order}",
+    "unitReviewLabel": "Unit {unit} · Unit review",
+    "lessonUnknown": "This lesson"
   },
   "jump": {
     "header": "Jump-ahead test",

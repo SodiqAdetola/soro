@@ -53,6 +53,9 @@ describe('Report a problem (T280)', () => {
     await fireEvent.press(within(sheet).getByTestId('report-reason-correctRejected'));
     const preview = within(sheet).getByTestId('report-preview');
     expect(within(preview).getByText('A correct answer was marked wrong')).toBeTruthy();
+    // A friendly lesson label on screen; the lesson ID stays in the payload.
+    expect(within(preview).getByText('Unit 1 · Lesson 1')).toBeTruthy();
+    expect(within(preview).queryByText('l1')).toBeNull();
     expect(within(preview).getByTestId('report-answer').props.children).toBe(
       typed.normalize('NFC'),
     );

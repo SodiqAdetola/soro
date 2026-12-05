@@ -2726,6 +2726,16 @@ core lesson, keeps and restores completed units' packs, works with speaking off,
   tone-marked answer "ńzà" in `frontend/tests/e2e/_finish-l2.yaml` (l2.e04, strict tone) on the
   Android emulator. Maestro's `inputText` is ASCII-only on Android. If pasting fails, find
   another way to enter it there; `us2-listening.yaml` depends on it to unlock l3.)*
+  **Deterministic flows (decided 2026-12-05)**: no flow guesses an order. Each flow starts from a
+  fresh install with a seeded test history (fixed item outcomes and completions, written by the
+  dev seed for that flow), so review, section review and jump-ahead selection give the same queue
+  on every run. In dev and test builds only, each choice option, tile and typed exercise carries a
+  test-only marker of its correctness (a testID such as `option-correct`, and the accepted answer
+  for typed exercises), so a flow answers without knowing the order; release builds never include
+  it. Add a test that a release build contains none of these markers (the release bundle, or the
+  release variant's resolved config, has no `option-correct`). Then complete `us6-course.yaml`:
+  finishing u1's review node, the section review node sr1 and its milestone card, and a jump-ahead
+  pass into a1b on the second emulator.
 - [ ] T146 Do the performance pass on the developer's iPhone 15 (Android is covered by T158):
   - 95% of frames during exercise transitions render in under 32 ms (SC-019);
   - feedback appears in at most 0.5 s;

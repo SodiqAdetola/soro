@@ -11,11 +11,11 @@
 #      install, so nothing is complete) it is taken and its result shown.
 #   5. The section review node sr1 and the milestone card (once the review drivers exist).
 #
-# Review, section review and jump-ahead queues are chosen from the item history, so their order
-# is not fixed in the fixture. Scenarios 3 to 5 answer through the dev build's test drivers that
-# T145 adds when it gets Maestro running (until then they stop at what is deterministic: the
-# node opens offline, shows its count and its first exercise, and closes without losing
-# progress). Written now; run from T145.
+# Review, section review and jump-ahead queues are chosen from the item history. T145 makes the
+# flow deterministic (decided 2026-12-05): a fresh install with a seeded test history, and
+# test-only correctness markers (`option-correct`, dev and test builds only) to answer without
+# knowing the order. Until then scenarios 3 to 5 stop at what is deterministic: the node opens
+# offline, shows its count, and closes without losing progress. Written now; run from T145.
 #
 # Run: maestro test -e APP_ID=<dev build bundle or package ID> frontend/tests/e2e/us6-course.yaml
 appId: ${APP_ID}

@@ -58,6 +58,11 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm a11y && pnpm soro content verif
 
 ## End-to-end scenarios (Maestro, run nightly or on demand)
 
+Flows are deterministic (decided 2026-12-05; T145): each starts from a fresh install with a seeded
+test history, so review and jump-ahead queues are the same every run, and answers use test-only
+correctness markers (`option-correct`) that exist in dev and test builds only. A test checks that
+release builds never contain them.
+
 | # | Flow | Expected outcome | Spec |
 |---|---|---|---|
 | 1 | First launch → age screen with a UK DOB of 20 years ago → first lesson | Admitted. The first exercise appears within 60 s, with no sign-up. | US5-1, SC-012 |

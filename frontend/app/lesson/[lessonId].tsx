@@ -99,6 +99,7 @@ import type { NetworkState } from '../../src/packs/manager.ts';
 import { currentNetwork } from '../../src/net/network.ts';
 import { keyPhrases } from '../../src/lesson/Guidebook.tsx';
 import { finishJumpAhead, selectJumpAheadQueue } from '../../src/lesson/jump-ahead.ts';
+import { lessonLabel } from '../../src/lesson/lesson-label.ts';
 import { ReportProblemSheet, type ReportTarget } from '../../src/lesson/ReportProblem.tsx';
 import { TipSheet, visibleTips, type GuidePhrase } from '../../src/lesson/Tips.tsx';
 import {
@@ -133,6 +134,8 @@ type Ready = {
   /** For problem reports (T280): the pack version and the course's target language. */
   packVersion: number;
   languageCode: string;
+  /** The course outline, for the lesson's friendly label. */
+  outline: CourseOutline;
   /** The report sheet, when open, and whether this exercise was reported. */
   report?: ReportTarget | undefined;
   reported?: boolean;
@@ -347,6 +350,7 @@ export function LessonRunner({
         learningItems: new Map(allLearningItems.map((l) => [l.learningItemId, l])),
         itemDirs,
         packVersion: found.lesson.pack.manifest.packVersion,
+        outline: found.course.outline,
         languageCode: found.course.profile.languageCode,
         withdrawn,
         tips,
@@ -727,7 +731,7 @@ export function LessonRunner({
                   },
                   input: state.feedback!.graded.input,
                   answerProfile: state.feedback!.graded.profile,
-                  lessonLabel: lessonId,
+                  lessonLabel: lessonLabel(state.outline, lessonId, t),
                   exerciseLabel: t('lesson.report.exerciseOf', { done: done + 1, total }),
                 },
               })
