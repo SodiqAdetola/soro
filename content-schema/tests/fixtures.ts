@@ -167,7 +167,9 @@ export const validUnit = (over: Record<string, unknown> = {}) => ({
   canDoItemId: 'en.cando.u1',
   scenarioItemId: 'en.scenario.u1',
   spineUnitId: 'fx.u1',
-  lessons: ['l1', 'l2'],
+  keyPhraseIds: ['li.one'],
+  lessons: ['l1', 'l2', 'r1'],
+  reviewLessonId: 'r1',
   ...over,
 });
 
@@ -175,6 +177,7 @@ export const validSection = (over: Record<string, unknown> = {}) => ({
   sectionId: 's1',
   order: 1,
   cefrLevel: 'A1',
+  reviewLessonId: 'sr1',
   units: [validUnit()],
   ...over,
 });

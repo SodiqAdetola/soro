@@ -2430,7 +2430,7 @@ ships.
 
 **Schema and engine**
 
-- [ ] T271 **(TDD)** Unit shape, guidebook and lesson kinds in the schema (data-model.md "Course,
+- [X] T271 **(TDD)** Unit shape, guidebook and lesson kinds in the schema (data-model.md "Course,
   Section, Unit and Lesson"; FR-003, FR-093, FR-094): `Lesson.kind` and `Lesson.presentCount`,
   `Unit.reviewLessonId`, `Unit.keyPhraseIds`, `Section.jumpAheadLessonId`; a jump-ahead pool with at
   least `presentCount` reading/writing exercises; the outline, `lesson.json` and pack changes
@@ -2446,7 +2446,7 @@ ships.
   next section. Update both dev fixtures to two sections with review nodes and section review nodes,
   the dev seed and the README, in the same pull request. Tests in `content-schema/tests/` (course, curriculum, pack, pack-verify) and
   `tools/tests/pack-build.test.ts`. Depends on T263.
-- [ ] T272 **(TDD)** Review and jump-ahead pools in `engine/src/generate/` (`assembleUnit` adds the
+- [X] T272 **(TDD)** Review and jump-ahead pools in `engine/src/generate/` (`assembleUnit` adds the
   review pool; `assembleJumpAhead`), and in `soro course generate` (data-model.md `Lesson.kind`,
   `Lesson.presentCount`), and (amended 2026-12-04) `assembleSectionReview` (contracts/engine-api.md
   "Exercise generation"; FR-095, FR-103). Tests: pools

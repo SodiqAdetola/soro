@@ -104,6 +104,53 @@ describe('verifyPack', () => {
       expect(code(verifyPack(manifest, sig, files, keys, none))).toBe('COURSE_CONFIG_INVALID');
     });
 
+    it('accepts a section review node or jump-ahead pack placed on its section (T271)', () => {
+      for (const kind of ['sectionReview', 'jumpAhead'] as const) {
+        const config = validCourseConfig();
+        const field = kind === 'sectionReview' ? 'reviewLessonId' : 'jumpAheadLessonId';
+        Object.assign(config.outline.sections[0]!, { [field]: 'p1' });
+        const base = lessonJson();
+        const lesson = {
+          ...base,
+          lesson: {
+            lessonId: 'p1',
+            kind,
+            sectionId: 's1',
+            order: 1,
+            exerciseIds: base.lesson.exerciseIds,
+            presentCount: kind === 'sectionReview' ? 15 : 10,
+          },
+        };
+        // 10 exercises cannot present 15: give the section review a 15-exercise pool.
+        if (kind === 'sectionReview') {
+          const more = lessonJson();
+          lesson.lesson.exerciseIds = [
+            ...base.lesson.exerciseIds,
+            'ex-11',
+            'ex-12',
+            'ex-13',
+            'ex-14',
+            'ex-15',
+          ];
+          lesson.exercises = [
+            ...base.exercises,
+            ...(more.exercises as Record<string, unknown>[])
+              .slice(0, 5)
+              .map((e, i) => ({ ...e, exerciseId: `ex-${11 + i}` })),
+          ];
+        }
+        type L = ReturnType<typeof lessonJson>;
+        const ok = buildPack(key, lesson as unknown as L, config);
+        expect(code(verifyPack(ok.manifest, ok.sig, ok.files, keys, none))).toBe('ok');
+        // On another section, or not named by its section: refused.
+        const wrong = { ...lesson, lesson: { ...lesson.lesson, sectionId: 's9' } };
+        const bad = buildPack(key, wrong as unknown as L, config);
+        expect(code(verifyPack(bad.manifest, bad.sig, bad.files, keys, none))).toBe(
+          'COURSE_CONFIG_INVALID',
+        );
+      }
+    });
+
     it('rejects an invalid profile', () => {
       const config = validCourseConfig();
       (config.baseLanguage.profile as { segmentation: string }).segmentation = 'words';

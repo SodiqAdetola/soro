@@ -3,7 +3,7 @@
 // replayed lesson never loses anything. Every write appends its sync op in the same transaction
 // and stores the op's HLC on the row (T080, outbox.ts). A finished or abandoned attempt is kept as
 // a cleared attempt (`state` JSON null) with its HLC, so the clear syncs like any other write.
-import { unitsInOrder, type CourseOutline } from '@soro/content-schema';
+import { courseLessonOrder, type CourseOutline } from '@soro/content-schema';
 import type { Db } from '../db/index.ts';
 import { appendOp } from './outbox.ts';
 
@@ -14,9 +14,10 @@ export type Progress = { completed: ReadonlySet<string>; unlocked: ReadonlySet<s
 export type AttemptRecord = { session: unknown; answers: unknown[] };
 
 /** Every lesson ID in course order: sections by `order`, then units by `order`, then lessons as
- * the unit lists them. Unlocking follows this order across sections (FR-005). */
+ * the unit lists them (its review node last), then the section review node. Unlocking follows
+ * this order across sections (FR-005); jump-ahead tests are not in it (FR-102). */
 export function orderedLessonIds(outline: CourseOutline): string[] {
-  return unitsInOrder(outline.sections).flatMap((u) => u.lessons);
+  return courseLessonOrder(outline.sections);
 }
 
 export function nextLessonId(outline: CourseOutline, lessonId: string): string | undefined {

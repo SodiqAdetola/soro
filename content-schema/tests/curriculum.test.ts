@@ -22,6 +22,8 @@ const runBuild = (c: ReturnType<typeof conformingCourse>) =>
     spine: c.spine,
   });
 const codes = (v: Violation[]) => v.map((x) => x.code);
+/** Violations that fail the build; warnings (UNIT_SHAPE, a lesson's RECYCLE_SHARE) left out. */
+const errorsOf = (v: Violation[]) => v.filter((x) => x.severity !== 'warning');
 const exercise = (c: CurriculumInput, id: string) => c.exercises.find((e) => e.exerciseId === id)!;
 const item = (c: CurriculumInput, id: string) =>
   c.learningItems.find((l) => l.learningItemId === id)!;
@@ -36,7 +38,7 @@ describe.each(PREFIXES)('checkCurriculum over %s data', (prefix) => {
   const li = (n: string) => `${prefix}.li.${n}`;
 
   it('passes a conforming course with no violations (SC-024: no false rejections)', () => {
-    expect(run(conformingCourse(prefix))).toEqual([]);
+    expect(errorsOf(run(conformingCourse(prefix)))).toEqual([]);
   });
 
   it('LEARNING_ITEM_UNKNOWN: an exercise, prerequisite or Tip names a missing item', () => {
@@ -179,7 +181,7 @@ describe.each(PREFIXES)('checkCurriculum over %s data', (prefix) => {
   it('CEFR_ORDER follows section order, not array order, and allows equal levels', () => {
     const c = conformingCourse(prefix);
     c.course.sections.reverse(); // still s1 (A1, order 1) before s2 (A2, order 2)
-    expect(run(c)).toEqual([]);
+    expect(errorsOf(run(c))).toEqual([]);
     c.course.sections[0]!.cefrLevel = 'A1';
     expect(codes(run(c))).not.toContain('CEFR_ORDER');
   });
@@ -223,7 +225,7 @@ describe.each(PREFIXES)('checkCurriculum over %s data', (prefix) => {
       e.practises = [];
       e.introduces = [];
     }
-    expect(run(c)).toEqual([]);
+    expect(errorsOf(run(c))).toEqual([]);
   });
 
   describe('replacement exercises', () => {
@@ -240,7 +242,7 @@ describe.each(PREFIXES)('checkCurriculum over %s data', (prefix) => {
     });
 
     it('are not reported as missing from a lesson', () => {
-      expect(codes(run(conformingCourse(prefix)))).toEqual([]);
+      expect(codes(errorsOf(run(conformingCourse(prefix))))).toEqual([]);
     });
   });
 
@@ -289,7 +291,11 @@ describe('property: moving a use ahead of its introduction is caught', () => {
     )
     .map((units) => {
       const c: CurriculumInput = {
-        course: { sections: [{ sectionId: 's1', order: 1, cefrLevel: 'A1', units: [] }] },
+        course: {
+          sections: [
+            { sectionId: 's1', order: 1, cefrLevel: 'A1', reviewLessonId: 'sr', units: [] },
+          ],
+        },
         lessons: [],
         exercises: [],
         learningItems: [],
@@ -303,7 +309,9 @@ describe('property: moving a use ahead of its introduction is caught', () => {
           unitId,
           order: ui + 1,
           tipIds: [],
-          lessons: [lessonId],
+          keyPhraseIds: [`li.${ui}.0`],
+          lessons: [lessonId, `r${ui}`],
+          reviewLessonId: `r${ui}`,
         });
         const ids: string[] = [];
         for (let k = 0; k < u.items; k++) {
@@ -333,6 +341,29 @@ describe('property: moving a use ahead of its introduction is caught', () => {
           ids.push(exId);
         });
         c.lessons.push({ lessonId, unitId, exerciseIds: ids });
+        // The review node: one exercise over all of the unit's items.
+        const own = c.learningItems.filter((l) => l.unitId === unitId).map((l) => l.learningItemId);
+        c.exercises.push({
+          exerciseId: `r${ui}.e`,
+          type: 'typeTranslation',
+          modality: 'readWrite',
+          practises: own,
+          introduces: [],
+        });
+        c.lessons.push({ lessonId: `r${ui}`, kind: 'review', unitId, exerciseIds: [`r${ui}.e`] });
+      });
+      c.exercises.push({
+        exerciseId: 'sr.e',
+        type: 'typeTranslation',
+        modality: 'readWrite',
+        practises: [...known],
+        introduces: [],
+      });
+      c.lessons.push({
+        lessonId: 'sr',
+        kind: 'sectionReview',
+        sectionId: 's1',
+        exerciseIds: ['sr.e'],
       });
       return c;
     });
@@ -340,14 +371,20 @@ describe('property: moving a use ahead of its introduction is caught', () => {
   it('generated courses conform', () => {
     // Random uses need not recycle earlier items; recycling has its own tests (T294).
     fc.assert(
-      fc.property(arbCourse, (c) => run(c).filter((v) => v.code !== 'RECYCLE_SHARE').length === 0),
+      fc.property(
+        arbCourse,
+        (c) => errorsOf(run(c)).filter((v) => v.code !== 'RECYCLE_SHARE').length === 0,
+      ),
     );
   });
 
   it('moving any practising exercise before the introduction yields USED_BEFORE_INTRODUCTION', () => {
     fc.assert(
       fc.property(arbCourse, fc.nat(), fc.nat(), (c, pick, itemPick) => {
-        const uses = c.exercises.filter((e) => e.introduces.length === 0);
+        // Core lessons' uses only: pools come after every introduction in their unit.
+        const uses = c.exercises.filter(
+          (e) => e.introduces.length === 0 && /^l\d+\.p/.test(e.exerciseId),
+        );
         const use = uses[pick % uses.length]!;
         const target = use.practises[itemPick % use.practises.length]!;
         const intro = c.exercises.find((e) => e.introduces.includes(target))!;
@@ -375,7 +412,7 @@ describe.each(PREFIXES)('curriculum design codes over %s data', (prefix) => {
     c.course.sections.flatMap((s) => s.units).find((u) => u.unitId === id)!;
 
   it('passes a conforming course with sentences and the spine', () => {
-    expect(runBuild(conformingCourse(prefix))).toEqual([]);
+    expect(errorsOf(runBuild(conformingCourse(prefix)))).toEqual([]);
   });
 
   describe('build-only codes', () => {
@@ -523,8 +560,8 @@ describe.each(PREFIXES)('planned recycling over %s data', (prefix) => {
    * practise an item from u1 (a), the rest only u2's own item c. The first introduces c. */
   function u2Lessons(c: Course, earlier: number[]) {
     c.exercises = c.exercises.filter((e) => !e.exerciseId.startsWith('l2.'));
-    c.lessons = c.lessons.filter((l) => l.unitId !== 'u2');
-    unit(c, 'u2').lessons = earlier.map((_, i) => `l2${i}`);
+    c.lessons = c.lessons.filter((l) => !l.lessonId.startsWith('l2'));
+    unit(c, 'u2').lessons = [...earlier.map((_, i) => `l2${i}`), 'r2'];
     earlier.forEach((k, i) => {
       const lessonId = `l2${i}`;
       const ids: string[] = [];
@@ -618,5 +655,181 @@ describe.each(PREFIXES)('planned recycling over %s data', (prefix) => {
     expect(v).toContain('USED_BEFORE_INTRODUCTION');
     expect(v).toContain('SENTENCE_ITEM_LATER');
     expect(v).toContain('RECYCLE_UNUSED');
+  });
+});
+
+// T271 (TDD): unit shape, review nodes, section review nodes, jump-ahead tests and the guidebook
+// (data-model.md "Teach-before-test check"; FR-093 to FR-095, FR-102, FR-103).
+describe.each(PREFIXES)('unit shape and pools over %s data', (prefix) => {
+  const li = (n: string) => `${prefix}.li.${n}`;
+  type Course = ReturnType<typeof conformingCourse>;
+  const unit = (c: Course, id: string) =>
+    c.course.sections.flatMap((s) => s.units).find((u) => u.unitId === id)!;
+  const section = (c: Course, id: string) => c.course.sections.find((s) => s.sectionId === id)!;
+  const lesson = (c: Course, id: string) => c.lessons.find((l) => l.lessonId === id)!;
+  const of = (v: Violation[], code: Violation['code']) => v.filter((x) => x.code === code);
+
+  it('REVIEW_NODE_INVALID: a unit with no review node, or one that is not last', () => {
+    const c = conformingCourse(prefix);
+    delete (unit(c, 'u1') as { reviewLessonId?: string }).reviewLessonId;
+    unit(c, 'u1').lessons = ['l1'];
+    expect(of(run(c), 'REVIEW_NODE_INVALID')).toEqual([
+      { code: 'REVIEW_NODE_INVALID', sectionId: 's1', unitId: 'u1' },
+    ]);
+    const d = conformingCourse(prefix);
+    unit(d, 'u1').lessons = ['r1', 'l1'];
+    expect(of(run(d), 'REVIEW_NODE_INVALID')).toContainEqual({
+      code: 'REVIEW_NODE_INVALID',
+      sectionId: 's1',
+      unitId: 'u1',
+      lessonId: 'r1',
+    });
+  });
+
+  it('REVIEW_NODE_INVALID: the pool introduces, practises another unit, or misses an item', () => {
+    const intro = conformingCourse(prefix);
+    exercise(intro, 'r2.e1').introduces.push(li('c'));
+    expect(of(run(intro), 'REVIEW_NODE_INVALID')).toContainEqual({
+      code: 'REVIEW_NODE_INVALID',
+      sectionId: 's1',
+      unitId: 'u2',
+      lessonId: 'r2',
+      exerciseId: 'r2.e1',
+      learningItemId: li('c'),
+    });
+    const other = conformingCourse(prefix);
+    exercise(other, 'r2.e1').practises.push(li('a')); // a is u1's: the device brings it back
+    expect(of(run(other), 'REVIEW_NODE_INVALID')).toContainEqual({
+      code: 'REVIEW_NODE_INVALID',
+      sectionId: 's1',
+      unitId: 'u2',
+      lessonId: 'r2',
+      exerciseId: 'r2.e1',
+      learningItemId: li('a'),
+    });
+    const missing = conformingCourse(prefix);
+    lesson(missing, 'r1').exerciseIds = ['r1.e1']; // b is never practised
+    expect(of(run(missing), 'REVIEW_NODE_INVALID')).toEqual([
+      {
+        code: 'REVIEW_NODE_INVALID',
+        sectionId: 's1',
+        unitId: 'u1',
+        lessonId: 'r1',
+        learningItemId: li('b'),
+      },
+    ]);
+  });
+
+  it('REVIEW_NODE_INVALID: a pool of more than 60 exercises', () => {
+    const c = conformingCourse(prefix);
+    const ids = Array.from({ length: 61 }, (_, i) => `r1.x${i}`);
+    for (const id of ids) c.exercises.push({ ...exercise(c, 'r1.e2'), exerciseId: id });
+    lesson(c, 'r1').exerciseIds = ids;
+    expect(of(run(c), 'REVIEW_NODE_INVALID')).toEqual([
+      { code: 'REVIEW_NODE_INVALID', sectionId: 's1', unitId: 'u1', lessonId: 'r1' },
+    ]);
+  });
+
+  it('a review pool is checked at the end of its unit: it may use every item of the unit', () => {
+    // r1 practises b, which l1 introduces after a: fine, the pool comes after all of l1.
+    expect(of(run(conformingCourse(prefix)), 'USED_BEFORE_INTRODUCTION')).toEqual([]);
+  });
+
+  it('SECTION_REVIEW_INVALID: missing, introducing, outside the section, or missing an item', () => {
+    const none = conformingCourse(prefix);
+    delete (section(none, 's2') as { reviewLessonId?: string }).reviewLessonId;
+    expect(of(run(none), 'SECTION_REVIEW_INVALID')).toEqual([
+      { code: 'SECTION_REVIEW_INVALID', sectionId: 's2' },
+    ]);
+    const outside = conformingCourse(prefix);
+    exercise(outside, 'sr2.e1').practises.push(li('a'));
+    expect(of(run(outside), 'SECTION_REVIEW_INVALID')).toContainEqual({
+      code: 'SECTION_REVIEW_INVALID',
+      sectionId: 's2',
+      lessonId: 'sr2',
+      exerciseId: 'sr2.e1',
+      learningItemId: li('a'),
+    });
+    const intro = conformingCourse(prefix);
+    exercise(intro, 'sr2.e1').introduces.push(li('g'));
+    expect(of(run(intro), 'SECTION_REVIEW_INVALID')).toHaveLength(1);
+    const missing = conformingCourse(prefix);
+    exercise(missing, 'sr1.e1').practises = [li('a'), li('b')];
+    expect(of(run(missing), 'SECTION_REVIEW_INVALID')).toEqual([
+      { code: 'SECTION_REVIEW_INVALID', sectionId: 's1', lessonId: 'sr1', learningItemId: li('c') },
+    ]);
+  });
+
+  it('SECTION_REVIEW_INVALID: a pool of more than 120 exercises', () => {
+    const c = conformingCourse(prefix);
+    const ids = Array.from({ length: 121 }, (_, i) => `sr1.x${i}`);
+    for (const id of ids) c.exercises.push({ ...exercise(c, 'sr1.e1'), exerciseId: id });
+    lesson(c, 'sr1').exerciseIds = ids;
+    expect(of(run(c), 'SECTION_REVIEW_INVALID')).toEqual([
+      { code: 'SECTION_REVIEW_INVALID', sectionId: 's1', lessonId: 'sr1' },
+    ]);
+  });
+
+  it('JUMP_AHEAD_INVALID: missing after the first section, or present on the first', () => {
+    const c = conformingCourse(prefix);
+    delete (section(c, 's2') as { jumpAheadLessonId?: string }).jumpAheadLessonId;
+    Object.assign(section(c, 's1'), { jumpAheadLessonId: 'j2' });
+    expect(of(run(c), 'JUMP_AHEAD_INVALID')).toEqual([
+      { code: 'JUMP_AHEAD_INVALID', sectionId: 's1', lessonId: 'j2' },
+      { code: 'JUMP_AHEAD_INVALID', sectionId: 's2' },
+    ]);
+  });
+
+  it('JUMP_AHEAD_INVALID: introduces, uses a later item, or leaves out an earlier unit', () => {
+    const later = conformingCourse(prefix);
+    exercise(later, 'j2.e2').practises.push(li('g')); // g is introduced in s2 itself
+    expect(of(run(later), 'JUMP_AHEAD_INVALID')).toContainEqual({
+      code: 'JUMP_AHEAD_INVALID',
+      sectionId: 's2',
+      lessonId: 'j2',
+      exerciseId: 'j2.e2',
+      learningItemId: li('g'),
+    });
+    const intro = conformingCourse(prefix);
+    exercise(intro, 'j2.e1').introduces.push(li('b'));
+    expect(of(run(intro), 'JUMP_AHEAD_INVALID')).toHaveLength(1);
+    const gap = conformingCourse(prefix);
+    lesson(gap, 'j2').exerciseIds = ['j2.e1']; // u2 (item c) is left out
+    expect(of(run(gap), 'JUMP_AHEAD_INVALID')).toEqual([
+      { code: 'JUMP_AHEAD_INVALID', sectionId: 's2', lessonId: 'j2', unitId: 'u2' },
+    ]);
+  });
+
+  it('GUIDEBOOK_INVALID: no key phrases, or one the unit does not introduce', () => {
+    const c = conformingCourse(prefix);
+    unit(c, 'u1').keyPhraseIds = [];
+    unit(c, 'u2').keyPhraseIds = [li('a')];
+    expect(of(run(c), 'GUIDEBOOK_INVALID')).toEqual([
+      { code: 'GUIDEBOOK_INVALID', sectionId: 's1', unitId: 'u1' },
+      { code: 'GUIDEBOOK_INVALID', sectionId: 's1', unitId: 'u2', learningItemId: li('a') },
+    ]);
+  });
+
+  it('UNIT_SHAPE: a warning below 4 or above 6 core lessons; the review node is extra', () => {
+    const c = conformingCourse(prefix);
+    expect(of(run(c), 'UNIT_SHAPE')).toEqual(
+      ['u1', 'u2', 'u3'].map((u) => ({
+        code: 'UNIT_SHAPE',
+        severity: 'warning',
+        sectionId: u === 'u3' ? 's2' : 's1',
+        unitId: u,
+      })),
+    );
+    const four = conformingCourse(prefix);
+    unit(four, 'u1').lessons = ['l1', 'l1b', 'l1c', 'l1d', 'r1'];
+    for (const id of ['l1b', 'l1c', 'l1d'])
+      four.lessons.push({ lessonId: id, unitId: 'u1', exerciseIds: ['r1.e1'] });
+    expect(of(run(four), 'UNIT_SHAPE').map((v) => v.unitId)).toEqual(['u2', 'u3']);
+  });
+
+  it('pools never count toward the recycling share', () => {
+    const c = conformingCourse(prefix);
+    // r2 practises only u2's own item; l2 alone still meets the share.
+    expect(of(run(c), 'RECYCLE_SHARE')).toEqual([]);
   });
 });

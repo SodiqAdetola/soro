@@ -57,8 +57,8 @@
   },
   {
     "learningItemId": "li.wH",
-    "kind": "word",
-    "unitId": "u1",
+    "kind": "phrase",
+    "unitId": "u3",
     "formItemIds": ["yo.wH"],
     "meaningItemId": "en.wH",
     "prerequisites": []

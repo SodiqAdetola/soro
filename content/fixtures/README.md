@@ -7,8 +7,12 @@ T037). **They are never released to learners.**
 - `zz-synthetic-dev/`: the same course built on the synthetic test language
   (`content/languages/zz-synthetic/profile.json`), used by the engine and e2e synthetic tests.
 
-Each has one `A1` section (`a1`) with two units. `u1` (stage `recognition`) has three lessons;
-`u2` (stage `mixed`, T294) has one, `l4`, described under "Planned recycling" below. `l1` and
+Each has two `A1` sections (T271). Section `a1` has two units: `u1` (stage `recognition`) has
+three lessons and its review node `r1`; `u2` (stage `mixed`, T294) has one lesson, `l4`, described
+under "Planned recycling" below, and its review node `r2`. Section `a1b` has one unit, `u3`, with
+lesson `l5` and review node `r3`. Each section ends with a section review node (`sr1`, `sr2`), and
+`a1b` has a jump-ahead test, `j1b`; see "Unit shape" below. Course order is `l1`, `l2`, `l3`, `r1`,
+`l4`, `r2`, `sr1`, `l5`, `r3`, `sr2`; `j1b` is outside it. `l1` and
 `l2` (12 exercises each) cover every reading/writing exercise type (FR-006): `wordBankBuild`,
 `typeTranslation` (both directions), `typeMissingWord`, `selectMissingWord`,
 `chooseTranslation`, `matchPicture` and `matchPairs`. `l3` (10 exercises, Phase 6) mixes
@@ -70,6 +74,28 @@ start and `l3` plays its ten exercises as before; with "can't listen now" and a 
 - `l4` has 10 reading/writing exercises (`l4.e01` to `l4.e10`); `e05`, `e06`, `e07` and `e09`
   practise an item from `u1`, so 40% of the lesson recycles (at least 30% is required; under 30%
   for the unit fails the build, and for one lesson warns: `RECYCLE_SHARE`).
+
+## Unit shape (T271; FR-093 to FR-095, FR-102, FR-103)
+
+- **Review nodes** (`kind: review`, `presentCount` 10): `r1` is a pool of 12 reading/writing
+  exercises over `u1`'s items (`r1.e01` to `r1.e12`, copies of `l1.e01`–`e06` and `l2.e01`–`e06`
+  that introduce nothing); `r2` is a pool of 10 over `li.wG` alone (`l4`'s G-only exercises, each
+  twice); `r3` the same over `li.wH`. A review pool holds only its own unit's items: earlier
+  units' exercises are chosen on the device from installed packs.
+- **Section review nodes** (`kind: sectionReview`, `presentCount` 20, the fixture spine's
+  `sectionReview.questions`): `sr1` (22 exercises, `r1`'s and `r2`'s sources) covers every item
+  `a1` introduces; `sr2` (20, `li.wH` only) covers `a1b`.
+- **Jump-ahead test** (`kind: jumpAhead`, `presentCount` 20): `j1b`, at the start of `a1b`, is 22
+  reading/writing exercises over `u1` and `u2`, introducing nothing.
+- **`u3`** (spine unit `fx.u3`, can-do `en.cando.u3`, scenario `en.scenario.u3`) introduces `li.wH`,
+  moved from `u1`, where it was only a distractor, and now a phrase, so it needs no sentence. Its
+  lesson `l5` is `l4` with G and H swapped: it introduces H and 40% of it practises `u1`'s and
+  `u2`'s items.
+- **Guidebooks**: `u1`'s key phrases are `li.wA` and `li.wB`, `u2`'s `li.wG`, `u3`'s `li.wH`.
+- The units have fewer than the 4–6 core lessons a real unit has, so the build warns
+  `UNIT_SHAPE` for each; that is the only warning.
+- Pool packs are `<courseId>.<unitId>.<lessonId>` for review nodes and
+  `<courseId>.<sectionId>.<lessonId>` for section review nodes and the jump-ahead test.
 
 ## Rules
 

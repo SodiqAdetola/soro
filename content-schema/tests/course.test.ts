@@ -1,7 +1,13 @@
 // T014, T193: Course, Section, Unit and Lesson schemas (data-model.md "Course, Section, Unit and
 // Lesson"; FR-003, FR-069).
 import { describe, expect, it } from 'vitest';
-import { courseSchema, lessonSchema, sectionSchema, unitSchema } from '../src/course.ts';
+import {
+  courseLessonOrder,
+  courseSchema,
+  lessonSchema,
+  sectionSchema,
+  unitSchema,
+} from '../src/course.ts';
 import {
   clone,
   exerciseIds,
@@ -34,7 +40,11 @@ describe('courseSchema', () => {
   it('rejects duplicate section orders', () => {
     const c = clone(validCourse());
     c.sections.push(
-      validSection({ sectionId: 's2', units: [validUnit({ unitId: 'u2', lessons: ['l3'] })] }),
+      validSection({
+        sectionId: 's2',
+        reviewLessonId: 'sr2',
+        units: [validUnit({ unitId: 'u2', lessons: ['l3'], reviewLessonId: 'l3' })],
+      }),
     );
     expect(messages(courseSchema.safeParse(c))).toContain('duplicateSectionOrder');
   });
@@ -42,7 +52,11 @@ describe('courseSchema', () => {
   it('rejects duplicate section ids', () => {
     const c = clone(validCourse());
     c.sections.push(
-      validSection({ order: 2, units: [validUnit({ unitId: 'u2', lessons: ['l3'] })] }),
+      validSection({
+        order: 2,
+        reviewLessonId: 'sr2',
+        units: [validUnit({ unitId: 'u2', lessons: ['l3'], reviewLessonId: 'l3' })],
+      }),
     );
     expect(messages(courseSchema.safeParse(c))).toContain('duplicateSection');
   });
@@ -53,12 +67,13 @@ describe('courseSchema', () => {
       validSection({
         sectionId: 's2',
         order: 2,
-        units: [validUnit({ unitId: 'u2', lessons: ['l3'] })],
+        reviewLessonId: 'sr2',
+        units: [validUnit({ unitId: 'u2', lessons: ['l3'], reviewLessonId: 'l3' })],
       }),
     );
     expect(courseSchema.safeParse(c).success).toBe(true);
     const d = clone(validCourse());
-    d.sections[0]!.units.push(validUnit({ unitId: 'u2', lessons: ['l3'] }));
+    d.sections[0]!.units.push(validUnit({ unitId: 'u2', lessons: ['l3'], reviewLessonId: 'l3' }));
     expect(messages(courseSchema.safeParse(d))).toContain('duplicateOrder');
   });
 
@@ -170,5 +185,94 @@ describe('lessonSchema.exerciseIds (FR-003: 10–15)', () => {
     expect(
       lessonSchema.safeParse(validLesson({ defaultStrictness: { tone: 'loose' } })).success,
     ).toBe(false);
+  });
+});
+
+describe('unit shape, guidebook and lesson kinds (T271; FR-003, FR-093, FR-094, FR-102, FR-103)', () => {
+  it('requires a unit review node and accepts up to 8 key phrases', () => {
+    const { reviewLessonId: _r, ...u } = validUnit();
+    expect(unitSchema.safeParse(u).success).toBe(false);
+    const nine = Array.from({ length: 9 }, (_, i) => `li.${i}`);
+    expect(unitSchema.safeParse(validUnit({ keyPhraseIds: nine.slice(0, 8) })).success).toBe(true);
+    expect(unitSchema.safeParse(validUnit({ keyPhraseIds: nine })).success).toBe(false);
+    expect(unitSchema.safeParse(validUnit({ keyPhraseIds: ['li.a', 'li.a'] })).success).toBe(false);
+  });
+
+  it('requires a section review node and accepts an optional jump-ahead test', () => {
+    const { reviewLessonId: _r, ...s } = validSection();
+    expect(sectionSchema.safeParse(s).success).toBe(false);
+    expect(sectionSchema.safeParse(validSection({ jumpAheadLessonId: 'j1' })).success).toBe(true);
+  });
+
+  it('refuses a section review node or jump-ahead ID used by another lesson', () => {
+    const c = clone(validCourse());
+    c.sections[0]!.reviewLessonId = 'l1';
+    expect(messages(courseSchema.safeParse(c))).toContain('duplicateLesson');
+    const d = clone(validCourse());
+    Object.assign(d.sections[0]!, { jumpAheadLessonId: 'r1' });
+    expect(messages(courseSchema.safeParse(d))).toContain('duplicateLesson');
+  });
+
+  it('defaults kind to core; a core lesson has a unit, 10–15 exercises and no presentCount', () => {
+    expect(lessonSchema.parse(validLesson()).kind).toBe('core');
+    expect(lessonSchema.safeParse(validLesson({ presentCount: 10 })).success).toBe(false);
+    const { unitId: _u, ...noUnit } = validLesson();
+    expect(lessonSchema.safeParse(noUnit).success).toBe(false);
+  });
+
+  it('a review pool has a unit, up to 60 exercises and presents 10–15 of them', () => {
+    const review = (n: number, presentCount: unknown) =>
+      lessonSchema.safeParse(
+        validLesson({ kind: 'review', exerciseIds: exerciseIds(n), presentCount }),
+      ).success;
+    expect(review(60, 10)).toBe(true);
+    expect(review(12, 15)).toBe(false); // the pool is smaller than what it presents
+    expect(review(61, 10)).toBe(false);
+    expect(review(20, 9)).toBe(false);
+    expect(review(20, 16)).toBe(false);
+    expect(review(20, undefined)).toBe(false);
+  });
+
+  it.each(['sectionReview', 'jumpAhead'] as const)(
+    'a %s pool has a section, no unit, up to 120 exercises',
+    (kind) => {
+      const pool = (over: Record<string, unknown>) =>
+        lessonSchema.safeParse({
+          lessonId: 'p1',
+          kind,
+          sectionId: 's1',
+          order: 1,
+          exerciseIds: exerciseIds(120),
+          presentCount: 20,
+          ...over,
+        }).success;
+      expect(pool({})).toBe(true);
+      expect(pool({ exerciseIds: exerciseIds(121) })).toBe(false);
+      expect(pool({ unitId: 'u1' })).toBe(false);
+      expect(pool({ sectionId: undefined })).toBe(false);
+      expect(pool({ exerciseIds: exerciseIds(19) })).toBe(false);
+      expect(pool({ presentCount: undefined })).toBe(false);
+    },
+  );
+
+  it('course order puts the section review node after the last unit and leaves out jump-ahead tests', () => {
+    const c = clone(validCourse());
+    c.sections.push(
+      validSection({
+        sectionId: 's2',
+        order: 2,
+        reviewLessonId: 'sr2',
+        jumpAheadLessonId: 'j2',
+        units: [validUnit({ unitId: 'u2', lessons: ['l3', 'r2'], reviewLessonId: 'r2' })],
+      }),
+    );
+    c.sections.reverse(); // array order does not matter
+    expect(courseLessonOrder(c.sections)).toEqual(['l1', 'l2', 'r1', 'sr1', 'l3', 'r2', 'sr2']);
+  });
+
+  it('course order works for outlines without section review nodes (built before T271)', () => {
+    expect(courseLessonOrder([{ order: 1, units: [{ order: 1, lessons: ['l1', 'l2'] }] }])).toEqual(
+      ['l1', 'l2'],
+    );
   });
 });

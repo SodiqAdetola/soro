@@ -174,18 +174,26 @@ export function verifyPack(
     const invalid = { code: 'COURSE_CONFIG_INVALID', path: 'course-config.json' } as const;
     // The target profile must be exactly the one the signed manifest names, and the outline must
     // place this pack's lesson in its unit.
+    // A core lesson or review node is in its unit's lessons; a section review node or jump-ahead
+    // test is named by its section (T271).
+    const { lessonId, unitId, sectionId, kind } = lesson.lesson;
     const unit = c.success
       ? c.data.outline.sections
           .flatMap((s) => s.units)
-          .find(
-            (u) => u.unitId === lesson.lesson.unitId && u.lessons.includes(lesson.lesson.lessonId),
-          )
+          .find((u) => u.unitId === unitId && u.lessons.includes(lessonId))
+      : undefined;
+    const section = c.success
+      ? c.data.outline.sections.find(
+          (s) =>
+            s.sectionId === sectionId &&
+            (kind === 'sectionReview' ? s.reviewLessonId : s.jumpAheadLessonId) === lessonId,
+        )
       : undefined;
     if (
       !c.success ||
       c.data.language.profile.languageCode !== manifest.profile.languageCode ||
       c.data.language.profile.version !== manifest.profile.version ||
-      !unit
+      !(unit ?? section)
     ) {
       return fail(invalid);
     }
@@ -195,7 +203,7 @@ export function verifyPack(
     if (canDos.some((d) => listed.get(d.itemId) !== d.version)) return fail(invalid);
     // The lesson carries every Tip of its unit (FR-072).
     const tipIds = new Set(lesson.tips.map((t) => t.tipId));
-    if (unit.tipIds.some((id) => !tipIds.has(id))) {
+    if (unit?.tipIds.some((id) => !tipIds.has(id))) {
       return fail({ code: 'LESSON_INVALID', path: 'lesson.json' });
     }
     courseConfig = c.data;

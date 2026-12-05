@@ -22,8 +22,12 @@ export function shouldInvite(ctx: {
 
 /** Units whose lessons are all completed. */
 export function completedUnitCount(outline: CourseOutline, completed: ReadonlySet<string>): number {
-  return unitsInOrder(outline.sections).filter(
-    (u) => u.lessons.length > 0 && u.lessons.every((l) => completed.has(l)),
+  // A unit is complete when its review node is (FR-100); an outline from before review nodes
+  // (T271) when all its lessons are.
+  return unitsInOrder(outline.sections).filter((u) =>
+    u.reviewLessonId
+      ? completed.has(u.reviewLessonId)
+      : u.lessons.length > 0 && u.lessons.every((l) => completed.has(l)),
   ).length;
 }
 

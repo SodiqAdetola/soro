@@ -64,17 +64,17 @@ describe('shouldInvite (schedule)', () => {
       shouldInvite({ ...base, completedUnits: 1, state: { shownCount: 2, unitsCompleted: 1 } }),
     ).toBe(false);
   });
-  it('counts a unit once all its lessons are completed', () => {
+  it('counts a unit once its review node is completed (FR-100)', () => {
     const outline = fixtureOutline(fixture);
     expect(completedUnitCount(outline, new Set(['l1']))).toBe(0);
-    expect(completedUnitCount(outline, new Set(['l1', 'l2']))).toBe(0);
-    expect(completedUnitCount(outline, new Set(['l1', 'l2', 'l3']))).toBe(1);
+    expect(completedUnitCount(outline, new Set(['l1', 'l2', 'l3']))).toBe(0);
+    expect(completedUnitCount(outline, new Set(['l1', 'l2', 'l3', 'r1']))).toBe(1);
   });
 });
 
 describe('on the lesson-complete screen', () => {
   it('appears after the first lesson; "Not now" dismisses it; it returns only after the unit', async () => {
-    const c = await installedContent(['l1', 'l2', 'l3']);
+    const c = await installedContent(['l1', 'l2', 'l3', 'r1']);
     await identity(c.db);
     await complete(c, 'l1');
     expect(await screen.findByTestId('invitation')).toBeTruthy();
@@ -89,13 +89,15 @@ describe('on the lesson-complete screen', () => {
     expect(screen.queryByTestId('invitation')).toBeNull();
     await screen.unmount();
 
-    // Lesson 2 does not complete the unit yet; lesson 3 (the last) does, and the invitation may
-    // appear again.
-    await complete(c, 'l2');
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByTestId('invitation')).toBeNull();
-    await screen.unmount();
-    await complete(c, 'l3');
+    // Lessons 2 and 3 do not complete the unit yet; its review node does, and the invitation
+    // may appear again.
+    for (const l of ['l2', 'l3']) {
+      await complete(c, l);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(screen.queryByTestId('invitation')).toBeNull();
+      await screen.unmount();
+    }
+    await complete(c, 'r1');
     expect(await screen.findByTestId('invitation')).toBeTruthy();
   });
 

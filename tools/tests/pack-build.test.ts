@@ -28,6 +28,7 @@ import {
   defaultCourse,
   textItem,
   exercise,
+  poolIds,
   writeCourse,
   type CourseFiles,
 } from './helpers/course.ts';
@@ -98,7 +99,8 @@ describe('soro pack build', () => {
       });
     });
     expect(result.errors).toEqual([]);
-    expect(result.packs).toHaveLength(1);
+    // The lesson, the unit's review node and the section review node (T271).
+    expect(result.packs).toHaveLength(3);
     const pack = result.packs[0]!;
     expect(pack.packId).toBe('yo-from-en-test.u1.l1');
     expect(pack.packVersion).toBe(1);
@@ -146,7 +148,7 @@ describe('soro pack build', () => {
       expect(verified.value.courseConfig?.outline.sections[0]).toMatchObject({
         sectionId: 's1',
         cefrLevel: 'A1',
-        units: [{ unitId: 'u1', lessons: ['l1'] }],
+        units: [{ unitId: 'u1', lessons: ['l1', 'r1'] }],
       });
       // Only items the lesson uses are packed (the can-do item travels in the outline), with the
       // clip of each target-language text item (FR-082).
@@ -158,7 +160,12 @@ describe('soro pack build', () => {
         'yo.w1.clip',
       ]);
     }
-    expect(readdirSync(outDir).sort()).toEqual(['outlines', 'yo-from-en-test.u1.l1@1']);
+    expect(readdirSync(outDir).sort()).toEqual([
+      'outlines',
+      'yo-from-en-test.s1.sr1@1',
+      'yo-from-en-test.u1.l1@1',
+      'yo-from-en-test.u1.r1@1',
+    ]);
   });
 
   it.each([
@@ -174,8 +181,11 @@ describe('soro pack build', () => {
   });
 
   describe('audio for target-language text (FR-082; T236)', () => {
+    // Each pack that uses the item reports it; once per code and item here.
     const errs = (r: { errors: { code: string; itemId?: string }[] }) =>
-      r.errors.map((e) => [e.code, e.itemId]);
+      [...new Set(r.errors.map((e) => JSON.stringify([e.code, e.itemId])))].map((x) =>
+        JSON.parse(x),
+      );
 
     it('fails with AUDIO_MISSING when a form or prompt has no clip', async () => {
       const { result } = await build((c) => {
@@ -486,7 +496,7 @@ describe('soro pack build', () => {
         c.exercises = c.exercises.map((e, i) => (i > 0 && i < 9 ? typed(e.exerciseId) : e));
       });
       expect(result.errors).toEqual([]);
-      expect(result.packs).toHaveLength(1);
+      expect(result.packs).toHaveLength(3);
       expect(codes(result.warnings)).toContain('STAGE_MIX');
     });
 
@@ -828,7 +838,9 @@ describe('soro pack build', () => {
         spineUnitId: 'fx.u1',
         points: 10,
         tipIds: ['tip1'],
-        lessons: ['l1'],
+        keyPhraseIds: ['li.w1'],
+        reviewLessonId: 'r1',
+        lessons: ['l1', 'r1'],
       });
       // The spine's settings travel in the outline, so scores and tests work offline.
       expect(config.outline.spine).toEqual({
@@ -972,5 +984,146 @@ describe('soro pack build', () => {
         expect.objectContaining({ code: 'RECYCLE_UNUSED', unitId: 'u2', learningItemId: 'li.w1' }),
       );
     });
+  });
+});
+
+// T271 (TDD): review nodes, section review nodes and jump-ahead tests are packs like any lesson
+// (contracts/lesson-pack.md "Review and jump-ahead packs"; FR-093 to FR-095, FR-102, FR-103).
+describe('unit shape, pools and the guidebook (T271)', () => {
+  const lesson = (c: CourseFiles, id: string) => c.lessons.find((l) => l.lessonId === id)!;
+
+  it('packs the review node per unit and the section review node per section, with no Tips', async () => {
+    const { result, outDir } = await build(addTip);
+    expect(result.errors).toEqual([]);
+    expect(result.packs.map((p) => p.packId).sort()).toEqual([
+      'yo-from-en-test.s1.sr1',
+      'yo-from-en-test.u1.l1',
+      'yo-from-en-test.u1.r1',
+    ]);
+    const files = (id: string) => readPackDir(result.packs.find((x) => x.packId === id)!.dir);
+    const read = (id: string, p: string) => JSON.parse(new TextDecoder().decode(files(id).get(p)!));
+    const keys = [{ keyId: 'dev-test', publicKey: publicKeyFor(secretKey) }];
+    for (const id of ['yo-from-en-test.u1.r1', 'yo-from-en-test.s1.sr1']) {
+      const f = files(id);
+      const sig = new TextDecoder().decode(f.get('manifest.sig')!);
+      const v = verifyPack(read(id, 'manifest.json'), sig, f, keys, new Set());
+      expect(v.ok ? 'ok' : v.error).toBe('ok');
+    }
+    void outDir;
+    const lessonOf = (id: string) => read(id, 'lesson.json');
+    expect(lessonOf('yo-from-en-test.u1.r1').lesson).toMatchObject({
+      kind: 'review',
+      presentCount: 10,
+    });
+    expect(lessonOf('yo-from-en-test.u1.r1').tips.map((t: { tipId: string }) => t.tipId)).toEqual([
+      'tip1',
+    ]);
+    expect(lessonOf('yo-from-en-test.s1.sr1').tips).toEqual([]);
+    expect(lessonOf('yo-from-en-test.s1.sr1').exercises).toHaveLength(20);
+  });
+
+  it("carries the outline's key phrases and review nodes, and each lesson carries the key phrases", async () => {
+    const { result, outDir } = await build((c) => {
+      // A second phrase the lesson never practises, but the guidebook lists.
+      c.items.push(textItem('yo.w3', 'z\u00E0v\u00ED'), textItem('en.w3', 'test word three', 'en'));
+      c.learningItems.push({
+        learningItemId: 'li.w3',
+        kind: 'phrase',
+        unitId: 'u1',
+        formItemIds: ['yo.w3'],
+        meaningItemId: 'en.w3',
+      });
+      c.exercises.find((e) => e.exerciseId === 'ex2')!.introduces = ['li.w3'];
+      c.exercises.find((e) => e.exerciseId === 'ex2')!.practises = ['li.w3'];
+      c.exercises.find((e) => e.exerciseId === 'ex2')!.dependsOnItemIds.push('en.w3');
+      c.exercises.find((e) => e.exerciseId === 'r1.p2')!.practises = ['li.w3'];
+      c.exercises.find((e) => e.exerciseId === 'sr1.p2')!.practises = ['li.w3'];
+      c.course.sections[0].units[0].keyPhraseIds = ['li.w1', 'li.w3'];
+    });
+    expect(result.errors).toEqual([]);
+    const p = result.packs.find((x) => x.packId === 'yo-from-en-test.s1.sr1')!;
+    const config = JSON.parse(
+      readFileSync(path.join(outDir, `${p.packId}@${p.packVersion}`, 'course-config.json'), 'utf8'),
+    );
+    expect(config.outline.sections[0]).toMatchObject({ reviewLessonId: 'sr1' });
+    expect(config.outline.sections[0].units[0]).toMatchObject({
+      keyPhraseIds: ['li.w1', 'li.w3'],
+      reviewLessonId: 'r1',
+      lessons: ['l1', 'r1'],
+    });
+    // The review pack carries li.w3 as a key phrase, though only r1.p2 practises it; and the
+    // pool lesson r1's other packs too: every unit lesson can open the guidebook offline.
+    const r1 = result.packs.find((x) => x.packId === 'yo-from-en-test.u1.r1')!;
+    const lessonJson = JSON.parse(
+      readFileSync(path.join(outDir, `${r1.packId}@${r1.packVersion}`, 'lesson.json'), 'utf8'),
+    );
+    expect(
+      lessonJson.learningItems.map((l: { learningItemId: string }) => l.learningItemId),
+    ).toEqual(expect.arrayContaining(['li.w1', 'li.w3']));
+  });
+
+  it('fails when a key phrase is not approved', async () => {
+    const { result } = await build((c) => {
+      c.items.find((i) => i.itemId === 'en.w1')!.withdrawn = true;
+    });
+    expect(codes(result.errors)).toContain('ITEM_WITHDRAWN');
+  });
+
+  it('fails on checkCurriculum pool codes, e.g. a review node that is not last', async () => {
+    const { result } = await build((c) => {
+      c.course.sections[0].units[0].lessons = ['r1', 'l1'];
+    });
+    expect(codes(result.errors)).toContain('REVIEW_NODE_INVALID');
+  });
+
+  it('warns UNIT_SHAPE for fewer than 4 core lessons, without failing', async () => {
+    const { result } = await build();
+    expect(result.ok).toBe(true);
+    expect(codes(result.warnings)).toContain('UNIT_SHAPE');
+  });
+
+  it('fails POOL_INVALID when a section pool does not present the spine count', async () => {
+    const { result } = await build((c) => {
+      const sr1 = lesson(c, 'sr1');
+      sr1.presentCount = 15;
+    });
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({ code: 'POOL_INVALID', lessonId: 'sr1' }),
+    );
+  });
+
+  it('fails POOL_INVALID when a section review pool has too few non-speaking exercises', async () => {
+    const { result } = await build((c) => {
+      for (const id of poolIds('sr1', 20).slice(0, 2)) {
+        const e = c.exercises.find((x) => x.exerciseId === id)!;
+        Object.assign(e, { type: 'readAloud', modality: 'speaking', optionItemIds: [] });
+      }
+    });
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({ code: 'POOL_INVALID', lessonId: 'sr1' }),
+    );
+  });
+
+  it('builds the two-section dev fixture: review nodes, section review nodes and a jump-ahead test', async () => {
+    const o = opts(path.join(repoRoot, 'content/fixtures/zz-synthetic-dev'));
+    const dir = path.join(o.outDir, 'zz-synthetic-dev');
+    cpSync(o.courseDir, dir, { recursive: true });
+    const result = await buildPacks({ ...o, courseDir: dir, outDir: path.join(o.outDir, 'out') });
+    expect(result.errors).toEqual([]);
+    expect(result.packs.map((p) => p.packId.replace('zz-synthetic-dev.', '')).sort()).toEqual(
+      [
+        'a1.sr1',
+        'a1b.j1b',
+        'a1b.sr2',
+        'u1.l1',
+        'u1.l2',
+        'u1.l3',
+        'u1.r1',
+        'u2.l4',
+        'u2.r2',
+        'u3.l5',
+        'u3.r3',
+      ].sort(),
+    );
   });
 });

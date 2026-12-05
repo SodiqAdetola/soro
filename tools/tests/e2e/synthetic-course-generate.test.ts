@@ -29,6 +29,25 @@ const write = (f: string, v: unknown) => writeFileSync(f, JSON.stringify(v, null
 const secretKey = generateSecretKey();
 const key = { keyId: 'e2e', secretKey };
 const GL = ['ב', 'כ', 'פ', 'ש', 'מ', 'נ', 'ל', 'ר', 'ת'];
+/** Every pack of the generated course, in course order: each unit's lessons and review node, then
+ * the section review node, then (from the second section) the jump-ahead test. */
+const ALL_PACKS = [
+  'u1.l1',
+  'u1.l2',
+  'u1.l3',
+  'u1.review',
+  'u2.l1',
+  'u2.l2',
+  'u2.l3',
+  'u2.review',
+  's1.review',
+  'u3.l1',
+  'u3.l2',
+  'u3.l3',
+  'u3.review',
+  's2.review',
+  's2.jump',
+];
 const git = (dir: string, ...args: string[]) =>
   execFileSync('git', ['-C', dir, ...args], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
 
@@ -267,39 +286,46 @@ describe('soro course generate (T256)', () => {
     );
     // --check: up to date.
     expect((await d.generate({ check: true })).errors).toEqual([]);
+    // Review nodes, section review nodes and the jump-ahead test (T272).
+    expect(course.sections[0].units[0]).toMatchObject({
+      keyPhraseIds: ['li.u1.0'],
+      reviewLessonId: 'u1.review',
+      lessons: ['u1.l1', 'u1.l2', 'u1.l3', 'u1.review'],
+    });
+    expect(course.sections[0]).toMatchObject({ reviewLessonId: 's1.review' });
+    expect(course.sections[0].jumpAheadLessonId).toBeUndefined();
+    expect(course.sections[1]).toMatchObject({
+      reviewLessonId: 's2.review',
+      jumpAheadLessonId: 's2.jump',
+    });
     const built = await d.build();
     expect(built.errors).toEqual([]);
-    expect(built.packs.map((p) => p.lessonId)).toEqual([
-      'u1.l1',
-      'u1.l2',
-      'u1.l3',
-      'u2.l1',
-      'u2.l2',
-      'u2.l3',
-      'u3.l1',
-      'u3.l2',
-      'u3.l3',
-    ]);
-    // Verify and play the first lesson to the end.
-    const files = readPackDir(built.packs[0]!.dir);
-    const text = (p: string) => new TextDecoder().decode(files.get(p)!);
-    const v = verifyPack(
-      JSON.parse(text('manifest.json')),
-      text('manifest.sig'),
-      files,
-      [{ keyId: key.keyId, publicKey: publicKeyFor(secretKey) }],
-      new Set(),
-    );
-    expect(v.ok).toBe(true);
-    if (!v.ok) return;
-    let session = createLessonSession(
-      v.value.lesson.lesson,
-      v.value.lesson.exercises as Exercise[],
-      { speechSource: 'none' },
-    );
-    for (let i = 0; i < 60 && !session.isComplete(); i++)
-      session = session.submit(session.next()!.exerciseId, 'correct');
-    expect(session.isComplete()).toBe(true);
+    expect(built.packs.map((p) => p.lessonId)).toEqual(ALL_PACKS);
+    // Every pack verifies and plays to the end with speaking off (pools here play whole; the
+    // device's selection is T273's).
+    for (const pack of built.packs) {
+      const files = readPackDir(pack.dir);
+      const text = (p: string) => new TextDecoder().decode(files.get(p)!);
+      const v = verifyPack(
+        JSON.parse(text('manifest.json')),
+        text('manifest.sig'),
+        files,
+        [{ keyId: key.keyId, publicKey: publicKeyFor(secretKey) }],
+        new Set(),
+      );
+      expect(v.ok ? 'ok' : v.error).toBe('ok');
+      if (!v.ok) return;
+      const total = [...files.values()].reduce((n, b) => n + b.length, 0);
+      expect(total).toBeLessThanOrEqual(3 * 1024 * 1024);
+      let session = createLessonSession(
+        v.value.lesson.lesson,
+        v.value.lesson.exercises as Exercise[],
+        { speechSource: 'none' },
+      );
+      for (let i = 0; i < 500 && !session.isComplete(); i++)
+        session = session.submit(session.next()!.exerciseId, 'correct');
+      expect(session.isComplete()).toBe(true);
+    }
   });
 
   it('refuses an unapproved design, and --check reports stale files', async () => {
@@ -328,7 +354,7 @@ describe('soro course generate (T256)', () => {
     expect(read(path.join(d.courseDir, 'exercises.json'))).toEqual(before);
     const built = await d.build();
     expect(built.errors).toEqual([]);
-    expect(built.packs).toHaveLength(9);
+    expect(built.packs).toHaveLength(ALL_PACKS.length);
   });
 
   it('withdrawing a source holds only its unit; the build keeps a released unit and fails an unreleased one', async () => {
@@ -349,14 +375,10 @@ describe('soro course generate (T256)', () => {
     expect(held.warnings).toContainEqual(
       expect.objectContaining({ code: 'UNIT_HELD', unitId: 'u3' }),
     );
-    expect(held.packs.map((p) => p.lessonId)).toEqual([
-      'u1.l1',
-      'u1.l2',
-      'u1.l3',
-      'u2.l1',
-      'u2.l2',
-      'u2.l3',
-    ]);
+    // u3's section review node is held with it; the jump-ahead test into s2 is over u1 and u2.
+    expect(held.packs.map((p) => p.lessonId)).toEqual(
+      ALL_PACKS.filter((l) => !l.startsWith('u3.') && l !== 's2.review'),
+    );
     // Never released: the build fails.
     write(path.join(d.courseDir, 'pack-versions.json'), { packs: {} });
     expect((await d.build()).errors).toContainEqual(

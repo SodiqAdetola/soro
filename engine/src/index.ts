@@ -82,10 +82,18 @@ export {
 } from './generate/index.ts';
 export { fnv1a64 } from './generate/hash.ts';
 export {
+  assembleJumpAhead,
+  assembleSectionReview,
   assembleUnit,
   CORE_LESSON_MAX,
   CORE_LESSON_MIN,
+  REVIEW_POOL_MAX,
+  REVIEW_PRESENT,
+  SECTION_POOL_MAX,
   type AssembleArgs,
+  type AssembledPool,
   type AssembledUnit,
   type AssembleError,
+  type PlanUnitRef,
+  type SectionPoolArgs,
 } from './generate/assemble.ts';

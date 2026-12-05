@@ -25,7 +25,13 @@ export function makeLesson(
     makeExercise(`${lessonId}.e${String(i + 1).padStart(2, '0')}`),
   );
   return {
-    lesson: { lessonId, unitId: 'u1', order: 1, exerciseIds: exercises.map((e) => e.exerciseId) },
+    lesson: {
+      lessonId,
+      kind: 'core' as const,
+      unitId: 'u1',
+      order: 1,
+      exerciseIds: exercises.map((e) => e.exerciseId),
+    },
     exercises,
   };
 }

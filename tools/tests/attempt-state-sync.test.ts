@@ -44,6 +44,7 @@ function serialized(): AttemptState {
   ];
   const lesson: Lesson = {
     lessonId: 'l1',
+    kind: 'core' as const,
     unitId: 'u1',
     order: 1,
     exerciseIds: exercises.map((e) => e.exerciseId),

@@ -6,7 +6,7 @@
 // types and course structure. A replacement exercise is checked at the position of the exercise
 // it replaces. Grapheme limits on Tip text need the item text, so the pack builder checks them.
 import type { CefrLevel, Course, Lesson, Section, Unit } from './course.ts';
-import { cefrLevelSchema, unitsInOrder } from './course.ts';
+import { cefrLevelSchema, REVIEW_POOL_MAX, SECTION_POOL_MAX, unitsInOrder } from './course.ts';
 import { demandOf, type Exercise } from './exercise.ts';
 import type { LearningItem } from './learning-item.ts';
 import { phrasesFirstViolations, type ItemKind } from './phrases-first.ts';
@@ -39,7 +39,13 @@ export type ViolationCode =
   | 'SENTENCE_ITEM_LATER'
   // Planned recycling (FR-104; T294). RECYCLE_UNUSED is build-only.
   | 'RECYCLE_SHARE'
-  | 'RECYCLE_UNUSED';
+  | 'RECYCLE_UNUSED'
+  // Unit shape, pools and the guidebook (FR-093 to FR-095, FR-102, FR-103; T271). UNIT_SHAPE warns.
+  | 'REVIEW_NODE_INVALID'
+  | 'SECTION_REVIEW_INVALID'
+  | 'JUMP_AHEAD_INVALID'
+  | 'GUIDEBOOK_INVALID'
+  | 'UNIT_SHAPE';
 
 /** After the course's first unit, at least this share of each core lesson's exercises practise an
  * item introduced by an earlier unit (FR-104). A constant, not data. */
@@ -58,6 +64,9 @@ export type Violation = {
   tipId?: string;
 };
 
+/** A unit has 4–6 core lessons; the review node is extra (FR-093). Outside it, UNIT_SHAPE warns. */
+export const UNIT_CORE_LESSONS = { min: 4, max: 6 } as const;
+
 /** The parts of the course data the check reads. */
 export type CurriculumInput = {
   course: {
@@ -65,15 +74,25 @@ export type CurriculumInput = {
     spineId?: string | undefined;
     sections: (Pick<Section, 'sectionId' | 'order'> & {
       cefrLevel: CefrLevel;
+      /** The section review node (FR-103) and jump-ahead test (FR-102). */
+      reviewLessonId?: string | undefined;
+      jumpAheadLessonId?: string | undefined;
       units: (Pick<Unit, 'unitId' | 'order' | 'lessons'> & {
         tipIds: string[];
         spineUnitId?: string | undefined;
         /** Items from earlier units this unit deliberately reuses (FR-104). */
         recycledItemIds?: string[] | undefined;
+        /** The guidebook's key phrases (FR-094) and the review node, last in `lessons`. */
+        keyPhraseIds?: string[] | undefined;
+        reviewLessonId?: string | undefined;
       })[];
     })[];
   };
-  lessons: Pick<Lesson, 'lessonId' | 'unitId' | 'exerciseIds'>[];
+  lessons: (Pick<Lesson, 'lessonId' | 'exerciseIds'> & {
+    kind?: Lesson['kind'] | undefined;
+    unitId?: string | undefined;
+    sectionId?: string | undefined;
+  })[];
   exercises: (Pick<Exercise, 'exerciseId' | 'type' | 'modality'> & {
     practises: string[];
     introduces: string[];
@@ -201,22 +220,134 @@ export function checkCurriculum(
     }
   };
 
-  for (const unit of units) {
-    for (const lessonId of unit.lessons) {
-      const lesson = lessonById.get(lessonId);
-      if (!lesson) continue;
-      for (const exerciseId of lesson.exerciseIds) {
-        // The exercise and its replacement chain, all at this position.
-        const seen = new Set<string>();
-        let e = exerciseById.get(exerciseId);
-        while (e && !seen.has(e.exerciseId)) {
-          seen.add(e.exerciseId);
-          checkAt(e, unit.unitId, lessonId);
-          e = e.replacementExerciseId ? exerciseById.get(e.replacementExerciseId) : undefined;
+  /** Walks a lesson's positions, each with its replacement chain. A pool's exercises are walked
+   * as introducing nothing; `onPool` reports what they introduce and practise. */
+  const walk = (
+    lessonId: string,
+    unitId: string,
+    onPool?: (e: C['exercises'][number], at: { lessonId: string; exerciseId: string }) => void,
+  ) => {
+    const lesson = lessonById.get(lessonId);
+    if (!lesson) return;
+    for (const exerciseId of lesson.exerciseIds) {
+      const seen = new Set<string>();
+      let e = exerciseById.get(exerciseId);
+      while (e && !seen.has(e.exerciseId)) {
+        seen.add(e.exerciseId);
+        if (onPool) {
+          onPool(e, { lessonId, exerciseId: e.exerciseId });
+          checkAt({ ...e, introduces: [] }, unitId, lessonId);
+        } else {
+          checkAt(e, unitId, lessonId);
+        }
+        e = e.replacementExerciseId ? exerciseById.get(e.replacementExerciseId) : undefined;
+      }
+    }
+  };
+  const unitOfItem = (id: string) => items.get(id)?.unitId;
+  const declaresItems = learningItems.length > 0;
+  /** Each pool's practised items, for its coverage check. */
+  const practisedBy = (lessonId: string) =>
+    new Set(
+      (lessonById.get(lessonId)?.exerciseIds ?? []).flatMap(
+        (id) => exerciseById.get(id)?.practises ?? [],
+      ),
+    );
+
+  const sections = [...course.sections].sort((a, b) => a.order - b.order);
+  sections.forEach((section, si) => {
+    const sectionId = section.sectionId;
+    const sectionUnits = [...section.units].sort((a, b) => a.order - b.order);
+
+    // The jump-ahead test, at the start of its section (FR-102): on every section but the first.
+    const jump = section.jumpAheadLessonId;
+    if (si === 0 ? jump !== undefined : jump === undefined) {
+      out.push({ code: 'JUMP_AHEAD_INVALID', sectionId, ...(jump ? { lessonId: jump } : {}) });
+    } else if (jump !== undefined) {
+      const v = { code: 'JUMP_AHEAD_INVALID' as const, sectionId, lessonId: jump };
+      const before = new Set(introduced);
+      const lesson = lessonById.get(jump);
+      if (!lesson || lesson.exerciseIds.length > SECTION_POOL_MAX) out.push(v);
+      walk(jump, '', (e, at) => {
+        for (const id of e.introduces) out.push({ ...v, ...at, learningItemId: id });
+        for (const id of e.practises) {
+          if (items.has(id) && !before.has(id)) out.push({ ...v, ...at, learningItemId: id });
+        }
+      });
+      const covered = new Set([...practisedBy(jump)].map(unitOfItem));
+      for (const u of units.slice(0, units.indexOf(sectionUnits[0]!))) {
+        if ((introducedIn.get(u.unitId) ?? []).length && !covered.has(u.unitId)) {
+          out.push({ ...v, unitId: u.unitId });
         }
       }
     }
-  }
+
+    for (const unit of sectionUnits) {
+      const where = { sectionId, unitId: unit.unitId };
+      const review = unit.reviewLessonId;
+      const core = unit.lessons.filter((l) => l !== review);
+      for (const lessonId of core) walk(lessonId, unit.unitId);
+      if (core.length < UNIT_CORE_LESSONS.min || core.length > UNIT_CORE_LESSONS.max) {
+        out.push({ code: 'UNIT_SHAPE', severity: 'warning', ...where });
+      }
+      const own = introducedIn.get(unit.unitId) ?? [];
+
+      // The review node (FR-093, FR-095): last, over the unit's own items only.
+      if (review === undefined) {
+        out.push({ code: 'REVIEW_NODE_INVALID', ...where });
+      } else {
+        const v = { code: 'REVIEW_NODE_INVALID' as const, ...where, lessonId: review };
+        if (unit.lessons.at(-1) !== review) out.push(v);
+        const lesson = lessonById.get(review);
+        if (!lesson || lesson.exerciseIds.length > REVIEW_POOL_MAX) out.push(v);
+        walk(review, unit.unitId, (e, at) => {
+          for (const id of e.introduces) out.push({ ...v, ...at, learningItemId: id });
+          for (const id of e.practises) {
+            if (items.has(id) && unitOfItem(id) !== unit.unitId) {
+              out.push({ ...v, ...at, learningItemId: id });
+            }
+          }
+        });
+        const practised = practisedBy(review);
+        for (const id of own) if (!practised.has(id)) out.push({ ...v, learningItemId: id });
+      }
+
+      // The guidebook (FR-094): 1–8 key phrases, each introduced by the unit.
+      if (declaresItems) {
+        const keys = unit.keyPhraseIds ?? [];
+        if (!keys.length) out.push({ code: 'GUIDEBOOK_INVALID', ...where });
+        for (const id of keys) {
+          if (!own.includes(id))
+            out.push({ code: 'GUIDEBOOK_INVALID', ...where, learningItemId: id });
+        }
+      }
+    }
+
+    // The section review node (FR-103), after the section's last unit, over its items.
+    const sectionReview = section.reviewLessonId;
+    if (sectionReview === undefined) {
+      out.push({ code: 'SECTION_REVIEW_INVALID', sectionId });
+      return;
+    }
+    const v = { code: 'SECTION_REVIEW_INVALID' as const, sectionId, lessonId: sectionReview };
+    const unitIds = new Set(sectionUnits.map((u) => u.unitId));
+    const lesson = lessonById.get(sectionReview);
+    if (!lesson || lesson.exerciseIds.length > SECTION_POOL_MAX) out.push(v);
+    walk(sectionReview, '', (e, at) => {
+      for (const id of e.introduces) out.push({ ...v, ...at, learningItemId: id });
+      for (const id of e.practises) {
+        if (items.has(id) && !unitIds.has(unitOfItem(id)!)) {
+          out.push({ ...v, ...at, learningItemId: id });
+        }
+      }
+    });
+    const practised = practisedBy(sectionReview);
+    for (const u of sectionUnits) {
+      for (const id of introducedIn.get(u.unitId) ?? []) {
+        if (!practised.has(id)) out.push({ ...v, learningItemId: id });
+      }
+    }
+  });
 
   // An item practised but never introduced anywhere is reported once, at its first use.
   for (const [id, at] of firstUse) {
@@ -249,6 +380,7 @@ export function checkCurriculum(
     let unitEarlier = 0;
     let unitTotal = 0;
     for (const lessonId of u.lessons) {
+      if (lessonId === u.reviewLessonId) continue; // pools are not core lessons
       const lesson = lessonById.get(lessonId);
       if (!lesson || !lesson.exerciseIds.length) continue;
       const earlier = lesson.exerciseIds.filter((id) =>

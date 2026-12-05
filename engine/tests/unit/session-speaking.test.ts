@@ -37,6 +37,7 @@ const exercises: Exercise[] = [
 ];
 const lesson: Lesson = {
   lessonId: 'l1',
+  kind: 'core' as const,
   unitId: 'u1',
   order: 1,
   exerciseIds: ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7'],

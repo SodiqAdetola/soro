@@ -5,8 +5,19 @@
 // NOT_ENOUGH_SOURCES rather than a shorter unit. Run with zz-synthetic (segmentation none).
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { checkCurriculum, demandOf, type LearningItem, type Sentence } from '@soro/content-schema';
-import { assembleUnit, type AssembleArgs } from '../../src/generate/assemble.ts';
+import {
+  checkCurriculum,
+  demandOf,
+  type Exercise,
+  type LearningItem,
+  type Sentence,
+} from '@soro/content-schema';
+import {
+  assembleJumpAhead,
+  assembleSectionReview,
+  assembleUnit,
+  type AssembleArgs,
+} from '../../src/generate/assemble.ts';
 import { loadProfile, type LanguageProfile } from '../../src/index.ts';
 import { ALL_TEMPLATES, shuffled } from '../helpers/generate.ts';
 import { cloneJson, enProfileJson, zzProfileJson } from '../helpers/profiles.ts';
@@ -110,7 +121,7 @@ const SPEAKING = new Set(['readAloud', 'listenRepeat', 'speakTranslation', 'dial
 /** The pack builder's lesson rules and the curriculum check over the result. */
 function conforms(args: AssembleArgs, out: ReturnType<typeof ok>) {
   const byId = new Map(out.exercises.map((e) => [e.exerciseId, e]));
-  for (const l of out.lessons) {
+  for (const l of out.lessons.filter((x) => x.kind === 'core')) {
     expect(l.exerciseIds.length).toBeGreaterThanOrEqual(10);
     expect(l.exerciseIds.length).toBeLessThanOrEqual(15);
     const nonSpeaking = l.exerciseIds.filter((id) => !SPEAKING.has(byId.get(id)!.type));
@@ -124,7 +135,14 @@ function conforms(args: AssembleArgs, out: ReturnType<typeof ok>) {
           order: 1,
           cefrLevel: 'A1',
           units: [
-            { unitId: 'u1', order: 1, tipIds: [], lessons: out.lessons.map((l) => l.lessonId) },
+            {
+              unitId: args.unit.unitId,
+              order: 1,
+              tipIds: [],
+              keyPhraseIds: [args.unit.targetItems[0]!],
+              lessons: out.lessons.map((l) => l.lessonId),
+              reviewLessonId: out.lessons.at(-1)!.lessonId,
+            },
           ],
         },
       ],
@@ -134,23 +152,29 @@ function conforms(args: AssembleArgs, out: ReturnType<typeof ok>) {
     [...args.learningItems],
     [],
   );
-  expect(v.filter((x) => x.code !== 'RECYCLE_SHARE')).toEqual([]);
+  // A lone unit has no section review node, and is shorter than a real one.
+  const ignored = new Set(['RECYCLE_SHARE', 'UNIT_SHAPE', 'SECTION_REVIEW_INVALID']);
+  expect(v.filter((x) => !ignored.has(x.code))).toEqual([]);
 }
 
 describe('assembleUnit', () => {
   it('makes lessonCount core lessons that conform', () => {
     const args = unitInput(10, 2);
     const out = ok(args);
-    expect(out.lessons.map((l) => l.lessonId)).toEqual(['u1.l1', 'u1.l2']);
-    expect(out.lessons.map((l) => l.order)).toEqual([1, 2]);
+    // The review node comes last (FR-093).
+    expect(out.lessons.map((l) => l.lessonId)).toEqual(['u1.l1', 'u1.l2', 'u1.review']);
+    expect(out.lessons.map((l) => l.order)).toEqual([1, 2, 3]);
+    expect(out.lessons.map((l) => l.kind)).toEqual(['core', 'core', 'review']);
     conforms(args, out);
   });
 
   it('splits the items over the lessons in plan order', () => {
     const out = ok(unitInput(10, 2));
-    const introduced = out.lessons.map((l) =>
-      l.exerciseIds.flatMap((id) => out.exercises.find((e) => e.exerciseId === id)!.introduces),
-    );
+    const introduced = out.lessons
+      .slice(0, 2)
+      .map((l) =>
+        l.exerciseIds.flatMap((id) => out.exercises.find((e) => e.exerciseId === id)!.introduces),
+      );
     expect(introduced).toEqual([
       ['li.0', 'li.1', 'li.2', 'li.3', 'li.4'],
       ['li.5', 'li.6', 'li.7', 'li.8', 'li.9'],
@@ -160,7 +184,7 @@ describe('assembleUnit', () => {
   it('opens each lesson with its introductions, then recognition before recall', () => {
     const out = ok(unitInput(10, 2));
     const byId = new Map(out.exercises.map((e) => [e.exerciseId, e]));
-    for (const l of out.lessons) {
+    for (const l of out.lessons.filter((x) => x.kind === 'core')) {
       const list = l.exerciseIds.map((id) => byId.get(id)!);
       const firstNonIntro = list.findIndex((e) => e.introduces.length === 0);
       expect(list.slice(firstNonIntro).every((e) => e.introduces.length === 0)).toBe(true);
@@ -245,6 +269,11 @@ describe('assembleUnit', () => {
     const earlierIds = new Set(earlier.map((li) => li.learningItemId));
     const recycling = ids.filter((id) => byId.get(id)!.practises.some((p) => earlierIds.has(p)));
     expect(recycling.length * 10).toBeGreaterThanOrEqual(ids.length * 3);
+    // The review pool holds no other unit's items: the device brings those back (T272).
+    const review = out.lessons.find((l) => l.kind === 'review')!;
+    for (const id of review.exerciseIds) {
+      expect(byId.get(id)!.practises.some((p) => earlierIds.has(p))).toBe(false);
+    }
   });
 
   it('NOT_ENOUGH_RECYCLING when the sources cannot reach the share', () => {
@@ -270,5 +299,180 @@ describe('assembleUnit', () => {
       ),
       { numRuns: 40 },
     );
+  });
+});
+
+// T272 (TDD): review, section review and jump-ahead pools (contracts/engine-api.md "Exercise
+// generation"; FR-095, FR-102, FR-103). Pools introduce nothing, cover what they must, keep to
+// their limits and are deterministic.
+describe('pools', () => {
+  const byIdOf = (exercises: Exercise[]) => new Map(exercises.map((e) => [e.exerciseId, e]));
+
+  describe('the unit review pool (assembleUnit)', () => {
+    it('covers every unit item, introduces nothing, keeps to 60, presents 10 of at least 10 non-speaking', () => {
+      for (const audio of [true, false]) {
+        const args = unitInput(12, 2, { audio });
+        const out = ok(args);
+        const review = out.lessons.at(-1)!;
+        expect(review).toMatchObject({
+          lessonId: 'u1.review',
+          kind: 'review',
+          unitId: 'u1',
+          presentCount: 10,
+        });
+        const byId = byIdOf(out.exercises);
+        const pool = review.exerciseIds.map((id) => byId.get(id)!);
+        expect(pool.length).toBeLessThanOrEqual(60);
+        expect(pool.every((e) => e.introduces.length === 0)).toBe(true);
+        const own = new Set(args.unit.targetItems);
+        expect(pool.every((e) => e.practises.every((p) => own.has(p)))).toBe(true);
+        const covered = new Set(pool.flatMap((e) => e.practises));
+        expect([...own].filter((id) => !covered.has(id))).toEqual([]);
+        expect(pool.filter((e) => !SPEAKING.has(e.type)).length).toBeGreaterThanOrEqual(10);
+        // Never the same exercise as a core lesson's.
+        const core = new Set(out.lessons.slice(0, -1).flatMap((l) => l.exerciseIds));
+        expect(review.exerciseIds.some((id) => core.has(id))).toBe(false);
+      }
+    });
+
+    it('keeps to 60 for a large unit', () => {
+      const out = ok(unitInput(30, 6));
+      expect(out.lessons.at(-1)!.exerciseIds).toHaveLength(60);
+    });
+  });
+
+  /** Two units of one section: u1 has items 0–5, u2 items 6–11. */
+  function twoUnits(audio = true) {
+    const base = unitInput(12, 1, { audio });
+    const unitOf = (i: number) => (i < 6 ? 'u1' : 'u2');
+    const learningItems = base.learningItems.map((li, i) => ({ ...li, unitId: unitOf(i) }));
+    // Each sentence belongs to the later of its two items' units.
+    const sentences = base.sentences.map((s, i) => ({ ...s, unitId: unitOf(i + 1) }));
+    const units = [
+      { unitId: 'u1', targetItems: learningItems.slice(0, 6).map((l) => l.learningItemId) },
+      { unitId: 'u2', targetItems: learningItems.slice(6).map((l) => l.learningItemId) },
+    ];
+    const { unit: _u, ...rest } = base;
+    return { ...rest, learningItems, sentences, units };
+  }
+
+  describe('assembleSectionReview', () => {
+    const run = (questions = 20, audio = true) => {
+      const { units, ...rest } = twoUnits(audio);
+      return {
+        units,
+        r: assembleSectionReview({ ...rest, section: { sectionId: 's1' }, units, questions }),
+      };
+    };
+
+    it('covers every item of the section, introduces nothing, keeps to 120, presents questions', () => {
+      const { units, r } = run();
+      if (!r.ok) throw new Error(JSON.stringify(r.error));
+      const { lesson, exercises } = r.value;
+      expect(lesson).toMatchObject({
+        lessonId: 's1.review',
+        kind: 'sectionReview',
+        sectionId: 's1',
+        presentCount: 20,
+      });
+      expect(lesson.unitId).toBeUndefined();
+      const byId = byIdOf(exercises);
+      const pool = lesson.exerciseIds.map((id) => byId.get(id)!);
+      expect(pool.length).toBeLessThanOrEqual(120);
+      expect(pool.every((e) => e.introduces.length === 0)).toBe(true);
+      const items = new Set(units.flatMap((u) => u.targetItems));
+      const covered = new Set(pool.flatMap((e) => e.practises));
+      expect([...items].filter((id) => !covered.has(id))).toEqual([]);
+      expect(pool.every((e) => e.practises.every((p) => items.has(p)))).toBe(true);
+      expect(pool.filter((e) => !SPEAKING.has(e.type)).length).toBeGreaterThanOrEqual(20);
+    });
+
+    it('is deterministic whatever the order of its inputs', () => {
+      const { units, ...rest } = twoUnits();
+      const a = assembleSectionReview({
+        ...rest,
+        section: { sectionId: 's1' },
+        units,
+        questions: 20,
+      });
+      const b = assembleSectionReview({
+        ...rest,
+        sentences: shuffled(rest.sentences, 4),
+        pool: shuffled(rest.pool, 2),
+        learningItems: shuffled(rest.learningItems, 6),
+        section: { sectionId: 's1' },
+        units,
+        questions: 20,
+      });
+      expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+    });
+
+    it('NOT_ENOUGH_SOURCES when it cannot hold questions non-speaking exercises', () => {
+      const { units, ...rest } = twoUnits();
+      const tiny = [{ unitId: 'u1', targetItems: units[0]!.targetItems.slice(0, 1) }];
+      const r = assembleSectionReview({
+        ...rest,
+        section: { sectionId: 's1' },
+        units: tiny,
+        questions: 20,
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.map((e) => e.code)).toContain('NOT_ENOUGH_SOURCES');
+    });
+  });
+
+  describe('assembleJumpAhead', () => {
+    const run = (questions = 20) => {
+      const { units, ...rest } = twoUnits();
+      return {
+        units,
+        r: assembleJumpAhead({
+          ...rest,
+          section: { sectionId: 's2' },
+          earlierUnits: units,
+          questions,
+        }),
+      };
+    };
+
+    it('is reading/writing only, over every earlier unit, introducing nothing, at most 120', () => {
+      const { units, r } = run();
+      if (!r.ok) throw new Error(JSON.stringify(r.error));
+      const { lesson, exercises } = r.value;
+      expect(lesson).toMatchObject({
+        lessonId: 's2.jump',
+        kind: 'jumpAhead',
+        sectionId: 's2',
+        presentCount: 20,
+      });
+      const byId = byIdOf(exercises);
+      const pool = lesson.exerciseIds.map((id) => byId.get(id)!);
+      expect(pool.length).toBeGreaterThanOrEqual(20);
+      expect(pool.length).toBeLessThanOrEqual(120);
+      expect(pool.every((e) => e.modality === 'readWrite')).toBe(true);
+      expect(pool.every((e) => e.introduces.length === 0)).toBe(true);
+      const unitOf = new Map(units.flatMap((u) => u.targetItems.map((id) => [id, u.unitId])));
+      const perUnit = new Map<string, number>();
+      for (const e of pool) {
+        expect(e.practises.every((p) => unitOf.has(p))).toBe(true);
+        for (const u of new Set(e.practises.map((p) => unitOf.get(p)!))) {
+          perUnit.set(u, (perUnit.get(u) ?? 0) + 1);
+        }
+      }
+      expect([...perUnit.keys()].sort()).toEqual(['u1', 'u2']);
+    });
+
+    it('is deterministic, and its IDs never collide with the section review pool', () => {
+      const a = run().r;
+      const b = run().r;
+      expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+      if (a.ok)
+        expect(a.value.lesson.exerciseIds.every((id) => id.startsWith('s2.jump.'))).toBe(true);
+    });
+
+    it('NOT_ENOUGH_SOURCES when it cannot hold questions reading/writing exercises', () => {
+      const r = run(1000).r;
+      expect(r.ok).toBe(false);
+    });
   });
 });

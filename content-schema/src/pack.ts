@@ -132,6 +132,10 @@ export const outlineUnitSchema = z.strictObject({
   points: z.int().min(1).optional(),
   /** The unit's Tips, so the course screen can offer them before any lesson is installed. */
   tipIds: z.array(idSchema),
+  /** The guidebook's key phrases (FR-094), and the review node, which is the last of `lessons`
+   * (FR-093). Absent in outlines built before T271. */
+  keyPhraseIds: z.array(idSchema).optional(),
+  reviewLessonId: idSchema.optional(),
   lessons: z.array(idSchema).min(1),
 });
 
@@ -140,6 +144,10 @@ export const outlineSectionSchema = z
     sectionId: idSchema,
     order: z.int().min(1),
     cefrLevel: cefrLevelSchema,
+    /** The jump-ahead test (FR-102) and the section review node (FR-103). Absent in outlines
+     * built before T271. */
+    jumpAheadLessonId: idSchema.optional(),
+    reviewLessonId: idSchema.optional(),
     units: z.array(outlineUnitSchema).min(1),
   })
   .refine((s) => new Set(s.units.map((u) => u.order)).size === s.units.length, {
@@ -215,6 +223,8 @@ export function courseOutlineFrom(
       sectionId: s.sectionId,
       order: s.order,
       cefrLevel: s.cefrLevel,
+      ...(s.jumpAheadLessonId ? { jumpAheadLessonId: s.jumpAheadLessonId } : {}),
+      reviewLessonId: s.reviewLessonId,
       units: s.units.map((u) => {
         const p = points.get(u.spineUnitId);
         return {
@@ -226,6 +236,8 @@ export function courseOutlineFrom(
           spineUnitId: u.spineUnitId,
           ...(p !== undefined ? { points: p } : {}),
           tipIds: u.tipIds,
+          keyPhraseIds: u.keyPhraseIds,
+          reviewLessonId: u.reviewLessonId,
           lessons: u.lessons,
         };
       }),

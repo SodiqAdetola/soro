@@ -57,6 +57,45 @@ describe('course order (FR-005)', () => {
     expect(nextLessonId(outline, 'nope')).toBeUndefined();
   });
 
+  it('puts each section review node after its last unit and leaves out jump-ahead tests (T271)', () => {
+    const withPools: CourseOutline = {
+      courseVersion: '1.0.0',
+      sections: [
+        {
+          sectionId: 's2',
+          order: 2,
+          cefrLevel: 'A2',
+          jumpAheadLessonId: 'j2',
+          reviewLessonId: 'sr2',
+          units: [unit('u3', 1, ['l4', 'r3'])],
+        },
+        {
+          sectionId: 's1',
+          order: 1,
+          cefrLevel: 'A1',
+          reviewLessonId: 'sr1',
+          units: [unit('u2', 2, ['l3', 'r2']), unit('u1', 1, ['l1', 'l2', 'r1'])],
+        },
+      ],
+    };
+    expect(orderedLessonIds(withPools)).toEqual([
+      'l1',
+      'l2',
+      'r1',
+      'l3',
+      'r2',
+      'sr1',
+      'l4',
+      'r3',
+      'sr2',
+    ]);
+    // The section review node unlocks after the last unit's review node, and unlocks the next
+    // section; the jump-ahead test is never in the sequence.
+    expect(nextLessonId(withPools, 'r2')).toBe('sr1');
+    expect(nextLessonId(withPools, 'sr1')).toBe('l4');
+    expect(nextLessonId(withPools, 'j2')).toBeUndefined();
+  });
+
   it('only the first lesson is unlocked for a new learner', async () => {
     const progress = await readProgress(await freshDb());
     expect(orderedLessonIds(outline).map((id) => isUnlocked(outline, progress, id))).toEqual([

@@ -33,7 +33,13 @@ import {
   type Spine,
   type TemplateId,
 } from '@soro/content-schema';
-import { assembleUnit, type AssembleError } from '@soro/engine';
+import {
+  assembleJumpAhead,
+  assembleSectionReview,
+  assembleUnit,
+  type AssembleError,
+  type PlanUnitRef,
+} from '@soro/engine';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
@@ -141,6 +147,20 @@ export function generateCourse(input: CourseFilesIn): Generated {
   const base = String(oldCourse.baseLanguage ?? '');
 
   const sectionsOut: Json[] = [];
+  /** Units of the sections generated so far, for the next jump-ahead test (FR-102). */
+  const earlierUnits: PlanUnitRef[] = [];
+  /** Removes a lesson's generated exercises (and their replacements) and the lesson itself. */
+  const dropLesson = (id: string) => {
+    const lesson = lessonsOut.get(id);
+    for (const eid of (lesson?.exerciseIds as string[] | undefined) ?? []) {
+      const e = exercisesOut.get(eid);
+      if (e?.generated) {
+        exercisesOut.delete(eid);
+        if (e.replacementExerciseId) exercisesOut.delete(e.replacementExerciseId);
+      }
+    }
+    lessonsOut.delete(id);
+  };
   for (const planSection of [...input.plan.sections].sort((a, b) => a.order - b.order)) {
     const spineSection = spineSections.get(planSection.spineSectionId);
     const old = oldSections.find((s) => s.sectionId === planSection.sectionId);
@@ -212,17 +232,7 @@ export function generateCourse(input: CourseFilesIn): Generated {
         continue;
       }
       // Replace the unit's generated lessons and exercises; hand-made ones stay.
-      for (const id of (oldUnit?.lessons as string[] | undefined) ?? []) {
-        const lesson = lessonsOut.get(id);
-        for (const eid of (lesson?.exerciseIds as string[] | undefined) ?? []) {
-          const e = exercisesOut.get(eid);
-          if (e?.generated) {
-            exercisesOut.delete(eid);
-            if (e.replacementExerciseId) exercisesOut.delete(e.replacementExerciseId);
-          }
-        }
-        lessonsOut.delete(id);
-      }
+      for (const id of (oldUnit?.lessons as string[] | undefined) ?? []) dropLesson(id);
       for (const l of r.value.lessons) lessonsOut.set(l.lessonId, l);
       for (const e of r.value.exercises) exercisesOut.set(e.exerciseId, e);
       units.push({
@@ -235,14 +245,84 @@ export function generateCourse(input: CourseFilesIn): Generated {
         spineUnitId: pu.spineUnitId,
         tipIds: pu.tips.map((t) => t.tipId),
         recycledItemIds: [...pu.recycledItems],
+        keyPhraseIds: [...pu.keyPhraseIds],
         lessons: r.value.lessons.map((l) => l.lessonId),
+        reviewLessonId: r.value.lessons.at(-1)!.lessonId,
       });
     }
+
+    // The section's pools (T272): its review node over its units, and from the second section a
+    // jump-ahead test over every earlier unit. One that cannot be made keeps its last generated
+    // files, like a held unit.
+    const sectionId = planSection.sectionId;
+    const refs = [...design.units]
+      .sort((a, b) => a.order - b.order)
+      .map((u) => ({ unitId: u.unitId, targetItems: u.targetItems.map((t) => t.learningItemId) }));
+    const poolArgs = {
+      section: { sectionId },
+      learningItems: pool,
+      sentences: input.sentences,
+      templates: input.templates,
+      pool,
+      texts,
+      clips,
+      profiles: input.profiles,
+      audio: input.audio,
+    };
+    const pools: Json = {};
+    const makePool = (
+      field: 'reviewLessonId' | 'jumpAheadLessonId',
+      make: () => ReturnType<typeof assembleSectionReview>,
+    ) => {
+      const r = make();
+      const oldId = old?.[field] as string | undefined;
+      if (!r.ok) {
+        for (const e of r.error) {
+          errors.push({
+            code: e.code,
+            sectionId,
+            ...(e.lessonId ? { lessonId: e.lessonId } : {}),
+            ...(e.learningItemId ? { learningItemId: e.learningItemId } : {}),
+          });
+        }
+        if (oldId) pools[field] = oldId;
+        return;
+      }
+      if (oldId) dropLesson(oldId);
+      lessonsOut.set(r.value.lesson.lessonId, r.value.lesson);
+      for (const e of r.value.exercises) exercisesOut.set(e.exerciseId, e);
+      pools[field] = r.value.lesson.lessonId;
+    };
+    if (!input.onlyUnit || design.units.some((u) => u.unitId === input.onlyUnit)) {
+      if (earlierUnits.length) {
+        makePool('jumpAheadLessonId', () =>
+          assembleJumpAhead({
+            ...poolArgs,
+            earlierUnits,
+            questions: input.spine.settings.jumpAhead.questions,
+          }),
+        );
+      }
+      makePool('reviewLessonId', () =>
+        assembleSectionReview({
+          ...poolArgs,
+          units: refs,
+          questions: input.spine.settings.sectionReview.questions,
+        }),
+      );
+    } else {
+      for (const f of ['jumpAheadLessonId', 'reviewLessonId'] as const) {
+        if (old?.[f]) pools[f] = old[f];
+      }
+    }
+    earlierUnits.push(...refs);
     sectionsOut.push({
-      sectionId: planSection.sectionId,
+      sectionId,
       order: planSection.order,
       cefrLevel: spineSection.cefrLevel,
       designHash: designHash(design),
+      ...(pools.jumpAheadLessonId ? { jumpAheadLessonId: pools.jumpAheadLessonId } : {}),
+      reviewLessonId: pools.reviewLessonId,
       units,
     });
   }
@@ -252,9 +332,10 @@ export function generateCourse(input: CourseFilesIn): Generated {
     spineId: input.plan.spineId,
     sections: sectionsOut,
   };
-  const ordered = sectionsOut.flatMap((s) =>
-    (s.units as Json[]).flatMap((u) => u.lessons as string[]),
-  );
+  const ordered = sectionsOut.flatMap((s) => [
+    ...(s.units as Json[]).flatMap((u) => u.lessons as string[]),
+    ...[s.reviewLessonId, s.jumpAheadLessonId].filter((l): l is string => typeof l === 'string'),
+  ]);
   const lessons = [
     ...ordered.flatMap((id) => (lessonsOut.has(id) ? [lessonsOut.get(id)!] : [])),
     ...[...lessonsOut.values()].filter((l) => !ordered.includes(l.lessonId as string)),

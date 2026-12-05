@@ -119,8 +119,11 @@ export function verifyPacks(opts: VerifyOptions): Outcome {
       message: `version ${c.version}`,
     });
   }
-  for (const packs of packsByCourse.values()) {
-    // A lesson under the recycling share warns (FR-104); every other violation is an error.
+  // The curriculum is rebuilt only from a full set of verified packs: with one refused, every
+  // pool and lesson after it would be reported again as noise.
+  for (const packs of errors.length ? [] : packsByCourse.values()) {
+    // A lesson under the recycling share or the unit shape warns (FR-093, FR-104); every other
+    // violation is an error.
     for (const { severity, ...issue } of curriculumIssues(packs)) {
       (severity === 'warning' ? warnings : errors).push(issue);
     }

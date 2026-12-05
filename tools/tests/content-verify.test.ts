@@ -31,7 +31,7 @@ async function built() {
     spineFile: path.join(repoRoot, 'content/fixtures/spine/spine.json'),
   });
   expect(r.errors).toEqual([]);
-  return { outDir, pack: r.packs[0]! };
+  return { outDir, pack: r.packs[0]!, packs: r.packs };
 }
 
 const codes = (o: { errors: { code: string }[] }) => o.errors.map((e) => e.code);
@@ -138,13 +138,16 @@ describe('verifyPacks', () => {
       trustedKeys,
       revokedKeyIds: [],
     });
-    expect(o.errors).toEqual([
-      expect.objectContaining({
-        code: 'APPROVAL_INVALID',
-        itemId: 'yo.w1',
-        message: 'POLICY_NOT_IN_FORCE',
-      }),
-    ]);
+    // Reported by each of the three packs that carry it (T271).
+    expect(o.errors).toEqual(
+      Array.from({ length: 3 }, () =>
+        expect.objectContaining({
+          code: 'APPROVAL_INVALID',
+          itemId: 'yo.w1',
+          message: 'POLICY_NOT_IN_FORCE',
+        }),
+      ),
+    );
   });
 
   it('passes for freshly built packs', async () => {
@@ -157,7 +160,8 @@ describe('verifyPacks', () => {
     });
     expect(o.errors).toEqual([]);
     expect(o.ok).toBe(true);
-    expect((o.data as { verified: unknown[] }).verified).toHaveLength(1);
+    // The lesson, the review node and the section review node (T271).
+    expect((o.data as { verified: unknown[] }).verified).toHaveLength(3);
   });
 
   it('fails on a tampered file', async () => {
@@ -178,7 +182,7 @@ describe('verifyPacks', () => {
 
   it('fails on an untrusted or revoked key', async () => {
     const { outDir } = await built();
-    // Once for the pack and once for the course outline file (T190).
+    // Once for each of the three packs and once for the course outline file (T190).
     expect(
       codes(
         verifyPacks({
@@ -188,7 +192,7 @@ describe('verifyPacks', () => {
           revokedKeyIds: [],
         }),
       ),
-    ).toEqual(['UNKNOWN_KEY', 'UNKNOWN_KEY']);
+    ).toEqual(['UNKNOWN_KEY', 'UNKNOWN_KEY', 'UNKNOWN_KEY', 'UNKNOWN_KEY']);
     expect(
       codes(
         verifyPacks({
@@ -198,7 +202,7 @@ describe('verifyPacks', () => {
           revokedKeyIds: ['k1'],
         }),
       ),
-    ).toEqual(['KEY_REVOKED', 'KEY_REVOKED']);
+    ).toEqual(['KEY_REVOKED', 'KEY_REVOKED', 'KEY_REVOKED', 'KEY_REVOKED']);
   });
 
   it('fails when the directory name does not match the manifest', async () => {
@@ -285,10 +289,13 @@ describe('verifyPacks: teach before test over the signed packs (T197)', () => {
   });
 
   it('reports PHRASES_FIRST, GRAMMAR_FIRST_UNIT and GRAMMAR_ONLY over the packs, without the spine (T263)', async () => {
-    const { outDir, pack } = await built();
-    resignLesson(pack.dir, (l) => {
-      l.learningItems[0].kind = 'grammar';
-    });
+    const { outDir, packs } = await built();
+    // Every pack carries the item; change it in each, as a release would.
+    for (const p of packs) {
+      resignLesson(p.dir, (l) => {
+        l.learningItems[0].kind = 'grammar';
+      });
+    }
     const o = verifyPacks({
       contentRoot: path.join(repoRoot, 'content'),
       packsDir: outDir,
@@ -430,8 +437,22 @@ describe('dev fixtures (T036, T037)', () => {
         fixturesRoot: path.join(content, 'fixtures'),
         spineFile: path.join(content, 'fixtures/spine/spine.json'),
       });
-      expect([r.errors, r.warnings]).toEqual([[], []]);
-      expect(r.packs.map((p) => p.lessonId)).toEqual(['l1', 'l2', 'l3', 'l4']);
+      // The fixture's units are shorter than the 4–6 core lessons a real unit has (FR-093).
+      expect(r.errors).toEqual([]);
+      expect(new Set(r.warnings.map((w) => w.code))).toEqual(new Set(['UNIT_SHAPE']));
+      expect(r.packs.map((p) => p.lessonId)).toEqual([
+        'l1',
+        'l2',
+        'l3',
+        'r1',
+        'l4',
+        'r2',
+        'sr1',
+        'l5',
+        'r3',
+        'sr2',
+        'j1b',
+      ]);
       expect(
         verifyPacks({
           contentRoot: path.join(repoRoot, 'content'),

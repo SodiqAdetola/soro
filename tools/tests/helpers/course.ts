@@ -136,6 +136,10 @@ function withClips(c: CourseFiles): void {
   }
 }
 
+/** Exercise IDs of a pool lesson. */
+export const poolIds = (lessonId: string, n: number) =>
+  Array.from({ length: n }, (_, i) => `${lessonId}.p${i + 1}`);
+
 export function defaultCourse(n = 10): CourseFiles {
   const ids = Array.from({ length: n }, (_, i) => `ex${i + 1}`);
   return {
@@ -151,6 +155,8 @@ export function defaultCourse(n = 10): CourseFiles {
           sectionId: 's1',
           order: 1,
           cefrLevel: 'A1',
+          // The section review node (FR-103), after the section's last unit.
+          reviewLessonId: 'sr1',
           units: [
             {
               unitId: 'u1',
@@ -159,15 +165,40 @@ export function defaultCourse(n = 10): CourseFiles {
               canDoItemId: 'en.cando.u1',
               scenarioItemId: 'en.scenario.u1',
               spineUnitId: 'fx.u1',
-              lessons: ['l1'],
+              keyPhraseIds: ['li.w1'],
+              // The review node is last (FR-093).
+              lessons: ['l1', 'r1'],
+              reviewLessonId: 'r1',
             },
           ],
         },
       ],
     },
-    lessons: [{ lessonId: 'l1', unitId: 'u1', order: 1, exerciseIds: ids }],
+    lessons: [
+      { lessonId: 'l1', unitId: 'u1', order: 1, exerciseIds: ids },
+      // Pools: the unit's review node presents 10; the section review node the spine's 20.
+      {
+        lessonId: 'r1',
+        kind: 'review',
+        unitId: 'u1',
+        order: 2,
+        exerciseIds: poolIds('r1', 10),
+        presentCount: 10,
+      },
+      {
+        lessonId: 'sr1',
+        kind: 'sectionReview',
+        sectionId: 's1',
+        order: 1,
+        exerciseIds: poolIds('sr1', 20),
+        presentCount: 20,
+      },
+    ],
     // The first exercise introduces li.w1; the rest practise it (teach before test, FR-071).
-    exercises: ids.map((id, i) => exercise(id, i === 0 ? { introduces: ['li.w1'] } : {})),
+    exercises: [
+      ...ids.map((id, i) => exercise(id, i === 0 ? { introduces: ['li.w1'] } : {})),
+      ...[...poolIds('r1', 10), ...poolIds('sr1', 20)].map((id) => exercise(id)),
+    ],
     items: [
       textItem('yo.w1', 'b\u00E0\u1E63\u1ECD\u0301'),
       textItem('en.w1', 'test word one', 'en'),
@@ -269,7 +300,9 @@ export function addRecyclingUnit(c: CourseFiles, earlier: number): void {
     scenarioItemId: 'en.scenario.u1',
     spineUnitId: 'fx.u2',
     recycledItemIds: ['li.w1'],
-    lessons: ['l2'],
+    keyPhraseIds: ['li.w2'],
+    lessons: ['l2', 'r2'],
+    reviewLessonId: 'r2',
   });
   c.learningItems.push({
     learningItemId: 'li.w2',
@@ -280,6 +313,18 @@ export function addRecyclingUnit(c: CourseFiles, earlier: number): void {
   });
   const ids = Array.from({ length: 10 }, (_, i) => `u2ex${i + 1}`);
   c.lessons.push({ lessonId: 'l2', unitId: 'u2', order: 1, exerciseIds: ids });
+  // u2's review node, and the section review node now covers li.w2 too.
+  const review = poolIds('r2', 10);
+  c.lessons.push({
+    lessonId: 'r2',
+    kind: 'review',
+    unitId: 'u2',
+    order: 2,
+    exerciseIds: review,
+    presentCount: 10,
+  });
+  for (const id of review) c.exercises.push(exercise(id, { practises: ['li.w2'] }));
+  c.exercises.find((e) => e.exerciseId === 'sr1.p1')!.practises = ['li.w2'];
   ids.forEach((id, i) =>
     c.exercises.push(
       exercise(id, {

@@ -112,25 +112,30 @@ describe('CourseScreen', () => {
   });
 
   describe('sections, levels, can-do goals and Tips (T205)', () => {
-    /** The fixture with a second section (A2) whose unit has a Tip but no lesson installed. */
+    /** The fixture (sections a1 and a1b, T271) with a third section (A2) whose unit has a Tip
+     * but no lesson installed. */
     const twoSections = () => {
       const fx = structuredClone(fixture);
       fx.course.sections.push({
         sectionId: 'a2',
-        order: 2,
+        order: 3,
         cefrLevel: 'A2',
+        jumpAheadLessonId: 'j9',
+        reviewLessonId: 'sr9',
         units: [
           {
-            unitId: 'u3',
+            unitId: 'u9',
             order: 1,
             stage: 'mixed',
             canDoItemId: 'en.cando.u1',
             scenarioItemId: 'en.scenario.u1',
-            spineUnitId: 'fx.u3',
-            tipIds: ['tip.u3'],
+            spineUnitId: 'fx.u9',
+            tipIds: ['tip.u9'],
             recycledItemIds: [],
-            // l1 to l3 are unit u1's lessons and l4 unit u2's; l5 is a lesson of this made-up section.
-            lessons: ['l5'],
+            keyPhraseIds: [],
+            // l9 and r9 are lessons of this made-up section.
+            lessons: ['l9', 'r9'],
+            reviewLessonId: 'r9',
           },
         ],
       });
@@ -144,9 +149,9 @@ describe('CourseScreen', () => {
       expect(a1.props.accessibilityLabel).toBe('Level A1, Beginner');
       expect(screen.getByTestId('level-a2').props.accessibilityLabel).toBe('Level A2, Elementary');
       const order = screen.getAllByTestId(/^section-/).map((n) => n.props.testID);
-      expect(order).toEqual(['section-a1', 'section-a2']);
+      expect(order).toEqual(['section-a1', 'section-a1b', 'section-a2']);
       // Unit numbers run across the course.
-      expect(screen.getByRole('header', { name: 'Unit 3' })).toBeTruthy();
+      expect(screen.getByRole('header', { name: 'Unit 4' })).toBeTruthy();
     });
 
     it("shows the unit's can-do goal, labelled with the base language", async () => {
@@ -188,30 +193,27 @@ describe('CourseScreen', () => {
 
     it('says the Tips need downloading when no lesson of the unit is installed', async () => {
       await renderScreen(<CourseScreen />, await installedContent(['l1', 'l2'], twoSections()));
-      const action = await screen.findByTestId('tips-u3');
+      const action = await screen.findByTestId('tips-u9');
       expect(action.props.accessibilityLabel).toBe('Download a lesson to read the Tips');
       expect(action.props.accessibilityState.disabled).toBe(true);
     });
 
     it('unlocks across sections in course order', async () => {
-      const c = await installedContent(['l1', 'l2'], twoSections());
-      const outline = fixtureOutline(twoSections());
-      await recordCompletion(c.db, outline, 'l1');
-      await recordCompletion(c.db, outline, 'l2');
-      await recordCompletion(c.db, outline, 'l3');
-      await recordCompletion(c.db, outline, 'l4');
+      const c = await installedContent(['l1', 'l2']);
+      const outline = fixtureOutline(fixture);
+      // Section a1's lessons, review nodes and section review node, in course order (T271).
+      for (const l of ['l1', 'l2', 'l3', 'r1', 'l4', 'r2', 'sr1']) {
+        await recordCompletion(c.db, outline, l);
+      }
       await renderScreen(<CourseScreen />, c);
-      // l5 (section A2) is unlocked, though it is not downloaded.
-      expect((await screen.findByTestId('lesson-l5')).props.accessibilityLabel).toBe(
-        'Lesson 5, Not downloaded',
+      // l5 (section a1b) is unlocked, though it is not downloaded.
+      expect((await screen.findByTestId('lesson-l5')).props.accessibilityLabel).toMatch(
+        /Not downloaded$/,
       );
       const progress = await c.db.getAllAsync('SELECT lesson_id FROM unlocks ORDER BY lesson_id');
-      expect(progress).toEqual([
-        { lesson_id: 'l2' },
-        { lesson_id: 'l3' },
-        { lesson_id: 'l4' },
-        { lesson_id: 'l5' },
-      ]);
+      expect(progress.map((r) => (r as { lesson_id: string }).lesson_id).sort()).toEqual(
+        ['l2', 'l3', 'l4', 'l5', 'r1', 'r2', 'sr1'].sort(),
+      );
     });
 
     it('renders sections and Tips accessibly in RTL', async () => {

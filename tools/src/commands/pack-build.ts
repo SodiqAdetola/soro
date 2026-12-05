@@ -126,7 +126,7 @@ const spinePathFor = (opts: BuildOptions) =>
 /** The build rules for generated exercises (T256; contracts/lesson-pack.md): TEMPLATE_NOT_APPROVED,
  * GENERATED_STALE, UNIT_HELD (a unit whose generated exercises use a withdrawn or unapproved item
  * keeps its released packs, with a warning; one never released fails), and, with --env prod,
- * DESIGN_NOT_APPROVED. Returns the held units, which are not rebuilt. */
+ * DESIGN_NOT_APPROVED. Returns the held units and section pool lessons, which are not rebuilt. */
 function generatedCourseRules(
   opts: BuildOptions,
   course: Pick<Course, 'courseId' | 'sections'>,
@@ -174,6 +174,17 @@ function generatedCourseRules(
     ? (JSON.parse(readFileSync(versionsPath, 'utf8')) as { packs: Record<string, unknown> }).packs
     : {};
   const lessonsOfUnit = new Map(unitsInOrder(course.sections).map((u) => [u.unitId, u.lessons]));
+  // A section's pools are held like a unit (T272), keyed by their lesson ID.
+  for (const s of course.sections) {
+    for (const l of [s.reviewLessonId, s.jumpAheadLessonId]) {
+      if (l) lessonsOfUnit.set(l, [l]);
+    }
+  }
+  const sectionOf = new Map(
+    course.sections.flatMap((s) =>
+      [s.reviewLessonId, s.jumpAheadLessonId].flatMap((l) => (l ? [[l, s.sectionId]] : [])),
+    ),
+  );
   for (const [unitId, lessonIds] of lessonsOfUnit) {
     const unitExercises = exercises.filter((e) =>
       lessonIds.some((l) => String(e.exerciseId).startsWith(`${l}.`)),
@@ -185,12 +196,13 @@ function generatedCourseRules(
     );
     if (!blocked) continue;
     held.add(unitId);
+    const sectionId = sectionOf.get(unitId);
     const wasReleased = lessonIds.some((l) =>
-      Object.hasOwn(released, `${course.courseId}.${unitId}.${l}`),
+      Object.hasOwn(released, `${course.courseId}.${sectionId ?? unitId}.${l}`),
     );
     (wasReleased ? warnings : errors).push({
       code: 'UNIT_HELD',
-      unitId,
+      ...(sectionId ? { sectionId, lessonId: unitId } : { unitId }),
       message: wasReleased
         ? 'its released packs are kept as they are'
         : 'it could not be regenerated and was never released',
@@ -484,18 +496,37 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     warnings,
   );
 
+  // Every pack, in course order: each unit's lessons (its review node last), then the section's
+  // review node and jump-ahead test (T271). Section packs carry no Tips and no key phrases.
   const planned: PlannedPack[] = [];
-  for (const unit of units) {
-    if (held.has(unit.unitId)) continue;
-    const unitTypes: ExerciseType[] = [];
-    for (const lessonId of unit.lessons) {
-      const ctx = { unitId: unit.unitId, lessonId };
+  const unitTypes = new Map<string, ExerciseType[]>(units.map((u) => [u.unitId, []]));
+  const targets: { scope: PackScope; lessonId: string }[] = [];
+  for (const section of [...course.data.sections].sort((a, b) => a.order - b.order)) {
+    for (const unit of [...section.units].sort((a, b) => a.order - b.order)) {
+      if (held.has(unit.unitId)) continue;
+      const scope = { unitId: unit.unitId, tipIds: unit.tipIds, keyPhraseIds: unit.keyPhraseIds };
+      for (const lessonId of unit.lessons) targets.push({ scope, lessonId });
+    }
+    const scope = { sectionId: section.sectionId, tipIds: [], keyPhraseIds: [] };
+    for (const [lessonId, kind] of [
+      [section.reviewLessonId, 'sectionReview'],
+      [section.jumpAheadLessonId, 'jumpAhead'],
+    ] as const) {
+      if (lessonId) targets.push({ scope: { ...scope, kind }, lessonId });
+    }
+  }
+  for (const { scope, lessonId } of targets) {
+    if (scope.sectionId && held.has(lessonId)) continue;
+    {
+      const ctx = scope.unitId
+        ? { unitId: scope.unitId, lessonId }
+        : { sectionId: scope.sectionId!, lessonId };
       const lessonRaw = lessons.get(lessonId);
       if (!lessonRaw) {
         errors.push({ code: 'LESSON_NOT_FOUND', ...ctx });
         continue;
       }
-      const lesson = checkLesson(lessonRaw, unit.unitId, ctx, errors);
+      const lesson = checkLesson(lessonRaw, scope, ctx, errors);
       if (!lesson) continue;
 
       // The lesson's exercises plus every replacement they point to.
@@ -509,16 +540,23 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         const ex = checkExercise(exerciseId, exercises, { ...ctx, exerciseId }, errors);
         if (!ex) continue;
         exerciseList.push(ex);
-        if (lesson.exerciseIds.includes(exerciseId)) unitTypes.push(ex.type);
+        if (lesson.kind === 'core' && lesson.exerciseIds.includes(exerciseId)) {
+          unitTypes.get(scope.unitId!)?.push(ex.type);
+        }
         if (ex.replacementExerciseId) queue.push(ex.replacementExerciseId);
       }
 
       // The learning items the exercises practise, and the unit's Tips (FR-071, FR-072).
       const learningById = new Map(learningItems.map((l) => [l.learningItemId, l]));
-      const practised = new Set(exerciseList.flatMap((e) => e.practises));
+      // A unit's packs also carry its key phrases, so the guidebook works offline (FR-094).
+      const practised = new Set([
+        ...exerciseList.flatMap((e) => e.practises),
+        ...scope.keyPhraseIds,
+      ]);
       const lessonLearningItems = learningItems.filter((l) => practised.has(l.learningItemId));
       const tipById = new Map(tips.map((t) => [t.tipId, t]));
-      const lessonTips = unit.tipIds.flatMap((id) => (tipById.has(id) ? [tipById.get(id)!] : []));
+      const lessonTips = scope.tipIds.flatMap((id) => (tipById.has(id) ? [tipById.get(id)!] : []));
+      checkPool(lesson, exerciseList, spine, ctx, errors);
       for (const e of exerciseList) {
         for (const id of e.introduces) {
           const meaning = learningById.get(id)?.meaningItemId;
@@ -631,7 +669,7 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([p, bytes]) => ({ path: p, sha256: sha256(bytes), bytes: bytes.length }));
       const totalBytes = fileEntries.reduce((n, f) => n + f.bytes, 0);
-      const packId = `${courseId}.${unit.unitId}.${lessonId}`;
+      const packId = `${courseId}.${scope.unitId ?? scope.sectionId}.${lessonId}`;
       if (totalBytes > PACK_MAX_BYTES) {
         errors.push({
           code: 'PACK_TOO_LARGE',
@@ -679,7 +717,11 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
         contentHash: sha256(canonicalJson(manifestBase)),
       });
     }
-    stageMixWarning(unit.unitId, unit.stage, unitTypes, warnings);
+  }
+  for (const unit of units) {
+    if (!held.has(unit.unitId)) {
+      stageMixWarning(unit.unitId, unit.stage, unitTypes.get(unit.unitId)!, warnings);
+    }
   }
 
   if (opts.env === 'prod') prodBundleRules(bundles, opts.registry ?? defaultRegistry, errors);
@@ -689,9 +731,60 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
   return { ok: true, packs, errors, warnings };
 }
 
-function checkLesson(raw: Raw, unitId: string, ctx: Where, errors: Issue[]): Lesson | undefined {
+/** Where a pack's lesson belongs: a unit (core lessons and the review node) or a section (its
+ * review node or jump-ahead test, `kind`). */
+type PackScope = {
+  unitId?: string;
+  sectionId?: string;
+  kind?: 'sectionReview' | 'jumpAhead';
+  tipIds: readonly string[];
+  keyPhraseIds: readonly string[];
+};
+
+/** A section pool presents the spine's count (FR-102, FR-103), and holds at least that many
+ * exercises it can present without speaking (a section review) or with reading and writing only
+ * (a jump-ahead test, so it never depends on audio or speech). */
+function checkPool(
+  lesson: Lesson,
+  exercises: readonly Exercise[],
+  spine: Spine | undefined,
+  ctx: Where,
+  errors: Issue[],
+): void {
+  if (lesson.kind !== 'sectionReview' && lesson.kind !== 'jumpAhead') return;
+  const own = exercises.filter((e) => lesson.exerciseIds.includes(e.exerciseId));
+  const [want, usable, rule] =
+    lesson.kind === 'sectionReview'
+      ? [
+          spine?.settings.sectionReview.questions,
+          own.filter((e) => e.modality !== 'speaking'),
+          'not speaking',
+        ]
+      : [
+          spine?.settings.jumpAhead.questions,
+          own.filter((e) => e.modality === 'readWrite'),
+          'reading/writing',
+        ];
+  if (want !== undefined && lesson.presentCount !== want) {
+    errors.push({
+      code: 'POOL_INVALID',
+      ...ctx,
+      message: `presents ${lesson.presentCount}; the spine says ${want}`,
+    });
+  }
+  if (usable.length < (lesson.presentCount ?? 0)) {
+    errors.push({
+      code: 'POOL_INVALID',
+      ...ctx,
+      message: `${usable.length} exercises ${rule}; it presents ${lesson.presentCount}`,
+    });
+  }
+}
+
+function checkLesson(raw: Raw, scope: PackScope, ctx: Where, errors: Issue[]): Lesson | undefined {
   const ids = raw.exerciseIds;
-  if (Array.isArray(ids) && (ids.length < 10 || ids.length > 15)) {
+  const core = raw.kind === undefined || raw.kind === 'core';
+  if (core && Array.isArray(ids) && (ids.length < 10 || ids.length > 15)) {
     errors.push({
       code: 'EXERCISE_COUNT',
       ...ctx,
@@ -704,7 +797,11 @@ function checkLesson(raw: Raw, unitId: string, ctx: Where, errors: Issue[]): Les
     for (const i of parsed.error.issues) errors.push(schemaIssue(i, ctx));
     return undefined;
   }
-  if (parsed.data.unitId !== unitId) {
+  const l = parsed.data;
+  const placed = scope.unitId
+    ? l.unitId === scope.unitId && (l.kind === 'core' || l.kind === 'review')
+    : l.sectionId === scope.sectionId && l.kind === scope.kind;
+  if (!placed) {
     errors.push({ code: 'LESSON_UNIT_MISMATCH', ...ctx });
     return undefined;
   }

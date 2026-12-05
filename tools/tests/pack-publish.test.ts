@@ -68,8 +68,12 @@ describe('soro pack publish', () => {
     expect(
       uploads.filter((u) => u.url.includes(`/packs/${encodeURIComponent(storagePath)}/`)),
     ).toHaveLength(files.length);
-    const rpcs = s.calls.filter((c) => c.url.endsWith('/rpc/content_publish_pack'));
-    expect(rpcs).toHaveLength(s.built.packs.length);
+    const all = s.calls.filter((c) => c.url.endsWith('/rpc/content_publish_pack'));
+    expect(all).toHaveLength(s.built.packs.length);
+    // Packs are published in directory order; take this pack's record.
+    const rpcs = all.filter(
+      (c) => (c.body as { pack: { packId: string } }).pack.packId === pack.packId,
+    );
     expect((rpcs[0]!.body as { pack: Record<string, unknown> }).pack).toMatchObject({
       packId: pack.packId,
       packVersion: pack.packVersion,

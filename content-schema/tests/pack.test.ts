@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   courseConfigSchema,
+  courseOutlineFrom,
   courseOutlineSchema,
   packLessonSchema,
   packManifestSchema,
 } from '../src/pack.ts';
+import { courseSchema } from '../src/course.ts';
 import { lessonJson } from './pack-helpers.ts';
 import {
   clone,
@@ -14,6 +16,7 @@ import {
   validLearningItem,
   validManifest,
   validOutline,
+  validCourse,
   validTip,
 } from './fixtures.ts';
 
@@ -168,5 +171,28 @@ describe('packLessonSchema (T193; learning items and tips in lesson.json)', () =
     const { tips: _t, ...noTips } = lessonJson();
     expect(packLessonSchema.safeParse(noTips).success).toBe(false);
     expect(packLessonSchema.safeParse(lessonJson()).success).toBe(true);
+  });
+});
+
+describe('outline unit shape (T271; contracts/lesson-pack.md, amended 2026-11-30 and 2026-12-04)', () => {
+  it('carries key phrases, review nodes, section review nodes and jump-ahead tests', () => {
+    const o = validOutline();
+    Object.assign(o.sections[0]!, { reviewLessonId: 'sr1', jumpAheadLessonId: 'j1' });
+    Object.assign(o.sections[0]!.units[0]!, { keyPhraseIds: ['li.one'], reviewLessonId: 'l2' });
+    expect(courseOutlineSchema.safeParse(o).success).toBe(true);
+    Object.assign(o.sections[0]!, { reviewLessonId: 'l1' });
+    expect(messages(courseOutlineSchema.safeParse(o))).toContain('duplicateLesson');
+  });
+
+  it('courseOutlineFrom copies them from course.json', () => {
+    const c = courseSchema.parse(validCourse());
+    Object.assign(c.sections[0]!, { jumpAheadLessonId: 'j1' });
+    const o = courseOutlineFrom(c, () => ({ version: 1, text: 'x' }));
+    expect(o.sections[0]).toMatchObject({ reviewLessonId: 'sr1', jumpAheadLessonId: 'j1' });
+    expect(o.sections[0]!.units[0]).toMatchObject({
+      keyPhraseIds: ['li.one'],
+      reviewLessonId: 'r1',
+      lessons: ['l1', 'l2', 'r1'],
+    });
   });
 });

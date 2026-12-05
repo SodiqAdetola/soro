@@ -61,7 +61,13 @@ describe('createLessonSession with withdrawnItemIds', () => {
   it('a withdrawn introduction makes the next practising exercise report the item as new', () => {
     const intro = { ...makeExercise('x.e1'), practises: ['A'], introduces: ['A'] };
     const later = { ...makeExercise('x.e2'), practises: ['A'] };
-    const l = { lessonId: 'x', unitId: 'u1', order: 1, exerciseIds: ['x.e1', 'x.e2'] };
+    const l = {
+      lessonId: 'x',
+      kind: 'core' as const,
+      unitId: 'u1',
+      order: 1,
+      exerciseIds: ['x.e1', 'x.e2'],
+    };
     const s = createLessonSession(l, [intro, later], { withdrawnItemIds: ['x.e1.a'] });
     expect(s.next()?.exerciseId).toBe('x.e2');
     expect(s.newItems('x.e2')).toEqual(['A']);

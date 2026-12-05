@@ -87,10 +87,15 @@ export function buildLessonPack(
     if (ids.has(e.exerciseId) && e.replacementExerciseId) ids.add(e.replacementExerciseId);
   const exercises = fx.exercises.filter((e) => ids.has(e.exerciseId));
   const { course } = fx;
-  const practised = new Set(exercises.flatMap((e) => e.practises ?? []));
+  // A unit's packs carry its Tips and key phrases; a section review node or jump-ahead test
+  // carries neither (T271).
+  const unit = course.sections.flatMap((s) => s.units).find((u) => u.unitId === lesson.unitId);
+  const practised = new Set([
+    ...exercises.flatMap((e) => e.practises ?? []),
+    ...(unit?.keyPhraseIds ?? []),
+  ]);
   const learningItems = fx.learningItems.filter((l) => practised.has(l.learningItemId));
-  const unit = course.sections.flatMap((s) => s.units).find((u) => u.unitId === lesson.unitId)!;
-  const tips = (unit.tipIds ?? []).map((id) => fx.tips.find((t) => t.tipId === id)!);
+  const tips = (unit?.tipIds ?? []).map((id) => fx.tips.find((t) => t.tipId === id)!);
   const used = new Set([
     ...exercises.flatMap((e) => e.dependsOnItemIds),
     ...learningItems.flatMap((l) => [l.meaningItemId, ...(l.formItemIds ?? [])]),
@@ -105,7 +110,7 @@ export function buildLessonPack(
     .flatMap((s) => s.units)
     .map((u) => byId.get(u.canDo.itemId)!)
     .filter((c) => !used.has(c.itemId));
-  const packId = `${course.courseId}.${lesson.unitId}.${lesson.lessonId}`;
+  const packId = `${course.courseId}.${lesson.unitId ?? lesson.sectionId}.${lesson.lessonId}`;
   const files = new Map<string, Uint8Array>([
     ['lesson.json', utf8(JSON.stringify({ lesson, exercises, items, learningItems, tips }))],
     [
