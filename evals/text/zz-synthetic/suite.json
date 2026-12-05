@@ -1,0 +1,15 @@
+{
+  "suiteId": "synthetic-text-drafting",
+  "kind": "text",
+  "languageCode": "zz-synthetic",
+  "baseLanguage": "en",
+  "evalSet": "eval-set.json",
+  "candidates": [
+    {
+      "id": "fixture-a",
+      "provider": "fixture",
+      "model": "fixture-1"
+    }
+  ],
+  "budgetUsdPerTask": 0.01
+}

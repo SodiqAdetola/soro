@@ -1,0 +1,16 @@
+{
+  "languageCode": "zz-synthetic",
+  "provider": "google",
+  "model": "fixture-model-a",
+  "voiceName": "zz-voice-a",
+  "voiceLocale": "und",
+  "styleInstruction": null,
+  "speakingRate": 1.0,
+  "pitch": 0,
+  "sampleRateHz": 24000,
+  "phoneticInput": {
+    "supported": false,
+    "formats": []
+  },
+  "g2p": null
+}

@@ -1,0 +1,17 @@
+{
+  "name": "spike-r02-supabase-linking",
+  "private": true,
+  "type": "module",
+  "description": "THROWAWAY spike for research R-02 (tasks T011). Never merged into production code.",
+  "scripts": {
+    "spike": "tsx src/spike.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2"
+  },
+  "devDependencies": {
+    "@types/node": "24",
+    "tsx": "^4.23.15",
+    "typescript": "6.0.3"
+  }
+}

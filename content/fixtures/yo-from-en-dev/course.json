@@ -1,0 +1,65 @@
+{
+  "courseId": "yo-from-en-dev",
+  "targetLanguage": "yo",
+  "baseLanguage": "en",
+  "version": "1.2.0",
+  "spineId": "fixture-spine",
+  "sections": [
+    {
+      "sectionId": "a1",
+      "order": 1,
+      "cefrLevel": "A1",
+      "units": [
+        {
+          "unitId": "u1",
+          "order": 1,
+          "stage": "recognition",
+          "canDoItemId": "en.cando.u1",
+          "scenarioItemId": "en.scenario.u1",
+          "spineUnitId": "fx.u1",
+          "tipIds": ["tip.u1.start", "tip.u1.marks"],
+          "lessons": ["l1", "l2", "l3", "r1"],
+          "recycledItemIds": [],
+          "reviewLessonId": "r1",
+          "keyPhraseIds": ["li.wA", "li.wB"]
+        },
+        {
+          "unitId": "u2",
+          "order": 2,
+          "stage": "mixed",
+          "canDoItemId": "en.cando.u2",
+          "scenarioItemId": "en.scenario.u2",
+          "spineUnitId": "fx.u2",
+          "tipIds": [],
+          "recycledItemIds": ["li.wA", "li.wD"],
+          "lessons": ["l4", "r2"],
+          "reviewLessonId": "r2",
+          "keyPhraseIds": ["li.wG"]
+        }
+      ],
+      "reviewLessonId": "sr1"
+    },
+    {
+      "sectionId": "a1b",
+      "order": 2,
+      "cefrLevel": "A1",
+      "jumpAheadLessonId": "j1b",
+      "reviewLessonId": "sr2",
+      "units": [
+        {
+          "unitId": "u3",
+          "order": 1,
+          "stage": "mixed",
+          "canDoItemId": "en.cando.u3",
+          "scenarioItemId": "en.scenario.u3",
+          "spineUnitId": "fx.u3",
+          "tipIds": [],
+          "recycledItemIds": [],
+          "keyPhraseIds": ["li.wH"],
+          "lessons": ["l5", "r3"],
+          "reviewLessonId": "r3"
+        }
+      ]
+    }
+  ]
+}

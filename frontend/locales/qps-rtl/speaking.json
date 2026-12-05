@@ -1,0 +1,36 @@
+{
+  "readAloud": {
+    "instruction": "‮Read this aloud‬"
+  },
+  "speakTranslation": {
+    "instruction": "‮Say the translation‬"
+  },
+  "listenRepeat": {
+    "instruction": "‮Say this phrase‬"
+  },
+  "dialogueRespond": {
+    "instruction": "‮Reply out loud‬"
+  },
+  "mic": {
+    "idle": "‮Tap to speak‬",
+    "recording": "‮Listening… tap to stop‬",
+    "checking": "‮Checking…‬"
+  },
+  "speakInstead": "‮Speak instead‬",
+  "cantSpeak": "‮Can’t speak now‬",
+  "consent": {
+    "title": "‮Before you speak‬",
+    "body": "‮Speaking exercises use your microphone to check what you say.‬",
+    "use": "‮Your recording is used only to check that one answer, then deleted straight away. It’s never played back, kept or shared, on your phone or anywhere else.‬",
+    "withdraw": "‮You can withdraw this at any time in Settings.‬",
+    "allow": "‮Allow and continue‬",
+    "notNow": "‮Not now‬"
+  },
+  "words": {
+    "heading": "‮Words we heard‬",
+    "recognised": "‮Recognised‬",
+    "notRecognised": "‮Not recognised‬",
+    "a11y": "{word}‮: ‬{status}",
+    "summary": "{recognised}‮ of ‬{total,plural,one{#‮ word‬} other{#‮ words‬}}‮ recognised‬"
+  }
+}

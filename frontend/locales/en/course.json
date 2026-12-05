@@ -1,0 +1,31 @@
+{
+  "title": "Your course",
+  "unitHeading": "Unit {order}",
+  "lessonTitle": "Lesson {order}",
+  "lessonA11y": "Lesson {order}, {status}",
+  "notDownloaded": "Not downloaded",
+  "empty": {
+    "title": "No lessons yet",
+    "body": "Lessons appear here once they are on this device."
+  },
+  "unitProgress": "{done} of {total} done",
+  "level": {
+    "A1": "A1",
+    "A2": "A2",
+    "B1": "B1",
+    "B2": "B2",
+    "C1": "C1",
+    "C2": "C2"
+  },
+  "levelName": {
+    "A1": "Beginner",
+    "A2": "Elementary",
+    "B1": "Intermediate",
+    "B2": "Upper intermediate",
+    "C1": "Advanced",
+    "C2": "Proficient"
+  },
+  "sectionA11y": "Level {level}, {name}",
+  "downloads": "Downloads",
+  "completedNotDownloaded": "Completed, not downloaded"
+}

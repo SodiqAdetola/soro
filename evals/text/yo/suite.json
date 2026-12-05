@@ -1,0 +1,9 @@
+{
+  "suiteId": "yoruba-text-drafting",
+  "kind": "text",
+  "languageCode": "yo",
+  "baseLanguage": "en",
+  "evalSet": "eval-set.json",
+  "candidates": [],
+  "budgetUsdPerTask": 2
+}

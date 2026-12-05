@@ -1,0 +1,16 @@
+{
+  "languageCode": "yo",
+  "provider": "google",
+  "model": "gemini-2.5-flash-tts",
+  "voiceName": "TO_CONFIRM",
+  "voiceLocale": "en-US",
+  "styleInstruction": "Read the following Yoruba text aloud as a native Standard Yoruba speaker would, with a natural Yoruba accent. Pronounce every tone mark and underdot exactly as written.",
+  "speakingRate": 1.0,
+  "pitch": 0,
+  "sampleRateHz": 24000,
+  "phoneticInput": {
+    "supported": false,
+    "formats": []
+  },
+  "g2p": null
+}

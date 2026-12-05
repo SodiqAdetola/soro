@@ -1,0 +1,12 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../../dist/hermes-runner",
+    "types": ["node"],
+    "lib": ["ES2024"],
+    "module": "ESNext",
+    "target": "ES2022"
+  },
+  "include": ["run.ts"]
+}

@@ -1,0 +1,37 @@
+{
+  "languageCode": "yo",
+  "policyId": "yo.approval",
+  "version": 1,
+  "contentTypes": {
+    "text": {
+      "mode": "shadow",
+      "threshold": 0.9,
+      "bar": {
+        "minAgreement": 0.98,
+        "minSample": 300,
+        "maxFalseApprove": 0.01,
+        "auditWindow": 100
+      }
+    },
+    "audio": {
+      "mode": "shadow",
+      "threshold": 0.9,
+      "bar": {
+        "minAgreement": 0.98,
+        "minSample": 300,
+        "maxFalseApprove": 0.01,
+        "auditWindow": 100
+      }
+    },
+    "image": {
+      "mode": "shadow",
+      "threshold": 0.9,
+      "bar": {
+        "minAgreement": 0.98,
+        "minSample": 100,
+        "maxFalseApprove": 0.01,
+        "auditWindow": 50
+      }
+    }
+  }
+}

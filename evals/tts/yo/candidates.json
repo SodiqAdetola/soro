@@ -1,0 +1,41 @@
+{
+  "$comment": "R-13 candidates (research.md \"R-13 results\"), each in the tts.json shape (T244) so either can become content/languages/yo/tts.json by copying. TODO(maintainer): supply voiceName for both candidates (the voice used in the informal pass is not recorded); TO_CONFIRM is a placeholder and must never be synthesised with.",
+  "candidates": [
+    {
+      "id": "google-gemini-tts",
+      "role": "primary",
+      "tts": {
+        "provider": "google",
+        "model": "gemini-2.5-flash-tts",
+        "voiceName": "TO_CONFIRM",
+        "voiceLocale": "en-US",
+        "styleInstruction": "Read the following Yoruba text aloud as a native Standard Yoruba speaker would, with a natural Yoruba accent. Pronounce every tone mark and underdot exactly as written.",
+        "speakingRate": 1.0,
+        "pitch": 0,
+        "sampleRateHz": 24000,
+        "phoneticInput": {
+          "supported": false,
+          "formats": []
+        }
+      }
+    },
+    {
+      "id": "elevenlabs-v3",
+      "role": "fallback (not subscribed; fixture-tested only)",
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_v3",
+        "voiceName": "TO_CONFIRM",
+        "voiceLocale": "yo",
+        "styleInstruction": null,
+        "speakingRate": 1.0,
+        "pitch": 0,
+        "sampleRateHz": 44100,
+        "phoneticInput": {
+          "supported": false,
+          "formats": []
+        }
+      }
+    }
+  ]
+}

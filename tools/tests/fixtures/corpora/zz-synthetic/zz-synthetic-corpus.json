@@ -1,0 +1,24 @@
+{
+  "examples": [
+    {
+      "exampleId": "e1",
+      "text": "בָכָבָּכבכּ"
+    },
+    {
+      "exampleId": "e2",
+      "text": "בָכָבָּכ"
+    },
+    {
+      "exampleId": "e3",
+      "text": "כּפָ"
+    },
+    {
+      "exampleId": "e4",
+      "text": "בכּ"
+    },
+    {
+      "exampleId": "e5",
+      "text": "שׁשׁ"
+    }
+  ]
+}
