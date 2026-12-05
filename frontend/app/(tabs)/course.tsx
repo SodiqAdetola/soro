@@ -17,6 +17,8 @@ import { useT } from '../../src/i18n/index.ts';
 import { unitGuide } from '../../src/lesson/Guidebook.tsx';
 import { TipSheet } from '../../src/lesson/Tips.tsx';
 import { courseScore } from '../../src/progress/score.ts';
+import { jumpAheadOffered } from '../../src/lesson/jump-ahead.ts';
+import { Button } from '../../src/ui/Button.tsx';
 import { ScoreSheet } from '../../src/progress/ScoreSheet.tsx';
 import { ScoreChip } from '../../src/ui/ScoreChip.tsx';
 import { useContentEnv } from '../../src/packs/context.tsx';
@@ -220,6 +222,31 @@ export function CourseScreen() {
                 testID={`section-${section.sectionId}`}
               >
                 <SectionHeader level={section.cefrLevel} testID={`level-${section.sectionId}`} />
+                {section.jumpAheadLessonId &&
+                jumpAheadOffered(
+                  course.outline,
+                  section.jumpAheadLessonId,
+                  loaded.progress.completed,
+                ) ? (
+                  <View style={styles.jump} testID={`jump-${section.sectionId}`}>
+                    <Text variant="bodyStrong">{t('course.jump.title')}</Text>
+                    <Text color="textMuted">
+                      {t('course.jump.body', {
+                        count: course.outline.spine?.jumpAhead.questions ?? 20,
+                      })}
+                    </Text>
+                    <Button
+                      variant="secondary"
+                      label={t('course.jump.take')}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/lesson/[lessonId]',
+                          params: { lessonId: section.jumpAheadLessonId! },
+                        })
+                      }
+                    />
+                  </View>
+                ) : null}
                 {[...section.units]
                   .sort((a, b) => a.order - b.order)
                   .map((unit) => {
@@ -433,6 +460,15 @@ const makeStyles = (t: Theme) =>
     },
     path: { alignItems: 'center', gap: t.space[5], paddingVertical: t.space[4] },
     divider: { borderTopWidth: 1, borderColor: t.color.border },
+    jump: {
+      backgroundColor: t.color.surface,
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: t.color.borderStrong,
+      borderRadius: t.radius.l,
+      padding: t.space[4],
+      gap: t.space[2],
+    },
     // Logical margins, so the path mirrors in right-to-left layouts.
     windEnd: { marginStart: t.space[12] * 2 },
     windStart: { marginEnd: t.space[12] * 2 },

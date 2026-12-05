@@ -54,5 +54,17 @@
     "close": "‮Close‬",
     "saved": "‮Report saved. It''s sent when you''re online.‬",
     "exerciseOf": "‮Exercise ‬{done}‮ of ‬{total}"
+  },
+  "jump": {
+    "header": "‮Jump-ahead test‬",
+    "passedTitle": "‮You''ve skipped ahead‬",
+    "passedBody": "‮These units are now complete:‬",
+    "start": "‮Start the section‬",
+    "notPassedTitle": "‮Not this time‬",
+    "notPassedBody": "‮You answered ‬{correct}‮ of ‬{answered}‮ correctly. Passing needs ‬{needed}‮. Your progress hasn''t changed.‬",
+    "noResultTitle": "‮No result this time‬",
+    "noResultBody": "‮Too few questions were answered to give a result. Your progress hasn''t changed.‬",
+    "tryAgain": "‮Try again‬",
+    "toCourse": "‮Back to the course‬"
   }
 }

@@ -2657,7 +2657,7 @@ ships.
   added to completions. Tests in `frontend/tests/sync/jump-ahead.test.ts` and the sync parity test:
   force-quit, replays, a second device, merging with lessons completed elsewhere; no item outcomes are
   invented; the test lesson is never in completions.
-- [ ] T287 The jump-ahead entry, test and result (FR-102) on the course screen and lesson runner, also
+- [X] T287 The jump-ahead entry, test and result (FR-102) on the course screen and lesson runner, also
   while the section is locked, with word hints and "new" markers off. It is offered only while an
   earlier unit is incomplete. A pass shows one result screen listing the units marked complete, not
   their sections' milestone cards. Not-passed and no-result copy is neutral. Tests in `frontend/tests/components/jump-ahead.test.tsx`. Depends on T273, T274 and T286.

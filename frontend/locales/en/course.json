@@ -43,5 +43,10 @@
     "eyebrow": "Section complete",
     "canNow": "You can now:",
     "continue": "Continue"
+  },
+  "jump": {
+    "title": "Already know this?",
+    "body": "Take a {count}-question test. Pass it to skip ahead to this section.",
+    "take": "Take the test"
   }
 }

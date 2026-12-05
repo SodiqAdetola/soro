@@ -45,7 +45,7 @@
 // partial lesson. After a force-quit the runner resumes from `attempts.state`, which is written
 // after every answer.
 import type { SpeechSource } from '@soro/ai/interfaces';
-import type { ContentItem, Exercise, LearningItem, Tip } from '@soro/content-schema';
+import type { ContentItem, CourseOutline, Exercise, LearningItem, Tip } from '@soro/content-schema';
 import { isAudioDependent, modalityOf, unitsInOrder } from '@soro/content-schema';
 import {
   attributeItemOutcomes,
@@ -98,6 +98,7 @@ import { selectReviewQueue, withoutMissingExercises } from '../../src/lesson/rev
 import type { NetworkState } from '../../src/packs/manager.ts';
 import { currentNetwork } from '../../src/net/network.ts';
 import { keyPhrases } from '../../src/lesson/Guidebook.tsx';
+import { finishJumpAhead, selectJumpAheadQueue } from '../../src/lesson/jump-ahead.ts';
 import { ReportProblemSheet, type ReportTarget } from '../../src/lesson/ReportProblem.tsx';
 import { TipSheet, visibleTips, type GuidePhrase } from '../../src/lesson/Tips.tsx';
 import {
@@ -190,15 +191,35 @@ export function LessonRunner({
   const theme = useTheme();
   const styles = useStyles(makeStyles);
 
+  /** Set while the lesson is a jump-ahead test (T287): its outline, for the result. */
+  const jump = useRef<{ outline: CourseOutline } | undefined>(undefined);
   /** Opens the completion screen with the number of exercises answered: skipped ones are not
-   * counted (decided 2026-11-29). */
+   * counted (decided 2026-11-29). A jump-ahead test opens its result instead, after recording a
+   * pass (FR-102). */
   const finish = useCallback(
-    (done: Session) =>
+    (done: Session) => {
+      if (jump.current) {
+        void finishJumpAhead(db, jump.current.outline, lessonId, done.serialize()).then((r) =>
+          router.replace({
+            pathname: '/lesson/jump-result',
+            params: {
+              lessonId,
+              result: r.result,
+              correct: String(r.correct),
+              answered: String(r.answered),
+              needed: String(r.needed),
+              units: r.completedUnits.join(','),
+            },
+          }),
+        );
+        return;
+      }
       router.replace({
         pathname: '/lesson/complete',
         params: { lessonId, answered: String(done.serialize().answered.length) },
-      }),
-    [router, lessonId],
+      });
+    },
+    [router, lessonId, db],
   );
 
   useEffect(() => {
@@ -268,6 +289,20 @@ export function LessonRunner({
             itemDirs.set(i.itemId, sel.material.itemDirs.get(i.itemId)!);
           }
         }
+      }
+      if (lesson.kind === 'jumpAhead') {
+        // A jump-ahead test (T287): reading and writing only, no hints, no "new" markers.
+        jump.current = { outline: found.course.outline };
+        queue = await selectJumpAheadQueue({
+          db,
+          outline: found.course.outline,
+          lessonId,
+          pool: exercises.filter((e) => lesson.exerciseIds.includes(e.exerciseId)),
+          learningItems,
+          count: lesson.presentCount ?? lesson.exerciseIds.length,
+          playable: (e) =>
+            e.modality === 'readWrite' && !e.dependsOnItemIds.some((id) => withdrawn.has(id)),
+        });
       }
       const saved = await loadAttempt(db, lessonId);
       const restored = saved
@@ -604,7 +639,12 @@ export function LessonRunner({
           <View style={styles.progress}>
             <ProgressBar done={done} total={total} accessibilityLabel={t('lesson.progressLabel')} />
           </View>
-          {(state.tips.length > 0 || state.guide) && (
+          {jump.current ? (
+            <Text variant="label" color="textMuted" testID="jump-header">
+              {t('lesson.jump.header')}
+            </Text>
+          ) : null}
+          {!jump.current && (state.tips.length > 0 || state.guide) && (
             <IconButton
               icon={state.guide ? 'guidebook' : 'tip'}
               accessibilityLabel={state.guide ? t('tips.guidebook') : t('tips.open')}
@@ -642,6 +682,7 @@ export function LessonRunner({
           ) : exercise && Component ? (
             <WordHintScope
               key={gateKey}
+              off={!!jump.current}
               hiddenTexts={answerTexts(exercise, state)}
               baseLanguageTag={state.ctx.base.screenReaderLang}
             >

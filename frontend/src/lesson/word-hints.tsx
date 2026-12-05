@@ -84,10 +84,13 @@ export function WordHintScope({
   hiddenTexts,
   baseLanguageTag,
   children,
+  off,
 }: {
   hiddenTexts: readonly string[];
   baseLanguageTag: string;
   children: ReactNode;
+  /** No hints at all, as in a jump-ahead test (FR-102; T287). */
+  off?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const hidden = useMemo(() => new Set(hiddenTexts.map(nfc)), [hiddenTexts]);
@@ -95,6 +98,7 @@ export function WordHintScope({
     () => ({ hidden, open, setOpen, baseLanguageTag }),
     [hidden, open, baseLanguageTag],
   );
+  if (off) return <>{children}</>;
   return (
     <ScopeContext.Provider value={value}>
       <View style={{ flex: 1 }} onTouchStart={() => open !== null && setOpen(null)}>

@@ -26,6 +26,7 @@ export const ROUTES = {
   'account/delete': 'pushed',
   'lesson/[lessonId]': 'modal',
   'lesson/complete': 'modal',
+  'lesson/jump-result': 'modal',
   'age-screen': 'gate',
 } as const satisfies Record<string, RouteKind>;
 
