@@ -2,9 +2,13 @@
 
 See [../README.md](../README.md) for the steps.
 
-- **Candidates** (`candidates.json`): Google Gemini-TTS (primary) and ElevenLabs Eleven v3
-  (fallback, not subscribed). **TODO (maintainer)**: supply `voiceName` for both; until then it
-  reads `TO_CONFIRM`.
+- **Candidates** (`candidates.json`): the Gemini API (`gemini-3.8-flash-tts`) with three designed
+  voices, Tola, Kẹ́mi and Bísí (primary; chosen by the maintainer's informal tone test on
+  2026-12-05, which counts as the candidate selection), and ElevenLabs Eleven v3 (fallback, not
+  subscribed; its voice is `TO_CONFIRM`).
+- **Formal blind check (still required before release)**: sample clips of **every** voice, with the
+  voice hidden; each voice is scored on its own against the bar, and a voice that fails any minimal
+  pair fails (its items are then reassigned and regenerated).
 - **Test set** (`test-set.json`): **deferred until after Phase 8c** (decided 2026-11-30): it is
   built from the approved Yoruba syllabus, so that it tests real items. The starter set here is
   **not verified**. It holds only the tone minimal pairs and

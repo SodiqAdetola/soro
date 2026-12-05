@@ -10,27 +10,40 @@
 // recording audio. A rejected clip is regenerated, with adjusted text, settings or voice, as the
 // next version of the same audio item.
 //
-// The budget guard is checked before every provider call, and every call is logged. Until the
-// live adapters exist (T245, T246) no provider is registered here, so nothing is ever called
-// live; `SORO_AI_FIXTURES` registers recorded-fixture providers for dry runs.
+// Each item is spoken by one voice character, assigned from its item ID and kept for every later
+// version of its clip (FR-106, `voices.ts`), so there is one clip per item whatever the number of
+// voices.
+//
+// The budget guard is checked before every provider call with the adapter's cost estimate, and
+// every call is logged. The live Google adapter (T245) is registered only with AI_LIVE=1 and
+// GEMINI_API_KEY set; `SORO_AI_FIXTURES` registers recorded-fixture providers for dry runs instead.
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { createBudgetGuard, createFixtureTts, TTS_PROVIDERS } from '@soro/ai';
+import {
+  createBudgetGuard,
+  createFixtureTts,
+  createGoogleTts,
+  TTS_PROVIDERS,
+  type FetchLike,
+  type TtsVoiceConfig,
+} from '@soro/ai';
 import {
   contentItemSchema,
   TTS_NO_PROVIDER,
-  ttsVoiceOf,
+  ttsVoiceFor,
   type ContentItem,
+  type TtsVoiceSettings,
 } from '@soro/content-schema';
 import { clipFingerprint, fsClipStore, synthesizeCached } from '../lib/audio-cache.ts';
-import { costLogPath, jsonlCostLog, loadBudgetLimits } from '../lib/ai.ts';
+import { costLogPath, jsonlCostLog, loadBudgetLimits, loadTtsPricing } from '../lib/ai.ts';
 import { post, type FetchFn } from '../lib/backend.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import type { TtsProviders } from '../lib/tts.ts';
+import { assignVoice } from '../lib/voices.ts';
 
 export const TTS_TASK = 'tts.synthesize';
 
@@ -67,13 +80,13 @@ const clipCacheDir = (values: Record<string, unknown>, ctx: Context) =>
   );
 
 /** Every primitive setting the provider was given, for provenance (`settings`). */
-function settingsOf(voice: NonNullable<ReturnType<typeof ttsVoiceOf>>) {
+function settingsOf(voice: TtsVoiceConfig) {
   const out: Record<string, string | number | boolean | null> = {
-    styleInstruction: voice.styleInstruction,
-    speakingRate: voice.speakingRate,
-    pitch: voice.pitch,
+    style: voice.style,
     sampleRateHz: voice.sampleRateHz,
   };
+  if (voice.speakingRate !== undefined) out.speakingRate = voice.speakingRate;
+  if (voice.pitch !== undefined) out.pitch = voice.pitch;
   for (const [k, v] of Object.entries(voice.providerSettings ?? {})) {
     if (v === null || ['string', 'number', 'boolean'].includes(typeof v)) {
       out[`providerSettings.${k}`] = v as string | number | boolean | null;
@@ -140,16 +153,16 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       const bundle = loadBundle(root, course.targetLanguage, { requireProfile: true });
       if (!bundle.ok) return failed('BUNDLE_INVALID', course.targetLanguage);
       const tts = bundle.value.tts;
-      const voice = ttsVoiceOf(tts);
-      if (!voice || tts.provider === TTS_NO_PROVIDER) {
+      if (tts.provider === TTS_NO_PROVIDER) {
         return failed('NO_TTS_PROVIDER', `${course.targetLanguage} has tts.json provider "none"`);
       }
+      const settings = tts as TtsVoiceSettings;
       if (input === 'phonemes') {
-        // FR-084: needs a voice that takes phonemes and the bundle's g2p adapter (T243).
-        return voice.phoneticInput.formats.length === 0
+        // FR-084: needs voices that take phonemes and the bundle's g2p adapter (T243).
+        return settings.phoneticInput.formats.length === 0
           ? failed(
               'PHONEMES_NOT_SUPPORTED',
-              `${voice.provider}/${voice.voiceName} takes no phoneme format`,
+              `${settings.provider}/${settings.model} takes no phoneme format`,
             )
           : failed('G2P_NOT_AVAILABLE', 'phoneme input arrives with T243');
       }
@@ -188,24 +201,36 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       let generated = 0;
       let reused = 0;
       for (const source of sources) {
-        const fingerprint = clipFingerprint({ tts, text: source.text!, speechInput });
         const current = source.audioItemId ? latest.get(source.audioItemId) : undefined;
-        const currentFp =
-          current?.provenance.origin === 'aiSynthesized'
-            ? current.provenance.fingerprint
-            : undefined;
+        const currentProvenance =
+          current?.provenance.origin === 'aiSynthesized' ? current.provenance : undefined;
+        // FR-106: the item's voice, kept from its current clip while that voice is listed.
+        const assigned = assignVoice(tts, source.itemId, currentProvenance?.voiceKey)!;
+        const voice = ttsVoiceFor(tts, assigned.key)!;
+        const fingerprint = clipFingerprint({
+          tts,
+          voiceKey: assigned.key,
+          text: source.text!,
+          speechInput,
+        });
+        const currentFp = currentProvenance?.fingerprint;
         if (currentFp === fingerprint) {
           unchanged.push(source.itemId);
           continue;
         }
         if (!store.get(fingerprint)) {
-          // Checked before every provider call; fails closed (contracts/ai-interface.md "Cost").
-          // A real estimate per adapter comes with T245; fixtures cost nothing.
-          const allowed = await budget.check(TTS_TASK, 0);
+          // Checked before every provider call with the adapter's upper-bound estimate; fails
+          // closed (contracts/ai-interface.md "Cost"). Recorded fixtures have none and cost nothing.
+          const adapter = Object.hasOwn(providers, tts.provider)
+            ? providers[tts.provider]
+            : undefined;
+          const estimate = adapter?.estimateCostUsd?.({ text: source.text!, voice }) ?? 0;
+          const allowed = await budget.check(TTS_TASK, estimate);
           if (!allowed.ok) return failed('BUDGET_EXCEEDED', `${TTS_TASK}: ${source.itemId}`);
         }
         const r = await synthesizeCached({
           tts,
+          voiceKey: assigned.key,
           providers,
           store,
           text: source.text!,
@@ -215,7 +240,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
           const hint =
             r.error === 'PROVIDER_NOT_REGISTERED'
               ? `no ${tts.provider} adapter is registered (T245/T246); no live call is made before the maintainer approves the cost`
-              : source.itemId;
+              : `${source.itemId}${r.detail ? `: ${r.detail}` : ''}`;
           return failed(r.error, hint);
         }
         const clip = r.clip;
@@ -257,9 +282,9 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
             origin: 'aiSynthesized',
             provider: voice.provider,
             model: voice.model,
-            voiceId: voice.voiceName,
-            voiceName: voice.voiceName,
-            voiceLocale: voice.voiceLocale,
+            voiceId: voice.voiceId,
+            voiceName: assigned.character,
+            voiceKey: assigned.key,
             settings: settingsOf(voice),
             speechInput,
             sourceItemId: source.itemId,
@@ -318,11 +343,21 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
   };
 }
 
-/** Providers from the environment: none, unless `SORO_AI_FIXTURES` asks for a dry run, which
- * registers a recorded-fixture provider under every adapter name (no network). */
-export function envTtsProviders(ctx: Context): TtsProviders {
-  if (!ctx.env.SORO_AI_FIXTURES) return {};
-  return Object.fromEntries(TTS_PROVIDERS.map((name) => [name, createFixtureTts(name)]));
+/** Providers from the environment. `SORO_AI_FIXTURES` registers a recorded-fixture provider under
+ * every adapter name (no network). Otherwise the live Google adapter (T245) is registered only when
+ * AI_LIVE=1 and GEMINI_API_KEY are both set: a paid call needs both, on purpose. ElevenLabs (T246)
+ * is never registered live (not subscribed). */
+export function envTtsProviders(
+  ctx: Context,
+  fetchFn: FetchLike = (u, i) => fetch(u, i),
+): TtsProviders {
+  if (ctx.env.SORO_AI_FIXTURES) {
+    return Object.fromEntries(TTS_PROVIDERS.map((name) => [name, createFixtureTts(name)]));
+  }
+  if (ctx.env.AI_LIVE !== '1' || !ctx.env.GEMINI_API_KEY) return {};
+  return {
+    google: createGoogleTts({ env: ctx.env, fetchFn, pricing: loadTtsPricing(ctx).google }),
+  };
 }
 
 const defaultRunId = (now: Date) =>
@@ -332,7 +367,7 @@ const defaultRunId = (now: Date) =>
 
 export const defaultSynthesizeDeps = (): SynthesizeDeps => ({
   fetchFn: (u, i) => fetch(u, i),
-  providers: envTtsProviders,
+  providers: (ctx) => envTtsProviders(ctx),
   now: () => new Date(),
   newRunId: defaultRunId,
 });

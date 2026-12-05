@@ -766,6 +766,59 @@ Gemini-TTS and Chirp 3: HD docs (docs.cloud.google.com/text-to-speech/docs), the
 page (ai.google.dev/gemini-api/docs/pricing); ElevenLabs pricing (elevenlabs.io/pricing,
 elevenlabs.io/pricing/api) and models (elevenlabs.io/docs/models).
 
+### R-13 voices and the Gemini API (2026-12-05; T135, T245, T298)
+
+**Voices (the maintainer, 2026-12-05)**: three **designed voices** made with Gemini voice design in
+the soro Google Cloud project. All three passed the maintainer's informal tone test (ọkọ / ọkọ̀ /
+ọkọ́ against oko). This informal test **counts as R-13's candidate selection**. The formal blind
+check of the real clips (T135), against the fixed pass bar (`evals/tts/yo/bar.json`), is still
+required before release.
+
+| Key | Character | Role | Voice ID | Accent |
+|---|---|---|---|---|
+| `tola` | Tola | London cousin | `voice_hnw6tcazuaqa` | male; MLE (Multicultural London English) English accent, native Yoruba accent |
+| `kemi` | Kẹ́mi | New York friend | `voice_wmcmaeay74ry` | female; New York English accent, native Yoruba accent |
+| `bisi` | Bísí | native tutor | `voice_zhc5qgocq71n` | female; Nigerian accent |
+
+Style for all three: "Speak clearly and naturally, at a slightly slow pace." Design descriptions
+and the recreation steps are in `docs/audio/voice-characters.md`.
+
+**One voice per item (FR-106)**: each form and sentence is assigned one voice by rendezvous
+hashing of its item ID (T298), and keeps it. There is still one clip per item: no extra cost or
+review. Within lessons, learners hear the three voices mixed across items.
+
+**API (read 2026-12-05 from Google's docs, aistudio.google.com/docs/speech-generation,
+/docs/voice-design and /api-reference/interactions-api)**:
+- `POST https://generativelanguage.googleapis.com/v1beta/interactions`, key in `x-goog-api-key`.
+  Body: `model`, `input` (one `user_input` with a `text` part, which is read verbatim, and a
+  `speech_metadata` annotation carrying the `style`), `response_format`
+  (`{ "type": "audio", "mime_type": "audio/wav", "sample_rate": 24000 }`),
+  `generation_config.speech_config: [{ "voice": "<designed voice ID>" }]`, and `store: false`.
+- Interactions are stored by default (55 days on the paid tier); Soro sends `store: false`,
+  because it keeps its own masters and needs nothing stored by Google.
+- The audio is in the `model_output` step's `audio` content (`data`, base64; default WAV, 24 kHz
+  mono 16-bit PCM). Usage is reported in `usage` (`total_input_tokens`,
+  `output_tokens_by_modality`); how audio tokens appear there for TTS is not documented, so the
+  adapter falls back to the clip length at 25 tokens per second.
+- No full TTS response example is published, so the adapter's fixtures are **built from the
+  documented shape, not recorded**. The first approved live call is saved as a real fixture.
+- **Designed voices expire**: a stored voice is deleted after **one year without use** (each
+  synthesis resets the clock); at most 200 per project. A recreated voice gets a new ID and may
+  sound slightly different, so its clips are regenerated and approved again.
+
+**Price (Gemini API pricing page, aistudio.google.com/docs/pricing, read 2026-12-05;
+`gemini-3.8-flash-tts`, Standard, paid tier)**: input **$0.50** per million text tokens and output
+**$9.00** per million audio tokens **through 31 December 2026**; from **1 January 2027, $1.00 and
+$18.00** (the page says $0.00225, then $0.0045, per 10 s of audio). Audio is 25 tokens per second.
+No separate charge for designed voices is listed. The free tier exists, but its data is used to
+improve Google's products, so Soro uses the paid tier only. At 2027 prices a 2.5 s sentence clip
+costs about $0.0011 and a unit of about 300 clips about $0.35; the $5 monthly cap (fails closed)
+still applies on top of the maintainer's Google spend cap. Prices are data in
+`ai/config/tts-providers.json`.
+
+**Supersedes** the 2026-11-29 table above for Google: the provider is now the Gemini API (not
+Cloud Text-to-Speech), with designed voices, not an English prebuilt voice with an accent prompt.
+
 ### R-01 results (2026-11-28, T012)
 
 - **SDK pinned**: Expo SDK 58 (`expo ~58.1.0`, React Native 0.88.1, React 19.3.0) in

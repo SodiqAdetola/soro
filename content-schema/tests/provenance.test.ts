@@ -48,7 +48,6 @@ describe('aiSynthesized provenance', () => {
     'model',
     'voiceId',
     'voiceName',
-    'voiceLocale',
     'sourceItemId',
     'sourceItemVersion',
     'fingerprint',
@@ -56,6 +55,15 @@ describe('aiSynthesized provenance', () => {
     const p: Record<string, unknown> = { ...synthesized };
     delete p[key];
     expect(provenanceSchema.safeParse(p).success).toBe(false);
+  });
+
+  // FR-106 (2026-12-05): the voice character's key is recorded so the next version keeps it;
+  // designed voices have no separate locale, so voiceLocale is kept only for older clips.
+  it('records the voice key, and voiceLocale is optional', () => {
+    const { voiceLocale: _l, ...rest } = synthesized;
+    const withKey = { ...rest, voiceId: 'voice_abc', voiceName: 'Tola', voiceKey: 'tola' };
+    expect(provenanceSchema.parse(withKey)).toEqual(withKey);
+    expect(provenanceSchema.safeParse({ ...withKey, voiceKey: 'Tola' }).success).toBe(false);
   });
 
   it('refuses a fingerprint that is not a SHA-256', () => {

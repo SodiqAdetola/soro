@@ -235,7 +235,7 @@ export const aiRoutingSchema = z.strictObject({
 });
 export type AiRouting = z.infer<typeof aiRoutingSchema>;
 
-/** `tts.json`'s placeholder voice name until the maintainer supplies one. The schema accepts it;
+/** `tts.json`'s placeholder voice ID until the maintainer supplies one. The schema accepts it;
  * synthesis refuses it (`VOICE_NOT_CONFIRMED`) before any provider call (T244). */
 export const TTS_VOICE_TO_CONFIRM = 'TO_CONFIRM';
 /** `tts.json`'s provider for a language with no text-to-speech (no audio; T234). */
@@ -247,7 +247,24 @@ export const g2pConfigSchema = z.strictObject({
   format: z.string().min(1),
 });
 
-/** `tts.json` with a provider: every field is part of each clip's fingerprint (T247). */
+/** One voice character (FR-106; docs/audio/voice-characters.md). Items are assigned to `key`,
+ * which never changes, so a recreated voice (a new `voiceId`) keeps its items. */
+export const ttsVoiceSchema = z.strictObject({
+  key: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  /** Who the voice is, for reviewers and docs; never sent to the provider. */
+  character: z.string().min(1),
+  role: z.string().min(1),
+  /** The provider's voice ID (for Google, a designed voice), or `TO_CONFIRM`. */
+  voiceId: z.string().min(1),
+  /** Where the voice's design description is recorded, so it can be recreated. */
+  design: z.string().min(1),
+  /** A natural-language style sent with every line, for providers that take one; else null. */
+  style: z.string().min(1).nullable(),
+});
+export type TtsVoice = z.infer<typeof ttsVoiceSchema>;
+
+/** `tts.json` with a provider. The fingerprint covers the assigned voice and every shared
+ * setting sent to the provider (T247). */
 export const ttsVoiceConfigSchema = z
   .strictObject({
     languageCode: languageCodeSchema,
@@ -257,13 +274,10 @@ export const ttsVoiceConfigSchema = z
       .min(1)
       .refine((p) => p !== TTS_NO_PROVIDER, { message: 'providerNone' }),
     model: z.string().min(1),
-    voiceName: z.string().min(1),
-    /** The voice's own locale, which may differ from the language (R-13). */
-    voiceLocale: z.string().min(1),
-    /** A natural-language style prompt, for providers that take one; else null. */
-    styleInstruction: z.string().min(1).nullable(),
-    speakingRate: z.number().positive(),
-    pitch: z.number(),
+    voices: z.array(ttsVoiceSchema).min(1),
+    /** For providers that have them; absent means the provider's default. */
+    speakingRate: z.number().positive().optional(),
+    pitch: z.number().optional(),
     sampleRateHz: z.int().positive(),
     phoneticInput: z.strictObject({
       supported: z.boolean(),
@@ -276,6 +290,14 @@ export const ttsVoiceConfigSchema = z
   .refine((t) => t.phoneticInput.supported === t.phoneticInput.formats.length > 0, {
     message: 'phoneticFormats',
     path: ['phoneticInput'],
+  })
+  .refine((t) => new Set(t.voices.map((v) => v.key)).size === t.voices.length, {
+    message: 'duplicateVoiceKey',
+    path: ['voices'],
+  })
+  .refine((t) => new Set(t.voices.map((v) => v.voiceId)).size === t.voices.length, {
+    message: 'duplicateVoiceId',
+    path: ['voices'],
   });
 export type TtsVoiceSettings = z.infer<typeof ttsVoiceConfigSchema>;
 
@@ -288,12 +310,41 @@ export const ttsNoneConfigSchema = z.strictObject({
 export const ttsConfigSchema = z.union([ttsNoneConfigSchema, ttsVoiceConfigSchema]);
 export type TtsConfig = z.infer<typeof ttsConfigSchema>;
 
-/** The voice settings a provider is given (the `TextToSpeech` `voice`): `tts.json` minus
- * `languageCode` and `g2p`. Null when the language has no provider. */
-export function ttsVoiceOf(tts: TtsConfig): Omit<TtsVoiceSettings, 'languageCode' | 'g2p'> | null {
+/** What a provider is given for one clip (the `TextToSpeech` `voice`): one voice and the shared
+ * settings, with nothing descriptive (character, role, design). */
+export type TtsResolvedVoice = {
+  provider: string;
+  model: string;
+  voiceId: string;
+  style: string | null;
+  speakingRate?: number;
+  pitch?: number;
+  sampleRateHz: number;
+  phoneticInput: { supported: boolean; formats: string[] };
+  providerSettings?: Record<string, unknown>;
+};
+
+/** The voices of a `tts.json`, or none when the language has no provider. */
+export const ttsVoicesOf = (tts: TtsConfig): readonly TtsVoice[] =>
+  tts.provider === TTS_NO_PROVIDER ? [] : (tts as TtsVoiceSettings).voices;
+
+/** The voice `key` with the shared settings; null for an unknown key or provider "none". */
+export function ttsVoiceFor(tts: TtsConfig, key: string): TtsResolvedVoice | null {
   if (tts.provider === TTS_NO_PROVIDER) return null;
-  const { languageCode: _l, g2p: _g, ...voice } = tts as TtsVoiceSettings;
-  return voice;
+  const t = tts as TtsVoiceSettings;
+  const v = t.voices.find((x) => x.key === key);
+  if (!v) return null;
+  return {
+    provider: t.provider,
+    model: t.model,
+    voiceId: v.voiceId,
+    style: v.style,
+    ...(t.speakingRate !== undefined ? { speakingRate: t.speakingRate } : {}),
+    ...(t.pitch !== undefined ? { pitch: t.pitch } : {}),
+    sampleRateHz: t.sampleRateHz,
+    phoneticInput: t.phoneticInput,
+    ...(t.providerSettings !== undefined ? { providerSettings: t.providerSettings } : {}),
+  };
 }
 
 /** A whole bundle, after defaults for absent optional parts (FR-066). */

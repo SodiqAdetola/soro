@@ -7,11 +7,8 @@ import type { TtsVoiceConfig } from '../src/interfaces.ts';
 const voice = (over: Partial<TtsVoiceConfig> = {}): TtsVoiceConfig => ({
   provider: 'p1',
   model: 'm1',
-  voiceName: 'v1',
-  voiceLocale: 'en-US',
-  styleInstruction: null,
-  speakingRate: 1,
-  pitch: 0,
+  voiceId: 'v1',
+  style: null,
   sampleRateHz: 24000,
   phoneticInput: { supported: false, formats: [] },
   ...over,
@@ -40,7 +37,7 @@ describe('createFixtureTts', () => {
     const p = createFixtureTts('p1');
     const a = await p.synthesize(req());
     const b = await p.synthesize(req());
-    const c = await p.synthesize(req({ voiceName: 'v2' }));
+    const c = await p.synthesize(req({ voiceId: 'v2' }));
     if (!a.ok || !b.ok || !c.ok) throw new Error('failed');
     expect(b.value.audio).toEqual(a.value.audio);
     expect(c.value.audio).not.toEqual(a.value.audio);

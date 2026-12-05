@@ -69,8 +69,10 @@ Work through the steps in order. Keep each box ticked in the pull request that a
       reviewer one). Every unit needs a spot check of all its items, sentences and clips before
       release (`soro review spot-check record`; FR-097). Until a second fluent reader is found the
       first may record it, and the build warns (`docs/launch/reviewers.md`).
-- [ ] Choose a text-to-speech provider and voice in a blind check that includes the language's
-      minimal pairs (tone, vowel quality), and write every voice setting into `tts.json`.
+- [ ] Choose a text-to-speech provider and voices in a blind check that includes the language's
+      minimal pairs (tone, vowel quality), and write every voice and setting into `tts.json`
+      (one or more voice characters, FR-106). Record each designed voice's description and keep a
+      reference clip in the private content repository (`docs/audio/voice-characters.md`).
 
 ## 7a. A course plan and syllabus (FR-085 to FR-089)
 

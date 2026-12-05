@@ -18,11 +18,19 @@ export type AiCallProvenance = {
 };
 
 export type AiError =
-  'BUDGET_EXCEEDED' | 'PROVIDER_ERROR' | 'SCHEMA_INVALID' | 'UNSUPPORTED_LANGUAGE';
+  | 'BUDGET_EXCEEDED'
+  | 'PROVIDER_ERROR'
+  | 'SCHEMA_INVALID'
+  | 'UNSUPPORTED_LANGUAGE'
+  /** A speech input the provider or voice cannot take (for example phonemes). */
+  | 'UNSUPPORTED_INPUT'
+  /** A setting the provider has no control for (for example speaking rate on Gemini). */
+  | 'UNSUPPORTED_SETTING';
 
 export type AiResult<T> =
   | { ok: true; value: T; provenance: AiCallProvenance }
-  | { ok: false; error: AiError; provenance?: AiCallProvenance };
+  /** `detail` is for the operator: never learner-facing, never a secret. */
+  | { ok: false; error: AiError; detail?: string; provenance?: AiCallProvenance };
 
 /** Audio for one speech check. It is streamed to the provider and never stored (FR-026). */
 export type AudioInput = {
@@ -121,15 +129,18 @@ export interface TextGenerator {
   }): Promise<AiResult<T>>;
 }
 
-/** The voice settings from a language bundle's `tts.json`, minus `languageCode` and `g2p`. */
+/** One voice from a language bundle's `tts.json` (the item's assigned voice, FR-106) with the
+ * shared settings; nothing descriptive (character, role, design) is sent. */
 export type TtsVoiceConfig = {
   provider: string;
   model: string;
-  voiceName: string;
-  voiceLocale: string;
-  styleInstruction: string | null;
-  speakingRate: number;
-  pitch: number;
+  /** The provider's voice ID (for Google, a designed voice such as `voice_…`). */
+  voiceId: string;
+  /** A natural-language style sent with the line, or null. */
+  style: string | null;
+  /** For providers that have them; absent means the provider's default. */
+  speakingRate?: number;
+  pitch?: number;
   sampleRateHz: number;
   phoneticInput: { supported: boolean; formats: string[] };
   /** Provider-specific settings, validated by the adapter's own schema. */
@@ -157,4 +168,7 @@ export interface TextToSpeech {
     languageCode: string;
     voice: TtsVoiceConfig;
   }): Promise<AiResult<SynthesizedAudio>>;
+  /** An upper bound on one call's cost in USD, checked against the budget before the call. A
+   * provider without it is treated as free (recorded fixtures). */
+  estimateCostUsd?(req: { text: string; voice: TtsVoiceConfig }): number;
 }

@@ -224,11 +224,8 @@ describe('loadBundle', () => {
       languageCode: code,
       provider: 'p1',
       model: 'm1',
-      voiceName: 'v1',
-      voiceLocale: 'en-US',
-      styleInstruction: null,
+      voices: [{ key: 'a', character: 'A', role: 'r', voiceId: 'v1', design: 'd', style: null }],
       speakingRate: 1,
-      pitch: 0,
       sampleRateHz: 24000,
       phoneticInput: { supported: false, formats: [] },
       g2p: null,
@@ -240,7 +237,7 @@ describe('loadBundle', () => {
       writeBundle(root, 'zz-alpha', { tts: tts('zz-alpha') });
       const r = load(root, 'zz-alpha');
       if (!r.ok) throw new Error(JSON.stringify(r.error));
-      expect(r.value.tts).toMatchObject({ provider: 'p1', voiceName: 'v1' });
+      expect(r.value.tts).toMatchObject({ provider: 'p1', voices: [{ key: 'a', voiceId: 'v1' }] });
     });
 
     it('defaults to provider "none" when absent', () => {

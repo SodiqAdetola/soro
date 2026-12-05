@@ -1,6 +1,7 @@
 // T247 (TDD): the audio generation cache (research "Audio lifecycle and cost"; FR-082). A clip's
-// fingerprint covers the displayed text (NFC), the speech input and every `tts.json` setting; a
-// provider is called only for a new fingerprint. Recorded-fixture providers that count calls.
+// fingerprint covers the displayed text (NFC), the speech input, the language, the item's assigned
+// voice and every shared setting sent to the provider (amended 2026-12-05, FR-106); a provider is
+// called only for a new fingerprint. Recorded-fixture providers that count calls.
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,16 +19,22 @@ import { defaultCourse, writeCourse } from './helpers/course.ts';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
 
-const tts = (over: Record<string, unknown> = {}): TtsConfig =>
+const voice = (key: string, over: Record<string, unknown> = {}) => ({
+  key,
+  character: `Character ${key}`,
+  role: 'fixture',
+  voiceId: `v-${key}`,
+  design: 'docs/audio/voice-characters.md',
+  style: null,
+  ...over,
+});
+/** `over` replaces top-level fields; `a` replaces fields of voice `a`, the one items use here. */
+const tts = (over: Record<string, unknown> = {}, a: Record<string, unknown> = {}): TtsConfig =>
   ttsConfigSchema.parse({
     languageCode: 'zz-synthetic',
     provider: 'p1',
     model: 'm1',
-    voiceName: 'v1',
-    voiceLocale: 'und',
-    styleInstruction: null,
-    speakingRate: 1,
-    pitch: 0,
+    voices: [voice('a', a), voice('b')],
     sampleRateHz: 24000,
     phoneticInput: { supported: false, formats: [] },
     g2p: null,
@@ -44,13 +51,13 @@ function setup(store = memoryClipStore()) {
     t: TtsConfig,
     text = TEXT,
     speechInput: Parameters<typeof clipFingerprint>[0]['speechInput'] = textInput,
-  ) => synthesizeCached({ tts: t, providers: { p1, p2 }, store, text, speechInput });
+  ) => synthesizeCached({ tts: t, voiceKey: 'a', providers: { p1, p2 }, store, text, speechInput });
   return { p1, p2, store, run };
 }
 
 describe('clipFingerprint', () => {
-  const fp = (t: TtsConfig, text = TEXT, speechInput = textInput as never) =>
-    clipFingerprint({ tts: t, text, speechInput });
+  const fp = (t: TtsConfig, text = TEXT, speechInput = textInput as never, voiceKey = 'a') =>
+    clipFingerprint({ tts: t, voiceKey, text, speechInput });
 
   it('is a SHA-256 hex digest, stable for the same input', () => {
     expect(fp(tts())).toMatch(/^[0-9a-f]{64}$/);
@@ -58,19 +65,37 @@ describe('clipFingerprint', () => {
   });
 
   it.each([
-    ['provider', { provider: 'p2' }],
-    ['model', { model: 'm2' }],
-    ['voice name', { voiceName: 'v2' }],
-    ['voice locale', { voiceLocale: 'en-GB' }],
-    ['style instruction', { styleInstruction: 'Slowly.' }],
-    ['speaking rate', { speakingRate: 0.9 }],
-    ['pitch', { pitch: 1 }],
-    ['sample rate', { sampleRateHz: 44100 }],
-    ['phonetic input', { phoneticInput: { supported: true, formats: ['ipa'] } }],
-    ['g2p', { g2p: { adapter: 'g1', format: 'ipa' } }],
-    ['provider settings', { providerSettings: { stability: 0.4 } }],
-  ])('changes with the %s', (_name, over) => {
-    expect(fp(tts(over))).not.toBe(fp(tts()));
+    ['language', { languageCode: 'zz-beta' }, {}],
+    ['provider', { provider: 'p2' }, {}],
+    ['model', { model: 'm2' }, {}],
+    ['assigned voice ID', {}, { voiceId: 'v-new' }],
+    ['assigned voice style', {}, { style: 'Slowly.' }],
+    ['speaking rate', { speakingRate: 0.9 }, {}],
+    ['pitch', { pitch: 1 }, {}],
+    ['sample rate', { sampleRateHz: 44100 }, {}],
+    ['phonetic input', { phoneticInput: { supported: true, formats: ['ipa'] } }, {}],
+    ['provider settings', { providerSettings: { stability: 0.4 } }, {}],
+  ])('changes with the %s', (_name, over, a) => {
+    expect(fp(tts(over, a))).not.toBe(fp(tts()));
+  });
+
+  it('differs between voices for the same text (FR-106)', () => {
+    expect(fp(tts(), TEXT, textInput as never, 'b')).not.toBe(fp(tts()));
+  });
+
+  it('does not change with another voice, a new voice, or a character’s name, role or design', () => {
+    const base = fp(tts());
+    const withOthers = (voices: unknown[]) =>
+      ttsConfigSchema.parse({ ...tts(), voices: [voice('a'), ...voices] });
+    expect(fp(withOthers([voice('b', { voiceId: 'v-other', style: 'Fast.' })]))).toBe(base);
+    expect(fp(withOthers([voice('b'), voice('c')]))).toBe(base);
+    expect(fp(tts({}, { character: 'Renamed', role: 'new role', design: 'elsewhere' }))).toBe(base);
+    // g2p shapes only the phoneme speech input, which is fingerprinted itself.
+    expect(fp(tts({ g2p: { adapter: 'g1', format: 'ipa' } }))).toBe(base);
+  });
+
+  it('refuses a voice key the bundle does not list', () => {
+    expect(() => fp(tts(), TEXT, textInput as never, 'zz')).toThrow(/voice/);
   });
 
   it('changes with the text and the speech input', () => {
@@ -111,7 +136,7 @@ describe('synthesizeCached', () => {
     const { p1, p2, run } = setup();
     await run(tts());
     await run(tts({ speakingRate: 0.8 }));
-    await run(tts({ voiceName: 'v2' }));
+    await run(tts({}, { voiceId: 'v2' }));
     await run(tts({ provider: 'p2' }));
     await run(tts(), TEXT, { kind: 'phonemes', format: 'ipa', value: 'ab' });
     expect(p1.calls).toHaveLength(4);
@@ -134,20 +159,31 @@ describe('synthesizeCached', () => {
     const failing = createFixtureTts('p1', { fail: 'PROVIDER_ERROR' });
     const r = await synthesizeCached({
       tts: tts(),
+      voiceKey: 'a',
       providers: { p1: failing },
       store,
       text: TEXT,
       speechInput: textInput,
     });
     expect(r).toMatchObject({ ok: false, error: 'PROVIDER_ERROR' });
-    expect(store.get(clipFingerprint({ tts: tts(), text: TEXT, speechInput: textInput }))).toBe(
-      undefined,
-    );
+    expect(
+      store.get(clipFingerprint({ tts: tts(), voiceKey: 'a', text: TEXT, speechInput: textInput })),
+    ).toBe(undefined);
     const { p1, run } = setup();
-    expect(await run(tts({ voiceName: 'TO_CONFIRM' }))).toEqual({
+    expect(await run(tts({}, { voiceId: 'TO_CONFIRM' }))).toEqual({
       ok: false,
       error: 'VOICE_NOT_CONFIRMED',
     });
+    expect(
+      await synthesizeCached({
+        tts: tts(),
+        voiceKey: 'zz',
+        providers: { p1 },
+        store,
+        text: TEXT,
+        speechInput: textInput,
+      }),
+    ).toEqual({ ok: false, error: 'VOICE_NOT_FOUND' });
     expect(p1.calls).toHaveLength(0);
   });
 

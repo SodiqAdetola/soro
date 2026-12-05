@@ -66,6 +66,7 @@ describe('switching the text-to-speech provider is a bundle change only (T244)',
           tts: bundle.value.tts,
           providers,
           store,
+          voiceKey: 'zz-a',
           text,
           speechInput: { kind: 'text' },
         });
@@ -89,7 +90,15 @@ describe('switching the text-to-speech provider is a bundle change only (T244)',
     writeFileSync(
       ttsFile,
       JSON.stringify(
-        { ...tts, provider: 'elevenlabs', model: 'fixture-model-b', voiceName: 'zz-voice-b' },
+        {
+          ...tts,
+          provider: 'elevenlabs',
+          model: 'fixture-model-b',
+          voices: tts.voices.map((v: { voiceId: string }) => ({
+            ...v,
+            voiceId: `${v.voiceId}-eleven`,
+          })),
+        },
         null,
         2,
       ),
@@ -98,7 +107,7 @@ describe('switching the text-to-speech provider is a bundle change only (T244)',
     const after = await synthesizeAll();
     expect(google.calls.length).toBe(googleCalls);
     expect(elevenlabs.calls).toHaveLength(new Set(texts.map((t) => t.normalize('NFC'))).size);
-    expect(elevenlabs.calls.every((c) => c.voice.voiceName === 'zz-voice-b')).toBe(true);
+    expect(elevenlabs.calls.every((c) => c.voice.voiceId === 'zz-voice-a-eleven')).toBe(true);
     for (const fp of after) expect(before).not.toContain(fp);
 
     expect(changed(files, snapshot(contentRoot))).toEqual([

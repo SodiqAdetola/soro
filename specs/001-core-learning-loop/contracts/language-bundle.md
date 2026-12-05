@@ -273,20 +273,25 @@ Those are the backend's job:
 
 ## `tts.json`
 
-Text-to-speech provider and voice, all as data (decided 2026-11-29; T244). Switching provider or
-voice is a change to this file only; the next `soro audio regenerate` makes new clips, which are
-approved like any other version.
+Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; several voices decided
+2026-12-05, FR-106). Switching provider or voice is a change to this file only; the next
+`soro audio regenerate` makes new clips, which are approved like any other version.
 
 ```json
 {
   "languageCode": "yo",
   "provider": "google",
-  "model": "gemini-2.5-flash-tts",
-  "voiceName": "<chosen in R-13>",
-  "voiceLocale": "en-US",
-  "styleInstruction": "<the Yoruba-accent instruction recorded in R-13>",
-  "speakingRate": 1.0,
-  "pitch": 0,
+  "model": "gemini-3.8-flash-tts",
+  "voices": [
+    {
+      "key": "tola",
+      "character": "Tola",
+      "role": "London cousin",
+      "voiceId": "voice_hnw6tcazuaqa",
+      "design": "docs/audio/voice-characters.md#tola",
+      "style": "Speak clearly and naturally, at a slightly slow pace."
+    }
+  ],
   "sampleRateHz": 24000,
   "phoneticInput": { "supported": false, "formats": [] },
   "g2p": null
@@ -297,19 +302,35 @@ approved like any other version.
   which case every other field is absent and the language has no audio (T234). The exercise
   generator is then given `audio: false` and makes no `listenAndType` exercise
   (contracts/engine-api.md "Exercise generation").
-- `voiceName` may hold the placeholder `TO_CONFIRM` until the maintainer supplies it (TODO,
-  2026-11-30). Synthesis refuses it (`VOICE_NOT_CONFIRMED`) before any provider call.
-- `voiceLocale` is the voice's own locale, which may differ from the language: the Yoruba
-  candidate is an English voice given fully marked Yoruba text with a style instruction (R-13).
-- `styleInstruction` is passed to providers that accept a natural-language style prompt
-  (Gemini-TTS); it is null for others. Provider-specific settings that have no field here go in
-  an optional `providerSettings` object (for ElevenLabs: `stability`, `similarityBoost`, `style`),
-  validated by the adapter's own schema.
-- `phoneticInput.formats` lists the phoneme formats the provider accepts for this voice (for
+- `voices` lists one or more voice characters (FR-106). Each has:
+  - `key`: a stable lower-case name (`[a-z0-9-]`), used to assign items to voices. It is never
+    reused for another character, and it does not change when the provider's voice is recreated.
+  - `character` and `role`: who the voice is (for reviewers and docs; never sent to the provider).
+  - `voiceId`: the provider's voice ID (for Google, a designed voice such as `voice_hnw6tcazuaqa`).
+    It may hold the placeholder `TO_CONFIRM`; synthesis refuses it (`VOICE_NOT_CONFIRMED`) before
+    any provider call.
+  - `design`: where the voice's design description is recorded (docs/audio/voice-characters.md),
+    so the voice can be recreated if the provider deletes it.
+  - `style`: the natural-language style passed with every line (Gemini's `speech_metadata`
+    style), or null for providers that take none.
+  Keys and voice IDs are unique within the list.
+- **Voice assignment** (FR-106; T298): each spoken text item (a learning-item form or a sentence)
+  gets the voice whose key scores highest in a SHA-256 hash of the item ID and the key
+  (rendezvous hashing): deterministic, balanced, and stable when voices are added or removed. Once
+  an item has a clip, its next versions keep that clip's voice (`provenance.voiceKey`) for as long
+  as the key is listed. There is one clip per item, whatever the number of voices.
+- `speakingRate` and `pitch` are optional, for providers that have them. The Google adapter refuses
+  them (Gemini TTS has no such controls; pace is set in `style`).
+- Provider-specific settings that have no field here go in an optional `providerSettings` object
+  (for ElevenLabs: `stability`, `similarityBoost`, `style`), validated by the adapter's own schema.
+- `phoneticInput.formats` lists the phoneme formats the provider accepts for these voices (for
   example `"ipa"`), as R-13 found. `--input phonemes` (T243) is refused when it is empty.
 - `g2p` is `{ "adapter": "<registered name>", "format": "ipa" }` or null (FR-084, T243).
-- **Every** field here is part of each clip's fingerprint (T247): changing any of them means new
-  clips, and leaving them unchanged means existing clips are reused.
+- **Fingerprint** (T247): a clip's fingerprint covers the language, the provider, model, the
+  item's **assigned voice** (`voiceId` and `style`) and every shared setting sent to the provider
+  (`sampleRateHz`, `phoneticInput`, `speakingRate`, `pitch`, `providerSettings`), with the text and
+  speech input. Changing any of them means new clips for the items they affect; adding a voice,
+  or editing a character's name, role or design reference, changes no other item's clip.
 - This file is read by `tools/` only. It is not copied into packs or the backend export: neither
   the app nor the backend ever calls a text-to-speech provider (research A12).
 

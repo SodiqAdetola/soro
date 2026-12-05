@@ -7,26 +7,30 @@ import { ttsConfigSchema, type TtsConfig } from '@soro/content-schema';
 import { describe, expect, it } from 'vitest';
 import { synthesizeFor } from '../src/lib/tts.ts';
 
+const v = (key: string, voiceId: string) => ({
+  key,
+  character: key,
+  role: 'fixture',
+  voiceId,
+  design: 'docs/audio/voice-characters.md',
+  style: 'Speak clearly.',
+});
 const voice = (over: Record<string, unknown> = {}): TtsConfig =>
   ttsConfigSchema.parse({
     languageCode: 'zz-synthetic',
     provider: 'p1',
     model: 'm1',
-    voiceName: 'v1',
-    voiceLocale: 'en-US',
-    styleInstruction: null,
-    speakingRate: 1,
-    pitch: 0,
+    voices: [v('a', 'v1'), v('b', 'v2')],
     sampleRateHz: 24000,
     phoneticInput: { supported: false, formats: [] },
     g2p: null,
     ...over,
   });
 
-const req = { text: 'tòkà', speechInput: { kind: 'text' as const } };
+const req = { text: 'tòkà', speechInput: { kind: 'text' as const }, voiceKey: 'a' };
 
 describe('synthesizeFor (T244)', () => {
-  it('calls the provider the bundle names, with the voice settings', async () => {
+  it('calls the provider the bundle names, with the item’s voice and the settings', async () => {
     const p1 = createFixtureTts('p1');
     const p2 = createFixtureTts('p2');
     const r = await synthesizeFor(voice(), { p1, p2 }, req);
@@ -36,16 +40,31 @@ describe('synthesizeFor (T244)', () => {
     expect(p1.calls[0]).toMatchObject({
       text: 'tòkà',
       languageCode: 'zz-synthetic',
-      voice: { provider: 'p1', model: 'm1', voiceName: 'v1' },
+      voice: { provider: 'p1', model: 'm1', voiceId: 'v1', style: 'Speak clearly.' },
     });
     expect(p1.calls[0]!.voice).not.toHaveProperty('languageCode');
+    expect(p1.calls[0]!.voice).not.toHaveProperty('character');
+    await synthesizeFor(voice(), { p1, p2 }, { ...req, voiceKey: 'b' });
+    expect(p1.calls[1]!.voice.voiceId).toBe('v2');
     expect(r.ok && r.provenance.provider).toBe('p1');
   });
 
   it('refuses the TO_CONFIRM voice before any provider call (VOICE_NOT_CONFIRMED)', async () => {
     const p1 = createFixtureTts('p1');
-    const r = await synthesizeFor(voice({ voiceName: 'TO_CONFIRM' }), { p1 }, req);
-    expect(r).toEqual({ ok: false, error: 'VOICE_NOT_CONFIRMED' });
+    const tts = voice({ voices: [v('a', 'TO_CONFIRM')] });
+    expect(await synthesizeFor(tts, { p1 }, req)).toEqual({
+      ok: false,
+      error: 'VOICE_NOT_CONFIRMED',
+    });
+    expect(p1.calls).toHaveLength(0);
+  });
+
+  it('refuses a voice key the bundle does not list (VOICE_NOT_FOUND)', async () => {
+    const p1 = createFixtureTts('p1');
+    expect(await synthesizeFor(voice(), { p1 }, { ...req, voiceKey: 'zz' })).toEqual({
+      ok: false,
+      error: 'VOICE_NOT_FOUND',
+    });
     expect(p1.calls).toHaveLength(0);
   });
 
@@ -74,7 +93,7 @@ describe('synthesizeFor (T244)', () => {
   });
 });
 
-describe('the Yoruba bundle (T244)', () => {
+describe('the Yoruba bundle (T244; FR-106)', () => {
   const repoRoot = path.resolve(import.meta.dirname, '../..');
   const read = (rel: string) => JSON.parse(readFileSync(path.join(repoRoot, rel), 'utf8'));
 
@@ -93,13 +112,17 @@ describe('the Yoruba bundle (T244)', () => {
     }
   });
 
-  it('its voice is still to be confirmed, so it cannot be synthesised yet', async () => {
+  it('its voices are confirmed: each synthesises through the google adapter', async () => {
     const yo = ttsConfigSchema.parse(read('content/languages/yo/tts.json'));
     const google = createFixtureTts('google');
-    expect(await synthesizeFor(yo, { google }, req)).toEqual({
-      ok: false,
-      error: 'VOICE_NOT_CONFIRMED',
-    });
-    expect(google.calls).toHaveLength(0);
+    for (const voiceKey of ['tola', 'kemi', 'bisi']) {
+      const r = await synthesizeFor(yo, { google }, { ...req, voiceKey });
+      expect(r.ok).toBe(true);
+    }
+    expect(google.calls.map((c) => c.voice.voiceId)).toEqual([
+      'voice_hnw6tcazuaqa',
+      'voice_wmcmaeay74ry',
+      'voice_zhc5qgocq71n',
+    ]);
   });
 });

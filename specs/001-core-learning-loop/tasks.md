@@ -1738,6 +1738,15 @@ without recorded evidence.
     accuracy ≥ 0.95, naturalness ≥ 3.5, clarity at 0.7× ≥ 4.0, plus the minimal-pair hard gate.
     The test set is built from the approved syllabus **after Phase 8c**, not now. **TODO
     (maintainer)**: supply the voice names (`voiceName` is `TO_CONFIRM` for both candidates).
+  - *Decided 2026-12-05 (the maintainer)*: the voices are three **designed voices** on the Gemini
+    API (`gemini-3.8-flash-tts`): Tola (`voice_hnw6tcazuaqa`), Kẹ́mi (`voice_wmcmaeay74ry`) and
+    Bísí (`voice_zhc5qgocq71n`), each a character (FR-106; docs/audio/voice-characters.md). All three
+    passed the maintainer's informal tone test (ọkọ / ọkọ̀ / ọkọ́ against oko), which **counts as
+    the candidate selection**; the TO_CONFIRM TODO is closed for Google. The **formal blind check
+    stays**, on the real clips before release, with the fixed pass bar: sampled clips of all three
+    voices, with the voice hidden, and any voice that fails a minimal pair fails (its items are
+    then reassigned and regenerated). Price confirmed on Google's pricing page 2026-12-05
+    (research.md "R-13 voices and the Gemini API").
 - [X] T136 Implement `soro eval run <suite>` in `tools/src/commands/eval.ts`. It requires
   `AI_LIVE=1`, runs only on demand, and is wired into `.github/workflows/evals.yml`.
 - [X] T157 Before any approved course content is committed, move approved course content into a
@@ -1845,6 +1854,10 @@ T177, so those finish during 8c. No task here calls a live provider.
     is the primary candidate (voice still `TO_CONFIRM`, refused) and `zz-synthetic/tts.json` names
     fixture voices. The swap proof is `tools/tests/tts-swap.test.ts`. Voice names remain the
     maintainer's TODO.
+  - *Amended 2026-12-05 (FR-106)*: `tts.json` holds a list of `voices` (`key`, `character`, `role`,
+    `voiceId`, `design`, `style`) in place of `voiceName`, `voiceLocale` and `styleInstruction`;
+    `speakingRate` and `pitch` become optional. `content/languages/yo/tts.json` lists Tola, Kẹ́mi
+    and Bísí with `gemini-3.8-flash-tts`, replacing TO_CONFIRM. Tests updated in the same files.
 - [X] T247 **(TDD)** The audio generation cache in `tools/src/lib/audio-cache.ts`. A clip's
   **fingerprint** is the SHA-256 of a canonical JSON of: the displayed text (NFC), the
   `speechInput` (FR-084), the provider, model, voice name, voice locale and every other setting in
@@ -1855,6 +1868,9 @@ T177, so those finish during 8c. No task here calls a live provider.
   item twice makes one call; a second lesson using the same form makes none; a changed setting,
   voice, provider or `speechInput` makes a new fingerprint; a whitespace or NFC-only difference
   in the displayed text does not; a full pack rebuild makes zero calls.
+  - *Amended 2026-12-05 (FR-106)*: the fingerprint covers the item's **assigned voice** only
+    (`voiceId`, `style`) with the language, provider, model and shared settings, so adding a
+    voice or editing a character's name, role or design reference regenerates no other clip.
 - [X] T233 **(TDD)** Audio provenance (data-model.md `ContentItem.provenance`; FR-010, FR-012).
   Add the `aiSynthesized` origin to `provenanceSchema` in `content-schema/src/item.ts`, with
   `provider`, `model`, `voiceId`, `settings`, `speechInput` (`{ kind: "text" }` by default;
@@ -2367,15 +2383,29 @@ Clips are generated once per fingerprint, mastered in private storage, and reuse
 never calls a provider. All adapter tests use recorded fixtures; CI makes no live calls
 (`AI_LIVE=0`). T244 and T247 moved to the 8b follow-up (2026-11-30).
 
-- [ ] T245 [P] **(TDD)** Google text-to-speech adapter in `ai/src/providers/google/tts.ts`, behind
-  `TextToSpeech` (contracts/ai-interface.md). It sends the bundle's model (Gemini-TTS), voice name,
-  voice locale, style instruction (as the prompt), speaking rate and pitch, and asks for the
-  provider's highest-quality uncompressed output for the master (T248). Phoneme input is used
-  only where `phoneticInput.supported` is true (Gemini-TTS phoneme support is unconfirmed; R-13
-  tests it). Tests in `ai/tests/providers/google-tts.test.ts` against recorded fixtures
-  (`ai/tests/fixtures/google-tts/`): the request built from a bundle, a successful response, a
-  provider error, a refused phoneme input, cost in provenance, and the network guard failing any
-  live call when `AI_LIVE=0`. Keys come from environment variables only.
+- [X] T245 [P] **(TDD)** Google text-to-speech adapter in `ai/src/providers/google/tts.ts`, behind
+  `TextToSpeech` (contracts/ai-interface.md). **Amended 2026-12-05**: it uses the **Gemini API**
+  (the Interactions endpoint) with `gemini-3.8-flash-tts` and the item's **designed voice ID**, so
+  the maintainer's Google spend cap (which covers Gemini) applies, and Soro's own $5 monthly cap
+  still applies and fails closed. It sends the text verbatim, the voice's `style` as a
+  `speech_metadata` annotation, asks for WAV at the bundle's sample rate for the master (T248), and
+  sends `store: false`. It refuses phoneme input (Gemini TTS documents none) and refuses
+  `speakingRate`, `pitch` and `providerSettings` (Gemini has no such controls). Cost comes
+  from the response's `usage`, else from the clip length at 25 tokens per second, at the prices in
+  `ai/config/tts-providers.json` for the call's date; `estimateCostUsd` gives an upper bound for the
+  budget check before each call. The key is `GEMINI_API_KEY`, from the environment only (never in
+  the repository or CI). Tests in `ai/tests/providers/google-tts.test.ts` against fixtures
+  (`ai/tests/fixtures/google-tts/`, built from Google's documented shape until the first approved
+  call is recorded): the request built from a bundle voice, a successful response, a provider
+  error, a missing key, a refused phoneme input and setting, cost in provenance (from usage and
+  from duration, and at 2027 prices), and the network guard failing any live call when
+  `AI_LIVE=0`. `soro content synthesize` registers it only with `AI_LIVE=1` and the key set.
+  **Stop before the first paid call** for the maintainer's approval.
+  - *Done on fixtures (2026-12-05)*: `createGoogleTts` in `ai/src/providers/google/tts.ts`, prices
+    in `ai/config/tts-providers.json`, tests in `ai/tests/providers/google-tts.test.ts`; registered
+    by `envTtsProviders` only with `AI_LIVE=1` and `GEMINI_API_KEY`; the synthesize command checks
+    the adapter's estimate against the budget. Key setup: `docs/dev/gemini-api-key.md`. **Open**:
+    the first paid call (awaiting the maintainer's approval), then a recorded fixture from it.
 - [ ] T246 [P] **(TDD)** ElevenLabs adapter (fallback only: not subscribed, decided 2026-11-30;
   built and tested against recorded fixtures, never called live without a new decision) in `ai/src/providers/elevenlabs/tts.ts`, behind the same
   interface, with the same kind of recorded-fixture tests in
@@ -2406,6 +2436,24 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
   and makes no call. The budget guard (T125) applies to synthesis. `soro report audio-cost
   [--language <code>]` totals calls, characters and cost per provider. Tests in
   `tools/tests/audio-cost.test.ts`.
+- [X] T298 **(TDD)** Voice assignment (FR-106; contracts/language-bundle.md "tts.json"; decided
+  2026-12-05). `assignVoice` in `tools/src/lib/voices.ts`: each spoken text item (a learning-item
+  form or a sentence) gets the voice whose `key` scores highest in SHA-256(item ID, key)
+  (rendezvous hashing); an item whose current clip records a `voiceKey` still in the list keeps
+  it. `soro content synthesize` uses it, and records `voiceKey`, `voiceId` and the character as
+  `voiceName` in provenance. Tests in `tools/tests/voices.test.ts`: deterministic; balanced (each of
+  three voices gets 30–37% of 3,000 IDs); adding a voice moves only items to the new voice;
+  removing one moves only its items; a recorded voice is kept; and `tools/tests/synthesize.test.ts`:
+  one clip per item whatever the number of voices, with the voice in provenance.
+  - *Done (2026-12-05)*: `tools/src/lib/voices.ts`; provenance gains `voiceKey` (and
+    `voiceLocale` becomes optional) in `content-schema/src/item.ts`.
+- [ ] T299 Keep the designed voices recoverable (decided 2026-12-05). Google deletes a designed voice
+  after a year unused. `docs/audio/voice-characters.md` records each voice's character, voice ID
+  and exact design description, and how to recreate a voice (it may sound slightly different: the
+  new ID goes into `tts.json`, and `soro audio regenerate --where voice=<old ID>` (T249) makes new
+  clips for approval). A reference sample clip per voice is kept in the private `soro-content`
+  repository (`audio/voices/<key>/`), never in this one. **Maintainer**: paste the three design
+  descriptions and add the three reference clips.
 - [ ] T251 [P] **(TDD)** Runtime guard: the `tts.synthesize` task is registered with
   `allowedCallers: ['tools']` only, so the gateway refuses it; and a lint test in
   `tools/tests/no-runtime-tts.test.ts` fails if `frontend/src` or `backend/supabase/functions`
@@ -2854,7 +2902,7 @@ core lesson, keeps and restores completed units' packs, works with speaking off,
     and T272 → T295 (with T294), and T296 (keep and restore packs) before T276, then the UI and
     server tasks in its Order note. T282 also depends on T141 (Phase 9).
   - **T148** (the legal review of the R-05 consent terms) blocks any recording for T119. T186 also needs T159 (the reviewer is `rev-yo-01`).
-  - 8d (text-to-speech): T244 (8b follow-up) → (T245, T246 in parallel) and T247 (8b follow-up) → T248 → (T249, T250); T251 any
+  - 8d (text-to-speech): T244 (8b follow-up) → (T245, T246 in parallel) and T247 (8b follow-up) → T248 → (T249, T250); T251 any; T298 after T244 and T247; T299 any
     time after T125. T233 depends on T244 and T247. No live provider call before the maintainer
     approves the cost (T135).
   - T137 (launch content: two short A1 sections) depends on T134, T135, T159, T173, T182, T233 (its

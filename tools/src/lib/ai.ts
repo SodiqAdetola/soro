@@ -22,6 +22,7 @@ import {
   type RoutingConfig,
   type TextGenerator,
   type TextProvider,
+  type TtsModelPricing,
 } from '@soro/ai';
 import { listBundles, loadBundle } from './bundle.ts';
 import type { Context } from './command.ts';
@@ -32,6 +33,14 @@ const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'
 
 export const loadRouting = (ctx: Context) =>
   readJson(path.join(aiDir(ctx), 'config/routing.json')) as RoutingConfig;
+
+/** `ai/config/tts-providers.json`: text-to-speech prices per provider and model (T245). */
+export function loadTtsPricing(ctx: Context): { google: Record<string, TtsModelPricing> } {
+  const j = readJson(path.join(aiDir(ctx), 'config/tts-providers.json')) as {
+    google: { models: Record<string, TtsModelPricing> };
+  };
+  return { google: j.google.models };
+}
 
 export const loadBudgetLimits = (ctx: Context) =>
   (readJson(path.join(aiDir(ctx), 'config/budgets.json')) as { limits: BudgetLimit[] }).limits;

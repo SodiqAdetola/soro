@@ -10,3 +10,4 @@ export * from './client.ts';
 export * from './providers/fixture/text.ts';
 export * from './providers/fixture/tts.ts';
 export * from './tts-providers.ts';
+export * from './providers/google/tts.ts';

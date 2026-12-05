@@ -1,8 +1,9 @@
 // The audio generation cache (T247; research "Audio lifecycle and cost"; FR-082, FR-084).
 //
 // A clip's **fingerprint** is the SHA-256 of a canonical JSON of the displayed text (NFC, with
-// whitespace collapsed), the speech input, and every field of the language's `tts.json` (provider,
-// model, voice name, voice locale and every other setting). `synthesizeCached` reuses any clip with
+// whitespace collapsed), the speech input, the language, and what the provider is given: the
+// provider, model, the item's assigned voice (voice ID and style; FR-106) and every shared setting.
+// Adding a voice, or editing a character's name, role or design reference, changes no clip. `synthesizeCached` reuses any clip with
 // the same fingerprint and calls a provider only for a new one, so there is one clip per
 // learning-item form, reused across lessons and units. `soro pack build` never calls a provider: it
 // only reads clips already in the course.
@@ -10,22 +11,27 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { AiCallProvenance, SpeechInput, SynthesizedAudio } from '@soro/ai';
-import { canonicalJson, TTS_NO_PROVIDER, type TtsConfig } from '@soro/content-schema';
+import { canonicalJson, TTS_NO_PROVIDER, ttsVoiceFor, type TtsConfig } from '@soro/content-schema';
 import { synthesizeFor, type SynthesisError, type TtsProviders } from './tts.ts';
 
 /** The displayed text as the fingerprint sees it: NFC, trimmed, inner whitespace collapsed. */
 export const fingerprintText = (text: string): string =>
   text.normalize('NFC').trim().replace(/\s+/gu, ' ');
 
+/** Throws for a language with no provider or a voice key it does not list. */
 export function clipFingerprint(req: {
   tts: TtsConfig;
+  voiceKey: string;
   text: string;
   speechInput: SpeechInput;
 }): string {
+  const voice = ttsVoiceFor(req.tts, req.voiceKey);
+  if (!voice) throw new Error(`no voice "${req.voiceKey}" in ${req.tts.languageCode} tts.json`);
   const canonical = canonicalJson({
     text: fingerprintText(req.text),
     speechInput: req.speechInput,
-    tts: req.tts,
+    languageCode: req.tts.languageCode,
+    voice,
   });
   return createHash('sha256').update(canonical, 'utf8').digest('hex');
 }
@@ -81,24 +87,28 @@ export function fsClipStore(dir: string): ClipStore {
 
 export type CachedSynthesis =
   | { ok: true; clip: CachedClip; reused: boolean }
-  | { ok: false; error: SynthesisError; provenance?: AiCallProvenance };
+  | { ok: false; error: SynthesisError; detail?: string; provenance?: AiCallProvenance };
 
 /** Returns the clip for this text, speech input and voice, generating it only if no clip with
  * the same fingerprint exists. */
 export async function synthesizeCached(req: {
   tts: TtsConfig;
+  /** The item's assigned voice (`assignVoice`, FR-106). */
+  voiceKey: string;
   providers: TtsProviders;
   store: ClipStore;
   text: string;
   speechInput: SpeechInput;
 }): Promise<CachedSynthesis> {
   if (req.tts.provider === TTS_NO_PROVIDER) return { ok: false, error: 'NO_TTS_PROVIDER' };
+  if (!ttsVoiceFor(req.tts, req.voiceKey)) return { ok: false, error: 'VOICE_NOT_FOUND' };
   const fingerprint = clipFingerprint(req);
   const existing = req.store.get(fingerprint);
   if (existing) return { ok: true, clip: existing, reused: true };
   const r = await synthesizeFor(req.tts, req.providers, {
     text: req.text.normalize('NFC'),
     speechInput: req.speechInput,
+    voiceKey: req.voiceKey,
   });
   if (!r.ok) return r;
   const clip: CachedClip = { ...r.value, fingerprint, provenance: r.provenance };

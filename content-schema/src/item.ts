@@ -80,16 +80,25 @@ export const provenanceSchema = z.discriminatedUnion('origin', [
     origin: z.literal('aiSynthesized'),
     provider: z.string().min(1),
     model: z.string().min(1),
+    /** The provider's voice ID (for Google, a designed voice). */
     voiceId: z.string().min(1),
+    /** The voice character (FR-106), for example Tola. */
     voiceName: z.string().min(1),
-    voiceLocale: z.string().min(1),
+    /** The `tts.json` voice key this item is assigned to; its next versions keep it (FR-106). */
+    voiceKey: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]*$/)
+      .optional(),
+    /** Older clips only: designed voices carry their accent and have no separate locale. */
+    voiceLocale: z.string().min(1).optional(),
     /** Every generation setting, as the provider names them (speed, pitch, style, …). */
     settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
     /** What the provider was given (FR-084). Phoneme input arrives with T243. */
     speechInput: z.strictObject({ kind: z.literal('text') }).default({ kind: 'text' }),
     sourceItemId: idSchema,
     sourceItemVersion: z.int().min(1),
-    /** SHA-256 of the displayed text, speech input, provider, model, voice and settings (T247). */
+    /** SHA-256 of the displayed text, speech input, language, provider, model, assigned voice and
+     * shared settings (T247; FR-106). */
     fingerprint: sha256HexSchema,
     createdAt: isoDateTimeSchema,
   }),

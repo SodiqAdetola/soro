@@ -35,16 +35,26 @@ interface TextToSpeech {
       | { kind: 'text' }                // the fully marked displayed text (default)
       | { kind: 'phonemes'; format: string; value: string };
     languageCode: string;
-    voice: TtsVoiceConfig;              // the bundle's tts.json, minus languageCode and g2p
+    voice: TtsVoiceConfig;              // the item's assigned voice (FR-106) with the shared settings:
+                                        // { provider, model, voiceId, style, sampleRateHz,
+                                        //   phoneticInput, speakingRate?, pitch?, providerSettings? }
   }): Promise<AiResult<{ audio: Uint8Array; mimeType: 'audio/wav' | 'audio/flac'; sampleRateHz: number; characters: number }>>;
+  // Optional: an upper-bound cost for one call, checked against the budget before the call.
+  estimateCostUsd?(req: { text: string; voice: TtsVoiceConfig }): number;
 }
+// Google (T245; decided 2026-12-05): the Gemini API's Interactions endpoint
+// (POST https://generativelanguage.googleapis.com/v1beta/interactions, key in `x-goog-api-key`
+// from GEMINI_API_KEY), model `gemini-3.8-flash-tts`, the designed voice ID as
+// generation_config.speech_config[0].voice, the style as a `speech_metadata` annotation, a WAV
+// response, and `store: false`. Prices are data in ai/config/tts-providers.json.
 // The master is uncompressed or lossless; tools/ encodes the pack version (AAC-LC .m4a, research A12).
 // Which models list which languages, and which phoneme formats they accept, is data in
 // ai/config/tts-providers.json, never code.
 
 type AiResult<T> =
   | { ok: true; value: T; provenance: Provenance }
-  | { ok: false; error: 'BUDGET_EXCEEDED' | 'PROVIDER_ERROR' | 'SCHEMA_INVALID' | 'UNSUPPORTED_LANGUAGE'; provenance?: Provenance };
+  | { ok: false; error: 'BUDGET_EXCEEDED' | 'PROVIDER_ERROR' | 'SCHEMA_INVALID' | 'UNSUPPORTED_LANGUAGE'
+      | 'UNSUPPORTED_INPUT' | 'UNSUPPORTED_SETTING'; detail?: string; provenance?: Provenance };
 
 type Provenance = {
   provider: string; model: string;

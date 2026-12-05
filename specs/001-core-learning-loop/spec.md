@@ -1156,6 +1156,14 @@ No rule in this group or the next two may name a language. "The maintainer" is t
   downloads, and they never interrupt or delay a lesson. A lesson the learner deleted on this device
   is not restored until they download it again. Until a restore arrives, reviews use what is on the
   device (FR-095, FR-103).
+- **FR-106**: **Several voices, one clip each** (decided 2026-12-05). A language MAY have several
+  text-to-speech voices, each a named character listed in its bundle's `tts.json` (for Yoruba:
+  Tola, Kẹ́mi and Bísí). Each learning-item form and each sentence MUST be given exactly one of them,
+  chosen deterministically from its ID and balanced across the voices, and MUST keep that voice for
+  every later version of its clip, so there is still exactly one clip per form and per sentence
+  (FR-082), with no extra generation, cost or review. The voice is part of the clip's fingerprint and
+  provenance (FR-010). Adding a voice moves only the items it takes over; removing one moves only
+  that voice's items. Learners are not told which voice is which, and see no voice setting.
 
 **Usage data**
 
@@ -1409,6 +1417,11 @@ No rule in this group or the next two may name a language. "The maintainer" is t
 - **Audio source**: All target-language audio is AI-generated text-to-speech, chosen per language
   by R-13. Native-speaker recordings are not used. Native speakers rate and approve the generated
   clips; they do not record them.
+- **Voices** (2026-12-05): Yoruba uses three designed voices from Google's Gemini API, each a
+  character (FR-106; docs/audio/voice-characters.md). A designed voice is deleted by Google after a
+  year unused, so each voice's design description is recorded and a reference sample clip is kept
+  in the private content repository; a recreated voice may sound slightly different, and its clips
+  are regenerated and approved again.
 - **Approval policies**: `auto_with_audit` is not expected at launch. It needs Shadow Mode evidence
   first, starting with a baseline over the first 100 drafts once a reviewer is available.
 - **Drafting quality**: Drafting may use example sentences retrieved from licence-cleared corpora as
@@ -1470,7 +1483,8 @@ No rule in this group or the next two may name a language. "The maintainer" is t
 - **Content production order** (2026-11-30): the text provider (R-12), the drafting budget and both
   eval sets wait for the first approved section of the Yoruba syllabus. Drafting stays blocked until then.
 - **Future specs (recorded, out of scope here)**: spaced-repetition review sessions scheduled for
-  each learner; a full placement test that estimates a level. (The unit review node and the
+  each learner; a full placement test that estimates a level; the voice characters (FR-106) also
+  speaking English lines outside lessons (recorded 2026-12-05; nothing is built for it here). (The unit review node and the
   per-section jump-ahead test came into scope on 2026-11-30; planned recycling, earlier units in the
   unit review node and the section review node on 2026-12-04. These revisit earlier material in a
   fixed, planned way; full spaced repetition, scheduled per learner, is still a future spec.) Each will
@@ -1676,3 +1690,12 @@ No rule in this group or the next two may name a language. "The maintainer" is t
     for a download. Pack size is unaffected. The section review node gains the same 30% earlier
     part. The app never deletes downloaded lessons itself, and restores missing completed units'
     lessons in the background (FR-039, FR-095, FR-103, FR-105, SC-034, SC-038).
+- Revision 2026-12-05 (several text-to-speech voices):
+  - Yoruba gets three voice characters, Tola, Kẹ́mi and Bísí, as designed voices on Google's
+    Gemini API (`gemini-3.8-flash-tts`). Each form and sentence is given one voice from its ID,
+    balanced, and keeps it, so there is still one clip per form and per sentence (FR-106, FR-082).
+  - The maintainer's informal test of all three (the tone triple ọkọ / ọkọ̀ / ọkọ́ against oko)
+    counts as R-13's candidate selection; the formal blind check of the real clips (T135), against
+    the fixed pass bar, is still required before release.
+  - Designed voices expire after a year unused: design descriptions and reference sample clips are
+    kept (the Voices assumption). English lines for the characters are a future spec.

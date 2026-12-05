@@ -1,12 +1,33 @@
 {
   "languageCode": "yo",
   "provider": "google",
-  "model": "gemini-2.5-flash-tts",
-  "voiceName": "TO_CONFIRM",
-  "voiceLocale": "en-US",
-  "styleInstruction": "Read the following Yoruba text aloud as a native Standard Yoruba speaker would, with a natural Yoruba accent. Pronounce every tone mark and underdot exactly as written.",
-  "speakingRate": 1.0,
-  "pitch": 0,
+  "model": "gemini-3.8-flash-tts",
+  "voices": [
+    {
+      "key": "tola",
+      "character": "Tola",
+      "role": "London cousin",
+      "voiceId": "voice_hnw6tcazuaqa",
+      "design": "docs/audio/voice-characters.md#tola",
+      "style": "Speak clearly and naturally, at a slightly slow pace."
+    },
+    {
+      "key": "kemi",
+      "character": "Kẹ́mi",
+      "role": "New York friend",
+      "voiceId": "voice_wmcmaeay74ry",
+      "design": "docs/audio/voice-characters.md#kẹ́mi",
+      "style": "Speak clearly and naturally, at a slightly slow pace."
+    },
+    {
+      "key": "bisi",
+      "character": "Bísí",
+      "role": "native tutor",
+      "voiceId": "voice_zhc5qgocq71n",
+      "design": "docs/audio/voice-characters.md#bísí",
+      "style": "Speak clearly and naturally, at a slightly slow pace."
+    }
+  ],
   "sampleRateHz": 24000,
   "phoneticInput": {
     "supported": false,
