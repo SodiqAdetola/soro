@@ -2547,7 +2547,7 @@ ships.
   from the pool with no download attempted, a pack deleted mid-attempt, every unit covered, resume,
   withdrawn and skipped modalities, next section locked until the section review node is
   complete). Built with the design system (see "Design system" above; FR-077, FR-078).
-- [ ] T277 **(TDD)** Every unit works with speaking off (FR-096, SC-032): `SPEAKING_DEPENDENT` in
+- [X] T277 **(TDD)** Every unit works with speaking off (FR-096, SC-032): `SPEAKING_DEPENDENT` in
   `checkCurriculum`, tested in `content-schema/tests/curriculum.test.ts` for core lessons, review
   pools, section review pools and jump-ahead pools; and an end-to-end engine test in
   `tools/tests/e2e/speaking-off.test.ts` that plays every lesson of the generated `zz-synthetic` course

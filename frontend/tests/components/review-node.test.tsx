@@ -29,7 +29,7 @@ async function queueFor(
     source: c.store,
     trustedKeys: c.env.trustedKeys,
   });
-  const lesson = { kind: 'core' as const, ...lessonOf(lessonId) };
+  const lesson = lessonOf(lessonId);
   const pack = course!.lessons.get(lessonId)!.pack.lesson;
   return selectReviewQueue({
     db: c.db,

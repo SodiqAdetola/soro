@@ -833,3 +833,69 @@ describe.each(PREFIXES)('unit shape and pools over %s data', (prefix) => {
     expect(of(run(c), 'RECYCLE_SHARE')).toEqual([]);
   });
 });
+
+// T277 (TDD): every unit works with speaking off (FR-096, SC-032).
+describe.each(PREFIXES)('SPEAKING_DEPENDENT over %s data', (prefix) => {
+  const li = (n: string) => `${prefix}.li.${n}`;
+  type Course = ReturnType<typeof conformingCourse>;
+  const lesson = (c: Course, id: string) => c.lessons.find((l) => l.lessonId === id)!;
+  const of = (v: Violation[]) => v.filter((x) => x.code === 'SPEAKING_DEPENDENT');
+  const speaking = (id: string, items: string[], replacementExerciseId?: string) => ({
+    exerciseId: id,
+    type: 'readAloud' as const,
+    modality: 'speaking' as const,
+    practises: items,
+    introduces: [],
+    ...(replacementExerciseId ? { replacementExerciseId } : {}),
+  });
+  /** l1 as a full 10-exercise core lesson: its 4, plus 6 more recall exercises over a and b. */
+  const fullL1 = (c: Course, speakingCount: number, replaced = false) => {
+    const extra = Array.from({ length: 6 }, (_, i) => `l1.x${i}`);
+    extra.forEach((id, i) => {
+      if (i < speakingCount) {
+        c.exercises.push(speaking(id, [li('a')], replaced ? `${id}.alt` : undefined));
+        if (replaced) {
+          c.exercises.push({ ...exercise(c, 'l1.e3'), exerciseId: `${id}.alt` });
+        }
+      } else c.exercises.push({ ...exercise(c, 'l1.e3'), exerciseId: id });
+    });
+    lesson(c, 'l1').exerciseIds.push(...extra);
+  };
+
+  it('passes a conforming course', () => {
+    expect(of(run(conformingCourse(prefix)))).toEqual([]);
+  });
+
+  it('a core lesson under 10 exercises once speaking is removed', () => {
+    const c = conformingCourse(prefix);
+    fullL1(c, 1);
+    expect(of(run(c))).toEqual([{ code: 'SPEAKING_DEPENDENT', unitId: 'u1', lessonId: 'l1' }]);
+  });
+
+  it('a non-speaking replacement keeps the position', () => {
+    const c = conformingCourse(prefix);
+    fullL1(c, 2, true);
+    expect(of(run(c))).toEqual([]);
+  });
+
+  it('a pool under its presentCount once speaking is removed (review, section review, jump-ahead)', () => {
+    for (const id of ['r1', 'sr1', 'j2']) {
+      const c = conformingCourse(prefix);
+      const l = lesson(c, id);
+      l.presentCount = l.exerciseIds.length;
+      const first = exercise(c, l.exerciseIds[0]!);
+      Object.assign(first, { type: 'readAloud', modality: 'speaking' });
+      expect(of(run(c))).toContainEqual(
+        expect.objectContaining({ code: 'SPEAKING_DEPENDENT', lessonId: id }),
+      );
+    }
+  });
+
+  it('an item with no recall exercise left once speaking is removed', () => {
+    const c = conformingCourse(prefix);
+    // g's only recall exercises are r3.e1 and sr2.e1: make both speaking.
+    for (const id of ['r3.e1', 'sr2.e1'])
+      Object.assign(exercise(c, id), { type: 'readAloud', modality: 'speaking' });
+    expect(of(run(c))).toContainEqual({ code: 'SPEAKING_DEPENDENT', learningItemId: li('g') });
+  });
+});

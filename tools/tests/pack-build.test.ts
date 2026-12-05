@@ -470,6 +470,19 @@ describe('soro pack build', () => {
       const { result } = await build((c) => {
         c.exercises[3] = speaking('listenRepeat', { replacementExerciseId: 'alt1' });
         c.exercises.push(speaking('readAloud', { exerciseId: 'alt1' }));
+        // An 11th exercise, a recall one, so the lesson keeps 10 with speaking off and li.w1 a
+        // recall exercise (SPEAKING_DEPENDENT, T277).
+        c.exercises.push(
+          exercise('ex11', {
+            type: 'typeTranslation',
+            direction: 'baseToTarget',
+            promptItemIds: ['en.w1'],
+            optionItemIds: [],
+            accepted: [{ text: 'b\u00E0\u1E63\u1ECD\u0301', itemId: 'yo.w1' }],
+            dependsOnItemIds: ['en.w1', 'yo.w1'],
+          }),
+        );
+        c.lessons[0]!.exerciseIds.push('ex11');
       });
       expect(result.errors).toEqual([]);
       const lesson = JSON.parse(

@@ -6,7 +6,13 @@
 // types and course structure. A replacement exercise is checked at the position of the exercise
 // it replaces. Grapheme limits on Tip text need the item text, so the pack builder checks them.
 import type { CefrLevel, Course, Lesson, Section, Unit } from './course.ts';
-import { cefrLevelSchema, REVIEW_POOL_MAX, SECTION_POOL_MAX, unitsInOrder } from './course.ts';
+import {
+  cefrLevelSchema,
+  LESSON_MIN_EXERCISES,
+  REVIEW_POOL_MAX,
+  SECTION_POOL_MAX,
+  unitsInOrder,
+} from './course.ts';
 import { demandOf, type Exercise } from './exercise.ts';
 import type { LearningItem } from './learning-item.ts';
 import { phrasesFirstViolations, type ItemKind } from './phrases-first.ts';
@@ -45,7 +51,9 @@ export type ViolationCode =
   | 'SECTION_REVIEW_INVALID'
   | 'JUMP_AHEAD_INVALID'
   | 'GUIDEBOOK_INVALID'
-  | 'UNIT_SHAPE';
+  | 'UNIT_SHAPE'
+  // Every unit works with speaking off (FR-096; T277).
+  | 'SPEAKING_DEPENDENT';
 
 /** After the course's first unit, at least this share of each core lesson's exercises practise an
  * item introduced by an earlier unit (FR-104). A constant, not data. */
@@ -92,6 +100,8 @@ export type CurriculumInput = {
     kind?: Lesson['kind'] | undefined;
     unitId?: string | undefined;
     sectionId?: string | undefined;
+    /** How many exercises a pool presents (FR-003). */
+    presentCount?: number | undefined;
   })[];
   exercises: (Pick<Exercise, 'exerciseId' | 'type' | 'modality'> & {
     practises: string[];
@@ -400,6 +410,54 @@ export function checkCurriculum(
       out.push({ code: 'RECYCLE_SHARE', unitId: u.unitId });
     }
   });
+
+  // Speaking off (FR-096): each position counts when its exercise, or its replacement, is not a
+  // speaking exercise. A core lesson keeps 10 (when speaking took it below), a pool its
+  // presentCount, and every introduced item a recall exercise somewhere.
+  const presentable = (id: string): C['exercises'][number] | undefined => {
+    const seen = new Set<string>();
+    let e = exerciseById.get(id);
+    while (e && e.modality === 'speaking' && !seen.has(e.exerciseId)) {
+      seen.add(e.exerciseId);
+      e = e.replacementExerciseId ? exerciseById.get(e.replacementExerciseId) : undefined;
+    }
+    return e && e.modality !== 'speaking' ? e : undefined;
+  };
+  const lessonUnit = new Map(units.flatMap((u) => u.lessons.map((l) => [l, u.unitId] as const)));
+  const recall = new Set<string>();
+  /** Items with a recall exercise when speaking is on: only these can lose it to speaking. */
+  const recallWithSpeaking = new Set<string>();
+  for (const l of lessons) {
+    for (const id of l.exerciseIds) {
+      const e = exerciseById.get(id);
+      if (e && demandOf(e.type) !== 'recognition') {
+        for (const p of e.practises) recallWithSpeaking.add(p);
+      }
+    }
+    const kept = l.exerciseIds.map(presentable).filter((e) => e !== undefined);
+    for (const e of kept) {
+      if (demandOf(e.type) !== 'recognition') for (const p of e.practises) recall.add(p);
+    }
+    const kind = l.kind ?? 'core';
+    // A core lesson under 10 only because of speaking; a pool under what it presents.
+    const short =
+      kind === 'core'
+        ? kept.length < LESSON_MIN_EXERCISES && l.exerciseIds.length > kept.length
+        : l.presentCount !== undefined && kept.length < l.presentCount;
+    if (short) {
+      const unitId = lessonUnit.get(l.lessonId);
+      out.push({
+        code: 'SPEAKING_DEPENDENT',
+        ...(unitId ? { unitId } : l.sectionId ? { sectionId: l.sectionId } : {}),
+        lessonId: l.lessonId,
+      });
+    }
+  }
+  for (const id of introduced) {
+    if (recallWithSpeaking.has(id) && !recall.has(id)) {
+      out.push({ code: 'SPEAKING_DEPENDENT', learningItemId: id });
+    }
+  }
 
   // Build-only: spine order (FR-087) and sentences (FR-089, FR-091).
   if (build.spine) out.push(...spineViolations(course, units, build.spine));
