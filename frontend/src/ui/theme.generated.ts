@@ -2,202 +2,205 @@
 // Do not edit: change docs/design/tokens.json and regenerate. `pnpm lint` fails if this is stale.
 // Semantic tokens only (constitution Principle X). Read it through useTheme(), never directly.
 
-export const themeIds = ['light', 'dark'] as const;
+export const themeIds = [
+  "light",
+  "dark"
+] as const;
 export type ThemeId = (typeof themeIds)[number];
 
 export const colors = {
   light: {
-    bg: '#f6f0e6',
-    surface: '#ffffff',
-    surfaceSunken: '#ece3d4',
-    text: '#1a1714',
-    textMuted: '#6b5d4f',
-    border: '#d8ccba',
-    borderStrong: '#857767',
-    tileEdge: '#d8ccba',
-    primary: '#263b80',
-    primaryPressed: '#1c2c63',
-    onPrimary: '#ffffff',
-    primarySubtle: '#e6ebfa',
-    onPrimarySubtle: '#1c2c63',
-    link: '#33509f',
-    focus: '#33509f',
-    accent: '#b84a24',
-    accentPressed: '#7a2f16',
-    onAccent: '#ffffff',
-    accentText: '#9e3f1d',
-    accentSubtle: '#f8e1d5',
-    celebrate: '#c08a1e',
-    onCelebrate: '#0e1014',
-    correct: '#0f6e78',
-    onCorrect: '#ffffff',
-    correctSubtle: '#dcf1f2',
-    accepted: '#7d5409',
-    acceptedSubtle: '#f7eacb',
-    incorrect: '#b23a1e',
-    onIncorrect: '#ffffff',
-    incorrectSubtle: '#fbe2da',
-    brandField: '#263b80',
-    brandPattern: '#6f86cf',
-    onBrand: '#ffffff',
-    onBrandMuted: '#c9d3f4',
-    celebrateEdge: '#7d5409',
+    bg: "#f6f0e6",
+    surface: "#ffffff",
+    surfaceSunken: "#ece3d4",
+    text: "#1a1714",
+    textMuted: "#6b5d4f",
+    border: "#d8ccba",
+    borderStrong: "#857767",
+    tileEdge: "#d8ccba",
+    primary: "#263b80",
+    primaryPressed: "#1c2c63",
+    onPrimary: "#ffffff",
+    primarySubtle: "#e6ebfa",
+    onPrimarySubtle: "#1c2c63",
+    link: "#33509f",
+    focus: "#33509f",
+    accent: "#b84a24",
+    accentPressed: "#7a2f16",
+    onAccent: "#ffffff",
+    accentText: "#9e3f1d",
+    accentSubtle: "#f8e1d5",
+    celebrate: "#c08a1e",
+    onCelebrate: "#0e1014",
+    correct: "#0f6e78",
+    onCorrect: "#ffffff",
+    correctSubtle: "#dcf1f2",
+    accepted: "#7d5409",
+    acceptedSubtle: "#f7eacb",
+    incorrect: "#b23a1e",
+    onIncorrect: "#ffffff",
+    incorrectSubtle: "#fbe2da",
+    brandField: "#263b80",
+    brandPattern: "#6f86cf",
+    onBrand: "#ffffff",
+    onBrandMuted: "#c9d3f4",
+    celebrateEdge: "#7d5409"
   },
   dark: {
-    bg: '#15171c',
-    surface: '#1e2128',
-    surfaceSunken: '#0e1014',
-    text: '#eef0f4',
-    textMuted: '#a9afbc',
-    border: '#2c3039',
-    borderStrong: '#787f8d',
-    tileEdge: '#0e1014',
-    primary: '#9fb1ea',
-    primaryPressed: '#c9d3f4',
-    onPrimary: '#0e1014',
-    primarySubtle: '#1c2647',
-    onPrimarySubtle: '#c9d3f4',
-    link: '#9fb1ea',
-    focus: '#9fb1ea',
-    accent: '#cf6237',
-    accentPressed: '#eba27f',
-    onAccent: '#0e1014',
-    accentText: '#eba27f',
-    accentSubtle: '#3a1c12',
-    celebrate: '#c08a1e',
-    onCelebrate: '#0e1014',
-    correct: '#6cc8cf',
-    onCorrect: '#0e1014',
-    correctSubtle: '#0b3e44',
-    accepted: '#e6b85c',
-    acceptedSubtle: '#3d2d0b',
-    incorrect: '#ff8a6b',
-    onIncorrect: '#0e1014',
-    incorrectSubtle: '#4a1a0f',
-    brandField: '#0c1530',
-    brandPattern: '#263b80',
-    onBrand: '#ffffff',
-    onBrandMuted: '#c9d3f4',
-    celebrateEdge: '#7d5409',
-  },
+    bg: "#15171c",
+    surface: "#1e2128",
+    surfaceSunken: "#0e1014",
+    text: "#eef0f4",
+    textMuted: "#a9afbc",
+    border: "#2c3039",
+    borderStrong: "#787f8d",
+    tileEdge: "#0e1014",
+    primary: "#9fb1ea",
+    primaryPressed: "#c9d3f4",
+    onPrimary: "#0e1014",
+    primarySubtle: "#1c2647",
+    onPrimarySubtle: "#c9d3f4",
+    link: "#9fb1ea",
+    focus: "#9fb1ea",
+    accent: "#cf6237",
+    accentPressed: "#eba27f",
+    onAccent: "#0e1014",
+    accentText: "#eba27f",
+    accentSubtle: "#3a1c12",
+    celebrate: "#c08a1e",
+    onCelebrate: "#0e1014",
+    correct: "#6cc8cf",
+    onCorrect: "#0e1014",
+    correctSubtle: "#0b3e44",
+    accepted: "#e6b85c",
+    acceptedSubtle: "#3d2d0b",
+    incorrect: "#ff8a6b",
+    onIncorrect: "#0e1014",
+    incorrectSubtle: "#4a1a0f",
+    brandField: "#0c1530",
+    brandPattern: "#263b80",
+    onBrand: "#ffffff",
+    onBrandMuted: "#c9d3f4",
+    celebrateEdge: "#7d5409"
+  }
 } as const;
-export type ColorToken = keyof (typeof colors)['light'];
+export type ColorToken = keyof (typeof colors)["light"];
 export type ColorSet = Record<ColorToken, string>;
 
 /** CSS box-shadow strings for React Native's `boxShadow`; null where a theme has none. */
 export const shadows = {
   light: {
-    raised: '0 1px 2px rgba(26,23,20,0.06), 0 6px 16px rgba(26,23,20,0.06)',
+    raised: "0 1px 2px rgba(26,23,20,0.06), 0 6px 16px rgba(26,23,20,0.06)"
   },
   dark: {
-    raised: null,
-  },
+    raised: null
+  }
 } as const;
-export type ShadowToken = keyof (typeof shadows)['light'];
+export type ShadowToken = keyof (typeof shadows)["light"];
 
 /** Every font the type styles use, by registered name (frontend/src/ui/fonts.ts loads them). */
 export const fonts = [
-  'InstrumentSans_400Regular',
-  'InstrumentSans_500Medium',
-  'InstrumentSans_600SemiBold',
-  'NotoSans_400Regular',
-  'NotoSans_500Medium',
-  'NotoSerifDisplay_500Medium',
-  'NotoSerifDisplay_600SemiBold',
+  "InstrumentSans_400Regular",
+  "InstrumentSans_500Medium",
+  "InstrumentSans_600SemiBold",
+  "NotoSans_400Regular",
+  "NotoSans_500Medium",
+  "NotoSerifDisplay_500Medium",
+  "NotoSerifDisplay_600SemiBold"
 ] as const;
 export type FontName = (typeof fonts)[number];
 
 export const typography = {
   displayXl: {
-    fontFamily: 'NotoSerifDisplay_600SemiBold',
+    fontFamily: "NotoSerifDisplay_600SemiBold",
     fontSize: 40,
-    lineHeight: 44,
+    lineHeight: 44
   },
   displayL: {
-    fontFamily: 'NotoSerifDisplay_600SemiBold',
+    fontFamily: "NotoSerifDisplay_600SemiBold",
     fontSize: 30,
-    lineHeight: 36,
+    lineHeight: 36
   },
   title: {
-    fontFamily: 'InstrumentSans_600SemiBold',
+    fontFamily: "InstrumentSans_600SemiBold",
     fontSize: 22,
-    lineHeight: 28,
+    lineHeight: 28
   },
   body: {
-    fontFamily: 'InstrumentSans_400Regular',
+    fontFamily: "InstrumentSans_400Regular",
     fontSize: 17,
-    lineHeight: 24,
+    lineHeight: 24
   },
   bodyStrong: {
-    fontFamily: 'InstrumentSans_600SemiBold',
+    fontFamily: "InstrumentSans_600SemiBold",
     fontSize: 17,
-    lineHeight: 24,
+    lineHeight: 24
   },
   bodyS: {
-    fontFamily: 'InstrumentSans_400Regular',
+    fontFamily: "InstrumentSans_400Regular",
     fontSize: 15,
-    lineHeight: 20,
+    lineHeight: 20
   },
   label: {
-    fontFamily: 'InstrumentSans_600SemiBold',
+    fontFamily: "InstrumentSans_600SemiBold",
     fontSize: 13,
     lineHeight: 16,
-    letterSpacing: 0.26,
+    letterSpacing: 0.26
   },
   caption: {
-    fontFamily: 'InstrumentSans_500Medium',
+    fontFamily: "InstrumentSans_500Medium",
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 16
   },
   targetHero: {
-    fontFamily: 'NotoSerifDisplay_500Medium',
+    fontFamily: "NotoSerifDisplay_500Medium",
     fontSize: 36,
-    lineHeight: 52,
+    lineHeight: 52
   },
   targetL: {
-    fontFamily: 'NotoSans_500Medium',
+    fontFamily: "NotoSans_500Medium",
     fontSize: 24,
-    lineHeight: 36,
+    lineHeight: 36
   },
   targetTile: {
-    fontFamily: 'NotoSans_500Medium',
+    fontFamily: "NotoSans_500Medium",
     fontSize: 18,
-    lineHeight: 28,
+    lineHeight: 28
   },
   targetBody: {
-    fontFamily: 'NotoSans_400Regular',
+    fontFamily: "NotoSans_400Regular",
     fontSize: 17,
-    lineHeight: 28,
-  },
+    lineHeight: 28
+  }
 } as const;
 export type TypographyToken = keyof typeof typography;
 
 export const space = {
-  '1': 4,
-  '2': 8,
-  '3': 12,
-  '4': 16,
-  '5': 20,
-  '6': 24,
-  '8': 32,
-  '12': 48,
+  "1": 4,
+  "2": 8,
+  "3": 12,
+  "4": 16,
+  "5": 20,
+  "6": 24,
+  "8": 32,
+  "12": 48
 } as const;
 export const radius = {
   s: 8,
   m: 14,
   l: 22,
-  pill: 999,
+  pill: 999
 } as const;
 export const size = {
   touch: 48,
   node: 64,
   icon: 24,
   progress: 12,
-  mic: 112,
+  mic: 112
 } as const;
 /** Durations in ms. */
 export const motion = {
   press: 120,
   sheet: 250,
-  celebrate: 400,
+  celebrate: 400
 } as const;
