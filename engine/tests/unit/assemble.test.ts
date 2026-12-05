@@ -107,6 +107,7 @@ function unitInput(n: number, lessonCount: number, over: Partial<AssembleArgs> =
     clips,
     profiles: { target: zz, base: en },
     audio: true,
+    earlierUnits: [],
     ...over,
   };
 }
@@ -260,6 +261,7 @@ describe('assembleUnit', () => {
         targetItems: own.map((li) => li.learningItemId),
         recycledItems: earlier.map((li) => li.learningItemId),
       },
+      earlierUnits: [{ unitId: 'u1', targetItems: earlier.map((li) => li.learningItemId) }],
       learningItems: [...earlier, ...own],
       sentences,
     };
@@ -474,5 +476,143 @@ describe('pools', () => {
       const r = run(1000).r;
       expect(r.ok).toBe(false);
     });
+  });
+});
+
+// T295 (TDD): planned recycling in generation (contracts/engine-api.md "Exercise generation";
+// FR-104, SC-037). assembleUnit places the sentences that use the plan's recycled items, in plan
+// order, over its core lessons, so each reaches 30% of exercises on earlier units' items.
+describe('planned recycling (T295)', () => {
+  /** Unit u2 with 10 own items over `lessons` lessons; its recycling sentences each pair one of
+   * the FIRST lesson's own items with an earlier item, so where they go is up to placement. */
+  function recyclingUnit(lessons: number, recycled = 5) {
+    const base = unitInput(16, 1);
+    const earlier = base.learningItems.slice(0, 6);
+    const own = base.learningItems.slice(6).map((li) => ({ ...li, unitId: 'u2' }));
+    const texts: Record<string, string> = { ...base.texts };
+    // The unit's own sentences: consecutive own pairs.
+    const ownSentences = own.slice(0, -1).map((li, i) => {
+      const next = own[i + 1]!;
+      texts[`t.o${i}`] = texts[li.formItemIds[0]!]! + texts[next.formItemIds[0]!]!;
+      texts[`m.o${i}`] = `test own ${i}`;
+      return {
+        ...base.sentences[0]!,
+        sentenceId: `o${i}`,
+        unitId: 'u2',
+        targetItemId: `t.o${i}`,
+        meaningItemId: `m.o${i}`,
+        learningItemIds: [li.learningItemId, next.learningItemId],
+        targetTileItemIds: [li.formItemIds[0]!, next.formItemIds[0]!],
+      };
+    });
+    const recycledIds = earlier.slice(0, recycled).map((li) => li.learningItemId);
+    const recycling = recycledIds.flatMap((rid, k) =>
+      [0, 1].map((j) => {
+        const mine = own[j]!;
+        const other = earlier[k]!;
+        const id = `r${k}${j}`;
+        texts[`t.${id}`] = texts[mine.formItemIds[0]!]! + texts[other.formItemIds[0]!]!;
+        texts[`m.${id}`] = `test recycling ${k} ${j}`;
+        return {
+          ...base.sentences[0]!,
+          sentenceId: id,
+          unitId: 'u2',
+          targetItemId: `t.${id}`,
+          meaningItemId: `m.${id}`,
+          learningItemIds: [mine.learningItemId, rid],
+          targetTileItemIds: [mine.formItemIds[0]!, other.formItemIds[0]!],
+        };
+      }),
+    );
+    const clips = Object.fromEntries(
+      Object.keys(texts)
+        .filter((k) => k.startsWith('t.'))
+        .map((k) => [k, `${k}.clip`]),
+    );
+    const args: AssembleArgs = {
+      ...base,
+      texts,
+      clips,
+      unit: {
+        unitId: 'u2',
+        lessonCount: lessons,
+        targetItems: own.map((li) => li.learningItemId),
+        recycledItems: recycledIds,
+      },
+      earlierUnits: [{ unitId: 'u1', targetItems: earlier.map((li) => li.learningItemId) }],
+      learningItems: [...earlier, ...own],
+      sentences: [...ownSentences, ...recycling],
+    };
+    return { args, earlierIds: new Set(earlier.map((li) => li.learningItemId)) };
+  }
+  const shares = (out: ReturnType<typeof ok>, earlierIds: Set<string>) => {
+    const byId = new Map(out.exercises.map((e) => [e.exerciseId, e]));
+    return out.lessons
+      .filter((l) => l.kind === 'core')
+      .map((l) => {
+        const n = l.exerciseIds.filter((id) =>
+          byId.get(id)!.practises.some((p) => earlierIds.has(p)),
+        ).length;
+        return n / l.exerciseIds.length;
+      });
+  };
+
+  it('every core lesson reaches 30% when the sources allow, though the sentences could all go first', () => {
+    for (const lessons of [2, 3]) {
+      const { args, earlierIds } = recyclingUnit(lessons);
+      const out = ok(args);
+      for (const share of shares(out, earlierIds)) expect(share).toBeGreaterThanOrEqual(0.3);
+    }
+  });
+
+  it('places the recycled items in plan order: earlier lessons get the first ones', () => {
+    const { args } = recyclingUnit(2);
+    const out = ok(args);
+    const byId = new Map(out.exercises.map((e) => [e.exerciseId, e]));
+    const firstUse = (item: string) =>
+      out.lessons.findIndex((l) =>
+        l.exerciseIds.some((id) => byId.get(id)!.practises.includes(item)),
+      );
+    const order = args.unit.recycledItems.map(firstUse);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(order.at(-1)).toBe(1);
+  });
+
+  it('never introduces a recycled item again', () => {
+    const { args } = recyclingUnit(3);
+    const out = ok(args);
+    const recycled = new Set(args.unit.recycledItems);
+    expect(out.exercises.some((e) => e.introduces.some((i) => recycled.has(i)))).toBe(false);
+  });
+
+  it("leaves the course's first unit untouched: no recycled items, no earlier units", () => {
+    const args = unitInput(10, 2);
+    expect(JSON.stringify(ok({ ...args, earlierUnits: [] }))).toBe(JSON.stringify(ok(args)));
+  });
+
+  it('is deterministic whatever the order of its inputs', () => {
+    const { args } = recyclingUnit(3);
+    const a = ok(args);
+    const b = ok({
+      ...args,
+      sentences: shuffled(args.sentences, 11),
+      learningItems: shuffled(args.learningItems, 2),
+    });
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+  });
+
+  it('NOT_ENOUGH_RECYCLING when the unit together cannot reach the share', () => {
+    const { args } = recyclingUnit(3, 1);
+    const one = { ...args, sentences: args.sentences.filter((s) => s.sentenceId !== 'r01') };
+    const r = assembleUnit(one);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.map((e) => e.code)).toContain('NOT_ENOUGH_RECYCLING');
+  });
+
+  it('only items of earlierUnits count as earlier', () => {
+    const { args } = recyclingUnit(2);
+    const r = assembleUnit({ ...args, earlierUnits: [] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.map((e) => e.code)).toContain('NOT_ENOUGH_RECYCLING');
   });
 });

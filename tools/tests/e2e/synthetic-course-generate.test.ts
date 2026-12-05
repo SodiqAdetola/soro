@@ -300,6 +300,9 @@ describe('soro course generate (T256)', () => {
     });
     const built = await d.build();
     expect(built.errors).toEqual([]);
+    // Planned recycling (T295): every core lesson after the first unit reaches the share, so
+    // the build gives no RECYCLE_SHARE warning.
+    expect(built.warnings.filter((w) => w.code === 'RECYCLE_SHARE')).toEqual([]);
     expect(built.packs.map((p) => p.lessonId)).toEqual(ALL_PACKS);
     // Every pack verifies and plays to the end with speaking off (pools here play whole; the
     // device's selection is T273's).

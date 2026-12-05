@@ -2483,7 +2483,7 @@ ships.
   shows no new items, and gives `noResult` below `minAnswered`; at the launch settings (20, 0.85, 10),
   17 of 20 passes, 16 of 20 does not, and 9 answered gives no result.
 
-- [ ] T295 **(TDD)** Planned recycling in generation (contracts/engine-api.md "Exercise generation";
+- [X] T295 **(TDD)** Planned recycling in generation (contracts/engine-api.md "Exercise generation";
   FR-104, SC-037; added 2026-12-04): `assembleUnit` takes `earlierUnits` and places the sentences that
   use the plan unit's `recycledItems`, in plan order, over its core lessons so each reaches 30% of
   exercises on earlier items, returning `NOT_ENOUGH_RECYCLING` when the unit together cannot; `soro
@@ -2497,8 +2497,9 @@ ships.
 
   *Partly done 2026-12-04 (with T256, which needs generated units after the first to build)*:
   `assembleUnit` reserves at least 30% of each core lesson's slots for exercises practising an
-  earlier unit's item, and returns `NOT_ENOUGH_RECYCLING` when the unit cannot reach it. Still open:
-  placing recycled sentences in the plan's order across lessons, and the rest of this task.
+  earlier unit's item, and returns `NOT_ENOUGH_RECYCLING` when the unit cannot reach it. *Done
+  2026-12-05*: `earlierUnits`, and the recycling sentences placed in plan order across the core
+  lessons, with the reserved slots shared round-robin over the recycled items.
 - [ ] T274 Add to `docs/design/` before any code (Principle X): the unit header (can-do goal and
   scenario), the guidebook sheet (extends `TipSheet`), the review node, the section review node
   (added 2026-12-04), the score chip, the milestone

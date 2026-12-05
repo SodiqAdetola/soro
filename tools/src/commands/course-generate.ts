@@ -149,6 +149,8 @@ export function generateCourse(input: CourseFilesIn): Generated {
   const sectionsOut: Json[] = [];
   /** Units of the sections generated so far, for the next jump-ahead test (FR-102). */
   const earlierUnits: PlanUnitRef[] = [];
+  /** Every plan unit before the one being generated, for planned recycling (FR-104; T295). */
+  const unitsBefore: PlanUnitRef[] = [];
   /** Removes a lesson's generated exercises (and their replacements) and the lesson itself. */
   const dropLesson = (id: string) => {
     const lesson = lessonsOut.get(id);
@@ -185,6 +187,11 @@ export function generateCourse(input: CourseFilesIn): Generated {
     }
     const units: Json[] = [];
     for (const pu of [...design.units].sort((a, b) => a.order - b.order)) {
+      const before = [...unitsBefore];
+      unitsBefore.push({
+        unitId: pu.unitId,
+        targetItems: pu.targetItems.map((t) => t.learningItemId),
+      });
       const oldUnit = oldUnits.get(pu.unitId);
       const keep = () => {
         if (oldUnit) units.push(oldUnit);
@@ -200,6 +207,7 @@ export function generateCourse(input: CourseFilesIn): Generated {
           targetItems: pu.targetItems.map((t) => t.learningItemId),
           recycledItems: pu.recycledItems,
         },
+        earlierUnits: before,
         learningItems: pool,
         sentences: input.sentences.filter((s) => s.unitId === pu.unitId),
         templates: input.templates,

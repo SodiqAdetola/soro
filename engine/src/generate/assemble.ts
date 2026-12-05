@@ -46,6 +46,9 @@ export type AssembleArgs = {
     targetItems: readonly string[];
     recycledItems: readonly string[];
   };
+  /** The plan units before this one, in course order (FR-104): their items are the "earlier"
+   * items the recycling share counts. Empty for the course's first unit. */
+  earlierUnits: readonly { unitId: string; targetItems: readonly string[] }[];
   /** Approved learning items of this unit and earlier ones. */
   learningItems: readonly LearningItem[];
   /** The unit's approved sentences. */
@@ -100,13 +103,22 @@ export function assembleUnit(args: AssembleArgs): Result<AssembledUnit, Assemble
     at += n;
   }
 
-  // Each sentence goes to the first lesson that has introduced all of its items. A sentence of only
-  // earlier units' items is spread over the lessons by its position (T295 places recycling).
+  // Each sentence goes to the first lesson that has introduced all of its own items. Sentences
+  // that use the plan's recycled items (FR-104; T295) are placed in plan order instead: sorted by
+  // the first recycled item they use, then cut into `count` consecutive runs, one per lesson, so
+  // each lesson gets its share and earlier lessons reuse the plan's first items. A sentence never
+  // goes before the lesson that introduces its own items.
   const sentencesByLesson: Sentence[][] = Array.from({ length: count }, () => []);
   const sorted = [...args.sentences].sort((a, b) => cmp(a.sentenceId, b.sentenceId));
-  let spread = 0;
-  for (const s of sorted) {
+  const planIndex = new Map(unit.recycledItems.map((id, i) => [id, i]));
+  const firstRecycled = (s: Sentence) =>
+    Math.min(...s.learningItemIds.map((id) => planIndex.get(id) ?? Infinity));
+  const earliest = (s: Sentence) => {
     const own = s.learningItemIds.filter((id) => lessonOfItem.has(id));
+    return own.length ? Math.max(...own.map((id) => lessonOfItem.get(id)!)) : 0;
+  };
+  const recyclingSentences: Sentence[] = [];
+  for (const s of sorted) {
     const unknown = s.learningItemIds.filter((id) => !lessonOfItem.has(id) && !itemById.has(id));
     if (unknown.length) {
       errors.push({
@@ -116,14 +128,23 @@ export function assembleUnit(args: AssembleArgs): Result<AssembledUnit, Assemble
       });
       continue;
     }
-    const l = own.length ? Math.max(...own.map((id) => lessonOfItem.get(id)!)) : spread++ % count;
-    sentencesByLesson[l]!.push(s);
+    if (firstRecycled(s) !== Infinity) recyclingSentences.push(s);
+    else sentencesByLesson[earliest(s)]!.push(s);
   }
+  const inPlanOrder = recyclingSentences
+    .map((s, i) => ({ s, i, k: firstRecycled(s) }))
+    .sort((a, b) => a.k - b.k || a.i - b.i)
+    .map((x) => x.s);
+  inPlanOrder.forEach((s, i) => {
+    const run = Math.floor((i * count) / inPlanOrder.length);
+    sentencesByLesson[Math.max(run, earliest(s))]!.push(s);
+  });
   if (errors.length) return { ok: false, error: errors };
 
   const lessons: Lesson[] = [];
   const exercises: Exercise[] = [];
   const recycling = unit.recycledItems.length > 0;
+  const earlierIds = new Set(args.earlierUnits.flatMap((u) => u.targetItems));
   let unitEarlier = 0;
   let unitTotal = 0;
   for (let l = 0; l < count; l++) {
@@ -211,14 +232,26 @@ export function assembleUnit(args: AssembleArgs): Result<AssembledUnit, Assemble
     // RECYCLE share of the lesson's slots go to exercises practising an earlier unit's item, taken
     // in the same order; the lesson keeps its recognition-to-recall order.
     const slots = Math.min(CORE_LESSON_MAX, intros.length + rest.length);
-    const isEarlier = (e: Exercise) => e.practises.some((p) => !lessonOfItem.has(p));
+    const isEarlier = (e: Exercise) => e.practises.some((p) => earlierIds.has(p));
     const need = recycling ? Math.ceil(slots * RECYCLE_SHARE) : 0;
-    const pinned = new Set(
-      rest
-        .filter(isEarlier)
-        .slice(0, need)
-        .map((e) => e.exerciseId),
-    );
+    // The pinned slots go round-robin over the recycled items in plan order (then any other
+    // earlier item), so each recycled item the lesson's sentences use is practised.
+    const byRecycled = new Map<number, Exercise[]>();
+    for (const e of rest.filter(isEarlier)) {
+      const k = Math.min(...e.practises.map((p) => planIndex.get(p) ?? unit.recycledItems.length));
+      byRecycled.set(k, [...(byRecycled.get(k) ?? []), e]);
+    }
+    const queues = [...byRecycled.entries()].sort((a, b) => a[0] - b[0]).map(([, list]) => list);
+    const pinned = new Set<string>();
+    for (let round = 0; pinned.size < need; round++) {
+      const before = pinned.size;
+      for (const list of queues) {
+        if (pinned.size >= need) break;
+        const e = list[round];
+        if (e) pinned.add(e.exerciseId);
+      }
+      if (pinned.size === before) break;
+    }
     const free = Math.max(0, slots - intros.length - pinned.size);
     const others = rest.filter((e) => !pinned.has(e.exerciseId)).slice(0, free);
     const keep = new Set([...pinned, ...others.map((e) => e.exerciseId)]);
@@ -284,7 +317,7 @@ export function assembleUnit(args: AssembleArgs): Result<AssembledUnit, Assemble
 }
 
 /** What a section pool needs: AssembleArgs without the unit, plus the section and its units. */
-export type SectionPoolArgs = Omit<AssembleArgs, 'unit'> & {
+export type SectionPoolArgs = Omit<AssembleArgs, 'unit' | 'earlierUnits'> & {
   section: { sectionId: string };
   /** The spine's sectionReview.questions or jumpAhead.questions: what the pool presents. */
   questions: number;
@@ -363,7 +396,7 @@ function sectionPool(
  * listening, then speaking, each in generation order. Fails NOT_ENOUGH_SOURCES when a group has no
  * exercise, or fewer than `present` are not speaking (or reading/writing, `readWriteOnly`). */
 function assemblePool(
-  args: Omit<AssembleArgs, 'unit' | 'learningItems' | 'sentences'> & {
+  args: Omit<AssembleArgs, 'unit' | 'earlierUnits' | 'learningItems' | 'sentences'> & {
     lessonId: string;
     items: readonly LearningItem[];
     sentences: readonly Sentence[];
