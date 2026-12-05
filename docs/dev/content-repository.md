@@ -41,6 +41,21 @@ written to the private drafts directory, never to this repository (T290): `--dra
 (`PUBLIC_REPOSITORY`), except under `content/fixtures/` for tests. `soro policy lint` checks only
 the fixtures here; `soro check` (T130) checks drafts where they live.
 
+## Corpora for drafting context are private
+
+`soro draft --task draft.sentence` (prompt version 3 on; T180) may give the model example
+sentences from a corpus. Only a resource that the licence audit cleared for `draftingContext`, with
+commercial use allowed and no share-alike duty, is read; anything else is never retrieved. The
+examples are unchecked context: they may contain mistakes, and they never make a draft correct.
+Correctness comes only from review under the approval policy. Their IDs are recorded in each
+drafted item's provenance (`retrievedExampleIds`).
+
+A resource's examples are in `<corpora>/<languageCode>/<resourceId>.json`
+(`{"examples": [{"exampleId", "text"}]}`), where `<corpora>` is `--corpora <dir>`, else
+`SORO_CORPORA_ROOT`, else `../corpora/` beside the courses root (`soro-content/content/corpora/`).
+A corpus is never committed to this repository; with no corpus file, drafting goes on without
+examples and warns `CORPUS_NOT_FOUND`.
+
 ## CI access
 
 The `checks` job in `.github/workflows/ci.yml` checks `soro-content` out read-only with a deploy

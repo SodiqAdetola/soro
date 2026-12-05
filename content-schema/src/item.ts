@@ -66,6 +66,8 @@ export const provenanceSchema = z.discriminatedUnion('origin', [
     promptVersion: z.string().min(1),
     author: z.string().min(1).optional(),
     createdAt: isoDateTimeSchema,
+    /** Corpus examples given to the drafting prompt as context (research A19; T180). */
+    retrievedExampleIds: z.array(z.string().min(1)).min(1).optional(),
   }),
   z.strictObject({
     origin: z.literal('humanAuthored'),

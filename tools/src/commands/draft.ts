@@ -14,6 +14,9 @@
 //   unit's `recycledItems` and fails unless every one is used in a sentence (FR-104).
 // - Base-language tile items are minted from the drafted translations with the base profile's
 //   tokenizer, one per distinct token in the course (a stable ID from the token).
+// - From `draft.sentence` version 3, example sentences from corpora cleared for drafting context
+//   are added to the prompt as unchecked style context, and their IDs recorded in provenance
+//   (`retrievedExampleIds`; T180, lib/retrieval.ts). They never make a draft correct.
 // - Each run's learning-item and sentence records are written beside its content items, for
 //   `soro content pull` (T258) to bring in once they are approved.
 //
@@ -50,6 +53,7 @@ import { failed, UsageError, type Command, type Context, type Outcome } from '..
 import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
+import { corporaRoot, retrieveExamples } from '../lib/retrieval.ts';
 
 export const DRAFT_TASKS = ['draft.item', 'draft.sentence', 'draft.alternatives'] as const;
 type DraftTask = (typeof DRAFT_TASKS)[number];
@@ -61,6 +65,9 @@ export const MIN_PROMPT_VERSION: Readonly<Record<DraftTask, number>> = {
   'draft.sentence': 2,
   'draft.alternatives': 2,
 };
+
+/** `draft.sentence` is given retrieved corpus examples from this prompt version on (T180). */
+export const RETRIEVAL_FROM_VERSION = 3;
 
 export const DIRECTIONS = ['targetToBase', 'baseToTarget'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
@@ -207,7 +214,7 @@ export function draftCommand(deps: DraftDeps): Command {
     summary:
       'AI-draft learning items or sentences for a unit of an approved plan section, validate them, write them to the private drafts directory and submit them for review.',
     usage:
-      'soro draft --course <id> (--unit <id> | --sentence <id> | --learning-item <id>) --task <task> [--direction targetToBase|baseToTarget] [--count <n>] [--prompt-version <v>] [--env dev|prod] [--local-only] [--spine <file>] [--content <dir>] [--courses <dir>] [--drafts <dir>]',
+      'soro draft --course <id> (--unit <id> | --sentence <id> | --learning-item <id>) --task <task> [--direction targetToBase|baseToTarget] [--count <n>] [--prompt-version <v>] [--env dev|prod] [--local-only] [--spine <file>] [--content <dir>] [--courses <dir>] [--drafts <dir>] [--corpora <dir>]',
     options: {
       course: { type: 'string' },
       unit: { type: 'string' },
@@ -220,6 +227,7 @@ export function draftCommand(deps: DraftDeps): Command {
       env: { type: 'string' },
       'local-only': { type: 'boolean' },
       spine: { type: 'string' },
+      corpora: { type: 'string' },
       content: { type: 'string' },
       courses: { type: 'string' },
       drafts: { type: 'string' },
@@ -371,6 +379,8 @@ export function draftCommand(deps: DraftDeps): Command {
       const recycled: LearningItem[] = [];
       // draft.alternatives: the reference answer.
       let answer = '';
+      // draft.sentence from version 3: the corpus examples given as context (T180).
+      let retrievedExampleIds: string[] = [];
       if (task === 'draft.item') {
         input = {
           ...common,
@@ -418,6 +428,20 @@ export function draftCommand(deps: DraftDeps): Command {
           recycledItems: recycled.length ? recycled.map(describe) : '(none)',
           knownItems: known.map(describe),
         };
+        if (Number(version) >= RETRIEVAL_FROM_VERSION) {
+          const r = retrieveExamples({
+            resources: target.value.resources.resources,
+            languageCode: course.targetLanguage,
+            corpora: corporaRoot(values, ctx),
+            items: [...own, ...recycled].map(describe),
+            profile: targetProfile,
+          });
+          warnings.push(...r.warnings);
+          retrievedExampleIds = r.examples.map((e) => e.exampleId);
+          input.examples = r.examples.length
+            ? r.examples.map((e) => ({ exampleId: e.exampleId, text: e.text }))
+            : '(none)';
+        }
       } else {
         const known = [...approvedLi.values()]
           .filter((li) => li.unitId === unitId || earlierUnits.has(li.unitId))
@@ -489,6 +513,7 @@ export function draftCommand(deps: DraftDeps): Command {
         promptId: promptRef.id,
         promptVersion: promptRef.version,
         createdAt: iso(now),
+        ...(retrievedExampleIds.length ? { retrievedExampleIds } : {}),
       };
       const stem = `draft.${unitId}.${runId}`;
       const mk = (

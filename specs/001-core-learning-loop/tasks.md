@@ -2246,12 +2246,17 @@ reopen.
   The FSI Yoruba Basic Course is not confirmed public domain, so it is not a drafting source;
   Yorùbá Yé Mi is CC BY-NC-ND (topic-order reference only). T178 and T180 stay blocked for
   Yoruba data until a corpus or tool is cleared.
-- [ ] T180 [P] Add retrieval context to `soro draft` (T129): retrieve example sentences from
+- [X] T180 [P] Add retrieval context to `soro draft` (T129): retrieve example sentences from
   resources cleared for `draftingContext`, pass them in a new prompt version
   (the next `draft.sentence` version after T259's), and record `retrievedExampleIds` in provenance. Test against a
   `zz-synthetic` corpus fixture in `tools/tests/draft-retrieval.test.ts`. The tests prove that an
   uncleared or share-alike resource is never retrieved. The prompt and docs must not claim
   grammatical correctness. **For Yoruba data, blocked by T179.**
+  **Done 2026-12-05 for the synthetic language** (code, prompt `draft.sentence/3`, tests): retrieval
+  in `tools/src/lib/retrieval.ts`, corpora read from a private directory (`--corpora`,
+  `SORO_CORPORA_ROOT`, else `../corpora/` beside the courses root; `docs/dev/content-repository.md`).
+  For Yoruba, nothing is retrieved until R-19 clears a corpus for `draftingContext` and its examples
+  are placed in `soro-content`; no code change is needed then.
 - [X] T181 **(TDD)** Write pgTAP tests in `backend/tests/pgtap/approval-policy.test.sql`:
   - policy state, events and reports are keyed by `content_type` text. A new type such as
     `text.word` works with no migration, and the report groups by exact type;
