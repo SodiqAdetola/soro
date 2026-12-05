@@ -2617,7 +2617,7 @@ ships.
   would pass 200) and `tools/tests/pack-build.test.ts` (an accepted answer of 200 code points ending in
   ẹ́ passes; 201 fails). Built with the design system (see "Design
   system" above; FR-077, FR-078). Any time; T280 relies on it.
-- [ ] T281 `soro review reports list|resolve` in `tools/src/commands/review.ts`, next to `review
+- [X] T281 `soro review reports list|resolve` in `tools/src/commands/review.ts`, next to `review
   queue` (not parallel with T278, which edits the same file), showing each report's reason and typed
   answer, with a recorded-fixture test in `tools/tests/review-reports.test.ts`. Resolving as corrected or
   withdrawn points to `soro content correct|withdraw` (T132). Depends on T279.

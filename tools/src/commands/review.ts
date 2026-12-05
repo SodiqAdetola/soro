@@ -545,3 +545,71 @@ export function reviewAuditCommands(fetchFn: FetchFn): Command[] {
   };
   return [list, decide];
 }
+
+/** `soro review reports list|resolve` (T281; contracts/tools-cli.md; FR-098): problem reports
+ * grouped by exercise, with their reasons and the typed answers sent. Resolving as corrected or
+ * withdrawn is followed by `soro content correct` or `soro content withdraw`, which do the change. */
+export function reviewReportsCommands(fetchFn: FetchFn): Command[] {
+  const list: Command = {
+    name: 'review reports list',
+    summary: 'List open problem reports by exercise: reasons and the typed answers sent.',
+    usage: 'soro review reports list [--language <code>] [--status open|resolved]',
+    options: { language: { type: 'string' }, status: { type: 'string' } },
+    async run(values, ctx): Promise<Outcome> {
+      const status = typeof values.status === 'string' ? values.status : 'open';
+      if (status !== 'open' && status !== 'resolved') {
+        throw new UsageError('--status must be open or resolved');
+      }
+      const r = await post(fetchFn, ctx, '/rest/v1/rpc/problem_reports_list', {
+        p: {
+          ...(typeof values.language === 'string' ? { languageCode: values.language } : {}),
+          status,
+        },
+      });
+      if (!r.ok) return r.outcome;
+      return { ok: true, data: r.data, errors: [], warnings: [] };
+    },
+  };
+  const resolve: Command = {
+    name: 'review reports resolve',
+    summary: 'Resolve problem reports of one exercise: corrected, withdrawn or noAction.',
+    usage:
+      'soro review reports resolve --exercise <id> --reports <id,id,…> --resolution corrected|withdrawn|noAction [--note <text>]',
+    options: {
+      exercise: { type: 'string' },
+      reports: { type: 'string' },
+      resolution: { type: 'string' },
+      note: { type: 'string' },
+    },
+    async run(values, ctx): Promise<Outcome> {
+      if (typeof values.exercise !== 'string') throw new UsageError('--exercise is required');
+      if (typeof values.reports !== 'string') throw new UsageError('--reports is required');
+      const resolution = values.resolution;
+      if (resolution !== 'corrected' && resolution !== 'withdrawn' && resolution !== 'noAction') {
+        throw new UsageError('--resolution must be corrected, withdrawn or noAction');
+      }
+      const r = await post(fetchFn, ctx, '/rest/v1/rpc/problem_reports_resolve', {
+        p: {
+          exerciseId: values.exercise,
+          reportIds: values.reports.split(',').filter(Boolean),
+          resolution,
+          note: typeof values.note === 'string' ? values.note : '',
+        },
+      });
+      if (!r.ok) return r.outcome;
+      const next =
+        resolution === 'corrected'
+          ? 'Make the correction with `soro content correct` if you have not yet.'
+          : resolution === 'withdrawn'
+            ? 'Withdraw the content with `soro content withdraw` if you have not yet.'
+            : undefined;
+      return {
+        ok: true,
+        data: r.data,
+        errors: [],
+        warnings: next ? [{ code: 'NEXT_STEP', message: next }] : [],
+      };
+    },
+  };
+  return [list, resolve];
+}
