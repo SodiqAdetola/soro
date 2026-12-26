@@ -39,7 +39,7 @@ task in research.md R-12, then route it in the bundle's `ai-routing.json` (or
 
 ## Status
 
-| Language       | Eval set                                                                                                            | Candidates | R-12                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------- |
-| `zz-synthetic` | 3 synthetic items (harness proof)                                                                                   | `fixture`  | n/a                                                   |
-| `yo`           | empty: ~300 items, built from the approved syllabus after Phase 8c (decided 2026-11-30) and verified by `rev-yo-01` | not chosen | deferred until after Phase 8c; drafting stays blocked |
+| Language       | Eval set                                                                                                                                                                                                            | Candidates                                              | R-12                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------- |
+| `zz-synthetic` | 3 synthetic items (harness proof)                                                                                                                                                                                   | `fixture`                                               | n/a                                |
+| `yo`           | rev-yo-01: 40 items from units u01–u02 of the approved plan (decided 2026-12-26, in place of ~300), in **soro-content** `evals/text/yo/` (private: built from course content); awaiting verification by `rev-yo-01` | `gemini-3.8-flash`, `gemini-4-neon` (Google, paid tier) | live run after the set is verified |

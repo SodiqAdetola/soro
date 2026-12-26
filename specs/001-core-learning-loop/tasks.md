@@ -1689,6 +1689,7 @@ without recorded evidence.
   every language. Then implement the chosen text adapter in
   `ai/src/providers/<name>/text.ts`, with fixture tests.
   - *Progress (2026-11-30)*: harness built and fixture-tested (`tools/src/eval-harness/text.ts`, `soro eval run`, `evals/text/`; synthetic proof suite `synthetic-text-drafting`). Open: the candidate providers (a cost decision), the ~300-item set verified by `rev-yo-01`, the live runs, recording R-12 and the chosen adapter.
+  - *Progress (2026-12-26)*: the maintainer chose Google for text drafting (Gemini API key `soro-gemini-api-key`, paid tier); candidates `gemini-3.8-flash` and `gemini-4-neon`. The eval set is reduced to about 40 items from units u01–u02 (rev-yo-01: 23 words and phrases, 13 sentences, 2 free-sentence calls), kept in soro-content `evals/text/yo/` because it is built from course content. Awaiting verification by `rev-yo-01` before any live run.
   - *Deferred until after Phase 8c (decided 2026-11-30)*: the text providers and the drafting
     budget are chosen once the approved Yoruba syllabus gives real items to test with, and the
     eval set is built from that syllabus. **Drafting stays blocked until then**: no provider is
