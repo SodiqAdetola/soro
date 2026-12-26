@@ -13,6 +13,7 @@ import {
   scoreBlind,
   type TtsTestSet,
 } from '../src/eval-harness/tts-blind.ts';
+import { createFixtureTextProvider } from '@soro/ai';
 import { repoRoot } from './helpers/bundle.ts';
 import { captureIo } from './helpers/fake-backend.ts';
 
@@ -24,7 +25,7 @@ const NOW = new Date('2026-11-30T12:00:00Z');
 /** The synthetic profile segments by character; the unit tests use words. */
 const spaced = { ...profile, segmentation: 'space' };
 
-function setup(env: Record<string, string> = {}) {
+function setup(env: Record<string, string> = {}, live: EvalDeps['liveProviders'] = () => ({})) {
   const root = mkdtempSync(path.join(tmpdir(), 'soro-eval-'));
   for (const d of ['ai/config', 'ai/prompts', 'content/languages', 'evals/text', 'evals/tts']) {
     cpSync(path.join(repoRoot, d), path.join(root, d), { recursive: true });
@@ -34,7 +35,7 @@ function setup(env: Record<string, string> = {}) {
     env: { SORO_COST_LOG: path.join(root, 'cost.jsonl'), ...env },
     homeDir: root,
   };
-  const deps: EvalDeps = { liveProviders: () => ({}), now: () => NOW };
+  const deps: EvalDeps = { liveProviders: live, now: () => NOW };
   const cap = captureIo();
   const run = (args: string[]) => main([...args, '--json'], ctx, cap.io, evalCommands(deps));
   return { root, ctx, run, ...cap };
@@ -135,12 +136,151 @@ describe('soro eval run <text suite>', () => {
     expect(s.last().errors[0].code).toBe('NO_ADAPTER');
   });
 
-  it('a suite with no candidates or an empty set does not run', async () => {
+  it('a suite with no candidates does not run, nor an unknown suite', async () => {
     const s = setup({ AI_LIVE: '1' });
-    expect(await s.run(['eval', 'run', 'yoruba-text-drafting'])).toBe(1);
+    const suite = read(path.join(s.root, 'evals/text/zz-synthetic/suite.json'));
+    mkdirSync(path.join(s.root, 'evals/text/empty'));
+    writeFileSync(
+      path.join(s.root, 'evals/text/empty/suite.json'),
+      JSON.stringify({ ...suite, suiteId: 'empty-suite', candidates: [] }),
+    );
+    expect(await s.run(['eval', 'run', 'empty-suite'])).toBe(1);
     expect(s.last().errors[0].code).toBe('NO_CANDIDATES');
     expect(await s.run(['eval', 'run', 'no-such-suite'])).toBe(1);
     expect(s.last().errors[0].code).toBe('SUITE_NOT_FOUND');
+  });
+
+  it('the Yoruba suite compares the two Google candidates on a private set (R-12, 2026-12-26)', () => {
+    const suite = read(path.join(repoRoot, 'evals/text/yo/suite.json'));
+    expect(suite.evalSet).toBe('private:evals/text/yo/eval-set.json');
+    expect(suite.candidates.map((c: { model: string }) => c.model)).toEqual([
+      'gemini-3.8-flash',
+      'gemini-4-neon',
+    ]);
+    expect(suite.promptVersions).toEqual({ 'draft.sentence': '2' });
+    expect(suite.maxRunUsd).toBe(1);
+  });
+});
+
+// --- Private eval sets, scoring against expected answers, the run stop (R-12, 2026-12-26) ---
+
+const read = (f: string) => JSON.parse(readFileSync(f, 'utf8'));
+
+/** The synthetic suite moved to a private repository, with expected answers added. */
+function privateSetup(
+  env: Record<string, string> = {},
+  live?: EvalDeps['liveProviders'],
+  verifiedBy = ['fixture-reviewer'],
+) {
+  const s = setup(env, live);
+  const priv = mkdtempSync(path.join(tmpdir(), 'soro-content-'));
+  mkdirSync(path.join(priv, 'content/courses'), { recursive: true });
+  mkdirSync(path.join(priv, 'evals/text/zz'), { recursive: true });
+  const set = read(path.join(repoRoot, 'evals/text/zz-synthetic/eval-set.json'));
+  for (const i of set.items) {
+    if (i.task === 'draft.item') i.expected = { forms: { 'li.a': A, 'li.z': A } };
+    if (i.task === 'draft.alternatives') i.expected = { alternatives: ['Test word A!', 'other'] };
+  }
+  set.verifiedBy = verifiedBy;
+  writeFileSync(path.join(priv, 'evals/text/zz/eval-set.json'), JSON.stringify(set));
+  const suiteFile = path.join(s.root, 'evals/text/zz-synthetic/suite.json');
+  writeFileSync(
+    suiteFile,
+    JSON.stringify({ ...read(suiteFile), evalSet: 'private:evals/text/zz/eval-set.json' }),
+  );
+  const fixtures = path.join(repoRoot, 'evals/text/zz-synthetic/recordings.json');
+  const courses = path.join(priv, 'content/courses');
+  return { ...s, priv, fixtures, courses };
+}
+
+describe('soro eval run: private sets, expected answers and the run stop', () => {
+  it('reads a private set from the content repository and writes its reports there', async () => {
+    const s = privateSetup();
+    expect(await s.run(['eval', 'run', 'synthetic-text-drafting', '--fixtures', s.fixtures])).toBe(
+      1,
+    );
+    expect(s.last().errors[0].code).toBe('COURSES_ROOT_REQUIRED');
+    expect(
+      await s.run([
+        'eval',
+        'run',
+        'synthetic-text-drafting',
+        '--fixtures',
+        s.fixtures,
+        '--courses',
+        s.courses,
+      ]),
+    ).toBe(0);
+    const data = s.last().data;
+    const runs = path.join(s.priv, 'evals/text/zz-synthetic/runs/synthetic-text-drafting');
+    expect(path.dirname(data.report)).toBe(runs);
+    expect(readdirSync(runs).some((f) => f.endsWith('-comparison.md'))).toBe(true);
+    // Never inside the public repository.
+    expect(
+      await s.run([
+        'eval',
+        'run',
+        'synthetic-text-drafting',
+        '--fixtures',
+        s.fixtures,
+        '--courses',
+        s.courses,
+        '--out',
+        path.join(s.root, 'build'),
+      ]),
+    ).toBe(1);
+    expect(s.last().errors[0].code).toBe('PUBLIC_REPOSITORY');
+  });
+
+  it('scores drafted forms against the approved ones, and finds expected alternatives', async () => {
+    const s = privateSetup();
+    await s.run([
+      'eval',
+      'run',
+      'synthetic-text-drafting',
+      '--fixtures',
+      s.fixtures,
+      '--courses',
+      s.courses,
+    ]);
+    const data = s.last().data;
+    const tasks = data.summary[0].tasks;
+    // li.a is drafted exactly; li.z is missing, so every word of it is wrong.
+    expect(tasks['draft.item']).toMatchObject({
+      formMarkAccuracy: { quantity: 0.5, glow: 0.5 },
+      formExactRate: 0.5,
+    });
+    // "test word a" matches "Test word A!" ignoring case and punctuation; "other" is missed.
+    expect(tasks['draft.alternatives'].expectedAlternativesRecall).toBe(0.5);
+    const sheet = readFileSync(data.comparison, 'utf8');
+    expect(sheet).toContain('## A. Words and phrases');
+    expect(sheet).toContain('✓');
+    expect(sheet).toContain('(no form)');
+    expect(sheet).toContain('## C. Free sentences');
+  });
+
+  it('refuses a live run on a set no reviewer has verified', async () => {
+    const s = privateSetup({ AI_LIVE: '1' }, undefined, []);
+    expect(await s.run(['eval', 'run', 'synthetic-text-drafting', '--courses', s.courses])).toBe(1);
+    expect(s.last().errors[0].code).toBe('EVAL_SET_UNVERIFIED');
+  });
+
+  it('stops a live run before the call that would cross --max-run-usd, and reports its cost', async () => {
+    const recordings = read(path.join(repoRoot, 'evals/text/zz-synthetic/recordings.json'));
+    const provider = createFixtureTextProvider(recordings);
+    const s = privateSetup({ AI_LIVE: '1' }, () => ({ fixture: provider }));
+    const args = ['eval', 'run', 'synthetic-text-drafting', '--courses', s.courses];
+    expect(await s.run([...args, '--max-run-usd', '0'])).toBe(2);
+    expect(await s.run([...args, '--max-run-usd', '0.0025'])).toBe(0);
+    const data = s.last().data;
+    // 0.001 × 3 spent; the fourth call is refused before it is made.
+    expect(data.runCostUsd).toBe(0.003);
+    expect(data.maxRunUsd).toBe(0.0025);
+    expect(provider.calls).toHaveLength(3);
+    const results = read(data.report).reports[0].results;
+    expect(results.filter((r: { error?: string }) => r.error === 'BUDGET_EXCEEDED')).toHaveLength(
+      2,
+    );
   });
 });
 

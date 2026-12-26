@@ -35,9 +35,10 @@ import {
 } from '../lib/ai.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
-import { contentRoot } from '../lib/paths.ts';
+import { contentRoot, coursesRoot, isInside } from '../lib/paths.ts';
 import { describeProfile } from './draft.ts';
 import {
+  comparisonSheet,
   ratingSheet,
   runTextEval,
   type Candidate,
@@ -63,7 +64,16 @@ export type TextSuite = {
   candidates: Candidate[];
   /** The most one run may spend per task, in US dollars (the budget guard fails closed). */
   budgetUsdPerTask: number;
+  /** The most one run may spend across every candidate and task (`--max-run-usd` overrides it
+   * for one run). Checked before each call with the provider's upper-bound estimate. */
+  maxRunUsd?: number;
+  /** Prompt versions to use instead of the latest locked one, by task. */
+  promptVersions?: Record<string, string>;
 };
+
+/** `private:<path>` names a file in the private content repository (the parent of
+ * `content/courses/`), for eval sets built from course content. */
+export const PRIVATE_PREFIX = 'private:';
 
 export type EvalDeps = {
   /** Live text provider adapters by name (Google from R-12, T134). */
@@ -115,8 +125,47 @@ async function runText(
     (c) => typeof values.candidate !== 'string' || c.id === values.candidate,
   );
   if (!candidates.length) return failed('NO_CANDIDATES', `${suite.suiteId} lists no candidates`);
-  const set = readJson<TextEvalSet>(path.join(dir, suite.evalSet));
-  if (!set.items.length) return failed('EVAL_SET_EMPTY', path.join(dir, suite.evalSet));
+  let setFile = path.join(dir, suite.evalSet);
+  let privateRepo: string | undefined;
+  if (suite.evalSet.startsWith(PRIVATE_PREFIX)) {
+    const courses = coursesRoot(values, ctx);
+    if (!courses) {
+      return failed(
+        'COURSES_ROOT_REQUIRED',
+        `${suite.suiteId}'s eval set is private: pass --courses or set SORO_COURSES_ROOT`,
+      );
+    }
+    privateRepo = path.resolve(courses, '../..');
+    setFile = path.join(privateRepo, suite.evalSet.slice(PRIVATE_PREFIX.length));
+  }
+  if (!existsSync(setFile)) return failed('EVAL_SET_NOT_FOUND', setFile);
+  const set = readJson<TextEvalSet>(setFile);
+  if (!set.items.length) return failed('EVAL_SET_EMPTY', setFile);
+  if (!fixtures && !set.verifiedBy.length) {
+    return failed(
+      'EVAL_SET_UNVERIFIED',
+      `${setFile} has no verifiedBy: a reviewer confirms the set before any live run`,
+    );
+  }
+  const maxRunUsd =
+    typeof values['max-run-usd'] === 'string' ? Number(values['max-run-usd']) : suite.maxRunUsd;
+  if (maxRunUsd !== undefined && !(maxRunUsd > 0)) {
+    throw new UsageError('--max-run-usd must be a positive number of US dollars');
+  }
+  const outDir = path.resolve(
+    typeof values.out === 'string'
+      ? values.out
+      : privateRepo
+        ? path.join(privateRepo, 'evals/text', suite.languageCode, 'runs')
+        : path.join(ctx.repoRoot, 'build/evals'),
+    suite.suiteId,
+  );
+  if (privateRepo && isInside(outDir, ctx.repoRoot)) {
+    return failed(
+      'PUBLIC_REPOSITORY',
+      'the eval set is private, so its reports cannot go inside this public repository',
+    );
+  }
   const bundle = loadBundle(contentRoot(values, ctx), suite.languageCode, { requireProfile: true });
   if (!bundle.ok) return failed('BUNDLE_INVALID', suite.languageCode);
   const profile = bundle.value.profile!;
@@ -154,7 +203,24 @@ async function runText(
   // Fixture replays cost nothing and never touch this machine's real cost log.
   const log = fixtures ? memoryCostLog() : jsonlCostLog(costLogPath(ctx));
   const reports: CandidateReport[] = [];
+  // Spending of this run, across candidates and tasks, for --max-run-usd.
+  let runSpent = 0;
+  const micro = (n: number) => Math.round(n * 1e6);
   for (const candidate of candidates) {
+    const inner = createBudgetGuard({
+      limits: [
+        ...tasks.map((task) => ({
+          task,
+          period: 'day' as const,
+          limitUsd: suite.budgetUsdPerTask,
+          env: 'eval',
+        })),
+        ...(fixtures ? [] : loadBudgetLimits(ctx)),
+      ],
+      log,
+      env: 'eval',
+      now: deps.now,
+    });
     const generator = createAi({
       caller: 'tools',
       tasks: TASKS,
@@ -167,22 +233,20 @@ async function runText(
         overrides: {},
         providers: Object.keys(providers),
       }),
-      // The suite's per-task daily cap, and, on a live run, every limit in budgets.json too (the
-      // monthly drafting cap counts eval spending; decided 2026-12-26).
-      budget: createBudgetGuard({
-        limits: [
-          ...tasks.map((task) => ({
-            task,
-            period: 'day' as const,
-            limitUsd: suite.budgetUsdPerTask,
-            env: 'eval',
-          })),
-          ...(fixtures ? [] : loadBudgetLimits(ctx)),
-        ],
-        log,
-        env: 'eval',
-        now: deps.now,
-      }),
+      // The suite's per-task daily cap, on a live run every limit in budgets.json too (the monthly
+      // drafting cap counts eval spending; decided 2026-12-26), and the run's own stop.
+      budget: {
+        async check(task, estimate) {
+          if (maxRunUsd !== undefined && micro(runSpent) + micro(estimate) > micro(maxRunUsd)) {
+            return { ok: false, error: 'BUDGET_EXCEEDED' };
+          }
+          return inner.check(task, estimate);
+        },
+        async record(entry) {
+          runSpent += entry.costUsd;
+          await inner.record(entry);
+        },
+      },
       providers,
       prompts: fsPromptStore(ctx),
       env: 'eval',
@@ -195,7 +259,7 @@ async function runText(
         profile,
         candidate,
         generator,
-        promptVersion: (t) => latestPromptVersion(ctx, t) ?? '1',
+        promptVersion: (t) => suite.promptVersions?.[t] ?? latestPromptVersion(ctx, t) ?? '1',
         outputSchema: (t, v) =>
           fsPromptStore(ctx).load(t, v).frontmatter?.outputSchema as AiOutputSchemaName,
         commonInput: {
@@ -210,16 +274,18 @@ async function runText(
     );
   }
 
-  const outDir = path.resolve(
-    typeof values.out === 'string' ? values.out : path.join(ctx.repoRoot, 'build/evals'),
-    suite.suiteId,
-  );
   mkdirSync(outDir, { recursive: true });
   const stamp = deps.now().toISOString().replace(/[-:]/g, '').slice(0, 15);
   const reportFile = path.join(outDir, `${stamp}${fixtures ? '-fixtures' : ''}.json`);
   writeFileSync(reportFile, JSON.stringify({ suite: suite.suiteId, reports }, null, 2) + '\n');
   const sheet = path.join(outDir, `${stamp}-ratings.csv`);
   writeFileSync(sheet, ratingSheet(reports));
+  const comparison = path.join(outDir, `${stamp}${fixtures ? '-fixtures' : ''}-comparison.md`);
+  writeFileSync(
+    comparison,
+    comparisonSheet(set, reports, { suiteId: suite.suiteId, at: deps.now().toISOString() }),
+  );
+  const runCostUsd = Math.round(runSpent * 1e6) / 1e6;
   return {
     ok: true,
     data: {
@@ -227,6 +293,9 @@ async function runText(
       live: !fixtures,
       report: reportFile,
       ratingSheet: sheet,
+      comparison,
+      runCostUsd,
+      ...(maxRunUsd !== undefined ? { maxRunUsd } : {}),
       summary: reports.map((r) => ({ candidate: r.candidate.id, tasks: r.tasks })),
     },
     errors: [],
@@ -244,7 +313,7 @@ export function evalCommands(deps: EvalDeps): Command[] {
     name: 'eval run',
     summary: 'Run an evaluation suite on demand (text suites call providers; needs AI_LIVE=1).',
     usage:
-      'soro eval run <suite> [--candidate <id>] [--fixtures <file>] [--ratings <csv>] [--out <dir>] | soro eval run tts-blind --language <code> --clips <dir> --out <dir> --key <file>',
+      'soro eval run <suite> [--candidate <id>] [--fixtures <file>] [--ratings <csv>] [--out <dir>] [--courses <dir>] [--max-run-usd <n>] | soro eval run tts-blind --language <code> --clips <dir> --out <dir> --key <file>',
     positionals: ['suite'],
     options: {
       candidate: { type: 'string' },
@@ -252,6 +321,8 @@ export function evalCommands(deps: EvalDeps): Command[] {
       ratings: { type: 'string' },
       out: { type: 'string' },
       content: { type: 'string' },
+      courses: { type: 'string' },
+      'max-run-usd': { type: 'string' },
       language: { type: 'string' },
       clips: { type: 'string' },
       key: { type: 'string' },

@@ -21,6 +21,21 @@ tasks T134). Code: `tools/src/eval-harness/text.ts`; command: `soro eval run <su
   speaker; pass the filled sheet back with `--ratings`.
 - **Cost** per call comes from provenance; the report gives the total and the cost per 100 items.
 
+## Private sets and run limits
+
+- `evalSet: "private:<path>"` names a set in the private content repository (the parent of
+  `content/courses/`, from `--courses` or `SORO_COURSES_ROOT`): a set built from course content
+  never goes in this public repository. Its reports go to `<soro-content>/evals/text/<code>/runs/`,
+  and an `--out` inside this repository is refused.
+- A live run is refused while the set's `verifiedBy` is empty.
+- `promptVersions` pins a task's prompt version; otherwise the latest locked one is used.
+- `maxRunUsd` (or `--max-run-usd`) stops the run before the call whose upper-bound estimate would
+  cross it, across candidates. The suite's `budgetUsdPerTask` (per day) and every limit in
+  `ai/config/budgets.json` (the $5 monthly drafting cap) also apply.
+- `expected.forms` on a `draft.item` item scores each drafted form against the approved one, per
+  dimension; `expected.alternatives` on a `draft.alternatives` item reports which were found.
+  Every run also writes `<stamp>-comparison.md`, a side-by-side sheet for the reviewer.
+
 ## Running
 
 ```sh
@@ -28,7 +43,9 @@ tasks T134). Code: `tools/src/eval-harness/text.ts`; command: `soro eval run <su
 pnpm soro eval run synthetic-text-drafting --fixtures evals/text/zz-synthetic/recordings.json
 
 # Live: calls paid providers. Only after the maintainer approves the cost (CLAUDE.md "Budget").
-AI_LIVE=1 pnpm soro eval run yoruba-text-drafting [--candidate <id>] [--ratings <csv>]
+GEMINI_API_KEY="$(security find-generic-password -a "$USER" -s soro-gemini-api-key -w)" \
+AI_LIVE=1 pnpm soro eval run yoruba-text-drafting --courses <soro-content>/content/courses \
+  [--candidate <id>] [--ratings <csv>] [--max-run-usd <n>]
 ```
 
 A live run needs an adapter in `ai/src/providers/<name>/text.ts` for every candidate, its API key

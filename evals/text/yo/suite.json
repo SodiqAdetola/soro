@@ -3,7 +3,12 @@
   "kind": "text",
   "languageCode": "yo",
   "baseLanguage": "en",
-  "evalSet": "eval-set.json",
-  "candidates": [],
-  "budgetUsdPerTask": 2
+  "evalSet": "private:evals/text/yo/eval-set.json",
+  "candidates": [
+    { "id": "gemini-3.8-flash", "provider": "google", "model": "gemini-3.8-flash" },
+    { "id": "gemini-4-neon", "provider": "google", "model": "gemini-4-neon" }
+  ],
+  "budgetUsdPerTask": 3,
+  "maxRunUsd": 1,
+  "promptVersions": { "draft.sentence": "2" }
 }
