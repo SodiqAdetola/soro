@@ -77,6 +77,21 @@ describe('drafting by item and sentence (T259)', () => {
     expect(body).toContain('{{recycledItems}}');
   });
 
+  it('draft.alternatives 3 accepts untaught words and contractions; what learners see stays taught-only (2026-12-26)', () => {
+    const body = (task: string, v: number) =>
+      parsePrompt(readFileSync(path.join(dir, task, `${v}.md`), 'utf8')).body;
+    const alt = body('draft.alternatives', 3);
+    expect(frontmatter('draft.alternatives', 3).outputSchema).toBe('draftAlternativesOutput');
+    expect(alt).toContain('never shown to learners');
+    expect(alt).toContain('words the course has not taught');
+    expect(alt).toContain('contractions');
+    expect(alt).not.toContain('may use only the items the learner knows');
+    // Shown to learners: still only the items offered.
+    expect(body('draft.sentence', latest('draft.sentence'))).toContain(
+      'Use only the items listed above',
+    );
+  });
+
   it('draft.distractors keeps its locked prompt file but is retired', () => {
     expect(lock.versions['draft.distractors/1']).toBeDefined();
     expect(Object.hasOwn(TASKS, 'draft.distractors')).toBe(false);
