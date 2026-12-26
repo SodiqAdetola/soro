@@ -1,7 +1,9 @@
-# Gemini API key (text-to-speech, T245)
+# Gemini API key (text-to-speech T245, text drafting R-12)
 
 The Google text-to-speech adapter (`ai/src/providers/google/tts.ts`) calls the Gemini API with the
-designed voices in `content/languages/yo/tts.json`. It reads the key from `GEMINI_API_KEY` and makes
+designed voices in `content/languages/yo/tts.json`. The Google text adapter
+(`ai/src/providers/google/text.ts`, R-12, decided 2026-12-26) uses the same key for drafting and the
+R-12 eval (`AI_LIVE=1 pnpm soro eval run yoruba-text-drafting`). It reads the key from `GEMINI_API_KEY` and makes
 a call only when `AI_LIVE=1` is also set. The key lives **only in the macOS Keychain on the
 maintainer's Mac**: never in this repository, never in `soro-content`, never in a shell profile,
 and never in CI (CI runs with `AI_LIVE=0`, and gitleaks fails any committed key).
@@ -45,8 +47,12 @@ registered and nothing is called.
 - **Soro's own cap**: `tts.synthesize` at most $5 per UTC month (`ai/config/budgets.json`), checked
   before every call against an upper-bound estimate and the cost log (`~/.soro/ai-calls.jsonl`);
   it fails closed.
+- **Soro's drafting cap**: `draft.item`, `draft.sentence` and `draft.alternatives` together at most
+  $5 per UTC month, evals included (decided 2026-12-26), the same way.
 - **Google's cap**: the maintainer's spend cap on the soro billing account, which covers Gemini.
-- Prices are data in `ai/config/tts-providers.json` (they double on 2027-01-01).
+- Prices are data in `ai/config/tts-providers.json` and `ai/config/text-providers.json`
+  (`gemini-3.8-flash` and the TTS model double on 2027-01-01). Calls are paced under 10 a minute
+  per model.
 
 ## Rotating or revoking
 

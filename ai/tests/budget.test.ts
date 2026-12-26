@@ -137,3 +137,40 @@ describe('the text-to-speech cap (decided 2026-11-30)', () => {
     expect(await dec.check('tts.synthesize', 4.99)).toEqual({ ok: true });
   });
 });
+
+describe('the text drafting cap (decided 2026-12-26, R-12)', () => {
+  const limits = budgets.limits as BudgetLimit[];
+  const DRAFT = ['draft.item', 'draft.sentence', 'draft.alternatives'];
+
+  it('is one $5 per UTC calendar month cap shared by the three drafting tasks, across environments', () => {
+    expect(limits.filter((l) => l.tasks?.some((t) => DRAFT.includes(t)))).toEqual([
+      { tasks: DRAFT, period: 'month', limitUsd: 5 },
+    ]);
+    expect(limits.filter((l) => l.task !== undefined && DRAFT.includes(l.task))).toEqual([]);
+  });
+
+  it('adds the three tasks together and refuses the call that would cross $5', async () => {
+    const log = memoryCostLog([
+      call('draft.item', 2, '2026-11-01T00:00:00Z', 'eval'),
+      call('draft.sentence', 2, '2026-11-10T00:00:00Z', 'dev'),
+      call('draft.alternatives', 0.9, '2026-11-20T00:00:00Z', 'prod'),
+      call('tts.synthesize', 4, '2026-11-20T00:00:00Z', 'dev'),
+      call('draft.item', 4, '2026-10-31T23:59:59Z', 'dev'),
+    ]);
+    const g = createBudgetGuard({ limits, log, env: 'eval', now: () => NOW });
+    for (const t of DRAFT) {
+      expect(await g.check(t, 0.1)).toEqual({ ok: true });
+      expect(await g.check(t, 0.11)).toEqual({ ok: false, error: 'BUDGET_EXCEEDED' });
+    }
+    // Text-to-speech spending is its own cap.
+    expect(await g.check('tts.synthesize', 1)).toEqual({ ok: true });
+  });
+
+  it('still fails closed for a text task with no limit (check.toneDiacritics)', async () => {
+    const g = createBudgetGuard({ limits, log: memoryCostLog(), env: 'dev', now: () => NOW });
+    expect(await g.check('check.toneDiacritics', 0)).toEqual({
+      ok: false,
+      error: 'BUDGET_EXCEEDED',
+    });
+  });
+});

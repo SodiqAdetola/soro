@@ -113,7 +113,7 @@ export function setup(
   recordings: TextRecording[],
   opts: { route?: boolean; budget?: boolean } = {},
 ) {
-  const root = tempRepo(opts.budget === false ? {} : { budgets: budgetsFor(...TASKS) });
+  const root = tempRepo({ budgets: opts.budget === false ? { limits: [] } : budgetsFor(...TASKS) });
   if (opts.route !== false) {
     writeAiRouting(
       root,

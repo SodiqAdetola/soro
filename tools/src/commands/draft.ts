@@ -46,7 +46,13 @@ import {
 } from '@soro/content-schema';
 import { tokenize } from '@soro/engine';
 import { createFixtureTextProvider, type TextGenerator, type TextRecording } from '@soro/ai';
-import { fsPromptStore, latestPromptVersion, toolsAi, type TextProviders } from '../lib/ai.ts';
+import {
+  fsPromptStore,
+  latestPromptVersion,
+  liveTextProviders,
+  toolsAi,
+  type TextProviders,
+} from '../lib/ai.ts';
 import { post, type FetchFn } from '../lib/backend.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
@@ -789,7 +795,7 @@ export function draftCommand(deps: DraftDeps): Command {
  * fixture provider (dry runs; no network). Live adapters are registered once R-12 picks one. */
 export function envProviders(ctx: Context): TextProviders {
   const file = ctx.env.SORO_AI_FIXTURES;
-  if (!file) return {};
+  if (!file) return liveTextProviders(ctx);
   const recordings = readJson(path.resolve(file)) as TextRecording[];
   const p = createFixtureTextProvider(recordings);
   return { [p.name]: p };

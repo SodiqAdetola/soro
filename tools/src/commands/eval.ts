@@ -25,7 +25,14 @@ import {
   type TextProvider,
   type TextRecording,
 } from '@soro/ai';
-import { costLogPath, fsPromptStore, jsonlCostLog, latestPromptVersion } from '../lib/ai.ts';
+import {
+  costLogPath,
+  fsPromptStore,
+  jsonlCostLog,
+  latestPromptVersion,
+  liveTextProviders,
+  loadBudgetLimits,
+} from '../lib/ai.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { contentRoot } from '../lib/paths.ts';
@@ -59,7 +66,7 @@ export type TextSuite = {
 };
 
 export type EvalDeps = {
-  /** Live text provider adapters by name (none until R-12 picks candidates; T134). */
+  /** Live text provider adapters by name (Google from R-12, T134). */
   liveProviders: (ctx: Context) => Readonly<Record<string, TextProvider>>;
   now: () => Date;
 };
@@ -160,13 +167,18 @@ async function runText(
         overrides: {},
         providers: Object.keys(providers),
       }),
+      // The suite's per-task daily cap, and, on a live run, every limit in budgets.json too (the
+      // monthly drafting cap counts eval spending; decided 2026-12-26).
       budget: createBudgetGuard({
-        limits: tasks.map((task) => ({
-          task,
-          period: 'day' as const,
-          limitUsd: suite.budgetUsdPerTask,
-          env: 'eval',
-        })),
+        limits: [
+          ...tasks.map((task) => ({
+            task,
+            period: 'day' as const,
+            limitUsd: suite.budgetUsdPerTask,
+            env: 'eval',
+          })),
+          ...(fixtures ? [] : loadBudgetLimits(ctx)),
+        ],
         log,
         env: 'eval',
         now: deps.now,
@@ -304,6 +316,6 @@ export function evalCommands(deps: EvalDeps): Command[] {
 }
 
 export const defaultEvalDeps = (): EvalDeps => ({
-  liveProviders: () => ({}),
+  liveProviders: (ctx) => liveTextProviders(ctx),
   now: () => new Date(),
 });

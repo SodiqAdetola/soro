@@ -9,6 +9,7 @@ import path from 'node:path';
 import {
   createAi,
   createBudgetGuard,
+  createGoogleText,
   createRouter,
   parsePrompt,
   PromptError,
@@ -17,11 +18,13 @@ import {
   type BudgetLimit,
   type CostEntry,
   type CostLog,
+  type FetchLike,
   type PromptStore,
   type Route,
   type RoutingConfig,
   type TextGenerator,
   type TextProvider,
+  type TextModelPricing,
   type TtsModelPricing,
 } from '@soro/ai';
 import { listBundles, loadBundle } from './bundle.ts';
@@ -40,6 +43,25 @@ export function loadTtsPricing(ctx: Context): { google: Record<string, TtsModelP
     google: { models: Record<string, TtsModelPricing> };
   };
   return { google: j.google.models };
+}
+
+/** `ai/config/text-providers.json`: text prices, output bounds and rate limits (R-12, T134). */
+export function loadTextPricing(ctx: Context): { google: Record<string, TextModelPricing> } {
+  const j = readJson(path.join(aiDir(ctx), 'config/text-providers.json')) as {
+    google: { models: Record<string, TextModelPricing> };
+  };
+  return { google: j.google.models };
+}
+
+/** Live text adapters: Google when AI_LIVE=1 and GEMINI_API_KEY are set, otherwise none. */
+export function liveTextProviders(
+  ctx: Context,
+  fetchFn: FetchLike = (u, i) => fetch(u, i),
+): TextProviders {
+  if (ctx.env.AI_LIVE !== '1' || !ctx.env.GEMINI_API_KEY) return {};
+  return {
+    google: createGoogleText({ env: ctx.env, fetchFn, pricing: loadTextPricing(ctx).google }),
+  };
 }
 
 export const loadBudgetLimits = (ctx: Context) =>

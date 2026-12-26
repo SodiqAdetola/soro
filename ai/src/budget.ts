@@ -4,8 +4,17 @@
 // all, and when spending cannot be read. Periods are UTC days and UTC calendar months.
 export type Period = 'day' | 'month';
 
-/** One limit. Without `env`, spending in every environment counts towards it. */
-export type BudgetLimit = { task: string; period: Period; limitUsd: number; env?: string };
+/** One limit, on one task or shared by several (`tasks`: their spending is added together, so
+ * one cap covers them all). Without `env`, spending in every environment counts towards it. */
+export type BudgetLimit = ({ task: string; tasks?: never } | { tasks: string[]; task?: never }) & {
+  period: Period;
+  limitUsd: number;
+  env?: string;
+};
+
+/** The tasks a limit covers. */
+export const limitTasks = (l: BudgetLimit): readonly string[] =>
+  l.tasks ?? (l.task === undefined ? [] : [l.task]);
 
 /** One logged call (`ai_calls` in the backend; a JSONL file in `tools/`). */
 export type CostEntry = {
@@ -84,17 +93,20 @@ export function createBudgetGuard(opts: {
     async check(task, estimate) {
       if (!(estimate >= 0)) return EXCEEDED;
       const applicable = opts.limits.filter(
-        (l) => l.task === task && (l.env === undefined || l.env === opts.env),
+        (l) => limitTasks(l).includes(task) && (l.env === undefined || l.env === opts.env),
       );
       if (!applicable.length) return EXCEEDED;
       const now = opts.now();
       try {
         for (const l of applicable) {
-          const spent = await opts.log.spent({
-            task,
-            since: periodStart(l.period, now),
-            ...(l.env !== undefined ? { env: l.env } : {}),
-          });
+          let spent = 0;
+          for (const t of limitTasks(l)) {
+            spent += await opts.log.spent({
+              task: t,
+              since: periodStart(l.period, now),
+              ...(l.env !== undefined ? { env: l.env } : {}),
+            });
+          }
           // Cents are compared in integer micro-dollars so 4.9 + 0.1 is exactly 5.
           const micro = (n: number) => Math.round(n * 1e6);
           if (micro(spent) + micro(estimate) > micro(l.limitUsd)) return EXCEEDED;
