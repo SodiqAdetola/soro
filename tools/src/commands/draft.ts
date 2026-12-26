@@ -491,7 +491,14 @@ export function draftCommand(deps: DraftDeps): Command {
       try {
         generator =
           deps.generator?.(ctx, root, env) ??
-          toolsAi({ ctx, contentRoot: root, env, providers: deps.providers(ctx), now: deps.now });
+          toolsAi({
+            ctx,
+            contentRoot: root,
+            env,
+            providers: deps.providers(ctx),
+            now: deps.now,
+            languageCode: course.targetLanguage,
+          });
       } catch (e) {
         return failed('ROUTING_INVALID', (e as Error).message);
       }

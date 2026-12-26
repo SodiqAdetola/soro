@@ -189,6 +189,16 @@ describe('soro eval run <text suite>', () => {
     expect(s.last().errors[0].code).toBe('SUITE_NOT_FOUND');
   });
 
+  it('routes Yoruba drafting to gemini-4-neon (R-12 decision, rev-yo-01, 2026-12-26)', () => {
+    const r = read(path.join(repoRoot, 'content/languages/yo/ai-routing.json'));
+    const neon = { provider: 'google', model: 'gemini-4-neon' };
+    expect(r.tasks).toEqual({
+      'draft.item': neon,
+      'draft.sentence': neon,
+      'draft.alternatives': neon,
+    });
+  });
+
   it('the Yoruba suite compares the two Google candidates on a private set (R-12, 2026-12-26)', () => {
     const suite = read(path.join(repoRoot, 'evals/text/yo/suite.json'));
     expect(suite.evalSet).toBe('private:evals/text/yo/eval-set.json');

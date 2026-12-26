@@ -143,6 +143,10 @@ export function toolsAi(opts: {
   providers: TextProviders;
   now: () => Date;
   log?: CostLog;
+  /** Only this language's bundle routing is loaded (and checked against the registered
+   * adapters), so another language routed to an adapter that is not loaded here (for example
+   * Google without its key) does not block this one. */
+  languageCode?: string;
 }): TextGenerator {
   const log = opts.log ?? jsonlCostLog(costLogPath(opts.ctx));
   return createAi({
@@ -150,7 +154,11 @@ export function toolsAi(opts: {
     tasks: TASKS,
     router: createRouter({
       defaults: loadRouting(opts.ctx),
-      overrides: routingOverrides(opts.contentRoot),
+      overrides: Object.fromEntries(
+        Object.entries(routingOverrides(opts.contentRoot)).filter(
+          ([code]) => opts.languageCode === undefined || code === opts.languageCode,
+        ),
+      ),
       providers: Object.keys(opts.providers),
     }),
     budget: createBudgetGuard({

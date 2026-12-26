@@ -11,7 +11,20 @@
         "source": "none",
         "onDeviceOnly": true
       },
-      "aiRouting": {}
+      "aiRouting": {
+        "draft.item": {
+          "provider": "google",
+          "model": "gemini-4-neon"
+        },
+        "draft.sentence": {
+          "provider": "google",
+          "model": "gemini-4-neon"
+        },
+        "draft.alternatives": {
+          "provider": "google",
+          "model": "gemini-4-neon"
+        }
+      }
     },
     "zz-synthetic": {
       "speech": {
