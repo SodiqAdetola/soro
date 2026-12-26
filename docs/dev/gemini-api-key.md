@@ -47,8 +47,9 @@ registered and nothing is called.
 - **Soro's own cap**: `tts.synthesize` at most $5 per UTC month (`ai/config/budgets.json`), checked
   before every call against an upper-bound estimate and the cost log (`~/.soro/ai-calls.jsonl`);
   it fails closed.
-- **Soro's drafting cap**: `draft.item`, `draft.sentence` and `draft.alternatives` together at most
-  $5 per UTC month, evals included (decided 2026-12-26), the same way.
+- **Soro's drafting cap**: `draft.item`, `draft.sentence` and `draft.alternatives` together, evals
+  included: $5 per UTC month, **$15 in January 2027 only** (the launch drafting month), then $5 a
+  month again from February 2027 (decided 2026-12-26). It fails closed the same way.
 - **Google's cap**: the maintainer's spend cap on the soro billing account, which covers Gemini.
 - Prices are data in `ai/config/tts-providers.json` and `ai/config/text-providers.json`
   (`gemini-3.8-flash` and the TTS model double on 2027-01-01). Calls are paced under 10 a minute

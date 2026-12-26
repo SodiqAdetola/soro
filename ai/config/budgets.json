@@ -1,11 +1,25 @@
 {
-  "$comment": "Spending limits for the tools/ content pipeline (contracts/ai-interface.md \"Cost\"). A task with no limit here is refused (fail closed). A limit without env counts every environment; a limit with `tasks` is one cap shared by those tasks. tts.synthesize: $5 per UTC calendar month, decided by the maintainer 2026-11-30. Text drafting (draft.item, draft.sentence, draft.alternatives together, evals included): $5 per UTC calendar month, decided by the maintainer 2026-12-26 (R-12).",
+  "$comment": "Spending limits for the tools/ content pipeline (contracts/ai-interface.md \"Cost\"). A task with no limit in force is refused (fail closed). A limit without env counts every environment; a limit with `tasks` is one cap shared by those tasks; `from` and `until` (UTC dates, until excluded) set when a limit is in force. tts.synthesize: $5 per UTC calendar month, decided by the maintainer 2026-11-30. Text drafting (draft.item, draft.sentence and draft.alternatives together, evals included): $5 per UTC calendar month (decided 2026-12-26, R-12), raised to $15 for January 2027 only, the launch drafting month, then $5 a month again from February 2027 (decided by the maintainer 2026-12-26).",
   "limits": [
     { "task": "tts.synthesize", "period": "month", "limitUsd": 5 },
     {
       "tasks": ["draft.item", "draft.sentence", "draft.alternatives"],
       "period": "month",
-      "limitUsd": 5
+      "limitUsd": 5,
+      "until": "2027-01-01"
+    },
+    {
+      "tasks": ["draft.item", "draft.sentence", "draft.alternatives"],
+      "period": "month",
+      "limitUsd": 15,
+      "from": "2027-01-01",
+      "until": "2027-02-01"
+    },
+    {
+      "tasks": ["draft.item", "draft.sentence", "draft.alternatives"],
+      "period": "month",
+      "limitUsd": 5,
+      "from": "2027-02-01"
     }
   ]
 }

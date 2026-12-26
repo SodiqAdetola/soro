@@ -5,12 +5,28 @@
 export type Period = 'day' | 'month';
 
 /** One limit, on one task or shared by several (`tasks`: their spending is added together, so
- * one cap covers them all). Without `env`, spending in every environment counts towards it. */
+ * one cap covers them all). Without `env`, spending in every environment counts towards it.
+ * `from` and `until` (UTC dates, YYYY-MM-DD; `until` excluded) limit when it is in force, so a
+ * cap can change for a given month; with neither, it is always in force. A date that cannot be
+ * read puts the limit out of force, so a task left with no limit in force is refused. */
 export type BudgetLimit = ({ task: string; tasks?: never } | { tasks: string[]; task?: never }) & {
   period: Period;
   limitUsd: number;
   env?: string;
+  from?: string;
+  until?: string;
 };
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const utcDay = (d: string) => (DATE.test(d) ? Date.parse(`${d}T00:00:00Z`) : NaN);
+
+/** Whether a limit is in force at `now`. */
+export function inForce(l: BudgetLimit, now: Date): boolean {
+  const t = now.getTime();
+  if (l.from !== undefined && !(utcDay(l.from) <= t)) return false;
+  if (l.until !== undefined && !(t < utcDay(l.until))) return false;
+  return true;
+}
 
 /** The tasks a limit covers. */
 export const limitTasks = (l: BudgetLimit): readonly string[] =>
@@ -92,11 +108,14 @@ export function createBudgetGuard(opts: {
   return {
     async check(task, estimate) {
       if (!(estimate >= 0)) return EXCEEDED;
+      const now = opts.now();
       const applicable = opts.limits.filter(
-        (l) => limitTasks(l).includes(task) && (l.env === undefined || l.env === opts.env),
+        (l) =>
+          limitTasks(l).includes(task) &&
+          (l.env === undefined || l.env === opts.env) &&
+          inForce(l, now),
       );
       if (!applicable.length) return EXCEEDED;
-      const now = opts.now();
       try {
         for (const l of applicable) {
           let spent = 0;
