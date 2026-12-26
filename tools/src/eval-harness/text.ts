@@ -1,8 +1,11 @@
 // The text eval harness (R-12, T134; research A14, A16). It runs an eval set through one or more
 // candidate provider/model pairs and scores each on:
 //   - mark accuracy per profile dimension (for example tone and underdot), from items whose
-//     reference is the fully marked text: the candidate's corrected text is compared with the
-//     reference by the engine's own grader, word by word, with every dimension strict;
+//     reference is the fully marked text: the candidate's text is lined up with the reference
+//     word by word (by letters, ignoring marks and punctuation), and each pair is compared by the
+//     engine's own grader with every dimension strict. Missing and extra words, and missing
+//     placeholders such as "…", are reported apart from wrong marks (decided 2026-12-26), so a
+//     dropped word is never counted as a tone or underdot error;
 //   - structured-output validity (the share of calls whose output matched the schema, first try
 //     or after the client's retries);
 //   - cost (total, and per 100 items) and latency;
@@ -29,14 +32,32 @@ export type TextEvalItem = {
   expected?: { forms?: Record<string, string>; alternatives?: string[] };
 };
 
-/** A drafted form scored against its approved form. */
-export type FormScore = {
-  learningItemId: string;
-  form?: string;
-  reference: string;
+/** A text scored against its reference. */
+export type MarkScore = {
+  /** Words in the reference (placeholders not counted). */
   words: number;
+  /** Reference words lined up with a word of the text: the only words whose marks are compared. */
+  comparedWords: number;
+  /** Per dimension, compared words whose marks differ (a letter difference counts in every one). */
   wrongWordsByDimension: Record<string, number>;
+  /** Reference words with no counterpart in the text, and text words with none in the reference. */
+  missingWords: string[];
+  extraWords: string[];
+  /** Placeholders in the reference (such as "…" in "Orúkọ mi ni …") the text leaves out. */
+  missingPlaceholders: string[];
   exact: boolean;
+};
+
+/** A drafted form scored against its approved form. */
+export type FormScore = MarkScore & { learningItemId: string; form?: string; reference: string };
+
+/** Word totals behind a task's mark accuracy. */
+export type WordCounts = {
+  referenceWords: number;
+  comparedWords: number;
+  missingWords: number;
+  extraWords: number;
+  missingPlaceholders: number;
 };
 
 export type TextEvalSet = {
@@ -56,10 +77,9 @@ export type ItemResult = {
   costUsd: number;
   latencyMs: number;
   output?: unknown;
-  /** Mark items only: the candidate's corrected text and per-dimension word errors. */
+  /** Mark items only: the candidate's corrected text and its score. */
   corrected?: string;
-  words?: number;
-  wrongWordsByDimension?: Record<string, number>;
+  mark?: MarkScore;
   /** `draft.item` with expected forms: each drafted form against the approved one. */
   forms?: FormScore[];
   /** `draft.alternatives` with expected answers: which the model gave and which it missed. */
@@ -73,12 +93,16 @@ export type TaskSummary = {
   costUsd: number;
   costPer100Usd: number;
   meanLatencyMs: number;
-  /** Mark items only: 1 − (words wrong in the dimension ÷ words), per dimension. */
+  /** Mark items only: 1 − (compared words wrong in the dimension ÷ compared words), per
+   * dimension; missing and extra words are in `markWords`, not here. */
   markAccuracy?: Record<string, number>;
+  markWords?: WordCounts;
   exactMatchRate?: number;
-  /** `draft.item` with expected forms: per-dimension word accuracy of the drafted forms against
-   * the approved ones (a missing form counts as every word wrong), and the share exactly right. */
+  /** `draft.item` with expected forms: the same for the drafted forms against the approved ones
+   * (a missing form, or a failed call, counts every word as missing), and the share exactly
+   * right (every word present and correctly marked). */
   formMarkAccuracy?: Record<string, number>;
+  formWords?: WordCounts;
   formExactRate?: number;
   /** `draft.alternatives` with expected answers: the share of them the model gave. */
   expectedAlternativesRecall?: number;
@@ -113,48 +137,141 @@ export function applySuggestions(
   return joinWords(words, profile);
 }
 
-/** Per-dimension word errors of `actual` against the reference, by the engine's grader. */
-export function markErrors(
-  actual: string,
-  reference: string,
-  profile: LanguageProfile,
-): { words: number; wrongWordsByDimension: Record<string, number>; exact: boolean } {
+/** Every reference word missing: for a failed call or a form the model left out. */
+export function allMissing(reference: string, profile: LanguageProfile): MarkScore {
+  const { words, placeholders } = splitWords(reference, profile);
+  return {
+    words: words.length,
+    comparedWords: 0,
+    wrongWordsByDimension: Object.fromEntries(profile.dimensions.map((d) => [d.id, 0])),
+    missingWords: words.map((w) => w.text),
+    extraWords: [],
+    missingPlaceholders: placeholders,
+    exact: false,
+  };
+}
+
+const PLACEHOLDER = /^(?:…|\.{3}|_{2,}|—)$/u;
+
+/** A text's words, each with its letters alone (no marks, punctuation or case) for lining up,
+ * and its placeholders. Tokens with no letters that are not placeholders are dropped. */
+function splitWords(text: string, profile: LanguageProfile) {
+  const marks = new Set(profile.dimensions.flatMap((d) => d.marks.combining));
+  const words: { text: string; key: string }[] = [];
+  const placeholders: string[] = [];
+  for (const t of tokenize(text, profile)) {
+    const key = [...t.text.normalize('NFD')]
+      .filter((c) => !marks.has(c))
+      .join('')
+      .replace(/[^\p{L}\p{N}]/gu, '')
+      .toLowerCase();
+    if (key) words.push({ text: t.text, key });
+    else if (PLACEHOLDER.test(t.text.trim())) placeholders.push(t.text.trim());
+  }
+  return { words, placeholders };
+}
+
+/** Index pairs of a longest common subsequence of `a` and `b`. */
+function lcsPairs(a: readonly string[], b: readonly string[]): [number, number][] {
+  const t = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      t[i]![j] = a[i] === b[j] ? t[i + 1]![j + 1]! + 1 : Math.max(t[i + 1]![j]!, t[i]![j + 1]!);
+    }
+  }
+  const out: [number, number][] = [];
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i] === b[j]) out.push([i++, j++]);
+    else if (t[i + 1]![j]! >= t[i]![j + 1]!) i++;
+    else j++;
+  }
+  return out;
+}
+
+/** Scores `actual` against the reference: words are lined up by their letters, the marks of each
+ * pair are compared by the engine's grader (every dimension strict), and missing words, extra
+ * words and missing placeholders are reported on their own. */
+export function markErrors(actual: string, reference: string, profile: LanguageProfile): MarkScore {
   initEngine();
   const strict = Object.fromEntries(profile.dimensions.map((d) => [d.id, 'strict' as const]));
-  const words = tokenize(reference, profile).length;
-  const r = validateAnswer({
-    input: actual,
-    accepted: [reference],
-    profile,
-    strictness: strict,
-    ignoreCaseAndPunctuation: true,
-  });
+  const ref = splitWords(reference, profile);
+  const got = splitWords(actual, profile);
+  const pairs = lcsPairs(
+    ref.words.map((w) => w.key),
+    got.words.map((w) => w.key),
+  );
   const byDim: Record<string, number> = Object.fromEntries(
     profile.dimensions.map((d) => [d.id, 0]),
   );
-  if (!('outcome' in r)) {
-    // The engine is unavailable (its start-up self-check failed): nothing can be scored.
-    for (const d of profile.dimensions) byDim[d.id] = words;
-    return { words, wrongWordsByDimension: byDim, exact: false };
-  }
-  const v = r;
-  const letterWrong = new Set(
-    v.differences.filter((d) => d.kind === 'letter').map((d) => d.position.token),
-  );
-  // A different number of words, or any letter difference, makes those words wrong in every
-  // dimension: their marks cannot be compared.
-  const sameLength = tokenize(actual, profile).length === words;
-  for (const dim of profile.dimensions) {
-    const wrong = new Set(letterWrong);
-    for (const d of v.differences) {
-      if (d.dimensionId === dim.id && d.kind !== 'letter') wrong.add(d.position.token);
+  for (const [i, j] of pairs) {
+    const r = validateAnswer({
+      input: got.words[j]!.text,
+      accepted: [ref.words[i]!.text],
+      profile,
+      strictness: strict,
+      ignoreCaseAndPunctuation: true,
+    });
+    if (!('outcome' in r)) {
+      // The engine is unavailable (its start-up self-check failed): count the pair wrong.
+      for (const d of profile.dimensions) byDim[d.id]! += 1;
+      continue;
     }
-    byDim[dim.id] = sameLength ? wrong.size : words;
+    const letter = r.differences.some((d) => d.kind === 'letter');
+    for (const dim of profile.dimensions) {
+      if (letter || r.differences.some((d) => d.dimensionId === dim.id)) byDim[dim.id]! += 1;
+    }
   }
+  const matchedRef = new Set(pairs.map(([i]) => i));
+  const matchedGot = new Set(pairs.map(([, j]) => j));
+  const missingWords = ref.words.filter((_, i) => !matchedRef.has(i)).map((w) => w.text);
+  const extraWords = got.words.filter((_, j) => !matchedGot.has(j)).map((w) => w.text);
+  const left = [...got.placeholders];
+  const missingPlaceholders = ref.placeholders.filter((p) => {
+    const k = left.indexOf(p);
+    if (k < 0) return true;
+    left.splice(k, 1);
+    return false;
+  });
   return {
-    words,
+    words: ref.words.length,
+    comparedWords: pairs.length,
     wrongWordsByDimension: byDim,
-    exact: sameLength && v.outcome === 'correct' && v.differences.length === 0,
+    missingWords,
+    extraWords,
+    missingPlaceholders,
+    exact:
+      !missingWords.length &&
+      !extraWords.length &&
+      !missingPlaceholders.length &&
+      Object.values(byDim).every((n) => n === 0),
+  };
+}
+
+/** Mark accuracy per dimension over compared words, and the word totals, of several scores. */
+function summarizeMarks(
+  scores: readonly MarkScore[],
+  profile: LanguageProfile,
+): { accuracy: Record<string, number>; counts: WordCounts; exactRate: number } {
+  const compared = scores.reduce((s, m) => s + m.comparedWords, 0);
+  return {
+    accuracy: Object.fromEntries(
+      profile.dimensions.map((d) => [
+        d.id,
+        round(
+          compared
+            ? 1 - scores.reduce((s, m) => s + (m.wrongWordsByDimension[d.id] ?? 0), 0) / compared
+            : 0,
+        ),
+      ]),
+    ),
+    counts: {
+      referenceWords: scores.reduce((s, m) => s + m.words, 0),
+      comparedWords: compared,
+      missingWords: scores.reduce((s, m) => s + m.missingWords.length, 0),
+      extraWords: scores.reduce((s, m) => s + m.extraWords.length, 0),
+      missingPlaceholders: scores.reduce((s, m) => s + m.missingPlaceholders.length, 0),
+    },
+    exactRate: scores.length ? round(scores.filter((m) => m.exact).length / scores.length) : 0,
   };
 }
 
@@ -204,13 +321,11 @@ export async function runTextEval(opts: {
         r.value as CheckOutput,
         opts.profile,
       );
-      const m = markErrors(corrected, item.reference, opts.profile);
       results.push({
         ...base,
         output: r.value,
         corrected,
-        words: m.words,
-        wrongWordsByDimension: m.wrongWordsByDimension,
+        mark: markErrors(corrected, item.reference, opts.profile),
       });
     } else if (item.task === 'draft.item' && item.expected?.forms) {
       const drafted = new Map(
@@ -222,16 +337,7 @@ export async function runTextEval(opts: {
         const form = drafted.get(learningItemId);
         const m = form
           ? markErrors(form, reference, opts.profile)
-          : {
-              words: tokenize(reference, opts.profile).length,
-              wrongWordsByDimension: Object.fromEntries(
-                opts.profile.dimensions.map((d) => [
-                  d.id,
-                  tokenize(reference, opts.profile).length,
-                ]),
-              ),
-              exact: false,
-            };
+          : allMissing(reference, opts.profile);
         return { learningItemId, ...(form !== undefined ? { form } : {}), reference, ...m };
       });
       results.push({ ...base, output: r.value, forms });
@@ -270,61 +376,34 @@ export async function runTextEval(opts: {
     };
     const marked = opts.set.items.filter((i) => i.task === task && i.reference !== undefined);
     if (marked.length) {
-      // A failed call counts as every word wrong.
-      const words = (r: ItemResult) =>
-        r.words ??
-        tokenize(marked.find((i) => i.evalId === r.evalId)?.reference ?? '', opts.profile).length;
-      const total = rs.reduce((s, r) => s + words(r), 0);
-      summary.markAccuracy = Object.fromEntries(
-        opts.profile.dimensions.map((d) => [
-          d.id,
-          round(
-            total
-              ? 1 -
-                  rs.reduce((s, r) => s + (r.wrongWordsByDimension?.[d.id] ?? words(r)), 0) / total
-              : 0,
-          ),
-        ]),
+      // A failed call counts every reference word as missing.
+      const m = summarizeMarks(
+        marked.map(
+          (i) =>
+            rs.find((r) => r.evalId === i.evalId)?.mark ?? allMissing(i.reference!, opts.profile),
+        ),
+        opts.profile,
       );
-      summary.exactMatchRate = round(
-        rs.filter(
-          (r) =>
-            r.wrongWordsByDimension && Object.values(r.wrongWordsByDimension).every((n) => n === 0),
-        ).length / rs.length,
-      );
+      summary.markAccuracy = m.accuracy;
+      summary.markWords = m.counts;
+      summary.exactMatchRate = m.exactRate;
     }
     const withForms = opts.set.items.filter((i) => i.task === task && i.expected?.forms);
     if (task === 'draft.item' && withForms.length) {
-      // A failed call counts as every form missing.
-      const scores: FormScore[] = withForms.flatMap((i) => {
-        const got = rs.find((r) => r.evalId === i.evalId)?.forms;
-        if (got) return got;
-        return Object.entries(i.expected!.forms!).map(([learningItemId, reference]) => {
-          const n = tokenize(reference, opts.profile).length;
-          return {
+      // A failed call counts every form as missing.
+      const scores: FormScore[] = withForms.flatMap(
+        (i) =>
+          rs.find((r) => r.evalId === i.evalId)?.forms ??
+          Object.entries(i.expected!.forms!).map(([learningItemId, reference]) => ({
             learningItemId,
             reference,
-            words: n,
-            wrongWordsByDimension: Object.fromEntries(
-              opts.profile.dimensions.map((d) => [d.id, n]),
-            ),
-            exact: false,
-          };
-        });
-      });
-      const total = scores.reduce((s, f) => s + f.words, 0);
-      summary.formMarkAccuracy = Object.fromEntries(
-        opts.profile.dimensions.map((d) => [
-          d.id,
-          round(
-            total
-              ? 1 -
-                  scores.reduce((s, f) => s + (f.wrongWordsByDimension[d.id] ?? f.words), 0) / total
-              : 0,
-          ),
-        ]),
+            ...allMissing(reference, opts.profile),
+          })),
       );
-      summary.formExactRate = round(scores.filter((f) => f.exact).length / scores.length);
+      const m = summarizeMarks(scores, opts.profile);
+      summary.formMarkAccuracy = m.accuracy;
+      summary.formWords = m.counts;
+      summary.formExactRate = m.exactRate;
     }
     const withAlts = opts.set.items.filter(
       (i) => i.task === task && i.expected?.alternatives?.length,
@@ -394,10 +473,19 @@ export function comparisonSheet(
   const row = (label: string, f: (r: CandidateReport) => string) =>
     L.push(`| ${label} | ${reports.map(f).join(' | ')} |`);
   for (const d of dims) {
-    row(`Words and phrases: ${dimLabel(d)} accuracy (by word)`, (r) =>
+    row(`Words and phrases: ${dimLabel(d)} marks right (of words compared)`, (r) =>
       pct(r.tasks['draft.item']?.formMarkAccuracy?.[d]),
     );
   }
+  row('Words and phrases: words compared / missing / extra', (r) => {
+    const c = r.tasks['draft.item']?.formWords;
+    return c
+      ? `${c.comparedWords} of ${c.referenceWords} / ${c.missingWords} / ${c.extraWords}`
+      : '';
+  });
+  row('Words and phrases: placeholders (…) left out', (r) =>
+    String(r.tasks['draft.item']?.formWords?.missingPlaceholders ?? ''),
+  );
   row('Words and phrases: exactly the approved form', (r) =>
     pct(r.tasks['draft.item']?.formExactRate),
   );
@@ -427,7 +515,7 @@ export function comparisonSheet(
     L.push(
       '## A. Words and phrases: the model writes the Yoruba from the English',
       '',
-      '✓ = exactly the approved form; otherwise the dimensions that differ.',
+      '✓ = exactly the approved form. Otherwise: ✗ for each mark dimension wrong on a word both have, and any missing or extra word or left-out placeholder, reported separately.',
       '',
     );
     for (const i of itemEvals) {
@@ -449,10 +537,18 @@ export function comparisonSheet(
           if (!r?.ok) return failed(r);
           const f = r.forms?.find((x) => x.learningItemId === id);
           if (!f?.form) return '(no form)';
-          const wrong = Object.entries(f.wrongWordsByDimension)
-            .filter(([, n]) => n > 0)
-            .map(([d]) => dimLabel(d));
-          return `${cell(f.form)} ${f.exact ? '✓' : wrong.length ? `✗ ${wrong.join(', ')}` : '≈ (spacing or punctuation)'}`;
+          if (f.exact) return `${cell(f.form)} ✓`;
+          const notes = [
+            ...Object.entries(f.wrongWordsByDimension)
+              .filter(([, n]) => n > 0)
+              .map(([d]) => `✗ ${dimLabel(d)}`),
+            ...(f.missingWords.length ? [`missing word: ${f.missingWords.join(' ')}`] : []),
+            ...(f.extraWords.length ? [`extra word: ${f.extraWords.join(' ')}`] : []),
+            ...(f.missingPlaceholders.length
+              ? [`missing placeholder: ${f.missingPlaceholders.join(' ')}`]
+              : []),
+          ];
+          return `${cell(f.form)} (${cell(notes.join('; ') || 'punctuation only')})`;
         });
         L.push(`| ${cell(glosses.get(id) ?? id)} | **${cell(ref)}** | ${cells.join(' | ')} | |`);
       }

@@ -51,7 +51,11 @@ describe('mark scoring', () => {
   it('counts wrong words per dimension, by the engine grader', () => {
     expect(markErrors(`${A} ${A}`, `${A} ${A}`, spaced)).toEqual({
       words: 2,
+      comparedWords: 2,
       wrongWordsByDimension: { quantity: 0, glow: 0 },
+      missingWords: [],
+      extraWords: [],
+      missingPlaceholders: [],
       exact: true,
     });
     const m = markErrors(`${A} בָכ`, `${A} ${A}`, profile);
@@ -59,10 +63,45 @@ describe('mark scoring', () => {
     expect(m.exact).toBe(false);
   });
 
-  it('a different number of words is wrong in every dimension', () => {
-    expect(markErrors(A, `${A} ${A}`, spaced).wrongWordsByDimension).toEqual({
-      quantity: 2,
-      glow: 2,
+  it('reports a missing or extra word on its own, not as wrong marks (2026-12-26)', () => {
+    const m = markErrors(A, `${A} ${A}`, spaced);
+    expect(m).toMatchObject({
+      words: 2,
+      comparedWords: 1,
+      wrongWordsByDimension: { quantity: 0, glow: 0 },
+      missingWords: [A],
+      extraWords: [],
+      exact: false,
+    });
+    expect(markErrors(`${A} ${A}`, A, spaced)).toMatchObject({ extraWords: [A], exact: false });
+  });
+
+  it('on Yoruba: a dropped word or placeholder is not a tone or underdot error (R-12 run)', () => {
+    const yo = JSON.parse(
+      readFileSync(path.join(repoRoot, 'content/languages/yo/profile.json'), 'utf8'),
+    );
+    const none = { tone: 0, underdot: 0 };
+    expect(markErrors('Ǹlẹ́', 'Ǹlẹ́ o', yo)).toMatchObject({
+      comparedWords: 1,
+      wrongWordsByDimension: none,
+      missingWords: ['o'],
+      missingPlaceholders: [],
+      exact: false,
+    });
+    expect(markErrors('Orúkọ mi ni', 'Orúkọ mi ni …', yo)).toMatchObject({
+      words: 3,
+      comparedWords: 3,
+      wrongWordsByDimension: none,
+      missingWords: [],
+      missingPlaceholders: ['…'],
+      exact: false,
+    });
+    expect(markErrors('Orúkọ mi ni …', 'Orúkọ mi ni …', yo).exact).toBe(true);
+    // Wrong marks are still caught, word by word, after a missing word.
+    expect(markErrors('ẹ kaaaro', 'Ẹ káàárọ̀ mà', yo)).toMatchObject({
+      comparedWords: 2,
+      wrongWordsByDimension: { tone: 1, underdot: 1 },
+      missingWords: ['mà'],
     });
   });
 });
@@ -245,9 +284,17 @@ describe('soro eval run: private sets, expected answers and the run stop', () =>
     ]);
     const data = s.last().data;
     const tasks = data.summary[0].tasks;
-    // li.a is drafted exactly; li.z is missing, so every word of it is wrong.
+    // li.a is drafted exactly; li.z is missing: its word is counted missing, not wrongly marked.
     expect(tasks['draft.item']).toMatchObject({
-      formMarkAccuracy: { quantity: 0.5, glow: 0.5 },
+      formMarkAccuracy: { quantity: 1, glow: 1 },
+      // The synthetic profile segments by character: each form is two words.
+      formWords: {
+        referenceWords: 4,
+        comparedWords: 2,
+        missingWords: 2,
+        extraWords: 0,
+        missingPlaceholders: 0,
+      },
       formExactRate: 0.5,
     });
     // "test word a" matches "Test word A!" ignoring case and punctuation; "other" is missed.
