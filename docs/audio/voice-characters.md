@@ -20,6 +20,11 @@ have the right English accent and pass the ọkọ / ọkọ̀ / ọkọ́ / oko
 `tts.json` is null (the field stays for future use), and the request matches AI Studio's "Get code":
 `generateContent` on v1beta, temperature 1, audio out, the voice ID, nothing else.
 
+**Lesson clips (T300, 2026-12-26)**: a voice's own style stays null. Target-language lesson clips
+may carry a separate pronunciation-only `lessonStyle` from `tts.json`'s `pronunciation` block,
+which is never sent with English or other base-language lines (such as the reference script), so
+the English accents are unaffected. Word clips are spoken in the carrier phrase and trimmed.
+
 **The reference clips are the authoritative record of each voice.** The voices were created from
 Gemini-enhanced versions of the descriptions below, so the exact design text is not known; the
 descriptions record the intent, and the reference clips record the sound.

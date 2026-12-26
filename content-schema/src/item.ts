@@ -97,6 +97,30 @@ export const provenanceSchema = z.discriminatedUnion('origin', [
     speechInput: z.strictObject({ kind: z.literal('text') }).default({ kind: 'text' }),
     sourceItemId: idSchema,
     sourceItemVersion: z.int().min(1),
+    /** A word clip spoken in the carrier phrase: the pause found and where it was cut (T300). */
+    trim: z
+      .strictObject({
+        method: z.literal('carrierPause'),
+        sourceSeconds: z.number().positive(),
+        pauseStartSec: z.number().min(0),
+        pauseEndSec: z.number().min(0),
+        cutSec: z.number().min(0),
+        fadeMs: z.number().min(0),
+      })
+      .refine(
+        (t) =>
+          t.pauseStartSec < t.pauseEndSec &&
+          t.cutSec >= t.pauseStartSec &&
+          t.cutSec <= t.pauseEndSec &&
+          t.pauseEndSec < t.sourceSeconds,
+        { message: 'trimOrder' },
+      )
+      .optional(),
+    /** One of several takes of the same clip, for the reviewer to choose from (T300). */
+    take: z
+      .strictObject({ index: z.int().min(1), of: z.int().min(2) })
+      .refine((t) => t.index <= t.of, { message: 'takeIndex' })
+      .optional(),
     /** SHA-256 of the displayed text, speech input, language, provider, model, assigned voice and
      * shared settings (T247; FR-106). */
     fingerprint: sha256HexSchema,

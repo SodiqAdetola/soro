@@ -1,0 +1,21 @@
+{
+  "contents": [
+    {
+      "role": "user",
+      "parts": [
+        {
+          "text": "Read this in Yoruba as a native speaker.\n\nỌ̀rọ̀ náà ni… ọkọ̀."
+        }
+      ]
+    }
+  ],
+  "generationConfig": {
+    "temperature": 0.5,
+    "responseModalities": ["AUDIO"],
+    "speechConfig": {
+      "voiceConfig": {
+        "voice": "voice_hnw6tcazuaqa"
+      }
+    }
+  }
+}

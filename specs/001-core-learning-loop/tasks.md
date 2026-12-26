@@ -2478,6 +2478,53 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
   - *Done (2026-12-05)*: the descriptions (language code `yo`) are in
     `docs/audio/voice-characters.md`; the reference clips (the maintainer's script, in each voice)
     were made by `soro tts smoke` into soro-content `audio/voices/<key>/reference.wav`.
+- [X] T300 **(TDD)** Pronunciation settings for target-language clips (decided 2026-12-26 by the
+  maintainer; contracts/language-bundle.md "tts.json", contracts/ai-interface.md "TextToSpeech",
+  research "Pronunciation of target-language clips"). Language-agnostic; Yoruba is the example.
+  - **Settings**: an optional `pronunciation` block in `tts.json`: `carrierPhrase` (a short
+    target-language lead-in with a pause and the `{word}` slot, NFC; Yoruba
+    `"Ọ̀rọ̀ náà ni… {word}."`), `lessonStyle` (an optional pronunciation-only instruction sent
+    **only** with target-language lesson clips, never with base-language lines such as the reference
+    script; each voice's own `style` stays null), `languageCode` (an optional speech language code,
+    sent only once a provider is shown to accept it), `temperature` (default 1; replaces
+    `providerSettings.temperature`) and `takes` (default 1). Schema and resolution in
+    `content-schema/src/bundle.ts`; tests in `content-schema/tests/bundle.test.ts`.
+  - **Word clips by carrier phrase**: each learning-item form is spoken inside the carrier phrase;
+    `trimCarrier` (`tools/src/lib/carrier-trim.ts`) finds the last clear pause before the word from
+    10 ms frame energy, cuts in it with a short pre-roll and a 10 ms fade-in, and returns the cut
+    positions, which go into the clip's provenance (`trim`). A clip with no clear pause is not
+    trimmed: it fails safely (`NO_CLEAR_PAUSE`) and is reported for review, never drafted as a
+    word clip. Sentence clips stay whole. Tests in `tools/tests/carrier-trim.test.ts` on synthetic
+    audio and on frame envelopes recorded from real carrier clips (no provider audio in this
+    repository).
+  - **Text gate**: before any provider call, the text must be the item's approved version's text,
+    NFC, and carry only marks the language profile lists (`checkSpeakableText`,
+    `tools/src/lib/speakable.ts`); anything else is refused (`TEXT_NOT_APPROVED_FORM`).
+  - **Takes**: `takes` > 1 makes that many takes of a clip, drafted as successive versions of the
+    same audio item (each with `take` in provenance, a different fingerprint); the reviewer
+    approves the best with `soro review decide --item <id> --version <n>` and requests changes on
+    the rest.
+  - **Last resort**: the per-item `speechInput` override (FR-084) stays for words a voice keeps
+    getting wrong.
+  - The Google adapter sends `lessonStyle` as an instruction line before the text, `temperature`,
+    and `speechConfig.languageCode` only when `languageCode` is set; it still refuses a voice
+    `style` and any `providerSettings`. Tests in `ai/tests/providers/google-tts.test.ts` against
+    fixtures recorded from the T301 calls (audio replaced by a tone).
+- [ ] T301 Listening experiment for the pronunciation settings (the maintainer, 2026-12-26). `soro
+  tts experiment` (`tools/src/commands/tts-experiment.ts`): per voice and variant, ọkọ, ọkọ̀, ọkọ́
+  and oko as trimmed word clips and "Ẹ káàárọ̀ mà." and "Kí ni orúkọ yín?" whole. Variants: **A**
+  carrier phrase, no `lessonStyle`, temperature 1; **B** A plus `lessonStyle`; **C** B at
+  temperature 0.5; **D** B plus `languageCode` (only if the API accepts it). Files
+  `<voice>_<variant>_<item>.wav` (uncompressed) in a dated folder in soro-content
+  `evals/tts/yo/`, with a README table of the variants. Paced under 10 requests a minute; stops
+  before more than $0.25. **Maintainer**: listen, and choose the Yoruba `pronunciation` settings.
+  - *Run (2026-12-26)*: 72 calls, **$0.143007**, into soro-content
+    `evals/tts/yo/pronunciation-2026-12-26/`. `yo-NG` was accepted. With the style as a line
+    before the text, the model **read the lesson style aloud** in every B–D clip (9–13 s), so B–D
+    sentences include it (the trimmed words do not). One word clip (Bísí, ọkọ, A) had no clear
+    pause and failed safely. Recorded fixtures: `response-lesson-recorded.json` and 12 carrier
+    envelopes (`tools/tests/fixtures/carrier-trim/`). **Open**: the maintainer's listening check,
+    and a lesson-style format that is not spoken (until then `lessonStyle` stays unset).
 - [ ] T251 [P] **(TDD)** Runtime guard: the `tts.synthesize` task is registered with
   `allowedCallers: ['tools']` only, so the gateway refuses it; and a lint test in
   `tools/tests/no-runtime-tts.test.ts` fails if `frontend/src` or `backend/supabase/functions`

@@ -29,7 +29,15 @@ const backendEnv = {
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function setup(opts: { budget?: boolean; tts?: Json | null; estimateUsd?: number } = {}) {
+function setup(
+  opts: {
+    budget?: boolean;
+    tts?: Json | null;
+    estimateUsd?: number;
+    /** Wraps the fixture Google provider's audio (T300: carrier-shaped clips). */
+    audioFor?: (text: string) => Uint8Array;
+  } = {},
+) {
   const root = tempRepo({
     budgets: opts.budget === false ? { limits: [] } : budgetsFor('tts.synthesize'),
   });
@@ -50,6 +58,13 @@ function setup(opts: { budget?: boolean; tts?: Json | null; estimateUsd?: number
   const google = createFixtureTts('google');
   if (opts.estimateUsd !== undefined) {
     Object.assign(google, { estimateCostUsd: () => opts.estimateUsd });
+  }
+  if (opts.audioFor) {
+    const inner = google.synthesize.bind(google);
+    google.synthesize = async (req) => {
+      const r = await inner(req);
+      return r.ok ? { ...r, value: { ...r.value, audio: opts.audioFor!(req.text) } } : r;
+    };
   }
   const elevenlabs = createFixtureTts('elevenlabs');
   const calls: { url: string; body: Json }[] = [];
@@ -353,5 +368,131 @@ describe('envTtsProviders (T245)', () => {
     const p = envTtsProviders(ctx({ SORO_AI_FIXTURES: '1', AI_LIVE: '1', GEMINI_API_KEY: 'k' }));
     expect(Object.keys(p).sort()).toEqual(['elevenlabs', 'google']);
     expect(p.google).not.toHaveProperty('estimateCostUsd');
+  });
+});
+
+// T300 (TDD): pronunciation settings. Forms are spoken inside the carrier phrase and trimmed at the
+// pause; sentences are spoken whole; the lesson style goes with both; takes become versions; and
+// the text gate refuses anything but the approved, NFC form with the profile's marks.
+describe('soro content synthesize: pronunciation (T300)', () => {
+  const RATE = 24000;
+  /** [seconds, amplitude] segments as a 16-bit mono WAV (a 200 Hz tone, or silence). */
+  const wavOf = (segs: [number, number][]) => {
+    const out: number[] = [];
+    for (const [sec, amp] of segs) {
+      for (let i = 0; i < Math.round(sec * RATE); i++) {
+        out.push(Math.round(amp * 20000 * Math.sin((2 * Math.PI * 200 * i) / RATE)));
+      }
+    }
+    const data = Buffer.from(Int16Array.from(out).buffer);
+    const h = Buffer.alloc(44);
+    h.write('RIFF', 0, 'ascii');
+    h.writeUInt32LE(36 + data.length, 4);
+    h.write('WAVEfmt ', 8, 'ascii');
+    h.writeUInt32LE(16, 16);
+    h.writeUInt16LE(1, 20);
+    h.writeUInt16LE(1, 22);
+    h.writeUInt32LE(RATE, 24);
+    h.writeUInt32LE(RATE * 2, 28);
+    h.writeUInt16LE(2, 32);
+    h.writeUInt16LE(16, 34);
+    h.write('data', 36, 'ascii');
+    h.writeUInt32LE(data.length, 40);
+    return new Uint8Array(Buffer.concat([h, data]));
+  };
+  // A carrier clip: lead-in 0.6 s, pause 0.35 s, word 0.4 s. Anything else: 0.8 s of speech.
+  const carrierShaped = (text: string) =>
+    text.startsWith('la… ')
+      ? wavOf([
+          [0.6, 0.5],
+          [0.35, 0],
+          [0.4, 0.5],
+        ])
+      : wavOf([[0.8, 0.5]]);
+  const pronunciation = { carrierPhrase: 'la… {word}.', lessonStyle: 'Mark every tone.' };
+
+  it('speaks a form in the carrier phrase, trims it, and records the cut', async () => {
+    const s = setup({ tts: { pronunciation }, audioFor: carrierShaped });
+    expect(await s.run(['--items', 'zz.wA', '--local-only'])).toBe(0);
+    const source = s.items().find((i) => i.itemId === 'zz.wA')!;
+    expect(s.google.calls[0]).toMatchObject({
+      text: `la… ${source.text}.`,
+      lessonStyle: 'Mark every tone.',
+    });
+    const [clip] = s.runFile().items as [ContentItem];
+    expect(clip.text).toBe(source.text);
+    expect(clip.provenance).toMatchObject({
+      trim: { method: 'carrierPause', pauseStartSec: 0.6, pauseEndSec: 0.95, cutSec: 0.91 },
+      settings: {
+        carrierPhrase: 'la… {word}.',
+        lessonStyle: 'Mark every tone.',
+        temperature: 1,
+      },
+    });
+    const media = readFileSync(path.join(s.draftsDir, COURSE, clip.mediaPath!));
+    expect((media.length - 44) / 2).toBe(Math.round((1.35 - 0.91) * RATE));
+    expect(clip.bytes).toBe(media.length);
+  });
+
+  it('speaks a sentence whole, with the lesson style and no trim', async () => {
+    const s = setup({ tts: { pronunciation }, audioFor: carrierShaped });
+    expect(await s.run(['--items', 'zz.p2', '--local-only'])).toBe(0);
+    const source = s.items().find((i) => i.itemId === 'zz.p2')!;
+    expect(s.google.calls[0]).toMatchObject({ text: source.text, lessonStyle: 'Mark every tone.' });
+    const [clip] = s.runFile().items as [ContentItem];
+    expect(clip.provenance).not.toHaveProperty('trim');
+    expect((clip.provenance as Json).settings).not.toHaveProperty('carrierPhrase');
+  });
+
+  it('a form with no clear pause is not drafted: it is reported for review', async () => {
+    const s = setup({ tts: { pronunciation }, audioFor: () => wavOf([[1.2, 0.5]]) });
+    expect(await s.run(['--items', 'zz.wA,zz.p2', '--local-only'])).toBe(0);
+    const r = s.result() as Json;
+    expect(s.runFile().items.map((c) => (c.provenance as Json).sourceItemId)).toEqual(['zz.p2']);
+    expect(r.data.needsReview).toEqual([{ itemId: 'zz.wA', reason: 'NO_CLEAR_PAUSE' }]);
+    expect(r.warnings).toContainEqual(
+      expect.objectContaining({ code: 'NO_CLEAR_PAUSE', itemId: 'zz.wA' }),
+    );
+  });
+
+  it('makes each take a version of the audio item, for the reviewer to choose from', async () => {
+    const s = setup({
+      tts: { pronunciation: { ...pronunciation, takes: 2 } },
+      audioFor: carrierShaped,
+    });
+    expect(await s.run(['--items', 'zz.wA', '--local-only'])).toBe(0);
+    const clips = s.runFile().items;
+    expect(clips.map((c) => [c.itemId, c.version])).toEqual([
+      ['zz.aA', 2],
+      ['zz.aA', 3],
+    ]);
+    expect(clips.map((c) => (c.provenance as Json).take)).toEqual([
+      { index: 1, of: 2 },
+      { index: 2, of: 2 },
+    ]);
+    expect(new Set(clips.map((c) => (c.provenance as Json).fingerprint)).size).toBe(2);
+    expect(s.google.calls).toHaveLength(2);
+  });
+
+  it('without a pronunciation block, speaks the form alone as before', async () => {
+    const s = setup();
+    await s.run(['--items', 'zz.wA', '--local-only']);
+    const source = s.items().find((i) => i.itemId === 'zz.wA')!;
+    expect(s.google.calls[0]!.text).toBe(source.text);
+    expect(s.google.calls[0]).not.toHaveProperty('lessonStyle');
+  });
+
+  it.each([
+    ['a mark the profile does not list', (t: string) => `${t}\u0303`],
+    ['text that is not NFC', (t: string) => `${t}e\u0301`],
+  ])('refuses %s before any call (TEXT_NOT_APPROVED_FORM)', async (_n, change) => {
+    const s = setup();
+    const items = s.items();
+    const item = items.find((i) => i.itemId === 'zz.wA')!;
+    item.text = change(item.text);
+    writeFileSync(s.courseFile('items.json'), JSON.stringify(items));
+    expect(await s.run(['--items', 'zz.wA', '--local-only'])).not.toBe(0);
+    expect(s.result().errors[0]).toMatchObject({ code: 'TEXT_NOT_APPROVED_FORM', itemId: 'zz.wA' });
+    expect(s.google.calls).toHaveLength(0);
   });
 });

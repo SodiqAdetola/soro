@@ -66,6 +66,26 @@ describe('aiSynthesized provenance', () => {
     expect(provenanceSchema.safeParse({ ...withKey, voiceKey: 'Tola' }).success).toBe(false);
   });
 
+  // T300: a word clip spoken in a carrier phrase records where it was cut; takes are numbered.
+  it('records the carrier cut and the take', () => {
+    const trim = {
+      method: 'carrierPause',
+      sourceSeconds: 2.4,
+      pauseStartSec: 1.1,
+      pauseEndSec: 1.5,
+      cutSec: 1.46,
+      fadeMs: 10,
+    };
+    const p = { ...synthesized, trim, take: { index: 2, of: 3 } };
+    expect(provenanceSchema.parse(p)).toEqual(p);
+    expect(provenanceSchema.safeParse({ ...p, trim: { ...trim, method: 'x' } }).success).toBe(
+      false,
+    );
+    expect(provenanceSchema.safeParse({ ...p, trim: { ...trim, cutSec: 3 } }).success).toBe(false);
+    expect(provenanceSchema.safeParse({ ...p, take: { index: 4, of: 3 } }).success).toBe(false);
+    expect(provenanceSchema.safeParse({ ...p, take: { index: 0, of: 3 } }).success).toBe(false);
+  });
+
   it('refuses a fingerprint that is not a SHA-256', () => {
     expect(provenanceSchema.safeParse({ ...synthesized, fingerprint: 'abc' }).success).toBe(false);
   });

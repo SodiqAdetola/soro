@@ -91,13 +91,15 @@ describe('the Yoruba voices (FR-106)', () => {
     JSON.parse(readFileSync(path.join(repoRoot, 'content/languages/yo/tts.json'), 'utf8')),
   );
 
-  // Decided 2026-12-05: no style prompt (the designed voices carry their accents), temperature 1.
+  // Decided 2026-12-05: no style prompt (the designed voices carry their accents), temperature 1
+  // (in `pronunciation` since T300, with the carrier phrase for word clips).
   it('are Tola, Kẹ́mi and Bísí on gemini-3.8-flash-tts, with no style and temperature 1', () => {
     expect(yo).toMatchObject({
       provider: 'google',
       model: 'gemini-3.8-flash-tts',
-      providerSettings: { temperature: 1 },
+      pronunciation: { carrierPhrase: 'Ọ̀rọ̀ náà ni… {word}.'.normalize('NFC'), temperature: 1 },
     });
+    expect(yo).not.toHaveProperty('providerSettings');
     const voices = ttsVoicesOf(yo);
     expect(voices.map((v) => [v.key, v.character.normalize('NFC'), v.voiceId])).toEqual([
       ['tola', 'Tola', 'voice_hnw6tcazuaqa'],

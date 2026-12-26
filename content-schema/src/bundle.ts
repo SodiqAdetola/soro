@@ -263,6 +263,28 @@ export const ttsVoiceSchema = z.strictObject({
 });
 export type TtsVoice = z.infer<typeof ttsVoiceSchema>;
 
+/** The slot a `carrierPhrase` holds the word in. */
+export const CARRIER_WORD_SLOT = '{word}';
+
+/** How target-language lesson clips are made (T300; contracts/language-bundle.md "tts.json"). */
+export const ttsPronunciationSchema = z.strictObject({
+  /** A short target-language lead-in with a pause and exactly one `{word}`, NFC. */
+  carrierPhrase: z
+    .string()
+    .refine((s) => s.split(CARRIER_WORD_SLOT).length === 2, { message: 'carrierSlot' })
+    .refine((s) => s.replace(CARRIER_WORD_SLOT, '').trim().length > 0, {
+      message: 'carrierEmpty',
+    })
+    .refine((s) => s === s.normalize('NFC'), { message: 'carrierNotNfc' })
+    .optional(),
+  /** A pronunciation-only instruction for target-language lesson clips only. */
+  lessonStyle: z.string().min(1).nullable().optional(),
+  /** A speech language code for the provider, set only once it is shown to accept it. */
+  languageCode: z.string().min(1).optional(),
+  temperature: z.number().min(0).max(2).optional(),
+  takes: z.int().min(1).max(5).optional(),
+});
+
 /** `tts.json` with a provider. The fingerprint covers the assigned voice and every shared
  * setting sent to the provider (T247). */
 export const ttsVoiceConfigSchema = z
@@ -284,6 +306,7 @@ export const ttsVoiceConfigSchema = z
       formats: z.array(z.string().min(1)),
     }),
     g2p: g2pConfigSchema.nullable().optional(),
+    pronunciation: ttsPronunciationSchema.optional(),
     /** Settings with no field here, validated by the adapter's own schema. */
     providerSettings: z.record(z.string(), z.unknown()).optional(),
   })
@@ -321,8 +344,32 @@ export type TtsResolvedVoice = {
   pitch?: number;
   sampleRateHz: number;
   phoneticInput: { supported: boolean; formats: string[] };
+  /** From `pronunciation` (T300), when the block is present. */
+  temperature?: number;
+  speechLanguageCode?: string;
   providerSettings?: Record<string, unknown>;
 };
+
+/** A language's pronunciation settings with the defaults filled in; null for provider "none". */
+export type TtsPronunciation = {
+  carrierPhrase?: string;
+  lessonStyle?: string;
+  languageCode?: string;
+  temperature: number;
+  takes: number;
+};
+
+export function ttsPronunciationOf(tts: TtsConfig): TtsPronunciation | null {
+  if (tts.provider === TTS_NO_PROVIDER) return null;
+  const p = (tts as TtsVoiceSettings).pronunciation ?? {};
+  return {
+    ...(p.carrierPhrase !== undefined ? { carrierPhrase: p.carrierPhrase } : {}),
+    ...(p.lessonStyle ? { lessonStyle: p.lessonStyle } : {}),
+    ...(p.languageCode !== undefined ? { languageCode: p.languageCode } : {}),
+    temperature: p.temperature ?? 1,
+    takes: p.takes ?? 1,
+  };
+}
 
 /** The voices of a `tts.json`, or none when the language has no provider. */
 export const ttsVoicesOf = (tts: TtsConfig): readonly TtsVoice[] =>
@@ -343,6 +390,10 @@ export function ttsVoiceFor(tts: TtsConfig, key: string): TtsResolvedVoice | nul
     ...(t.pitch !== undefined ? { pitch: t.pitch } : {}),
     sampleRateHz: t.sampleRateHz,
     phoneticInput: t.phoneticInput,
+    ...(t.pronunciation !== undefined ? { temperature: t.pronunciation.temperature ?? 1 } : {}),
+    ...(t.pronunciation?.languageCode !== undefined
+      ? { speechLanguageCode: t.pronunciation.languageCode }
+      : {}),
     ...(t.providerSettings !== undefined ? { providerSettings: t.providerSettings } : {}),
   };
 }

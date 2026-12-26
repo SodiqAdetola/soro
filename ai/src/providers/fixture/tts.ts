@@ -17,6 +17,7 @@ export type TtsCall = {
   text: string;
   speechInput: SpeechInput;
   languageCode: string;
+  lessonStyle?: string;
   voice: TtsVoiceConfig;
 };
 
@@ -66,7 +67,9 @@ export function createFixtureTts(
     async synthesize(req): Promise<AiResult<SynthesizedAudio>> {
       calls.push(JSON.parse(JSON.stringify(req)) as TtsCall);
       if (opts.fail) return { ok: false, error: opts.fail };
-      const digest = digestOf(JSON.stringify([name, req.text, req.speechInput, req.voice]));
+      const digest = digestOf(
+        JSON.stringify([name, req.text, req.speechInput, req.lessonStyle ?? null, req.voice]),
+      );
       return {
         ok: true,
         value: {

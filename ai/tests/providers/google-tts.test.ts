@@ -29,7 +29,7 @@ const TOLA: TtsVoiceConfig = {
   style: null,
   sampleRateHz: 24000,
   phoneticInput: { supported: false, formats: [] },
-  providerSettings: { temperature: 1 },
+  temperature: 1,
 };
 const TEXT = 'ọkọ̀';
 const req = (voice: Partial<TtsVoiceConfig> = {}, over: Record<string, unknown> = {}) => ({
@@ -117,11 +117,79 @@ describe('Google TTS adapter (T245): the request', () => {
 
   it('leaves temperature out when tts.json does not set it', async () => {
     const f = ok();
-    await adapter(f).synthesize(req({ providerSettings: {} }));
+    await adapter(f).synthesize(req({ temperature: undefined }));
     expect(JSON.parse(f.calls[0]!.init.body!).generationConfig).toEqual({
       responseModalities: ['AUDIO'],
       speechConfig: { voiceConfig: { voice: 'voice_hnw6tcazuaqa' } },
     });
+  });
+
+  // T300: pronunciation settings for target-language lesson clips.
+  it('sends the lesson style as a line before the text, with the temperature', async () => {
+    const f = ok();
+    const r = await adapter(f).synthesize(
+      req(
+        { temperature: 0.5 },
+        { text: 'Ọ̀rọ̀ náà ni… ọkọ̀.', lessonStyle: 'Read this in Yoruba as a native speaker.' },
+      ),
+    );
+    expect(r.ok).toBe(true);
+    expect(JSON.parse(f.calls[0]!.init.body!)).toEqual(fixture('request-tola-lesson.json'));
+  });
+
+  it('sends speechConfig.languageCode only when tts.json sets one', async () => {
+    const f = ok();
+    await adapter(f).synthesize(req({ speechLanguageCode: 'yo-NG' }));
+    expect(JSON.parse(f.calls[0]!.init.body!).generationConfig.speechConfig).toEqual({
+      voiceConfig: { voice: 'voice_hnw6tcazuaqa' },
+      languageCode: 'yo-NG',
+    });
+  });
+
+  // The API accepted yo-NG in the T301 experiment (2026-12-26); a refusal is still reported.
+  it('a language code the API refuses comes back as PROVIDER_ERROR with HTTP 400', async () => {
+    const f = stubFetch([400, fixture('error-400.json')]);
+    const r = await adapter(f).synthesize(req({ speechLanguageCode: 'yo-NG' }));
+    expect(r).toMatchObject({ ok: false, error: 'PROVIDER_ERROR' });
+    expect(!r.ok && r.detail).toMatch(/^HTTP 400: /);
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it('passes an error response’s status and body to onErrorResponse (for recording)', async () => {
+    const f = stubFetch([400, fixture('error-400.json')]);
+    const seen: [number, string][] = [];
+    const time = fakeTime();
+    const a = createGoogleTts({
+      env: LIVE,
+      fetchFn: f.fn,
+      pricing,
+      now: DEC_2026,
+      clock: time.clock,
+      sleep: time.sleep,
+      onErrorResponse: (status, body) => seen.push([status, body]),
+    });
+    await a.synthesize(req());
+    expect(seen).toEqual([[400, JSON.stringify(fixture('error-400.json'))]]);
+  });
+
+  it('parses the recorded lesson-style response and costs it from its usage', async () => {
+    const r = await adapter(ok('response-lesson-recorded.json')).synthesize(
+      req(
+        {},
+        { text: 'Ọ̀rọ̀ náà ni… ọkọ.', lessonStyle: 'Read this in Yoruba as a native speaker.' },
+      ),
+    );
+    if (!r.ok) throw new Error(r.error);
+    // 41 input and 331 audio tokens at Dec 2026 prices. 331 tokens is about 13 s: the model read
+    // the lesson style aloud with this prompt format (T301), which is why no language sets one yet.
+    expect(r.provenance.costUsd).toBeCloseTo((41 * 0.5 + 331 * 9) / 1e6, 12);
+  });
+
+  it('the estimate counts the lesson style', () => {
+    const a = adapter(ok());
+    expect(
+      a.estimateCostUsd({ text: TEXT, voice: TOLA, lessonStyle: 'x'.repeat(400) }),
+    ).toBeGreaterThan(a.estimateCostUsd({ text: TEXT, voice: TOLA }));
   });
 
   it('never puts the key anywhere but the header', async () => {
@@ -308,7 +376,12 @@ describe('Google TTS adapter (T245): refusals and errors', () => {
     ['a speaking rate', { speakingRate: 0.9 }],
     ['a pitch', { pitch: 1 }],
     ['an unknown provider setting', { providerSettings: { topK: 3 } }],
-    ['a temperature out of range', { providerSettings: { temperature: 3 } }],
+    [
+      'temperature as a provider setting (it is in pronunciation now)',
+      { providerSettings: { temperature: 1 } },
+    ],
+    ['a temperature out of range', { temperature: 3 }],
+    ['an empty speech language code', { speechLanguageCode: '' }],
     ['a model with no price', { model: 'gemini-9-tts' }],
   ])('refuses %s before any call (UNSUPPORTED_SETTING)', async (_n, over) => {
     const f = ok();

@@ -30,23 +30,28 @@ interface SpeechToText {
 // gateway. Adapters: ai/src/providers/google/tts.ts, ai/src/providers/elevenlabs/tts.ts.
 interface TextToSpeech {
   synthesize(req: {
-    text: string;                       // the displayed text, NFC; never changed
+    text: string;                       // what is spoken, NFC: the approved displayed text, or for a
+                                        // word clip that text inside the carrier phrase (T300)
     speechInput:                        // FR-084; what the provider is actually given
-      | { kind: 'text' }                // the fully marked displayed text (default)
+      | { kind: 'text' }                // the fully marked text above (default)
       | { kind: 'phonemes'; format: string; value: string };
     languageCode: string;
+    lessonStyle?: string;               // T300: target-language lesson clips only, never base-language lines
     voice: TtsVoiceConfig;              // the item's assigned voice (FR-106) with the shared settings:
                                         // { provider, model, voiceId, style, sampleRateHz,
-                                        //   phoneticInput, speakingRate?, pitch?, providerSettings? }
+                                        //   phoneticInput, speakingRate?, pitch?, temperature?,
+                                        //   speechLanguageCode?, providerSettings? }
   }): Promise<AiResult<{ audio: Uint8Array; mimeType: 'audio/wav' | 'audio/flac'; sampleRateHz: number; characters: number }>>;
   // Optional: an upper-bound cost for one call, checked against the budget before the call.
   estimateCostUsd?(req: { text: string; voice: TtsVoiceConfig }): number;
 }
 // Google (T245; decided 2026-12-05): the Gemini API's generateContent, matching AI Studio's
 // "Get code" (POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent,
-// key in `x-goog-api-key` from GEMINI_API_KEY): the text alone, `temperature` 1,
-// `responseModalities: ["AUDIO"]`, the designed voice ID in speechConfig.voiceConfig.voice, and
-// nothing else (no style, language code or sample rate). The 16-bit PCM returned is wrapped as a
+// key in `x-goog-api-key` from GEMINI_API_KEY): the text, preceded by the lessonStyle line and a
+// blank line when one is given (T300), `temperature` (tts.json `pronunciation`, default 1),
+// `responseModalities: ["AUDIO"]`, the designed voice ID in speechConfig.voiceConfig.voice,
+// speechConfig.languageCode only when `pronunciation.languageCode` is set, and nothing else (no
+// voice style or sample rate). The 16-bit PCM returned is wrapped as a
 // 24 kHz mono WAV master. Calls are spaced under the project's requests a minute, and a 429 is
 // retried. Prices and the rate limit are data in ai/config/tts-providers.json.
 // The master is uncompressed or lossless; tools/ encodes the pack version (AAC-LC .m4a, research A12).

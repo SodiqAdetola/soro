@@ -33,8 +33,10 @@
     "supported": false,
     "formats": []
   },
-  "providerSettings": {
-    "temperature": 1
+  "pronunciation": {
+    "carrierPhrase": "Ọ̀rọ̀ náà ni… {word}.",
+    "temperature": 1,
+    "takes": 1
   },
   "g2p": null
 }

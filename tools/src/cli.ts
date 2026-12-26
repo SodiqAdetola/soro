@@ -25,6 +25,7 @@ import { spotCheckRecordCommand } from './commands/spot-check.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { defaultSynthesizeDeps, synthesizeCommand } from './commands/synthesize.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
+import { defaultTtsExperimentDeps, ttsExperimentCommand } from './commands/tts-experiment.ts';
 import { defaultTtsSmokeDeps, ttsSmokeCommand } from './commands/tts-smoke.ts';
 import { UsageError, type Command, type Context, type Outcome } from './lib/command.ts';
 import type { Issue } from './lib/issues.ts';
@@ -46,6 +47,7 @@ export const COMMANDS: Command[] = [
   draftCommand(defaultDraftDeps()),
   synthesizeCommand(defaultSynthesizeDeps()),
   ttsSmokeCommand(defaultTtsSmokeDeps()),
+  ttsExperimentCommand(defaultTtsExperimentDeps()),
   ...reviewCommands((u, i) => fetch(u, i)),
   spotCheckRecordCommand,
   ...reviewReportsCommands((u, i) => fetch(u, i)),

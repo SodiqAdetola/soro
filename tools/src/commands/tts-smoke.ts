@@ -57,7 +57,7 @@ function tone(rate: number, asWav: boolean): Buffer {
 }
 
 /** A tone in the same format as `mimeType`, base64. */
-const toneFor = (mimeType: string) => {
+export const toneFor = (mimeType: string) => {
   const m = mimeType.toLowerCase();
   const rate = Number(/rate=(\d+)/.exec(m)?.[1] ?? 24000);
   return tone(rate, !(m.startsWith('audio/l16') || m.startsWith('audio/pcm'))).toString('base64');
@@ -65,7 +65,10 @@ const toneFor = (mimeType: string) => {
 
 /** A copy of a generateContent response with each audio part's base64 `data` replaced by
  * `replace(data, mimeType)`. */
-function mapAudio(body: unknown, replace: (data: string, mimeType: string) => string): unknown {
+export function mapAudio(
+  body: unknown,
+  replace: (data: string, mimeType: string) => string,
+): unknown {
   const b = structuredClone(body) as {
     candidates?: {
       content?: { parts?: { inlineData?: { mimeType?: unknown; data?: unknown } }[] };
@@ -83,7 +86,7 @@ function mapAudio(body: unknown, replace: (data: string, mimeType: string) => st
 }
 
 /** A file-name-safe form of a short text: NFC, spaces to hyphens, path characters removed. */
-const slug = (s: string) =>
+export const slug = (s: string) =>
   s
     .normalize('NFC')
     .trim()

@@ -143,6 +143,10 @@ export type TtsVoiceConfig = {
   pitch?: number;
   sampleRateHz: number;
   phoneticInput: { supported: boolean; formats: string[] };
+  /** From tts.json's `pronunciation` (T300): 0 to 2, and a speech language code for providers
+   * shown to accept one. */
+  temperature?: number;
+  speechLanguageCode?: string;
   /** Provider-specific settings, validated by the adapter's own schema. */
   providerSettings?: Record<string, unknown>;
 };
@@ -162,13 +166,16 @@ export type SynthesizedAudio = {
 /** `tools/` only: registered with `allowedCallers: ['tools']`, refused by the gateway. */
 export interface TextToSpeech {
   synthesize(req: {
-    /** The displayed text, NFC; never changed. */
+    /** What is spoken, NFC: the approved displayed text, or for a word clip that text inside the
+     * language's carrier phrase (T300). */
     text: string;
     speechInput: SpeechInput;
     languageCode: string;
+    /** A pronunciation-only instruction, for target-language lesson clips only (T300). */
+    lessonStyle?: string;
     voice: TtsVoiceConfig;
   }): Promise<AiResult<SynthesizedAudio>>;
   /** An upper bound on one call's cost in USD, checked against the budget before the call. A
    * provider without it is treated as free (recorded fixtures). */
-  estimateCostUsd?(req: { text: string; voice: TtsVoiceConfig }): number;
+  estimateCostUsd?(req: { text: string; voice: TtsVoiceConfig; lessonStyle?: string }): number;
 }

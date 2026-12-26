@@ -37,7 +37,7 @@ export type SynthesisResult =
 export async function synthesizeFor(
   tts: TtsConfig,
   providers: TtsProviders,
-  req: { text: string; speechInput: SpeechInput; voiceKey: string },
+  req: { text: string; speechInput: SpeechInput; voiceKey: string; lessonStyle?: string },
 ): Promise<SynthesisResult> {
   if (tts.provider === TTS_NO_PROVIDER) return { ok: false, error: 'NO_TTS_PROVIDER' };
   const voice = ttsVoiceFor(tts, req.voiceKey);
@@ -50,6 +50,7 @@ export async function synthesizeFor(
     text: req.text,
     speechInput: req.speechInput,
     languageCode: tts.languageCode,
+    ...(req.lessonStyle ? { lessonStyle: req.lessonStyle } : {}),
     voice,
   });
 }

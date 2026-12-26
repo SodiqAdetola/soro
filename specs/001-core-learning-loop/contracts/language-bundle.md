@@ -294,7 +294,12 @@ Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; sever
   ],
   "sampleRateHz": 24000,
   "phoneticInput": { "supported": false, "formats": [] },
-  "providerSettings": { "temperature": 1 },
+  "pronunciation": {
+    "carrierPhrase": "Ọ̀rọ̀ náà ni… {word}.",
+    "lessonStyle": "Read this in Yoruba as a native speaker. Pronounce every tone exactly as marked, and keep ẹ, ọ and ṣ clear.",
+    "temperature": 1,
+    "takes": 1
+  },
   "g2p": null
 }
 ```
@@ -325,15 +330,36 @@ Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; sever
 - `speakingRate` and `pitch` are optional, for providers that have them. The Google adapter refuses
   them (Gemini TTS has no such controls).
 - Provider-specific settings that have no field here go in an optional `providerSettings` object
-  (for ElevenLabs: `stability`, `similarityBoost`, `style`; for Google: `temperature` only, 1 as AI
-  Studio sends it), validated by the adapter's own schema.
+  (for ElevenLabs: `stability`, `similarityBoost`, `style`; for Google: none), validated by the
+  adapter's own schema.
+- `pronunciation` (optional; decided 2026-12-26; T300) holds how target-language **lesson clips**
+  are made. It is language-agnostic; the Yoruba values above are the example.
+  - `carrierPhrase`: a short target-language lead-in with a pause and exactly one `{word}` slot,
+    NFC. Each learning-item form is spoken inside it, and everything before the word is trimmed
+    at the pause (with a short fade); the cut positions go into the clip's provenance (`trim`).
+    A clip with no clear pause is not trimmed and is reported for review. Sentence clips are
+    spoken whole. Absent: forms are spoken alone.
+  - `lessonStyle`: an optional pronunciation-only instruction sent **only** with target-language
+    lesson clips (forms and sentences), never with base-language lines (for example the reference
+    script). Each voice's own `style` stays null.
+  - `languageCode`: an optional speech language code for the provider, set only when the provider
+    is shown to accept it and it helps (T301).
+  - `temperature`: 0 to 2, default 1.
+  - `takes`: how many takes to make of each clip, default 1 (at most 5). Takes are drafted as
+    successive versions of the audio item; the reviewer approves the best.
+  The per-item `speechInput` override (FR-084) stays the last resort for a word a voice keeps
+  getting wrong.
+- **Text gate** (T300): before any provider call, the text must be the approved version's text of
+  the item, NFC, with only the combining marks the profile lists; anything else is refused
+  (`TEXT_NOT_APPROVED_FORM`).
 - `phoneticInput.formats` lists the phoneme formats the provider accepts for these voices (for
   example `"ipa"`), as R-13 found. `--input phonemes` (T243) is refused when it is empty.
 - `g2p` is `{ "adapter": "<registered name>", "format": "ipa" }` or null (FR-084, T243).
 - **Fingerprint** (T247): a clip's fingerprint covers the language, the provider, model, the
   item's **assigned voice** (`voiceId` and `style`) and every shared setting sent to the provider
-  (`sampleRateHz`, `phoneticInput`, `speakingRate`, `pitch`, `providerSettings`), with the text and
-  speech input. Changing any of them means new clips for the items they affect; adding a voice,
+  (`sampleRateHz`, `phoneticInput`, `speakingRate`, `pitch`, `providerSettings`, and from
+  `pronunciation` the temperature and language code), with the text, speech input and how the clip
+  was rendered (the carrier phrase and lesson style used, and the take number). Changing any of them means new clips for the items they affect; adding a voice,
   or editing a character's name, role or design reference, changes no other item's clip.
 - This file is read by `tools/` only. It is not copied into packs or the backend export: neither
   the app nor the backend ever calls a text-to-speech provider (research A12).

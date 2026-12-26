@@ -14,11 +14,19 @@
 // version of its clip (FR-106, `voices.ts`), so there is one clip per item whatever the number of
 // voices.
 //
+// Pronunciation (T300; tts.json `pronunciation`): before any call, each text must pass the text
+// gate (`speakable.ts`: the approved, NFC form with only the profile's marks). A learning-item form
+// is spoken inside the carrier phrase and trimmed at the pause (`carrier-trim.ts`), the cut in
+// provenance; a form with no clear pause is not drafted but reported for review
+// (`needsReview`). Sentences are spoken whole. The lesson style goes with every clip here (all are
+// target-language lesson clips). `takes` > 1 drafts each take as a version of the audio item, for
+// the reviewer to approve the best (`soro review decide --version`).
+//
 // The budget guard is checked before every provider call with the adapter's cost estimate, and
 // every call is logged. The live Google adapter (T245) is registered only with AI_LIVE=1 and
 // GEMINI_API_KEY set; `SORO_AI_FIXTURES` registers recorded-fixture providers for dry runs instead.
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   createBudgetGuard,
@@ -31,11 +39,20 @@ import {
 import {
   contentItemSchema,
   TTS_NO_PROVIDER,
+  ttsPronunciationOf,
   ttsVoiceFor,
   type ContentItem,
   type TtsVoiceSettings,
 } from '@soro/content-schema';
-import { clipFingerprint, fsClipStore, synthesizeCached } from '../lib/audio-cache.ts';
+import {
+  clipFingerprint,
+  fsClipStore,
+  spokenText,
+  synthesizeCached,
+  type ClipRender,
+} from '../lib/audio-cache.ts';
+import { trimCarrier } from '../lib/carrier-trim.ts';
+import { checkSpeakableText } from '../lib/speakable.ts';
 import { costLogPath, jsonlCostLog, loadBudgetLimits, loadTtsPricing } from '../lib/ai.ts';
 import { post, type FetchFn } from '../lib/backend.ts';
 import { loadBundle } from '../lib/bundle.ts';
@@ -66,6 +83,7 @@ export type SynthesisRun = {
 
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'));
+type Json = Record<string, unknown>;
 
 /** A sentence with a blank (`___`) is shown, not spoken (FR-082). */
 const isSpoken = (text: string) => !text.includes('___');
@@ -79,14 +97,19 @@ const clipCacheDir = (values: Record<string, unknown>, ctx: Context) =>
       : (ctx.env.SORO_AUDIO_CACHE ?? path.join(ctx.homeDir, '.soro', 'audio-cache')),
   );
 
-/** Every primitive setting the provider was given, for provenance (`settings`). */
-function settingsOf(voice: TtsVoiceConfig) {
+/** Every primitive setting the provider was given, and how the clip was rendered, for
+ * provenance (`settings`). */
+export function settingsOf(voice: TtsVoiceConfig, render: ClipRender = {}) {
   const out: Record<string, string | number | boolean | null> = {
     style: voice.style,
     sampleRateHz: voice.sampleRateHz,
   };
   if (voice.speakingRate !== undefined) out.speakingRate = voice.speakingRate;
   if (voice.pitch !== undefined) out.pitch = voice.pitch;
+  if (voice.temperature !== undefined) out.temperature = voice.temperature;
+  if (voice.speechLanguageCode !== undefined) out.speechLanguageCode = voice.speechLanguageCode;
+  if (render.carrierPhrase) out.carrierPhrase = render.carrierPhrase;
+  if (render.lessonStyle) out.lessonStyle = render.lessonStyle;
   for (const [k, v] of Object.entries(voice.providerSettings ?? {})) {
     if (v === null || ['string', 'number', 'boolean'].includes(typeof v)) {
       out[`providerSettings.${k}`] = v as string | number | boolean | null;
@@ -144,6 +167,13 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         targetLanguage: string;
       };
       const items = readJson(path.join(courseDir, 'items.json')) as ContentItem[];
+      // Learning-item forms are spoken in the carrier phrase; sentences are spoken whole (T300).
+      const readList = (f: string) =>
+        existsSync(path.join(courseDir, f)) ? (readJson(path.join(courseDir, f)) as Json[]) : [];
+      const sentenceIds = new Set(readList('sentences.json').map((x) => x.targetItemId as string));
+      const formIds = new Set(
+        readList('learning-items.json').flatMap((x) => (x.formItemIds as string[]) ?? []),
+      );
       const latest = new Map<string, ContentItem>();
       for (const i of items) {
         const prev = latest.get(i.itemId);
@@ -183,9 +213,19 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         else if (item.approval.status !== 'approved') {
           errors.push({ code: 'ITEM_NOT_APPROVED', itemId, message: item.approval.status });
         } else if (!isSpoken(item.text!)) errors.push({ code: 'NOT_SPOKEN', itemId });
-        else sources.push(item);
+        else {
+          // The text gate (T300): the approved, NFC form with only the profile's marks.
+          const gate = checkSpeakableText({
+            text: item.text!,
+            approvedText: item.text!,
+            ...(bundle.value.profile ? { profile: bundle.value.profile } : {}),
+          });
+          if (!gate.ok) errors.push({ code: gate.code, itemId, message: gate.reason });
+          else sources.push(item);
+        }
       }
       if (errors.length) return { ok: false, errors, warnings: [] };
+      const pronunciation = ttsPronunciationOf(tts)!;
 
       const now = deps.now();
       const log = jsonlCostLog(costLogPath(ctx));
@@ -198,6 +238,8 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
 
       const drafted: ContentItem[] = [];
       const unchanged: string[] = [];
+      const needsReview: { itemId: string; reason: string }[] = [];
+      const warnings: Issue[] = [];
       let generated = 0;
       let reused = 0;
       for (const source of sources) {
@@ -207,103 +249,140 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         // FR-106: the item's voice, kept from its current clip while that voice is listed.
         const assigned = assignVoice(tts, source.itemId, currentProvenance?.voiceKey)!;
         const voice = ttsVoiceFor(tts, assigned.key)!;
-        const fingerprint = clipFingerprint({
-          tts,
-          voiceKey: assigned.key,
-          text: source.text!,
-          speechInput,
-        });
-        const currentFp = currentProvenance?.fingerprint;
-        if (currentFp === fingerprint) {
+        const isForm = formIds.has(source.itemId) && !sentenceIds.has(source.itemId);
+        const carrierPhrase = isForm ? pronunciation.carrierPhrase : undefined;
+        const takes = pronunciation.takes;
+        const renders: ClipRender[] = Array.from({ length: takes }, (_, i) => ({
+          ...(carrierPhrase ? { carrierPhrase } : {}),
+          ...(pronunciation.lessonStyle ? { lessonStyle: pronunciation.lessonStyle } : {}),
+          ...(takes > 1 ? { take: { index: i + 1, of: takes } } : {}),
+        }));
+        const fingerprints = renders.map((render) =>
+          clipFingerprint({ tts, voiceKey: assigned.key, text: source.text!, speechInput, render }),
+        );
+        if (currentProvenance && fingerprints.includes(currentProvenance.fingerprint)) {
           unchanged.push(source.itemId);
           continue;
         }
-        if (!store.get(fingerprint)) {
-          // Checked before every provider call with the adapter's upper-bound estimate; fails
-          // closed (contracts/ai-interface.md "Cost"). Recorded fixtures have none and cost nothing.
-          const adapter = Object.hasOwn(providers, tts.provider)
-            ? providers[tts.provider]
-            : undefined;
-          const estimate = adapter?.estimateCostUsd?.({ text: source.text!, voice }) ?? 0;
-          const allowed = await budget.check(TTS_TASK, estimate);
-          if (!allowed.ok) return failed('BUDGET_EXCEEDED', `${TTS_TASK}: ${source.itemId}`);
-        }
-        const r = await synthesizeCached({
-          tts,
-          voiceKey: assigned.key,
-          providers,
-          store,
-          text: source.text!,
-          speechInput,
-        });
-        if (!r.ok) {
-          const hint =
-            r.error === 'PROVIDER_NOT_REGISTERED'
-              ? `no ${tts.provider} adapter is registered (T245/T246); no live call is made before the maintainer approves the cost`
-              : `${source.itemId}${r.detail ? `: ${r.detail}` : ''}`;
-          return failed(r.error, hint);
-        }
-        const clip = r.clip;
-        if (r.reused) reused++;
-        else {
-          generated++;
-          await budget.record({
-            requestId: clip.provenance.requestId,
-            task: TTS_TASK,
-            provider: clip.provenance.provider,
-            model: clip.provenance.model,
-            costUsd: clip.provenance.costUsd,
-            latencyMs: clip.provenance.latencyMs,
-            env,
-            at: iso(now),
-            actor: 'tools',
-            clipFingerprint: clip.fingerprint,
-            characters: clip.characters,
-          });
-        }
-
         const itemId = source.audioItemId ?? `${source.itemId}.audio`;
-        const version =
-          Math.max(0, ...items.filter((i) => i.itemId === itemId).map((i) => i.version)) + 1;
-        const ext = clip.mimeType.slice('audio/'.length);
-        const mediaPath = `media/${itemId}.v${version}.${ext}`;
-        mkdirSync(path.join(outDir, 'media'), { recursive: true });
-        writeFileSync(path.join(outDir, mediaPath), clip.audio);
-        const item = {
-          itemId,
-          version,
-          languageCode: source.languageCode,
-          kind: 'audio',
-          text: source.text,
-          mediaPath,
-          sha256: createHash('sha256').update(clip.audio).digest('hex'),
-          bytes: clip.audio.length,
-          provenance: {
-            origin: 'aiSynthesized',
-            provider: voice.provider,
-            model: voice.model,
-            voiceId: voice.voiceId,
-            voiceName: assigned.character,
+        let version = Math.max(
+          0,
+          ...items.filter((i) => i.itemId === itemId).map((i) => i.version),
+        );
+        for (const [t, render] of renders.entries()) {
+          if (!store.get(fingerprints[t]!)) {
+            // Checked before every provider call with the adapter's upper-bound estimate; fails
+            // closed (contracts/ai-interface.md "Cost"). Recorded fixtures have none and cost
+            // nothing.
+            const adapter = Object.hasOwn(providers, tts.provider)
+              ? providers[tts.provider]
+              : undefined;
+            const estimate =
+              adapter?.estimateCostUsd?.({
+                text: spokenText(source.text!, render),
+                voice,
+                ...(render.lessonStyle ? { lessonStyle: render.lessonStyle } : {}),
+              }) ?? 0;
+            const allowed = await budget.check(TTS_TASK, estimate);
+            if (!allowed.ok) return failed('BUDGET_EXCEEDED', `${TTS_TASK}: ${source.itemId}`);
+          }
+          const r = await synthesizeCached({
+            tts,
             voiceKey: assigned.key,
-            settings: settingsOf(voice),
+            providers,
+            store,
+            text: source.text!,
             speechInput,
-            sourceItemId: source.itemId,
-            sourceItemVersion: source.version,
-            fingerprint: clip.fingerprint,
-            createdAt: iso(now),
-          },
-          approval: { status: 'drafted', baseline: source.approval.baseline },
-          withdrawn: false,
-        };
-        const v = contentItemSchema.safeParse(item);
-        if (!v.success) {
-          return failed('SCHEMA_INVALID', `${itemId}: ${v.error.issues[0]?.message}`);
+            render,
+          });
+          if (!r.ok) {
+            const hint =
+              r.error === 'PROVIDER_NOT_REGISTERED'
+                ? `no ${tts.provider} adapter is registered (T245/T246); no live call is made before the maintainer approves the cost`
+                : `${source.itemId}${r.detail ? `: ${r.detail}` : ''}`;
+            return failed(r.error, hint);
+          }
+          const clip = r.clip;
+          if (r.reused) reused++;
+          else {
+            generated++;
+            await budget.record({
+              requestId: clip.provenance.requestId,
+              task: TTS_TASK,
+              provider: clip.provenance.provider,
+              model: clip.provenance.model,
+              costUsd: clip.provenance.costUsd,
+              latencyMs: clip.provenance.latencyMs,
+              env,
+              at: iso(now),
+              actor: 'tools',
+              clipFingerprint: clip.fingerprint,
+              characters: clip.characters,
+            });
+          }
+
+          // A form in the carrier phrase is trimmed at the pause; with no clear pause it fails
+          // safely: nothing is drafted, and it is reported for review.
+          let audio = clip.audio;
+          let trim;
+          if (render.carrierPhrase) {
+            const cut = trimCarrier(clip.audio);
+            if (!cut.ok) {
+              needsReview.push({ itemId: source.itemId, reason: cut.reason });
+              warnings.push({
+                code: cut.reason,
+                itemId: source.itemId,
+                message: 'not trimmed and not drafted: listen to the take and regenerate',
+              });
+              continue;
+            }
+            audio = cut.audio;
+            trim = cut.trim;
+          }
+
+          version++;
+          const ext = clip.mimeType.slice('audio/'.length);
+          const mediaPath = `media/${itemId}.v${version}.${ext}`;
+          mkdirSync(path.join(outDir, 'media'), { recursive: true });
+          writeFileSync(path.join(outDir, mediaPath), audio);
+          const item = {
+            itemId,
+            version,
+            languageCode: source.languageCode,
+            kind: 'audio',
+            text: source.text,
+            mediaPath,
+            sha256: createHash('sha256').update(audio).digest('hex'),
+            bytes: audio.length,
+            provenance: {
+              origin: 'aiSynthesized',
+              provider: voice.provider,
+              model: voice.model,
+              voiceId: voice.voiceId,
+              voiceName: assigned.character,
+              voiceKey: assigned.key,
+              settings: settingsOf(voice, render),
+              speechInput,
+              sourceItemId: source.itemId,
+              sourceItemVersion: source.version,
+              ...(trim ? { trim } : {}),
+              ...(render.take ? { take: render.take } : {}),
+              fingerprint: clip.fingerprint,
+              createdAt: iso(now),
+            },
+            approval: { status: 'drafted', baseline: source.approval.baseline },
+            withdrawn: false,
+          };
+          const v = contentItemSchema.safeParse(item);
+          if (!v.success) {
+            return failed('SCHEMA_INVALID', `${itemId}: ${v.error.issues[0]?.message}`);
+          }
+          drafted.push(v.data);
         }
-        drafted.push(v.data);
       }
 
-      const data = { runId, drafted: drafted.length, generated, reused, unchanged };
-      if (!drafted.length) return { ok: true, data, errors: [], warnings: [] };
+      const data = { runId, drafted: drafted.length, generated, reused, unchanged, needsReview };
+      if (!drafted.length) return { ok: true, data, errors: [], warnings };
       const run: SynthesisRun = {
         runId,
         courseId: course.courseId,
@@ -316,7 +395,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       writeFileSync(file, JSON.stringify(run, null, 2) + '\n');
 
       if (values['local-only']) {
-        return { ok: true, data: { ...data, file, submitted: 0 }, errors: [], warnings: [] };
+        return { ok: true, data: { ...data, file, submitted: 0 }, errors: [], warnings };
       }
       const r = await post(deps.fetchFn, ctx, '/rest/v1/rpc/content_submit_drafts', {
         items: drafted.map((i) => ({
@@ -335,10 +414,13 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         return {
           ...r.outcome,
           data: { ...data, file, submitted: 0 },
-          warnings: [{ code: 'DRAFT_WRITTEN', path: file, message: 'submit again with the file' }],
+          warnings: [
+            ...warnings,
+            { code: 'DRAFT_WRITTEN', path: file, message: 'submit again with the file' },
+          ],
         };
       }
-      return { ok: true, data: { ...data, file, submitted: r.data }, errors: [], warnings: [] };
+      return { ok: true, data: { ...data, file, submitted: r.data }, errors: [], warnings };
     },
   };
 }
@@ -350,7 +432,10 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
 export function envTtsProviders(
   ctx: Context,
   fetchFn: FetchLike = (u, i) => fetch(u, i),
-  hooks: { onResponse?: (body: unknown) => void } = {},
+  hooks: {
+    onResponse?: (body: unknown) => void;
+    onErrorResponse?: (status: number, body: string) => void;
+  } = {},
 ): TtsProviders {
   if (ctx.env.SORO_AI_FIXTURES) {
     return Object.fromEntries(TTS_PROVIDERS.map((name) => [name, createFixtureTts(name)]));

@@ -4,11 +4,13 @@
 // `estimateCostUsd`. `tools/` only: neither the app nor the backend calls it.
 //
 // The request matches AI Studio's "Get code" for the designed voices (the maintainer, 2026-12-05):
-// v1beta, the text alone (no style: the designed voices carry their accents, and a style prompt gave
-// Tola and Kẹ́mi a Yoruba accent in English), `temperature` from tts.json's providerSettings,
+// v1beta, the text (no voice style: the designed voices carry their accents, and a style prompt
+// gave Tola and Kẹ́mi a Yoruba accent in English), `temperature` from tts.json's `pronunciation`,
 // `responseModalities: ["AUDIO"]` and the voice ID in `speechConfig.voiceConfig.voice` (the
-// generateContent reference: "Voice ID for stored voices"). Nothing else is sent: no language code,
-// sample rate or style. The 16-bit PCM returned is wrapped as a WAV master. Calls are spaced to stay
+// generateContent reference: "Voice ID for stored voices"). For target-language lesson clips only,
+// a pronunciation-only `lessonStyle` goes as a line before the text (Gemini takes style as natural
+// language in the prompt; T300), and `speechConfig.languageCode` is sent only when tts.json sets
+// one. Nothing else is sent: no voice style or sample rate. The 16-bit PCM returned is wrapped as a WAV master. Calls are spaced to stay
 // under the model's requests a minute (ai/config/tts-providers.json), and an HTTP 429 is retried
 // after the wait Google asks for. The key is sent only in the `x-goog-api-key` header, from
 // GEMINI_API_KEY in the environment.
@@ -167,9 +169,13 @@ function audioOf(r: GenerateContentResponse): { data: string; mimeType: string }
 }
 
 /** Google's message from an error body, shortened; never the request (which holds no key). */
-async function errorMessage(res: { text(): Promise<string> }): Promise<string> {
+async function errorMessage(
+  res: { status: number; text(): Promise<string> },
+  onBody?: (status: number, body: string) => void,
+): Promise<string> {
   try {
     const raw = await res.text();
+    onBody?.(res.status, raw);
     try {
       const j = JSON.parse(raw) as { error?: { message?: unknown } };
       return typeof j.error?.message === 'string' ? j.error.message : raw;
@@ -181,21 +187,31 @@ async function errorMessage(res: { text(): Promise<string> }): Promise<string> {
   }
 }
 
-/** The settings this adapter takes in tts.json's `providerSettings`. */
-function temperatureOf(voice: TtsVoiceConfig): number | undefined | 'invalid' {
-  const settings = voice.providerSettings ?? {};
-  const keys = Object.keys(settings);
-  if (keys.some((k) => k !== 'temperature')) return 'invalid';
-  const t = settings.temperature;
-  if (t === undefined) return undefined;
-  return typeof t === 'number' && t >= 0 && t <= 2 ? t : 'invalid';
+/** What is said: the lesson style line, a blank line, then the text (T300). */
+export const promptText = (text: string, lessonStyle?: string) =>
+  lessonStyle ? `${lessonStyle}\n\n${text}` : text;
+
+/** Why the voice's settings cannot be sent, or undefined. This adapter takes no
+ * `providerSettings`: temperature is in tts.json's `pronunciation` (T300). */
+function settingsProblem(voice: TtsVoiceConfig): string | undefined {
+  if (Object.keys(voice.providerSettings ?? {}).length) {
+    return 'providerSettings takes nothing for Google; temperature is in pronunciation';
+  }
+  const t = voice.temperature;
+  if (t !== undefined && !(typeof t === 'number' && t >= 0 && t <= 2)) {
+    return 'temperature must be 0 to 2';
+  }
+  if (voice.speechLanguageCode !== undefined && !voice.speechLanguageCode) {
+    return 'an empty speech language code';
+  }
+  return undefined;
 }
 
 const RETRIES_AFTER_429 = 2;
 
 export type GoogleTts = TextToSpeech & {
   readonly name: 'google';
-  estimateCostUsd(req: { text: string; voice: TtsVoiceConfig }): number;
+  estimateCostUsd(req: { text: string; voice: TtsVoiceConfig; lessonStyle?: string }): number;
 };
 
 export function createGoogleTts(opts: {
@@ -209,6 +225,8 @@ export function createGoogleTts(opts: {
   sleep?: (ms: number) => Promise<void>;
   /** Called with each successful response body (for usage logs and recording fixtures). */
   onResponse?: (body: unknown) => void;
+  /** Called with each error response's status and body (for recording fixtures). */
+  onErrorResponse?: (status: number, body: string) => void;
 }): GoogleTts {
   const now = opts.now ?? (() => new Date());
   const clock = opts.clock ?? (() => Date.now());
@@ -241,13 +259,13 @@ export function createGoogleTts(opts: {
 
     /** An upper bound: a slow reading at 4 code points a second plus 2 s, and one input token per
      * UTF-8 byte plus 64. Infinity (refused by the budget) for a model or date with no price. */
-    estimateCostUsd({ text, voice }) {
+    estimateCostUsd({ text, voice, lessonStyle }) {
       const pricing = opts.pricing[voice.model];
       const price = priceAt(pricing, now());
       if (!pricing || !price) return Number.POSITIVE_INFINITY;
       const seconds = 2 + [...text].length / 4;
       const audioTokens = Math.ceil(seconds * pricing.audioTokensPerSecond);
-      const inputTokens = utf8Bytes(text) + 64;
+      const inputTokens = utf8Bytes(promptText(text, lessonStyle)) + 64;
       return (
         (inputTokens * price.inputUsdPerMTok + audioTokens * price.outputAudioUsdPerMTok) / 1e6
       );
@@ -265,10 +283,10 @@ export function createGoogleTts(opts: {
       if (voice.speakingRate !== undefined || voice.pitch !== undefined) {
         return fail('UNSUPPORTED_SETTING', 'Gemini TTS has no speaking rate or pitch');
       }
-      const temperature = temperatureOf(voice);
-      if (temperature === 'invalid') {
-        return fail('UNSUPPORTED_SETTING', 'providerSettings takes only temperature (0 to 2)');
-      }
+      const problem = settingsProblem(voice);
+      if (problem) return fail('UNSUPPORTED_SETTING', problem);
+      const temperature = voice.temperature;
+      const said = promptText(req.text, req.lessonStyle);
       const pricing = opts.pricing[voice.model];
       const at = now();
       const price = priceAt(pricing, at);
@@ -280,11 +298,14 @@ export function createGoogleTts(opts: {
       if (!key) return fail('PROVIDER_ERROR', 'GEMINI_API_KEY is not set');
 
       const body = JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: req.text }] }],
+        contents: [{ role: 'user', parts: [{ text: said }] }],
         generationConfig: {
           ...(temperature !== undefined ? { temperature } : {}),
           responseModalities: ['AUDIO'],
-          speechConfig: { voiceConfig: { voice: voice.voiceId } },
+          speechConfig: {
+            voiceConfig: { voice: voice.voiceId },
+            ...(voice.speechLanguageCode ? { languageCode: voice.speechLanguageCode } : {}),
+          },
         },
       });
 
@@ -304,7 +325,7 @@ export function createGoogleTts(opts: {
           return fail('PROVIDER_ERROR', `network: ${e instanceof Error ? e.message : String(e)}`);
         }
         if (res.ok) break;
-        const message = await errorMessage(res);
+        const message = await errorMessage(res, opts.onErrorResponse);
         if (res.status === 429 && attempt < RETRIES_AFTER_429) {
           const seconds = Number(/retry in (\d+(?:\.\d+)?)\s*s/i.exec(message)?.[1] ?? 59);
           await sleep(Math.ceil(seconds + 1) * 1000);
@@ -333,7 +354,7 @@ export function createGoogleTts(opts: {
       }
 
       const u = r.usageMetadata;
-      const inputTokens = num(u?.promptTokenCount) ?? utf8Bytes(req.text);
+      const inputTokens = num(u?.promptTokenCount) ?? utf8Bytes(said);
       const audioTokens =
         num(u?.candidatesTokensDetails?.find((m) => m.modality === 'AUDIO')?.tokenCount) ??
         num(u?.candidatesTokenCount) ??

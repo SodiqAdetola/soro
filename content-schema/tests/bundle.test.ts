@@ -15,6 +15,7 @@ import {
   speechConfigSchema,
   TTS_VOICE_TO_CONFIRM,
   ttsConfigSchema,
+  ttsPronunciationOf,
   ttsVoiceFor,
   undeclaredContentTypes,
   validatorsFileSchema,
@@ -480,5 +481,72 @@ describe.each(LANGS)('tts.json (%s)', (lang) => {
     expect(ttsVoiceFor(ttsConfigSchema.parse({ languageCode: lang, provider: 'none' }), 'a')).toBe(
       null,
     );
+  });
+
+  // T300 (TDD): per-language pronunciation settings for target-language lesson clips.
+  describe('pronunciation (T300)', () => {
+    const full = {
+      carrierPhrase: 'Lo… {word}.',
+      lessonStyle: 'Pronounce every mark exactly as written.',
+      languageCode: 'xx-YY',
+      temperature: 0.5,
+      takes: 3,
+    };
+
+    it('accepts every setting, any subset, or none', () => {
+      expect(ttsConfigSchema.safeParse(tts({ pronunciation: full })).success).toBe(true);
+      expect(ttsConfigSchema.safeParse(tts({ pronunciation: {} })).success).toBe(true);
+      expect(
+        ttsConfigSchema.safeParse(tts({ pronunciation: { carrierPhrase: '{word}?' } })).success,
+      ).toBe(true);
+      expect(ttsConfigSchema.safeParse(tts({ pronunciation: { lessonStyle: null } })).success).toBe(
+        true,
+      );
+    });
+
+    it.each([
+      ['a carrier phrase with no slot', { carrierPhrase: 'Lo…' }],
+      ['a carrier phrase with two slots', { carrierPhrase: '{word} {word}' }],
+      ['a carrier phrase that is only the slot', { carrierPhrase: ' {word} ' }],
+      ['a carrier phrase not in NFC', { carrierPhrase: 'Lòọ… {word}.' }],
+      ['an empty lesson style', { lessonStyle: '' }],
+      ['an empty language code', { languageCode: '' }],
+      ['a temperature above 2', { temperature: 2.5 }],
+      ['a negative temperature', { temperature: -1 }],
+      ['no takes', { takes: 0 }],
+      ['more than 5 takes', { takes: 6 }],
+      ['fractional takes', { takes: 1.5 }],
+      ['an unknown setting', { speed: 1 }],
+    ])('rejects %s', (_name, p) => {
+      expect(ttsConfigSchema.safeParse(tts({ pronunciation: p })).success).toBe(false);
+    });
+
+    it('ttsPronunciationOf fills the defaults: temperature 1, one take, nothing else', () => {
+      expect(ttsPronunciationOf(ttsConfigSchema.parse(tts()))).toEqual({
+        temperature: 1,
+        takes: 1,
+      });
+      expect(ttsPronunciationOf(ttsConfigSchema.parse(tts({ pronunciation: full })))).toEqual(full);
+      expect(
+        ttsPronunciationOf(ttsConfigSchema.parse(tts({ pronunciation: { lessonStyle: null } }))),
+      ).toEqual({ temperature: 1, takes: 1 });
+      expect(
+        ttsPronunciationOf(ttsConfigSchema.parse({ languageCode: lang, provider: 'none' })),
+      ).toBeNull();
+    });
+
+    it('ttsVoiceFor gives the temperature and speech language code with the voice', () => {
+      const parsed = ttsConfigSchema.parse(tts({ pronunciation: full }));
+      expect(ttsVoiceFor(parsed, 'a')).toMatchObject({
+        temperature: 0.5,
+        speechLanguageCode: 'xx-YY',
+      });
+      // The carrier phrase, lesson style and takes are how clips are rendered, not voice settings.
+      expect(ttsVoiceFor(parsed, 'a')).not.toHaveProperty('lessonStyle');
+      expect(ttsVoiceFor(parsed, 'a')).not.toHaveProperty('carrierPhrase');
+      const defaults = ttsConfigSchema.parse(tts({ pronunciation: {} }));
+      expect(ttsVoiceFor(defaults, 'a')).toMatchObject({ temperature: 1 });
+      expect(ttsVoiceFor(defaults, 'a')).not.toHaveProperty('speechLanguageCode');
+    });
   });
 });

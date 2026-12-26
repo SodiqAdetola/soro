@@ -834,6 +834,31 @@ the audio came back as `audio/wav` (24 kHz, 16-bit mono). The design description
 docs/audio/voice-characters.md are the intent: the voices were made from Gemini-enhanced versions,
 so the reference clips are the authoritative record of each voice.
 
+**Pronunciation of target-language clips (the maintainer, 2026-12-26; T300, T301)**: a word spoken
+alone gives the model little context, and the 2026-12-05 smoke run's words in "Ọ̀rọ̀ náà ni: …"
+were the better reference. So each learning-item form is spoken inside a per-language
+`carrierPhrase` with a pause before the word, and everything before the word is trimmed at the
+pause (the last silent stretch of at least 200 ms in 10 ms frame energy, 30 dB under the loudest
+frame), keeping 40 ms of the pause and fading in over 10 ms; the cut is recorded in provenance. No
+clear pause means no trimmed clip: it fails safely and goes to review. Sentences already carry
+context and are spoken whole. An optional pronunciation-only `lessonStyle` is sent only with
+target-language lesson clips, never with base-language lines, because a style on English lines
+gave the voices a Yoruba accent (2026-12-05). The Gemini docs describe style as natural language in
+the prompt, and `speechConfig.languageCode` as optional (the model detects the language when it is
+absent); whether it accepts a Yoruba code is checked by T301 before it is ever set. `temperature`
+and `takes` are per language. The text gate refuses anything but the approved, NFC form with the
+profile's marks before a call.
+
+**T301 results (2026-12-26; 72 calls, $0.143007)**: in soro-content
+`evals/tts/yo/pronunciation-2026-12-26/`. (1) The Gemini API **accepted**
+`speechConfig.languageCode: "yo-NG"` (HTTP 200 for all 18 variant D calls); whether it helps is for
+the listening check. (2) Sent as a line before the text, the **lesson style was read aloud**: B, C
+and D clips are 9–13 s where A's are 1–2 s (for example "Ẹ káàárọ̀ mà." in Tola's voice: 30 audio
+tokens in A, 231 in B). The trimmed B–D word clips still start at the last pause before the word,
+but B–D sentences include the spoken instruction. No language sets `lessonStyle` until a format
+that is not spoken is found. (3) The carrier trim found a clear pause in 71 of 72 word clips
+(including all of B–D); Bísí's "ọkọ" in A had none and failed safely. Pauses were 0.25–0.65 s.
+
 **Supersedes** the 2026-11-29 table above for Google: the provider is now the Gemini API (not
 Cloud Text-to-Speech), with designed voices, not an English prebuilt voice with an accent prompt.
 

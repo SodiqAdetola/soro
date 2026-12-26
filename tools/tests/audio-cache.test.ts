@@ -112,6 +112,65 @@ describe('clipFingerprint', () => {
   });
 });
 
+// T300: how a clip was rendered (carrier phrase, lesson style, take) is part of its fingerprint;
+// a clip rendered plainly keeps the fingerprint it always had.
+describe('clipFingerprint with a render (T300)', () => {
+  const fpr = (render?: Parameters<typeof clipFingerprint>[0]['render']) =>
+    clipFingerprint({ tts: tts(), voiceKey: 'a', text: TEXT, speechInput: textInput, render });
+
+  it('is unchanged by an empty render', () => {
+    expect(fpr({})).toBe(fpr(undefined));
+  });
+
+  it('changes with the carrier phrase, the lesson style and the take', () => {
+    const all = [
+      fpr(undefined),
+      fpr({ carrierPhrase: 'la… {word}.' }),
+      fpr({ carrierPhrase: 'lo… {word}.' }),
+      fpr({ carrierPhrase: 'la… {word}.', lessonStyle: 'Mark every tone.' }),
+      fpr({ carrierPhrase: 'la… {word}.', take: { index: 2, of: 3 } }),
+      fpr({ carrierPhrase: 'la… {word}.', take: { index: 3, of: 3 } }),
+    ];
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('changes with the pronunciation temperature and language code', () => {
+    const f = (pronunciation: object) =>
+      clipFingerprint({
+        tts: tts({ pronunciation }),
+        voiceKey: 'a',
+        text: TEXT,
+        speechInput: textInput,
+      });
+    expect(f({ temperature: 0.5 })).not.toBe(f({ temperature: 1 }));
+    expect(f({ languageCode: 'zz-ZZ' })).not.toBe(f({}));
+  });
+});
+
+describe('synthesizeCached with a render (T300)', () => {
+  it('speaks the form inside the carrier phrase, with the lesson style', async () => {
+    const { p1, store } = setup();
+    const r = await synthesizeCached({
+      tts: tts(),
+      voiceKey: 'a',
+      providers: { p1 },
+      store,
+      text: TEXT,
+      speechInput: textInput,
+      render: { carrierPhrase: 'la… {word}.', lessonStyle: 'Mark every tone.' },
+    });
+    expect(r.ok).toBe(true);
+    expect(p1.calls[0]).toMatchObject({ text: `la… ${TEXT}.`, lessonStyle: 'Mark every tone.' });
+  });
+
+  it('sends no lesson style when the render has none', async () => {
+    const { p1, run } = setup();
+    await run(tts());
+    expect(p1.calls[0]).not.toHaveProperty('lessonStyle');
+    expect(p1.calls[0]!.text).toBe(TEXT);
+  });
+});
+
 describe('synthesizeCached', () => {
   it('the same item twice makes one provider call', async () => {
     const { p1, run } = setup();

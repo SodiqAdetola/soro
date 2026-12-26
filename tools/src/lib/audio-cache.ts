@@ -11,12 +11,43 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { AiCallProvenance, SpeechInput, SynthesizedAudio } from '@soro/ai';
-import { canonicalJson, TTS_NO_PROVIDER, ttsVoiceFor, type TtsConfig } from '@soro/content-schema';
+import {
+  CARRIER_WORD_SLOT,
+  canonicalJson,
+  TTS_NO_PROVIDER,
+  ttsVoiceFor,
+  type TtsConfig,
+} from '@soro/content-schema';
 import { synthesizeFor, type SynthesisError, type TtsProviders } from './tts.ts';
 
 /** The displayed text as the fingerprint sees it: NFC, trimmed, inner whitespace collapsed. */
 export const fingerprintText = (text: string): string =>
   text.normalize('NFC').trim().replace(/\s+/gu, ' ');
+
+/** How a clip is rendered (T300): a form inside the language's carrier phrase, a
+ * pronunciation-only lesson style for target-language lesson clips, and which take it is. */
+export type ClipRender = {
+  carrierPhrase?: string;
+  lessonStyle?: string;
+  take?: { index: number; of: number };
+};
+
+/** The render's set fields; undefined when none is set (a plain clip keeps its old fingerprint). */
+function renderOf(r: ClipRender | undefined): ClipRender | undefined {
+  if (!r) return undefined;
+  const out: ClipRender = {
+    ...(r.carrierPhrase ? { carrierPhrase: r.carrierPhrase } : {}),
+    ...(r.lessonStyle ? { lessonStyle: r.lessonStyle } : {}),
+    ...(r.take && r.take.of > 1 ? { take: r.take } : {}),
+  };
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** What is spoken: the form inside the carrier phrase, or the text itself. */
+export const spokenText = (text: string, render?: ClipRender): string => {
+  const t = text.normalize('NFC');
+  return render?.carrierPhrase ? render.carrierPhrase.replace(CARRIER_WORD_SLOT, t) : t;
+};
 
 /** Throws for a language with no provider or a voice key it does not list. */
 export function clipFingerprint(req: {
@@ -24,14 +55,17 @@ export function clipFingerprint(req: {
   voiceKey: string;
   text: string;
   speechInput: SpeechInput;
+  render?: ClipRender | undefined;
 }): string {
   const voice = ttsVoiceFor(req.tts, req.voiceKey);
   if (!voice) throw new Error(`no voice "${req.voiceKey}" in ${req.tts.languageCode} tts.json`);
+  const render = renderOf(req.render);
   const canonical = canonicalJson({
     text: fingerprintText(req.text),
     speechInput: req.speechInput,
     languageCode: req.tts.languageCode,
     voice,
+    ...(render ? { render } : {}),
   });
   return createHash('sha256').update(canonical, 'utf8').digest('hex');
 }
@@ -99,16 +133,19 @@ export async function synthesizeCached(req: {
   store: ClipStore;
   text: string;
   speechInput: SpeechInput;
+  render?: ClipRender | undefined;
 }): Promise<CachedSynthesis> {
   if (req.tts.provider === TTS_NO_PROVIDER) return { ok: false, error: 'NO_TTS_PROVIDER' };
   if (!ttsVoiceFor(req.tts, req.voiceKey)) return { ok: false, error: 'VOICE_NOT_FOUND' };
   const fingerprint = clipFingerprint(req);
   const existing = req.store.get(fingerprint);
   if (existing) return { ok: true, clip: existing, reused: true };
+  const render = renderOf(req.render);
   const r = await synthesizeFor(req.tts, req.providers, {
-    text: req.text.normalize('NFC'),
+    text: spokenText(req.text, render),
     speechInput: req.speechInput,
     voiceKey: req.voiceKey,
+    ...(render?.lessonStyle ? { lessonStyle: render.lessonStyle } : {}),
   });
   if (!r.ok) return r;
   const clip: CachedClip = { ...r.value, fingerprint, provenance: r.provenance };
