@@ -10,6 +10,7 @@ import type { TtsVoiceConfig } from '../../src/interfaces.ts';
 import { LiveCallRefused, type FetchInit, type FetchResponse } from '../../src/network-guard.ts';
 import {
   createGoogleTts,
+  GEMINI_INTERACTIONS_URL,
   geminiGenerateContentUrl,
   type TtsModelPricing,
 } from '../../src/providers/google/tts.ts';
@@ -125,16 +126,70 @@ describe('Google TTS adapter (T245): the request', () => {
   });
 
   // T300: pronunciation settings for target-language lesson clips.
-  it('sends the lesson style as a line before the text, with the temperature', async () => {
-    const f = ok();
-    const r = await adapter(f).synthesize(
-      req(
-        { temperature: 0.5 },
-        { text: 'Ọ̀rọ̀ náà ni… ọkọ̀.', lessonStyle: 'Read this in Yoruba as a native speaker.' },
-      ),
-    );
+  // T300, amended after T301 (2026-12-26): style text inside the transcript is spoken by
+  // gemini-3.8-flash-tts, so a lesson style goes only in the Interactions API's speech_metadata
+  // annotation, never in any text that is read.
+  const STYLE = 'Read this in Yoruba as a native speaker.';
+  const LESSON = 'Ọ̀rọ̀ náà ni… ọkọ̀.';
+  /** Every transcript string in a request body, whichever endpoint it is for. */
+  const transcripts = (body: string): string[] => {
+    const b = JSON.parse(body) as {
+      contents?: { parts?: { text?: string }[] }[];
+      input?: { content?: { text?: string }[] }[];
+    };
+    return [
+      ...(b.contents ?? []).flatMap((c) => (c.parts ?? []).map((p) => p.text ?? '')),
+      ...(b.input ?? []).flatMap((i) => (i.content ?? []).map((c) => c.text ?? '')),
+    ];
+  };
+  const interactions = () => stubFetch([200, fixture('response-interactions-recorded.json')]);
+
+  it('sends a lesson style in speech_metadata.style on the Interactions API', async () => {
+    const f = interactions();
+    const r = await adapter(f).synthesize(req({}, { text: LESSON, lessonStyle: STYLE }));
     expect(r.ok).toBe(true);
+    expect(f.calls[0]!.url).toBe(GEMINI_INTERACTIONS_URL);
     expect(JSON.parse(f.calls[0]!.init.body!)).toEqual(fixture('request-tola-lesson.json'));
+  });
+
+  it('never puts style text in the transcript', async () => {
+    for (const style of [STYLE, 'Pronounce every tone exactly as marked.']) {
+      const f = interactions();
+      await adapter(f).synthesize(req({}, { text: LESSON, lessonStyle: style }));
+      const texts = transcripts(f.calls[0]!.init.body!);
+      expect(texts).toEqual([LESSON]);
+      for (const t of texts) expect(t).not.toContain(style);
+    }
+  });
+
+  it('without a lesson style, keeps AI Studio’s generateContent request', async () => {
+    const f = ok();
+    await adapter(f).synthesize(req({}, { text: LESSON }));
+    expect(f.calls[0]!.url).toBe(geminiGenerateContentUrl('gemini-3.8-flash-tts'));
+    expect(transcripts(f.calls[0]!.init.body!)).toEqual([LESSON]);
+  });
+
+  it('parses the recorded Interactions response and costs it from its usage', async () => {
+    const r = await adapter(interactions()).synthesize(
+      req({}, { text: LESSON, lessonStyle: STYLE }),
+    );
+    if (!r.ok) throw new Error(r.error);
+    expect(Buffer.from(r.value.audio.subarray(0, 4)).toString()).toBe('RIFF');
+    // 4 input and 21 audio tokens (recorded 2026-12-05) at Dec 2026 prices.
+    expect(r.provenance.costUsd).toBeCloseTo((4 * 0.5 + 21 * 9) / 1e6, 12);
+  });
+
+  it.each([
+    [
+      'a speech language code (the Interactions API documents none)',
+      { speechLanguageCode: 'yo-NG' },
+    ],
+    ['a temperature other than 1 (not verified on the Interactions API)', { temperature: 0.5 }],
+  ])('refuses a lesson style with %s before any call', async (_n, over) => {
+    const f = interactions();
+    const r = await adapter(f).synthesize(req(over, { text: LESSON, lessonStyle: STYLE }));
+    expect(r).toMatchObject({ ok: false, error: 'UNSUPPORTED_SETTING' });
+    expect(f.calls).toHaveLength(0);
   });
 
   it('sends speechConfig.languageCode only when tts.json sets one', async () => {
@@ -172,16 +227,11 @@ describe('Google TTS adapter (T245): the request', () => {
     expect(seen).toEqual([[400, JSON.stringify(fixture('error-400.json'))]]);
   });
 
-  it('parses the recorded lesson-style response and costs it from its usage', async () => {
-    const r = await adapter(ok('response-lesson-recorded.json')).synthesize(
-      req(
-        {},
-        { text: 'Ọ̀rọ̀ náà ni… ọkọ.', lessonStyle: 'Read this in Yoruba as a native speaker.' },
-      ),
-    );
+  it('parses the recorded T301 response whose inline style was spoken, and costs it', async () => {
+    const r = await adapter(ok('response-lesson-recorded.json')).synthesize(req());
     if (!r.ok) throw new Error(r.error);
-    // 41 input and 331 audio tokens at Dec 2026 prices. 331 tokens is about 13 s: the model read
-    // the lesson style aloud with this prompt format (T301), which is why no language sets one yet.
+    // 41 input and 331 audio tokens at Dec 2026 prices. 331 tokens is about 13 s for a 2 s carrier
+    // clip: the style sent inline in the transcript was read aloud (T301).
     expect(r.provenance.costUsd).toBeCloseTo((41 * 0.5 + 331 * 9) / 1e6, 12);
   });
 

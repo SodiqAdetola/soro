@@ -7,10 +7,15 @@
 // v1beta, the text (no voice style: the designed voices carry their accents, and a style prompt
 // gave Tola and Kẹ́mi a Yoruba accent in English), `temperature` from tts.json's `pronunciation`,
 // `responseModalities: ["AUDIO"]` and the voice ID in `speechConfig.voiceConfig.voice` (the
-// generateContent reference: "Voice ID for stored voices"). For target-language lesson clips only,
-// a pronunciation-only `lessonStyle` goes as a line before the text (Gemini takes style as natural
-// language in the prompt; T300), and `speechConfig.languageCode` is sent only when tts.json sets
-// one. Nothing else is sent: no voice style or sample rate. The 16-bit PCM returned is wrapped as a WAV master. Calls are spaced to stay
+// generateContent reference: "Voice ID for stored voices"), and `speechConfig.languageCode` only
+// when tts.json sets one. Nothing else is sent: no voice style or sample rate.
+//
+// A lesson style (T300; target-language lesson clips only) is never put in the transcript:
+// gemini-3.8-flash-tts reads the transcript verbatim and spoke inline style text aloud in the T301
+// experiment (2026-12-26). A clip with a lesson style goes to the Interactions API instead, with
+// the style in a `speech_metadata` annotation (aistudio.google.com/docs/speech-generation), as the
+// 2026-12-05 smoke run did. That request documents no language code, and temperature is not
+// verified there, so a lesson style with either is refused. The 16-bit PCM returned is wrapped as a WAV master. Calls are spaced to stay
 // under the model's requests a minute (ai/config/tts-providers.json), and an HTTP 429 is retried
 // after the wait Google asks for. The key is sent only in the `x-goog-api-key` header, from
 // GEMINI_API_KEY in the environment.
@@ -23,6 +28,9 @@ import type {
 } from '../../interfaces.ts';
 import { assertLiveAllowed, guardedFetch, type Env, type FetchLike } from '../../network-guard.ts';
 import { makeProvenance } from '../../provenance.ts';
+
+export const GEMINI_INTERACTIONS_URL =
+  'https://generativelanguage.googleapis.com/v1beta/interactions';
 
 export const geminiGenerateContentUrl = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -152,6 +160,32 @@ type GenerateContentResponse = {
   };
 };
 
+/** An Interactions API response (the lesson-style path). */
+type Interaction = {
+  id?: unknown;
+  status?: unknown;
+  steps?: { type?: unknown; content?: { type?: unknown; data?: unknown; mime_type?: unknown }[] }[];
+  usage?: {
+    total_input_tokens?: unknown;
+    output_tokens_by_modality?: { modality?: unknown; tokens?: unknown }[];
+  };
+};
+
+function interactionAudioOf(r: Interaction): { data: string; mimeType: string } | undefined {
+  for (const step of r.steps ?? []) {
+    if (step.type !== 'model_output') continue;
+    for (const c of step.content ?? []) {
+      if (c.type === 'audio' && typeof c.data === 'string') {
+        return {
+          data: c.data,
+          mimeType: typeof c.mime_type === 'string' ? c.mime_type : 'audio/wav',
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined);
 
 function audioOf(r: GenerateContentResponse): { data: string; mimeType: string } | undefined {
@@ -186,10 +220,6 @@ async function errorMessage(
     return '';
   }
 }
-
-/** What is said: the lesson style line, a blank line, then the text (T300). */
-export const promptText = (text: string, lessonStyle?: string) =>
-  lessonStyle ? `${lessonStyle}\n\n${text}` : text;
 
 /** Why the voice's settings cannot be sent, or undefined. This adapter takes no
  * `providerSettings`: temperature is in tts.json's `pronunciation` (T300). */
@@ -265,7 +295,7 @@ export function createGoogleTts(opts: {
       if (!pricing || !price) return Number.POSITIVE_INFINITY;
       const seconds = 2 + [...text].length / 4;
       const audioTokens = Math.ceil(seconds * pricing.audioTokensPerSecond);
-      const inputTokens = utf8Bytes(promptText(text, lessonStyle)) + 64;
+      const inputTokens = utf8Bytes(text) + utf8Bytes(lessonStyle ?? '') + 64;
       return (
         (inputTokens * price.inputUsdPerMTok + audioTokens * price.outputAudioUsdPerMTok) / 1e6
       );
@@ -286,7 +316,16 @@ export function createGoogleTts(opts: {
       const problem = settingsProblem(voice);
       if (problem) return fail('UNSUPPORTED_SETTING', problem);
       const temperature = voice.temperature;
-      const said = promptText(req.text, req.lessonStyle);
+      const style = req.lessonStyle;
+      if (style && voice.speechLanguageCode) {
+        return fail(
+          'UNSUPPORTED_SETTING',
+          'the Interactions API documents no speech language code',
+        );
+      }
+      if (style && temperature !== undefined && temperature !== 1) {
+        return fail('UNSUPPORTED_SETTING', 'temperature is not verified on the Interactions API');
+      }
       const pricing = opts.pricing[voice.model];
       const at = now();
       const price = priceAt(pricing, at);
@@ -297,17 +336,42 @@ export function createGoogleTts(opts: {
       const key = opts.env.GEMINI_API_KEY;
       if (!key) return fail('PROVIDER_ERROR', 'GEMINI_API_KEY is not set');
 
-      const body = JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: said }] }],
-        generationConfig: {
-          ...(temperature !== undefined ? { temperature } : {}),
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: { voice: voice.voiceId },
-            ...(voice.speechLanguageCode ? { languageCode: voice.speechLanguageCode } : {}),
-          },
-        },
-      });
+      // The transcript is the text alone on both paths; a style is only ever an annotation.
+      const url = style ? GEMINI_INTERACTIONS_URL : geminiGenerateContentUrl(voice.model);
+      const body = style
+        ? JSON.stringify({
+            model: voice.model,
+            input: [
+              {
+                type: 'user_input',
+                content: [
+                  {
+                    type: 'text',
+                    text: req.text,
+                    annotations: [{ type: 'speech_metadata', style }],
+                  },
+                ],
+              },
+            ],
+            response_format: {
+              type: 'audio',
+              mime_type: 'audio/wav',
+              sample_rate: voice.sampleRateHz,
+            },
+            generation_config: { speech_config: [{ voice: voice.voiceId }] },
+            store: false,
+          })
+        : JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: req.text }] }],
+            generationConfig: {
+              ...(temperature !== undefined ? { temperature } : {}),
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { voice: voice.voiceId },
+                ...(voice.speechLanguageCode ? { languageCode: voice.speechLanguageCode } : {}),
+              },
+            },
+          });
 
       let res;
       let started: number;
@@ -315,7 +379,7 @@ export function createGoogleTts(opts: {
         await paced(voice.model);
         started = clock();
         try {
-          res = await fetch(geminiGenerateContentUrl(voice.model), {
+          res = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
             body,
@@ -337,14 +401,38 @@ export function createGoogleTts(opts: {
         );
       }
 
-      let r: GenerateContentResponse;
+      let raw: unknown;
       try {
-        r = (await res.json()) as GenerateContentResponse;
+        raw = await res.json();
       } catch {
         return fail('PROVIDER_ERROR', 'the response is not JSON');
       }
-      opts.onResponse?.(r);
-      const found = audioOf(r);
+      opts.onResponse?.(raw);
+      let found: { data: string; mimeType: string } | undefined;
+      let requestId: unknown;
+      let reportedInput: number | undefined;
+      let reportedAudio: number | undefined;
+      if (style) {
+        const r = raw as Interaction;
+        if (r.status !== undefined && r.status !== 'completed') {
+          return fail('PROVIDER_ERROR', `interaction status ${String(r.status)}`);
+        }
+        found = interactionAudioOf(r);
+        requestId = r.id;
+        reportedInput = num(r.usage?.total_input_tokens);
+        reportedAudio = num(
+          r.usage?.output_tokens_by_modality?.find((m) => m.modality === 'audio')?.tokens,
+        );
+      } else {
+        const r = raw as GenerateContentResponse;
+        found = audioOf(r);
+        requestId = r.responseId;
+        const u = r.usageMetadata;
+        reportedInput = num(u?.promptTokenCount);
+        reportedAudio =
+          num(u?.candidatesTokensDetails?.find((m) => m.modality === 'AUDIO')?.tokenCount) ??
+          num(u?.candidatesTokenCount);
+      }
       if (!found) return fail('PROVIDER_ERROR', 'no audio in the response');
       const bytes = fromBase64(found.data);
       const audio = bytes && toWav(found.mimeType, bytes, voice.sampleRateHz);
@@ -353,12 +441,8 @@ export function createGoogleTts(opts: {
         return fail('PROVIDER_ERROR', `audio ${found.mimeType} is not 16-bit PCM or WAV`);
       }
 
-      const u = r.usageMetadata;
-      const inputTokens = num(u?.promptTokenCount) ?? utf8Bytes(said);
-      const audioTokens =
-        num(u?.candidatesTokensDetails?.find((m) => m.modality === 'AUDIO')?.tokenCount) ??
-        num(u?.candidatesTokenCount) ??
-        Math.ceil(wav.seconds * pricing.audioTokensPerSecond);
+      const inputTokens = reportedInput ?? utf8Bytes(req.text) + utf8Bytes(style ?? '');
+      const audioTokens = reportedAudio ?? Math.ceil(wav.seconds * pricing.audioTokensPerSecond);
       const costUsd =
         (inputTokens * price.inputUsdPerMTok + audioTokens * price.outputAudioUsdPerMTok) / 1e6;
 
@@ -374,9 +458,7 @@ export function createGoogleTts(opts: {
           provider: 'google',
           model: voice.model,
           requestId:
-            typeof r.responseId === 'string' && r.responseId
-              ? r.responseId
-              : `google-${at.getTime()}`,
+            typeof requestId === 'string' && requestId ? requestId : `google-${at.getTime()}`,
           at,
           costUsd,
           latencyMs: clock() - started,

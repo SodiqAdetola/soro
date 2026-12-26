@@ -294,6 +294,20 @@ describe('soro tts experiment (T301)', () => {
     expect(existsSync(path.join(s.out, clip.fullFile))).toBe(true);
   });
 
+  it('flags clips much longer than their text (CLIP_TOO_LONG)', async () => {
+    const s = setup({ audioFor: () => wavOf([[12, 0.5]]) });
+    expect(await s.run()).toBe(0);
+    const clips = s.results().clips as Json[];
+    expect(clips.every((c) => c.flag === 'CLIP_TOO_LONG')).toBe(true);
+    expect(s.result().data!.flagged).toBe(18);
+  });
+
+  it('flags nothing when the clips fit their text', async () => {
+    const s = setup();
+    await s.run();
+    expect(s.result().data!.flagged).toBe(0);
+  });
+
   it('a second run costs nothing (the generation cache)', async () => {
     const s = setup();
     await s.run();

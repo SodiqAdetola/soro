@@ -20,10 +20,27 @@ have the right English accent and pass the ọkọ / ọkọ̀ / ọkọ́ / oko
 `tts.json` is null (the field stays for future use), and the request matches AI Studio's "Get code":
 `generateContent` on v1beta, temperature 1, audio out, the voice ID, nothing else.
 
-**Lesson clips (T300, 2026-12-26)**: a voice's own style stays null. Target-language lesson clips
-may carry a separate pronunciation-only `lessonStyle` from `tts.json`'s `pronunciation` block,
-which is never sent with English or other base-language lines (such as the reference script), so
-the English accents are unaffected. Word clips are spoken in the carrier phrase and trimmed.
+**Lesson clips: variant A (the maintainer, 2026-12-26; T300, T301).** Yoruba lesson clips use
+the carrier phrase "Ọ̀rọ̀ náà ni… {word}." with temperature 1, one take, no `lessonStyle` and no
+`languageCode`. Each word is spoken inside the carrier and trimmed at the pause before it;
+sentences are spoken whole. In the listening experiment (soro-content
+`evals/tts/yo/pronunciation-2026-12-26/`, 72 calls, $0.143007), variant A passed everything for
+all three voices: ọkọ, ọkọ̀, ọkọ́ and oko all sound different, the cuts are clean, and "Ẹ káàárọ̀
+mà." and "Kí ni orúkọ yín?" sound right.
+
+- **Inline style text is spoken.** `gemini-3.8-flash-tts` reads the transcript verbatim: a style
+  sent as a line before the text was read aloud in every clip that had one (9–13 s clips where
+  variant A's were 1–2 s). A `lessonStyle`, if a future language needs one, is therefore sent only
+  as `speech_metadata.style` on the Interactions API, never in the transcript, and only with
+  target-language lesson clips. A voice's own `style` stays null, and nothing is ever sent with
+  English lines such as the reference script.
+- The Gemini API accepted `speechConfig.languageCode: "yo-NG"`; Yoruba does not need it.
+- **No clear pause**: Bísí's "ọkọ" had none in variant A, so it was not trimmed. In course
+  clips such a take fails safely (`NO_CLEAR_PAUSE`, never drafted); the fix is a new take, and the
+  reviewer picks the best.
+- **Clip length check**: a clip longer than 2 s plus 0.2 s a letter of what was spoken is flagged
+  `CLIP_TOO_LONG` for review. It separates every T301 clip that had spoken style from every clean
+  one.
 
 **The reference clips are the authoritative record of each voice.** The voices were created from
 Gemini-enhanced versions of the descriptions below, so the exact design text is not known; the

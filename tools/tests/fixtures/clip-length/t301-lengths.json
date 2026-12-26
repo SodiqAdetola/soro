@@ -1,0 +1,509 @@
+{
+  "$comment": "Untrimmed clip lengths from the T301 listening experiment (soro tts experiment, 2026-12-26; gemini-3.8-flash-tts). In variants B-D the lesson style was sent inline and read aloud; A had none. Lengths only, no audio.",
+  "clips": [
+    {
+      "voice": "tola",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 2.02,
+      "styleSpoken": false
+    },
+    {
+      "voice": "tola",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 2.37,
+      "styleSpoken": false
+    },
+    {
+      "voice": "tola",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 1.54,
+      "styleSpoken": false
+    },
+    {
+      "voice": "tola",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 1.68,
+      "styleSpoken": false
+    },
+    {
+      "voice": "tola",
+      "variant": "A",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 1.2,
+      "styleSpoken": false
+    },
+    {
+      "voice": "tola",
+      "variant": "A",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 0.88,
+      "styleSpoken": false
+    },
+    {
+      "voice": "kemi",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 1.63,
+      "styleSpoken": false
+    },
+    {
+      "voice": "kemi",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 1.76,
+      "styleSpoken": false
+    },
+    {
+      "voice": "kemi",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 1.77,
+      "styleSpoken": false
+    },
+    {
+      "voice": "kemi",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 1.57,
+      "styleSpoken": false
+    },
+    {
+      "voice": "kemi",
+      "variant": "A",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 0.93,
+      "styleSpoken": false
+    },
+    {
+      "voice": "kemi",
+      "variant": "A",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 1,
+      "styleSpoken": false
+    },
+    {
+      "voice": "bisi",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 1.3,
+      "styleSpoken": false
+    },
+    {
+      "voice": "bisi",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 1.95,
+      "styleSpoken": false
+    },
+    {
+      "voice": "bisi",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 1.71,
+      "styleSpoken": false
+    },
+    {
+      "voice": "bisi",
+      "variant": "A",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 1.99,
+      "styleSpoken": false
+    },
+    {
+      "voice": "bisi",
+      "variant": "A",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 0.72,
+      "styleSpoken": false
+    },
+    {
+      "voice": "bisi",
+      "variant": "A",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 1.81,
+      "styleSpoken": false
+    },
+    {
+      "voice": "tola",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 13.24,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 10.99,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 11.85,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 11.94,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "B",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 9.21,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "B",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 9.91,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 11.77,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 10.48,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 10.71,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 12.3,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "B",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 9.95,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "B",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 10.16,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 12.92,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 13.11,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 12.52,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "B",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 12.56,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "B",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 9.51,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "B",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 10.43,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 10.52,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 11.22,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 11.06,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 10.84,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "C",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 9.52,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "C",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 10.98,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 12.23,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 11.58,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 11.82,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 10.46,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "C",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 10.07,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "C",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 11.42,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 11.3,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 12.38,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 11.42,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "C",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 12.89,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "C",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 10.33,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "C",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 11.28,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 9.48,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 11.51,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 10.68,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 11.34,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "D",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 9.55,
+      "styleSpoken": true
+    },
+    {
+      "voice": "tola",
+      "variant": "D",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 8.71,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 12.68,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 10.69,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 11.1,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 11.92,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "D",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 10.48,
+      "styleSpoken": true
+    },
+    {
+      "voice": "kemi",
+      "variant": "D",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 9.53,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ.",
+      "seconds": 13.31,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+      "seconds": 12.38,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… ọkọ́.",
+      "seconds": 10.58,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "D",
+      "spoken": "Ọ̀rọ̀ náà ni… oko.",
+      "seconds": 11.44,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "D",
+      "spoken": "Ẹ káàárọ̀ mà.",
+      "seconds": 10.28,
+      "styleSpoken": true
+    },
+    {
+      "voice": "bisi",
+      "variant": "D",
+      "spoken": "Kí ni orúkọ yín?",
+      "seconds": 11.02,
+      "styleSpoken": true
+    }
+  ]
+}

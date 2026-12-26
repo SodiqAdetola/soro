@@ -52,6 +52,7 @@ import {
   type ClipRender,
 } from '../lib/audio-cache.ts';
 import { trimCarrier } from '../lib/carrier-trim.ts';
+import { checkClipLength } from '../lib/clip-length.ts';
 import { checkSpeakableText } from '../lib/speakable.ts';
 import { costLogPath, jsonlCostLog, loadBudgetLimits, loadTtsPricing } from '../lib/ai.ts';
 import { post, type FetchFn } from '../lib/backend.ts';
@@ -238,7 +239,12 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
 
       const drafted: ContentItem[] = [];
       const unchanged: string[] = [];
-      const needsReview: { itemId: string; reason: string }[] = [];
+      const needsReview: {
+        itemId: string;
+        reason: string;
+        seconds?: number;
+        maxSeconds?: number;
+      }[] = [];
       const warnings: Issue[] = [];
       let generated = 0;
       let reused = 0;
@@ -321,8 +327,22 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
             });
           }
 
+          // A clip much longer than what it was asked to say is drafted but flagged for review:
+          // the model may have said something else (T301: inline style text was read aloud).
+          const length = checkClipLength(clip.audio, spokenText(source.text!, render));
+          if (!length.ok) {
+            const { ok: _ok, ...flag } = length;
+            needsReview.push({ itemId: source.itemId, ...flag });
+            warnings.push({
+              code: length.reason,
+              itemId: source.itemId,
+              message: `${length.seconds} s, over the ${length.maxSeconds} s expected: listen for extra speech`,
+            });
+          }
+
           // A form in the carrier phrase is trimmed at the pause; with no clear pause it fails
-          // safely: nothing is drafted, and it is reported for review.
+          // safely: nothing is drafted, and it is reported for review. A new take is the fix
+          // (the reviewer picks the best).
           let audio = clip.audio;
           let trim;
           if (render.carrierPhrase) {

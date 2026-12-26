@@ -455,6 +455,19 @@ describe('soro content synthesize: pronunciation (T300)', () => {
     );
   });
 
+  it('flags a clip much longer than its text, for review, and still drafts it', async () => {
+    const s = setup({ tts: { pronunciation }, audioFor: () => wavOf([[10, 0.5]]) });
+    expect(await s.run(['--items', 'zz.p2', '--local-only'])).toBe(0);
+    const r = s.result() as Json;
+    expect(s.runFile().items).toHaveLength(1);
+    expect(r.data.needsReview).toEqual([
+      { itemId: 'zz.p2', reason: 'CLIP_TOO_LONG', seconds: 10, maxSeconds: expect.any(Number) },
+    ]);
+    expect(r.warnings).toContainEqual(
+      expect.objectContaining({ code: 'CLIP_TOO_LONG', itemId: 'zz.p2' }),
+    );
+  });
+
   it('makes each take a version of the audio item, for the reviewer to choose from', async () => {
     const s = setup({
       tts: { pronunciation: { ...pronunciation, takes: 2 } },

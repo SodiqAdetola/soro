@@ -73,6 +73,22 @@ Work through the steps in order. Keep each box ticked in the pull request that a
       minimal pairs (tone, vowel quality), and write every voice and setting into `tts.json`
       (one or more voice characters, FR-106). Record each designed voice's description and keep a
       reference clip in the private content repository (`docs/audio/voice-characters.md`).
+- [ ] **Pronunciation: start with variant A** (the default since 2026-12-26; T300, T301). In
+      `tts.json`, set only a `pronunciation` block with a `carrierPhrase` (a short, natural
+      lead-in in the language with a pause before the word, for example Yoruba
+      `"Ọ̀rọ̀ náà ni… {word}."`), `temperature` 1 and `takes` 1. No `lessonStyle`, no
+      `languageCode`. Word clips are spoken in the carrier and trimmed at the pause; sentences are
+      spoken whole.
+- [ ] Run `soro tts experiment` with variant A for every voice on the language's minimal pairs
+      and two or three sentences, and listen: each word distinct, clean cuts, natural sentences.
+      Add settings **only if the language fails this listening test**, one at a time, and
+      re-listen: a second take (`takes`), then a `lessonStyle` (sent only as
+      `speech_metadata.style`, never in the spoken text), then a `languageCode`, then, for single
+      words a voice keeps getting wrong, the per-item `speechInput` override. Record the run in
+      the private content repository (`evals/tts/<code>/`).
+- [ ] When the course's clips are made, review anything flagged: `NO_CLEAR_PAUSE` (a word clip
+      with no pause to cut at; not drafted, so make a new take and pick the best) and
+      `CLIP_TOO_LONG` (a clip far longer than its text; listen for extra speech).
 
 ## 7a. A course plan and syllabus (FR-085 to FR-089)
 

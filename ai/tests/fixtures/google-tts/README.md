@@ -20,17 +20,19 @@ api-reference/generate-content), except `response-recorded.json`:
   (24 kHz, 16-bit mono), not raw PCM; `usageMetadata` reports audio tokens in
   `candidatesTokensDetails` (`modality: "AUDIO"`).
 
-Added for T300 (pronunciation settings, 2026-12-26):
+Added for T300 and T301 (pronunciation settings, 2026-12-26):
 
-- `request-tola-lesson.json`: the body for a target-language lesson clip: the lesson style line, a
-  blank line, then the text (a form in the carrier phrase), at `temperature` 0.5.
-- `response-lesson-recorded.json`: **recorded** from a real lesson-style call in the T301
-  listening experiment (`soro tts experiment --record-fixtures`), audio replaced by a tone.
-- No refusal was recorded for `speechConfig.languageCode`: the API accepted `yo-NG` in the T301
-  experiment, so the refused-language-code test uses `error-400.json`.
-- The recorded lesson-style response has 331 audio tokens (about 13 s) for a 2 s carrier clip:
-  with this prompt format the model **read the lesson style aloud** (T301). No language sets
-  `lessonStyle` until a format that is not spoken is found.
+- `request-tola-lesson.json`: the body for a lesson clip with a `lessonStyle`. Inline style text is
+  read aloud by `gemini-3.8-flash-tts` (T301), so such a clip goes to the **Interactions API**
+  (`POST /v1beta/interactions`): the transcript alone, the style only in a `speech_metadata`
+  annotation, WAV at 24 kHz, the voice in `generation_config.speech_config`, `store: false`.
+- `response-interactions-recorded.json`: **recorded** from a real Interactions call (2026-12-05,
+  "ọkọ" in Tola's voice), restored from history for the lesson-style path; audio replaced by a tone.
+- `response-lesson-recorded.json`: **recorded** in the T301 experiment, when the style was sent
+  inline in a `generateContent` transcript (audio replaced by a tone). Its 331 audio tokens (about
+  13 s for a 2 s clip) are the evidence that inline style text is spoken.
+- No refusal was recorded for `speechConfig.languageCode`: the API accepted `yo-NG` in T301, so
+  the refused-language-code test uses `error-400.json`.
 
 History: the first paid calls (2026-12-05, earlier) used the Interactions API with a style prompt;
 that recorded response was removed when the adapter moved to `generateContent`.

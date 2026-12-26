@@ -296,7 +296,6 @@ Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; sever
   "phoneticInput": { "supported": false, "formats": [] },
   "pronunciation": {
     "carrierPhrase": "Ọ̀rọ̀ náà ni… {word}.",
-    "lessonStyle": "Read this in Yoruba as a native speaker. Pronounce every tone exactly as marked, and keep ẹ, ọ and ṣ clear.",
     "temperature": 1,
     "takes": 1
   },
@@ -333,17 +332,22 @@ Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; sever
   (for ElevenLabs: `stability`, `similarityBoost`, `style`; for Google: none), validated by the
   adapter's own schema.
 - `pronunciation` (optional; decided 2026-12-26; T300) holds how target-language **lesson clips**
-  are made. It is language-agnostic; the Yoruba values above are the example.
+  are made. It is language-agnostic; the Yoruba values above (variant A, the default for every
+  language since T301) are the example. Add other settings only if a language fails the
+  listening test (docs/languages/adding-a-language.md).
   - `carrierPhrase`: a short target-language lead-in with a pause and exactly one `{word}` slot,
     NFC. Each learning-item form is spoken inside it, and everything before the word is trimmed
     at the pause (with a short fade); the cut positions go into the clip's provenance (`trim`).
-    A clip with no clear pause is not trimmed and is reported for review. Sentence clips are
-    spoken whole. Absent: forms are spoken alone.
+    A clip with no clear pause is not trimmed and is reported for review; the fix is a new take,
+    which the reviewer picks. Sentence clips are spoken whole. Absent: forms are spoken alone.
+    Any clip longer than 2 s plus 0.2 s a letter of what was spoken is flagged `CLIP_TOO_LONG`.
   - `lessonStyle`: an optional pronunciation-only instruction sent **only** with target-language
     lesson clips (forms and sentences), never with base-language lines (for example the reference
-    script). Each voice's own `style` stays null.
+    script), and never in the spoken text: the Google adapter sends it as `speech_metadata.style`
+    on the Interactions API (inline style text is read aloud; T301). Each voice's own `style`
+    stays null. Not set for Yoruba.
   - `languageCode`: an optional speech language code for the provider, set only when the provider
-    is shown to accept it and it helps (T301).
+    is shown to accept it and it helps (Gemini accepted `yo-NG` in T301; Yoruba does not use it).
   - `temperature`: 0 to 2, default 1.
   - `takes`: how many takes to make of each clip, default 1 (at most 5). Takes are drafted as
     successive versions of the audio item; the reviewer approves the best.

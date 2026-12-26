@@ -2427,6 +2427,16 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
     for comparison. The designed-voice field `speechConfig.voiceConfig.voice` is confirmed by these
     calls, and `response-recorded.json` is now a real generateContent response. **Open**: the
     maintainer's listening check of the no-style clips.
+  - *Pronunciation, variant A (2026-12-26, the maintainer; T300, T301)*: the listening experiment
+    (72 calls, **$0.143007**, soro-content `evals/tts/yo/pronunciation-2026-12-26/`) passed
+    **variant A** for all three voices: ọkọ, ọkọ̀, ọkọ́ and oko all distinct, clean cuts, both
+    sentences right. Yoruba's `tts.json` is variant A: carrier phrase "Ọ̀rọ̀ náà ni… {word}.",
+    temperature 1, takes 1, no `lessonStyle`, no `languageCode`. **Inline style text is spoken by
+    `gemini-3.8-flash-tts`** (B–D clips 9–13 s), so a `lessonStyle` now goes only in the
+    Interactions API's `speech_metadata.style`, never in the transcript (tested); B–D are not
+    re-run. `yo-NG` was accepted but is not used. Clips much longer than their text are flagged
+    (`CLIP_TOO_LONG`). A word clip with no clear pause (Bísí's ọkọ in A) is fixed by a new take,
+    which the reviewer picks.
 - [ ] T246 [P] **(TDD)** ElevenLabs adapter (fallback only: not subscribed, decided 2026-11-30;
   built and tested against recorded fixtures, never called live without a new decision) in `ai/src/providers/elevenlabs/tts.ts`, behind the same
   interface, with the same kind of recorded-fixture tests in
@@ -2506,11 +2516,20 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
     the rest.
   - **Last resort**: the per-item `speechInput` override (FR-084) stays for words a voice keeps
     getting wrong.
-  - The Google adapter sends `lessonStyle` as an instruction line before the text, `temperature`,
-    and `speechConfig.languageCode` only when `languageCode` is set; it still refuses a voice
-    `style` and any `providerSettings`. Tests in `ai/tests/providers/google-tts.test.ts` against
-    fixtures recorded from the T301 calls (audio replaced by a tone).
-- [ ] T301 Listening experiment for the pronunciation settings (the maintainer, 2026-12-26). `soro
+  - The Google adapter sends `temperature`, and `speechConfig.languageCode` only when
+    `languageCode` is set; it still refuses a voice `style` and any `providerSettings`.
+    **Amended after T301 (2026-12-26)**: inline style text is spoken, so a clip with a
+    `lessonStyle` goes to the Interactions API with the style in `speech_metadata.style` and the
+    transcript alone; a test fails if style text appears in any transcript. A lesson style with a
+    `languageCode` or a temperature other than 1 is refused (neither is documented or verified on
+    that API). Tests in `ai/tests/providers/google-tts.test.ts` against recorded fixtures (audio
+    replaced by a tone).
+  - **Clip length check** (`tools/src/lib/clip-length.ts`): a clip longer than 2 s plus 0.2 s a
+    letter of what was spoken is drafted but flagged `CLIP_TOO_LONG` for review (`content
+    synthesize` `needsReview`; `tts experiment` `flag`). Tested on the 72 recorded T301 lengths.
+  - **No clear pause**: the fix is a new take (raise `takes`, or synthesize again), and the
+    reviewer picks the best.
+- [X] T301 Listening experiment for the pronunciation settings (the maintainer, 2026-12-26). `soro
   tts experiment` (`tools/src/commands/tts-experiment.ts`): per voice and variant, ọkọ, ọkọ̀, ọkọ́
   and oko as trimmed word clips and "Ẹ káàárọ̀ mà." and "Kí ni orúkọ yín?" whole. Variants: **A**
   carrier phrase, no `lessonStyle`, temperature 1; **B** A plus `lessonStyle`; **C** B at
@@ -2523,8 +2542,10 @@ never calls a provider. All adapter tests use recorded fixtures; CI makes no liv
     before the text, the model **read the lesson style aloud** in every B–D clip (9–13 s), so B–D
     sentences include it (the trimmed words do not). One word clip (Bísí, ọkọ, A) had no clear
     pause and failed safely. Recorded fixtures: `response-lesson-recorded.json` and 12 carrier
-    envelopes (`tools/tests/fixtures/carrier-trim/`). **Open**: the maintainer's listening check,
-    and a lesson-style format that is not spoken (until then `lessonStyle` stays unset).
+    envelopes (`tools/tests/fixtures/carrier-trim/`).
+  - *Result (the maintainer, 2026-12-26)*: **variant A passes** for all three voices and is the
+    Yoruba default, and the documented default for new languages
+    (`docs/languages/adding-a-language.md`). B–D are not re-run; see T245's notes.
 - [ ] T251 [P] **(TDD)** Runtime guard: the `tts.synthesize` task is registered with
   `allowedCallers: ['tools']` only, so the gateway refuses it; and a lint test in
   `tools/tests/no-runtime-tts.test.ts` fails if `frontend/src` or `backend/supabase/functions`

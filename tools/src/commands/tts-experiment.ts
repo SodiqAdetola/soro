@@ -44,6 +44,7 @@ import { costLogPath, jsonlCostLog, loadBudgetLimits } from '../lib/ai.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { contentRoot, isInside } from '../lib/paths.ts';
+import { checkClipLength } from '../lib/clip-length.ts';
 import { checkSpeakableText } from '../lib/speakable.ts';
 import type { TtsProviders } from '../lib/tts.ts';
 import { envTtsProviders, settingsOf, TTS_TASK } from './synthesize.ts';
@@ -87,6 +88,9 @@ type ClipResult = {
   fullFile?: string;
   trim?: CarrierTrim;
   reason?: string;
+  /** CLIP_TOO_LONG: much longer than its text (`clip-length.ts`). */
+  flag?: string;
+  maxSeconds?: number;
   seconds: number;
   reused: boolean;
   costUsd: number;
@@ -224,6 +228,7 @@ export function ttsExperimentCommand(deps: TtsExperimentDeps): Command {
           totalCostUsd,
           rejectedVariants,
           clips: clips.length,
+          flagged: clips.filter((c) => c.flag).length,
         };
         writeFileSync(
           path.join(out, 'results.json'),
@@ -370,6 +375,9 @@ export function ttsExperimentCommand(deps: TtsExperimentDeps): Command {
               reused: r.reused,
               costUsd: r.reused ? 0 : r.clip.provenance.costUsd,
             };
+            const length = checkClipLength(r.clip.audio, spoken);
+            result.maxSeconds = length.maxSeconds;
+            if (!length.ok) result.flag = length.reason;
             if (render.carrierPhrase) {
               result.fullFile = `full/${name}`;
               writeFileSync(path.join(out, result.fullFile), r.clip.audio);

@@ -856,7 +856,13 @@ the listening check. (2) Sent as a line before the text, the **lesson style was 
 and D clips are 9–13 s where A's are 1–2 s (for example "Ẹ káàárọ̀ mà." in Tola's voice: 30 audio
 tokens in A, 231 in B). The trimmed B–D word clips still start at the last pause before the word,
 but B–D sentences include the spoken instruction. No language sets `lessonStyle` until a format
-that is not spoken is found. (3) The carrier trim found a clear pause in 71 of 72 word clips
+that is not spoken is found. **Resolved (the maintainer, 2026-12-26)**: variant A passed every
+check for all three voices and is the Yoruba default and the default for new languages; B–D are
+not re-run. Google's speech-generation guide says Gemini 3.8 TTS treats the text "strictly as a
+verbatim transcript" and puts styling in a `speech_metadata` annotation on the Interactions API,
+which `generateContent` lacks; so a `lessonStyle` is sent only there. A clip longer than 2 s plus
+0.2 s a letter is flagged (`CLIP_TOO_LONG`): in T301 the longest clean clip was 0.56 of that
+limit and the shortest with spoken style 1.98 times it. (3) The carrier trim found a clear pause in 71 of 72 word clips
 (including all of B–D); Bísí's "ọkọ" in A had none and failed safely. Pauses were 0.25–0.65 s.
 
 **Supersedes** the 2026-11-29 table above for Google: the provider is now the Gemini API (not

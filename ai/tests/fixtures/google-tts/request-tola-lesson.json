@@ -1,21 +1,23 @@
 {
-  "contents": [
+  "model": "gemini-3.8-flash-tts",
+  "input": [
     {
-      "role": "user",
-      "parts": [
+      "type": "user_input",
+      "content": [
         {
-          "text": "Read this in Yoruba as a native speaker.\n\nỌ̀rọ̀ náà ni… ọkọ̀."
+          "type": "text",
+          "text": "Ọ̀rọ̀ náà ni… ọkọ̀.",
+          "annotations": [
+            {
+              "type": "speech_metadata",
+              "style": "Read this in Yoruba as a native speaker."
+            }
+          ]
         }
       ]
     }
   ],
-  "generationConfig": {
-    "temperature": 0.5,
-    "responseModalities": ["AUDIO"],
-    "speechConfig": {
-      "voiceConfig": {
-        "voice": "voice_hnw6tcazuaqa"
-      }
-    }
-  }
+  "response_format": { "type": "audio", "mime_type": "audio/wav", "sample_rate": 24000 },
+  "generation_config": { "speech_config": [{ "voice": "voice_hnw6tcazuaqa" }] },
+  "store": false
 }

@@ -47,11 +47,16 @@ interface TextToSpeech {
 }
 // Google (T245; decided 2026-12-05): the Gemini API's generateContent, matching AI Studio's
 // "Get code" (POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent,
-// key in `x-goog-api-key` from GEMINI_API_KEY): the text, preceded by the lessonStyle line and a
-// blank line when one is given (T300), `temperature` (tts.json `pronunciation`, default 1),
-// `responseModalities: ["AUDIO"]`, the designed voice ID in speechConfig.voiceConfig.voice,
-// speechConfig.languageCode only when `pronunciation.languageCode` is set, and nothing else (no
-// voice style or sample rate). The 16-bit PCM returned is wrapped as a
+// key in `x-goog-api-key` from GEMINI_API_KEY): the text alone, `temperature` (tts.json
+// `pronunciation`, default 1), `responseModalities: ["AUDIO"]`, the designed voice ID in
+// speechConfig.voiceConfig.voice, speechConfig.languageCode only when `pronunciation.languageCode`
+// is set, and nothing else (no voice style or sample rate).
+// With a lessonStyle (T300; amended after T301, 2026-12-26: inline style text is spoken): POST
+// .../v1beta/interactions with the text alone as the transcript and the style only in its
+// `speech_metadata` annotation (`input[0].content[0].annotations[0].style`), WAV at the bundle's
+// rate, the voice in generation_config.speech_config[0].voice, store false. Style text never
+// appears in any transcript. A lessonStyle with a language code or a temperature other than 1 is
+// refused (not documented or verified there). The 16-bit PCM returned is wrapped as a
 // 24 kHz mono WAV master. Calls are spaced under the project's requests a minute, and a 429 is
 // retried. Prices and the rate limit are data in ai/config/tts-providers.json.
 // The master is uncompressed or lossless; tools/ encodes the pack version (AAC-LC .m4a, research A12).
