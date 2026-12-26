@@ -7,10 +7,15 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contentItemSchema, learningItemSchema, sentenceSchema } from '@soro/content-schema';
+import {
+  contentItemSchema,
+  designHash,
+  learningItemSchema,
+  sentenceSchema,
+} from '@soro/content-schema';
 import type { TextRecording } from '@soro/ai';
 import { main } from '../src/cli.ts';
-import { baseTileId, draftCommand, describeProfile } from '../src/commands/draft.ts';
+import { baseTileId, draftCommand, describeProfile, nameTileId } from '../src/commands/draft.ts';
 import {
   args,
   read,
@@ -35,7 +40,7 @@ describe('soro draft --task draft.sentence', () => {
       courseId: 'zz-synthetic-dev',
       unitId: 'u2',
       task: 'draft.sentence',
-      promptRef: { id: 'draft.sentence', version: '3' },
+      promptRef: { id: 'draft.sentence', version: '4' },
     });
     for (const item of run.items) {
       expect(contentItemSchema.safeParse(item).success).toBe(true);
@@ -45,7 +50,7 @@ describe('soro draft --task draft.sentence', () => {
         provider: 'fixture',
         model: 'fixture-1',
         promptId: 'draft.sentence',
-        promptVersion: '3',
+        promptVersion: '4',
         createdAt: '2026-11-30T12:00:00Z',
       });
     }
@@ -449,5 +454,80 @@ describe('soro draft: the private drafts directory (T290)', () => {
     expect(existsSync(path.join(courses, '..', 'drafts', 'zz-synthetic-dev', 'run1.json'))).toBe(
       true,
     );
+  });
+});
+
+describe('soro draft --task draft.sentence: approved personal names (2026-12-26)', () => {
+  const NAME = 'דָן'.normalize('NFC');
+  const OTHER = 'מִי'.normalize('NFC');
+  const withNames = (s: ReturnType<typeof setup>, edit?: (pn: Json) => void) => {
+    const planFile = path.join(s.courseDir, 'plan.json');
+    const plan = read(planFile) as Json;
+    const pn: Json = { names: [NAME], note: 'test names' };
+    pn.approvals = [
+      {
+        contentHash: designHash(pn),
+        approvedBy: 'rev-test-01',
+        approvedAt: '2026-12-26T00:00:00Z',
+      },
+    ];
+    edit?.(pn);
+    plan.personalNames = pn;
+    write(planFile, plan);
+  };
+  const recording: TextRecording = {
+    task: 'draft.sentence',
+    response: JSON.stringify({
+      sentences: [
+        { text: wG + wA, meaning: 'test phrase GA', learningItemIds: ['li.wG', 'li.wA'] },
+        { text: wD + NAME, meaning: 'test phrase D, Dan', learningItemIds: ['li.wD'] },
+        { text: wG + OTHER, meaning: 'test phrase G, Mi', learningItemIds: ['li.wG'] },
+      ],
+    }),
+  };
+
+  it('offers the approved names, tiles a sentence that uses one, and leaves out any other name', async () => {
+    const s = setup([recording]);
+    withNames(s);
+    expect(await s.run(sentenceArgs)).toBe(0);
+    expect(s.provider.calls[0]!.prompt).toContain(NAME);
+    const run = s.runFile();
+    expect(run.sentences).toHaveLength(2);
+    const nameId = nameTileId('zz-synthetic', NAME);
+    const named = run.sentences[1]!;
+    expect(named.targetTileItemIds.at(-1)).toBe(nameId);
+    // A name is a tile, not a learning item.
+    expect(named.learningItemIds).toEqual(['li.wD']);
+    expect(run.items.find((i: Json) => i.itemId === nameId)).toMatchObject({
+      text: NAME,
+      languageCode: 'zz-synthetic',
+      approval: { status: 'drafted' },
+    });
+    expect(s.result().warnings).toContainEqual(
+      expect.objectContaining({ code: 'SENTENCE_UNTILED' }),
+    );
+  });
+
+  it('offers no names when the plan has none, or before prompt version 4', async () => {
+    // The sentence with the name is left out, so the recycled item it used goes unused.
+    const none = setup([recording]);
+    expect(await none.run(sentenceArgs)).toBe(1);
+    expect(none.provider.calls[0]!.prompt).toContain('(none)');
+    expect(none.result().errors).toEqual([
+      expect.objectContaining({ code: 'RECYCLE_UNUSED', learningItemId: 'li.wD' }),
+    ]);
+    const v3 = setup([recording]);
+    withNames(v3);
+    expect(await v3.run([...sentenceArgs, '--prompt-version', '3'])).toBe(1);
+    expect(v3.provider.calls[0]!.prompt).not.toContain(NAME);
+    expect(v3.result().errors[0].code).toBe('RECYCLE_UNUSED');
+  });
+
+  it('refuses an edited list that is no longer approved, before any provider call', async () => {
+    const s = setup([recording]);
+    withNames(s, (pn) => pn.names.push(OTHER));
+    expect(await s.run(sentenceArgs)).toBe(1);
+    expect(s.result().errors[0].code).toBe('NAMES_NOT_APPROVED');
+    expect(s.provider.calls).toHaveLength(0);
   });
 });

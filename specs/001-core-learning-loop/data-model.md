@@ -108,6 +108,13 @@ designs. It is authoring data: never packed and never shown to learners.
 | `tips[]` | `{tipId, topic}`. May be empty. |
 | `lessonCount` | 4–6 (3 or 7 only with a `note`); the review node is extra. |
 
+**`personalNames`** (optional; added 2026-12-26): `{names[], note?, approvals: DesignApproval[]}`,
+the only personal names drafted sentences may use. Names are unique, fully marked and in NFC. The
+list is approved on its own, like a section (the hash of the list without its `approvals`), so an
+edit unapproves it. `soro draft` offers the names to `draft.sentence` from version 4 as tiles (not
+learning items), refuses an unapproved list (`NAMES_NOT_APPROVED`), and leaves out any sentence
+with another name (`SENTENCE_UNTILED`).
+
 `targetItems`, `recycledItems` and `keyPhraseIds` may be empty in a draft (the structure, T268, comes
 before the syllabus, T269). **Approving a section** needs at least one target item and one key phrase
 in each of its units, and at least one recycled item in each unit after the course's first

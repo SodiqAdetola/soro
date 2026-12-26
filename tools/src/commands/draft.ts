@@ -75,6 +75,10 @@ export const MIN_PROMPT_VERSION: Readonly<Record<DraftTask, number>> = {
 /** `draft.sentence` is given retrieved corpus examples from this prompt version on (T180). */
 export const RETRIEVAL_FROM_VERSION = 3;
 
+/** `draft.sentence` is offered the plan's approved personal names from this prompt version on
+ * (decided 2026-12-26). Earlier versions are offered none, so a sentence with a name is left out. */
+export const NAMES_FROM_VERSION = 4;
+
 export const DIRECTIONS = ['targetToBase', 'baseToTarget'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
@@ -174,18 +178,24 @@ const stripPunctuation = (s: string) => s.normalize('NFC').replace(/\p{P}/gu, ''
 export const baseTileId = (languageCode: string, token: string) =>
   `${languageCode}.tile.${createHash('sha256').update(comparable(token)).digest('hex').slice(0, 16)}`;
 
+/** A personal name's tile item: one per name, from a hash of the name as written. */
+export const nameTileId = (languageCode: string, name: string) =>
+  `${languageCode}.name.${createHash('sha256').update(name.normalize('NFC')).digest('hex').slice(0, 16)}`;
+
 type Described = { learningItemId: string; kind: string; forms: string[]; meaning: string };
 
 /**
- * The target sentence's tiles: the form items of the offered learning items, in order, matched
- * token by token with the target profile's tokenizer (longest form first). Undefined when some
- * token belongs to no offered form.
+ * The target sentence's tiles: the form items of the offered learning items, and the offered
+ * personal names, in order, matched token by token with the target profile's tokenizer (longest
+ * form first). Undefined when some token belongs to no offered form or name. A name is a tile but
+ * not a learning item.
  */
 export function tileSentence(
   text: string,
   offered: readonly { learningItemId: string; formItemIds: readonly string[] }[],
   formText: (itemId: string) => string | undefined,
   profile: LanguageProfile,
+  names: readonly { itemId: string; text: string }[] = [],
 ): { tiles: string[]; learningItemIds: string[] } | undefined {
   const tokens = tokenize(text, profile)
     .map((t) => comparable(t.text))
@@ -200,6 +210,15 @@ export function tileSentence(
           .filter(Boolean),
       })),
     )
+    .concat(
+      names.map((n) => ({
+        learningItemId: '',
+        itemId: n.itemId,
+        tokens: tokenize(n.text, profile)
+          .map((t) => comparable(t.text))
+          .filter(Boolean),
+      })),
+    )
     .filter((f) => f.tokens.length)
     .sort((a, b) => b.tokens.length - a.tokens.length);
   const tiles: string[] = [];
@@ -208,7 +227,7 @@ export function tileSentence(
     const f = forms.find((x) => x.tokens.every((t, k) => tokens[at + k] === t));
     if (!f) return undefined;
     tiles.push(f.itemId);
-    if (!used.includes(f.learningItemId)) used.push(f.learningItemId);
+    if (f.learningItemId && !used.includes(f.learningItemId)) used.push(f.learningItemId);
     at += f.tokens.length;
   }
   return tiles.length ? { tiles, learningItemIds: used } : undefined;
@@ -382,6 +401,8 @@ export function draftCommand(deps: DraftDeps): Command {
       let input: Record<string, unknown>;
       // draft.sentence: what the model is offered, for tiling its output.
       let offered: LearningItem[] = [];
+      // draft.sentence from version 4: the approved personal names, as tiles.
+      let offeredNames: { itemId: string; text: string }[] = [];
       const recycled: LearningItem[] = [];
       // draft.alternatives: the reference answer.
       let answer = '';
@@ -434,6 +455,20 @@ export function draftCommand(deps: DraftDeps): Command {
           recycledItems: recycled.length ? recycled.map(describe) : '(none)',
           knownItems: known.map(describe),
         };
+        if (Number(version) >= NAMES_FROM_VERSION) {
+          const pn = plan.data.personalNames;
+          if (pn && !isSectionApproved(pn)) {
+            return failed(
+              'NAMES_NOT_APPROVED',
+              "the plan's personalNames list is not approved as it stands",
+            );
+          }
+          offeredNames = (pn?.names ?? []).map((n) => ({
+            itemId: nameTileId(course.targetLanguage, n),
+            text: n.normalize('NFC'),
+          }));
+          input.personalNames = offeredNames.length ? offeredNames.map((n) => n.text) : '(none)';
+        }
         if (Number(version) >= RETRIEVAL_FROM_VERSION) {
           const r = retrieveExamples({
             resources: target.value.resources.resources,
@@ -657,13 +692,19 @@ export function draftCommand(deps: DraftDeps): Command {
         }
         out.forEach((o, i) => {
           const n = i + 1;
-          const tiled = tileSentence(o.text, offered, formText, targetProfile);
+          const tiled = tileSentence(o.text, offered, formText, targetProfile, offeredNames);
           if (!tiled) {
             warnings.push({
               code: 'SENTENCE_UNTILED',
-              message: `sentence ${n} uses a word that is not a form of an offered item; left out`,
+              message: `sentence ${n} uses a word that is not a form of an offered item or an approved name; left out`,
             });
             return;
+          }
+          for (const t of tiled.tiles) {
+            const name = offeredNames.find((x) => x.itemId === t);
+            if (name && !run.items.some((x) => x.itemId === t)) {
+              run.items.push(mk(t, course.targetLanguage, name.text));
+            }
           }
           // Grammar points the model names have no form to tile; keep them, after the words.
           const grammar = o.learningItemIds.filter(

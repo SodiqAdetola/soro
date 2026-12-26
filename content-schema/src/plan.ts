@@ -62,11 +62,31 @@ export const planSectionSchema = z.strictObject({
 
 const unique = (xs: readonly (string | number)[]) => new Set(xs).size === xs.length;
 
+/** The personal names sentences may use (decided 2026-12-26): drafting offers these and no
+ * others. Approved on its own, like a section (`approvals` holds the hash of the list without its
+ * approvals), so an edit unapproves it. Each name is fully marked, in Unicode NFC. */
+export const planPersonalNamesSchema = z.strictObject({
+  names: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(40)
+        .refine((n) => n === n.normalize('NFC'), { message: 'notNfc' }),
+    )
+    .min(1)
+    .refine((ns) => unique(ns), { message: 'duplicateName' }),
+  note: authoringText.optional(),
+  approvals: z.array(designApprovalSchema).default([]),
+});
+
 export const coursePlanSchema = z
   .strictObject({
     courseId: idSchema,
     spineId: idSchema,
     version: semverSchema,
+    personalNames: planPersonalNamesSchema.optional(),
     sections: z.array(planSectionSchema).min(1),
   })
   .superRefine((p, ctx) => {
@@ -84,6 +104,7 @@ export type CoursePlan = z.infer<typeof coursePlanSchema>;
 export type PlanSection = z.infer<typeof planSectionSchema>;
 export type PlanUnit = z.infer<typeof planUnitSchema>;
 export type PlanTargetItem = z.infer<typeof planTargetItemSchema>;
+export type PlanPersonalNames = z.infer<typeof planPersonalNamesSchema>;
 
 export type PlanViolationCode =
   | 'SYLLABUS_INCOMPLETE'

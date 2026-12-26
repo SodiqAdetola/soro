@@ -2,7 +2,12 @@
 // FR-104). One failing case per code; the same results for a Yoruba-shaped fixture and
 // `zz-synthetic` (checkPlan reads no item text or language code).
 import { describe, expect, it } from 'vitest';
-import { checkPlan, coursePlanSchema, type CoursePlan } from '../src/plan.ts';
+import {
+  checkPlan,
+  coursePlanSchema,
+  planPersonalNamesSchema,
+  type CoursePlan,
+} from '../src/plan.ts';
 import { planFixture, planSpine } from './plan-fixtures.ts';
 
 type Plan = CoursePlan;
@@ -237,5 +242,21 @@ describe('coursePlanSchema', () => {
     const b = p();
     b.sections[1]!.order = 1;
     expect(coursePlanSchema.safeParse(b).success).toBe(false);
+  });
+});
+
+describe('personal names (decided 2026-12-26)', () => {
+  const parse = (pn: unknown) => planPersonalNamesSchema.safeParse(pn);
+
+  it('accepts a list of unique NFC names, with approvals', () => {
+    expect(parse({ names: ['Adé', 'Bísí'] }).success).toBe(true);
+    expect(parse({ names: ['Adé', 'Bísí'] }).data?.approvals).toEqual([]);
+  });
+
+  it('refuses an empty list, a duplicate, and a name not in NFC', () => {
+    expect(parse({ names: [] }).success).toBe(false);
+    expect(parse({ names: ['Adé', 'Adé'] }).success).toBe(false);
+    expect(parse({ names: ['Adé'] }).success).toBe(false);
+    expect(parse({ names: ['Adé'], extra: 1 }).success).toBe(false);
   });
 });
