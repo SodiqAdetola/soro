@@ -1,0 +1,20 @@
+# Shared step (T102): pass the age screen as an adult in a launch market (the emulator's region
+# must be GB, US or CA; see _prereqs.md). The date is 20 years before 2026, so it stays adult.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: age-screen
+    timeout: 30000
+- tapOn:
+    id: age-day
+- inputText: '15'
+- tapOn:
+    id: age-month
+- inputText: '6'
+- tapOn:
+    id: age-year
+- inputText: '2006'
+- hideKeyboard
+- tapOn:
+    id: age-continue

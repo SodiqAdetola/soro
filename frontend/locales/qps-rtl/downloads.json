@@ -1,0 +1,24 @@
+{
+  "title": "‮Downloads‬",
+  "intro": "‮Downloaded lessons work with no connection. Deleting a download frees space and keeps your progress.‬",
+  "lesson": "‮Unit ‬{unit}‮ · Lesson ‬{order}",
+  "size": "{mb, number, ::.0}‮ MB‬",
+  "available": "‮Available offline‬",
+  "download": "‮Download (‬{size}‮)‬",
+  "downloadA11y": "‮Download ‬{lesson}‮, ‬{size}",
+  "downloading": "‮Downloading‬",
+  "delete": "‮Delete download‬",
+  "deleteA11y": "‮Delete download, ‬{lesson}",
+  "connect": "‮Connect to the internet to download this lesson.‬",
+  "empty": "‮No lessons to show yet.‬",
+  "error": {
+    "WIFI_REQUIRED": "‮Connect to Wi-Fi to download, or turn off “Download on Wi-Fi only” in Settings.‬",
+    "OFFLINE": "‮You’re offline. Connect to download.‬",
+    "STORAGE_FULL": "‮There isn’t enough storage on this device. Free some space and try again.‬",
+    "NETWORK": "‮The download stopped. Try again and it will continue where it left off.‬",
+    "VERIFY_FAILED": "‮This download couldn’t be checked, so it wasn’t installed. Try again.‬"
+  },
+  "reviewsUse": "‮Reviews use this lesson. If you delete it, they leave it out until you download it again.‬",
+  "keep": "‮Keep it‬",
+  "deleteAnyway": "‮Delete anyway‬"
+}

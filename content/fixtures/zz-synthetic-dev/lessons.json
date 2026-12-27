@@ -1,0 +1,242 @@
+[
+  {
+    "lessonId": "l1",
+    "unitId": "u1",
+    "order": 1,
+    "exerciseIds": [
+      "l1.e10",
+      "l1.e11",
+      "l1.e08",
+      "l1.e09",
+      "l1.e07",
+      "l1.e06",
+      "l1.e12",
+      "l1.e01",
+      "l1.e02",
+      "l1.e03",
+      "l1.e04",
+      "l1.e05"
+    ]
+  },
+  {
+    "lessonId": "l2",
+    "unitId": "u1",
+    "order": 2,
+    "exerciseIds": [
+      "l2.e12",
+      "l2.e01",
+      "l2.e02",
+      "l2.e03",
+      "l2.e04",
+      "l2.e05",
+      "l2.e06",
+      "l2.e07",
+      "l2.e08",
+      "l2.e09",
+      "l2.e10",
+      "l2.e11"
+    ]
+  },
+  {
+    "lessonId": "l3",
+    "unitId": "u1",
+    "order": 3,
+    "exerciseIds": [
+      "l3.e01",
+      "l3.e02",
+      "l3.e03",
+      "l3.e04",
+      "l3.e05",
+      "l3.e06",
+      "l3.e07",
+      "l3.e08",
+      "l3.e09",
+      "l3.e10",
+      "l3.e11"
+    ]
+  },
+  {
+    "lessonId": "l4",
+    "unitId": "u2",
+    "order": 1,
+    "exerciseIds": [
+      "l4.e01",
+      "l4.e02",
+      "l4.e03",
+      "l4.e04",
+      "l4.e05",
+      "l4.e06",
+      "l4.e07",
+      "l4.e08",
+      "l4.e09",
+      "l4.e10"
+    ]
+  },
+  {
+    "lessonId": "r1",
+    "kind": "review",
+    "unitId": "u1",
+    "order": 4,
+    "exerciseIds": [
+      "r1.e01",
+      "r1.e02",
+      "r1.e03",
+      "r1.e04",
+      "r1.e05",
+      "r1.e06",
+      "r1.e07",
+      "r1.e08",
+      "r1.e09",
+      "r1.e10",
+      "r1.e11",
+      "r1.e12"
+    ],
+    "presentCount": 10
+  },
+  {
+    "lessonId": "r2",
+    "kind": "review",
+    "unitId": "u2",
+    "order": 2,
+    "exerciseIds": [
+      "r2.e01",
+      "r2.e02",
+      "r2.e03",
+      "r2.e04",
+      "r2.e05",
+      "r2.e06",
+      "r2.e07",
+      "r2.e08",
+      "r2.e09",
+      "r2.e10"
+    ],
+    "presentCount": 10
+  },
+  {
+    "lessonId": "sr1",
+    "kind": "sectionReview",
+    "sectionId": "a1",
+    "order": 1,
+    "exerciseIds": [
+      "sr1.e01",
+      "sr1.e02",
+      "sr1.e03",
+      "sr1.e04",
+      "sr1.e05",
+      "sr1.e06",
+      "sr1.e07",
+      "sr1.e08",
+      "sr1.e09",
+      "sr1.e10",
+      "sr1.e11",
+      "sr1.e12",
+      "sr1.e13",
+      "sr1.e14",
+      "sr1.e15",
+      "sr1.e16",
+      "sr1.e17",
+      "sr1.e18",
+      "sr1.e19",
+      "sr1.e20",
+      "sr1.e21",
+      "sr1.e22"
+    ],
+    "presentCount": 20
+  },
+  {
+    "lessonId": "j1b",
+    "kind": "jumpAhead",
+    "sectionId": "a1b",
+    "order": 1,
+    "exerciseIds": [
+      "j1b.e01",
+      "j1b.e02",
+      "j1b.e03",
+      "j1b.e04",
+      "j1b.e05",
+      "j1b.e06",
+      "j1b.e07",
+      "j1b.e08",
+      "j1b.e09",
+      "j1b.e10",
+      "j1b.e11",
+      "j1b.e12",
+      "j1b.e13",
+      "j1b.e14",
+      "j1b.e15",
+      "j1b.e16",
+      "j1b.e17",
+      "j1b.e18",
+      "j1b.e19",
+      "j1b.e20",
+      "j1b.e21",
+      "j1b.e22"
+    ],
+    "presentCount": 20
+  },
+  {
+    "lessonId": "l5",
+    "unitId": "u3",
+    "order": 1,
+    "exerciseIds": [
+      "l5.e01",
+      "l5.e02",
+      "l5.e03",
+      "l5.e04",
+      "l5.e05",
+      "l5.e06",
+      "l5.e07",
+      "l5.e08",
+      "l5.e09",
+      "l5.e10"
+    ]
+  },
+  {
+    "lessonId": "r3",
+    "kind": "review",
+    "unitId": "u3",
+    "order": 2,
+    "exerciseIds": [
+      "r3.e01",
+      "r3.e02",
+      "r3.e03",
+      "r3.e04",
+      "r3.e05",
+      "r3.e06",
+      "r3.e07",
+      "r3.e08",
+      "r3.e09",
+      "r3.e10"
+    ],
+    "presentCount": 10
+  },
+  {
+    "lessonId": "sr2",
+    "kind": "sectionReview",
+    "sectionId": "a1b",
+    "order": 1,
+    "exerciseIds": [
+      "sr2.e01",
+      "sr2.e02",
+      "sr2.e03",
+      "sr2.e04",
+      "sr2.e05",
+      "sr2.e06",
+      "sr2.e07",
+      "sr2.e08",
+      "sr2.e09",
+      "sr2.e10",
+      "sr2.e11",
+      "sr2.e12",
+      "sr2.e13",
+      "sr2.e14",
+      "sr2.e15",
+      "sr2.e16",
+      "sr2.e17",
+      "sr2.e18",
+      "sr2.e19",
+      "sr2.e20"
+    ],
+    "presentCount": 20
+  }
+]

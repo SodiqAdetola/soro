@@ -1,0 +1,73 @@
+{
+  "progressLabel": "Lesson progress",
+  "check": "Check",
+  "continue": "Continue",
+  "close": "Close lesson",
+  "unavailable": {
+    "title": "This lesson isn't available",
+    "body": "It may not be downloaded yet, or it failed its safety check. Go back and choose another lesson."
+  },
+  "back": "Back to the course",
+  "complete": {
+    "title": "Lesson complete!",
+    "body": "You answered {count, plural, one {# exercise} other {# exercises}}.",
+    "nextUnlocked": "The next lesson is now unlocked.",
+    "courseDone": "You've finished every lesson in this course.",
+    "next": "Next lesson",
+    "replay": "Practise again",
+    "toCourse": "Back to the course",
+    "reviewTitle": "Review complete"
+  },
+  "newItem": {
+    "label": "New",
+    "a11y": "New: {form}, meaning {meaning}",
+    "a11yMeaningOnly": "New: {meaning}"
+  },
+  "needsDownload": {
+    "title": "This lesson isn’t downloaded yet",
+    "offline": "You’re offline. Download it when you’re connected, and it will work with no connection after that.",
+    "online": "Download it first. After that it works with no connection.",
+    "toDownloads": "Go to Downloads"
+  },
+  "cantListen": "Can’t listen now",
+  "missedEarlier": "Missed earlier",
+  "report": {
+    "open": "Report a problem",
+    "title": "Report a problem",
+    "reasonsLabel": "What is wrong?",
+    "reason": {
+      "wrongAccepted": "A wrong answer was accepted",
+      "correctRejected": "A correct answer was marked wrong",
+      "audioWrong": "The audio is wrong",
+      "other": "Something else"
+    },
+    "whatSent": "What will be sent",
+    "fieldReason": "Reason",
+    "fieldLesson": "Lesson",
+    "fieldExercise": "Exercise",
+    "fieldAnswer": "Your answer",
+    "note": "This report can't be linked to you, so deleting your account can't remove it once sent.",
+    "send": "Send report",
+    "cancel": "Cancel",
+    "limitTitle": "You've sent 20 reports today",
+    "limitBody": "You can send more tomorrow. Thank you for helping.",
+    "close": "Close",
+    "saved": "Report saved. It's sent when you're online.",
+    "exerciseOf": "Exercise {done} of {total}",
+    "lessonLabel": "Unit {unit} · Lesson {order}",
+    "unitReviewLabel": "Unit {unit} · Unit review",
+    "lessonUnknown": "This lesson"
+  },
+  "jump": {
+    "header": "Jump-ahead test",
+    "passedTitle": "You've skipped ahead",
+    "passedBody": "These units are now complete:",
+    "start": "Start the section",
+    "notPassedTitle": "Not this time",
+    "notPassedBody": "You answered {correct} of {answered} correctly. Passing needs {needed}. Your progress hasn't changed.",
+    "noResultTitle": "No result this time",
+    "noResultBody": "Too few questions were answered to give a result. Your progress hasn't changed.",
+    "tryAgain": "Try again",
+    "toCourse": "Back to the course"
+  }
+}

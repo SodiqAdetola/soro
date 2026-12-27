@@ -1,0 +1,119 @@
+# T242: audio for all target-language text (Phase 7A Independent Test; FR-079 to FR-083), on the
+# dev course (content/fixtures/README.md "Audio"). Needs a dev build (SORO_APP_VARIANT=dev) with
+# the seed built by `pnpm --filter @soro/frontend dev-seed`. CI runs it once R-10 (T145) sets up
+# Maestro.
+#
+# Maestro cannot hear audio. The flow checks what the learner can see and do: every
+# target-language prompt has its play control, a word-bank tile and a target-language option
+# show their speaker icon and are still placed or selected by the tap that plays them, a tapped
+# word in a prompt shows its meaning, and the settings remove what they should. The speaker icons
+# on tiles and options are hidden from screen readers, so Maestro (which reads the accessibility
+# tree on iOS) cannot see them; frontend/tests/components/tap-to-hear.test.tsx covers them. That a prompt
+# really autoplays (and never over VoiceOver) is checked by ear on the iPhone 15, with the
+# checklist at the end of this file; the suppression rules themselves are covered by
+# frontend/tests/lesson/autoplay.test.tsx.
+#
+# Run: maestro test -e APP_ID=<dev build bundle or package ID> frontend/tests/e2e/us2-audio-everywhere.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- runFlow: _admit.yaml
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 60000
+- tapOn:
+    id: lesson-l1
+# The prompt waits for the unit-start Tip to close before it autoplays.
+- tapOn: 'Got it'
+
+# l1.e10 match the picture, prompt "zọ́kẹ̀" (A): a play control, and a word hint.
+- assertVisible: 'Choose the matching picture'
+- assertVisible:
+    id: play-yo.wA
+- repeat:
+    times: 3
+    commands:
+      - tapOn:
+          id: play-yo.wA
+- tapOn:
+    id: hint-word-yo.wA-0
+- assertVisible: 'test word A'
+- tapOn: 'Close hint'
+- assertNotVisible: 'test word A'
+# A tap elsewhere also dismisses it; the exercise still works as before.
+- tapOn:
+    id: hint-word-yo.wA-0
+- assertVisible: 'test word A'
+- tapOn: 'Choose the matching picture'
+- assertNotVisible: 'test word A'
+- tapOn: 'test picture A'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'test picture B'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l1.e08 choose the translation, prompt "qẹ́lọ̀" (C): its meaning is the answer, so no hint.
+- assertVisible:
+    id: play-yo.wC
+- assertNotVisible:
+    id: hint-word-yo.wC-0
+- tapOn: 'test word C'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l1.e09 choose the translation into Yorùbá: the tap that plays a Yorùbá option also selects it.
+- tapOn: 'cẹ̀ṣọ́'
+- assertVisible:
+    id: exercise-check
+    enabled: true
+- tapOn: 'Check'
+- assertVisible: 'Correct'
+- tapOn: 'Continue'
+
+# Leave the lesson; progress is saved after every answer.
+- tapOn:
+    id: lesson-close
+
+# "Autoplay audio" off: tap-to-hear stays. The lesson resumes at l1.e07, select the missing
+# word ("___ ńzà": a sentence with a blank has no clip), whose Yorùbá options keep their icon.
+- tapOn: 'Settings'
+- tapOn: '.*Autoplay audio.*'
+- tapOn: 'Learn'
+- tapOn:
+    id: lesson-l1
+- assertVisible: 'Choose the missing word'
+- tapOn: 'qẹ́lọ̀'
+- assertVisible:
+    id: exercise-check
+    enabled: true
+- tapOn:
+    id: lesson-close
+
+# "I can't use audio" on: options still select, and nothing plays (checked by ear below).
+- tapOn: 'Settings'
+- tapOn: '.*I can’t use audio.*'
+- tapOn: 'Learn'
+- tapOn:
+    id: lesson-l1
+- assertVisible: 'Choose the missing word'
+- tapOn: 'qẹ́lọ̀'
+- assertVisible:
+    id: exercise-check
+    enabled: true
+- tapOn:
+    id: lesson-close
+
+# Restore the defaults.
+- tapOn: 'Settings'
+- tapOn: '.*I can’t use audio.*'
+- tapOn: '.*Autoplay audio.*'
+# By ear on the iPhone 15 (not automatable):
+# 1. Each exercise's prompt plays once as it opens; a word-bank tile and a Yorùbá option play when
+#    tapped; a tapped prompt word plays its own clip.
+# 2. With VoiceOver on, nothing plays by itself; the Play button and the tiles still play.
+# 3. With "Autoplay audio" off, listening off, or after "Can't listen now", nothing plays by
+#    itself, but Play, tiles, options and word hints do.
+# 4. With "I can't use audio" on, nothing plays at all.

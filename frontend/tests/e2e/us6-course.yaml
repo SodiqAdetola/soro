@@ -1,0 +1,99 @@
+# T288: User Story 6, the unit shape, quality loop and progress (spec User Story 6 "Independent
+# Test"; FR-093 to FR-105) on the dev fixture course: two A1 sections; u1 (l1, l2, l3, review node
+# r1) and u2 (l4, r2) in section a1, closed by the section review node sr1; u3 (l5, r3) in a1b,
+# closed by sr2; and a1b's jump-ahead test j1b (content/fixtures/README.md "Unit shape").
+#
+# Scenarios:
+#   1. Offline: the score chip and its explanation; the guidebook with key phrases.
+#   2. A report from the feedback panel, offline, saved for the next sync.
+#   3. The review node r1 after l1 to l3, played offline from installed packs only.
+#   4. The jump-ahead test into a1b, offered while a1b is locked; on the second emulator (a fresh
+#      install, so nothing is complete) it is taken and its result shown.
+#   5. The section review node sr1 and the milestone card (once the review drivers exist).
+#
+# Review, section review and jump-ahead queues are chosen from the item history. T145 makes the
+# flow deterministic (decided 2026-12-05): a fresh install with a seeded test history, and
+# test-only correctness markers (`option-correct`, dev and test builds only) to answer without
+# knowing the order. Until then scenarios 3 to 5 stop at what is deterministic: the node opens
+# offline, shows its count, and closes without losing progress. Written now; run from T145.
+#
+# Run: maestro test -e APP_ID=<dev build bundle or package ID> frontend/tests/e2e/us6-course.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- runFlow: _admit.yaml
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 60000
+
+# 1. Offline: the score and the guidebook work from what is installed.
+- setAirplaneMode: enabled
+- assertVisible:
+    id: score
+- tapOn:
+    id: score
+- assertVisible: 'Your Soro Score'
+- assertVisible: 'Got it'
+- tapOn: 'Got it'
+- tapOn:
+    id: guidebook-u1
+- assertVisible: 'Guidebook'
+- assertVisible: 'Key phrases'
+- assertVisible: 'test word A'
+- tapOn: 'Got it'
+
+# 2. A report from the feedback panel, offline: the sheet shows what will be sent, then saves it.
+- tapOn:
+    id: lesson-l1
+- tapOn: 'Got it'
+- tapOn: 'test picture A'
+- tapOn: 'Check'
+- tapOn: 'Report a problem'
+- assertVisible: 'What is wrong?'
+- tapOn: 'Something else'
+- assertVisible: 'What will be sent'
+- assertVisible: "This report can't be linked to you, so deleting your account can't remove it once sent."
+- tapOn: 'Send report'
+- assertVisible: "Report saved. It's sent when you're online."
+- tapOn: 'Continue'
+- tapOn:
+    id: lesson-close
+
+# 3. Finish u1's lessons, then its review node, offline: no download, ten exercises.
+- tapOn:
+    id: lesson-l1
+- runFlow: _finish-l1.yaml
+- tapOn: 'Back to the course'
+- tapOn:
+    id: lesson-l2
+- runFlow: _finish-l2.yaml
+- tapOn: 'Back to the course'
+- tapOn:
+    id: lesson-l3
+- runFlow: _l3-before-speaking.yaml
+- assertVisible: 'Lesson complete!'
+- assertVisible: 'The next lesson is now unlocked.'
+- tapOn: 'Back to the course'
+- assertVisible: 'Unit review, Unlocked'
+- tapOn:
+    id: lesson-r1
+- assertVisible: '0 of 10'
+- assertNotVisible: 'Download'
+- tapOn:
+    id: lesson-close
+
+# 4. The jump-ahead test into a1b is offered while a1b is locked.
+- scrollUntilVisible:
+    element:
+      id: jump-a1b
+- assertVisible: 'Already know this?'
+- assertVisible: 'Section review, Locked'
+- tapOn: 'Take the test'
+- assertVisible: 'Jump-ahead test'
+- assertVisible: '0 of 20'
+- assertNotVisible: 'New'
+- tapOn:
+    id: lesson-close
+- setAirplaneMode: disabled

@@ -1,0 +1,148 @@
+# Runs on every pull request (constitution v1.1.0, Development Workflow & Quality Gates).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # AI providers are never called from CI; ai/ tests use recorded fixtures only (research A16).
+  AI_LIVE: '0'
+
+jobs:
+  checks:
+    name: typecheck, lint, test, a11y
+    runs-on: ubuntu-latest
+    env:
+      # True only where the read-only deploy key for the private content repository is available
+      # (T157). Pull requests from forks cannot read secrets: the private-content steps are then
+      # skipped, not failed.
+      HAS_CONTENT_KEY: ${{ secrets.SORO_CONTENT_DEPLOY_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # `soro policy lint` compares each change log with the merge base (append-only).
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - id: install
+        run: pnpm install --frozen-lockfile
+      # Every check below runs even when an earlier one fails, so one failure never hides another
+      # (decided 2026-11-29); the job still fails if any of them does. Within each step,
+      # scripts/run-all.mjs does the same for the suites it runs.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm typecheck
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm a11y
+      # Approval policies, from the repository alone (T175; contracts/language-bundle.md). CI is
+      # never given a backend credential, for this or any other step (contracts/backend-api.md):
+      # publishing and drift detection run in the backend, not here.
+      - name: policy lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            pnpm soro policy lint --base "$BASE_SHA"
+          else
+            pnpm soro policy lint
+          fi
+      # The backend's copy of the language bundles (T167) must match content/languages/.
+      - name: language export
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm soro language export --check
+      # Blocking content gate (T034, constitution Principle IV). Builds the dev fixture packs with a
+      # throwaway dev key and re-verifies every pack. Production packs are verified from the private
+      # content repository once it exists (T157).
+      - name: content verify
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          SORO_DEV_KEY_FILE: ${{ runner.temp }}/soro-dev-signing-key.json
+        run: |
+          pnpm soro pack build --course yo-from-en-dev --env dev
+          pnpm soro pack build --course zz-synthetic-dev --env dev
+          pnpm soro content verify --env dev
+      # Approved courses live in the private content repository (T157;
+      # docs/dev/content-repository.md), checked out read-only with a deploy key. Each course is
+      # built with a throwaway dev key and every pack re-verified: approval records, policy
+      # history, curriculum and audio coverage. Production packs are signed by the release job.
+      - name: check out private content
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && env.HAS_CONTENT_KEY == 'true' }}
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.SORO_CONTENT_REPO }}
+          ssh-key: ${{ secrets.SORO_CONTENT_DEPLOY_KEY }}
+          path: private-content
+          persist-credentials: false
+      - name: private content verify
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && env.HAS_CONTENT_KEY == 'true' }}
+        env:
+          SORO_DEV_KEY_FILE: ${{ runner.temp }}/soro-dev-signing-key.json
+        run: |
+          set -euo pipefail
+          courses="$GITHUB_WORKSPACE/private-content/content/courses"
+          out="$RUNNER_TEMP/private-packs"
+          built=0
+          for d in "$courses"/*/; do
+            [ -f "$d/course.json" ] || continue
+            pnpm soro pack build --course "$(basename "$d")" --env dev --courses "$courses" --out "$out"
+            built=$((built + 1))
+          done
+          if [ "$built" -gt 0 ]; then
+            pnpm soro content verify --env dev --packs "$out"
+          else
+            echo "::notice::The private content repository has no courses yet."
+          fi
+      - name: private content skipped
+        if: ${{ env.HAS_CONTENT_KEY != 'true' }}
+        run: echo "::notice::No content deploy key here (for example a fork's pull request); private content checks skipped."
+
+  backend:
+    name: backend tests (pgTAP, Deno)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+      # Only Postgres is needed: pgTAP, and the sync parity test, which connects to it directly.
+      - run: supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - id: reset
+        run: supabase db reset --local
+      # The Deno tests run even when pgTAP fails (and the other way round).
+      - if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
+        run: supabase test db tests/pgtap
+      - if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
+        run: deno test --config supabase/functions/deno.json --allow-env --allow-net=127.0.0.1 tests/functions
+
+  secrets:
+    name: secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

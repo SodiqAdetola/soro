@@ -1,0 +1,12 @@
+{
+  "validators": [
+    {
+      "id": "stub-substring",
+      "adapter": "stub",
+      "contentTypes": ["text"],
+      "weight": 1,
+      "options": { "failContains": "FAIL", "flagContains": "FLAG" },
+      "resources": ["zz-synthetic-corpus"]
+    }
+  ]
+}

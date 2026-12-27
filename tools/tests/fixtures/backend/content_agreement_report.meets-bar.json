@@ -1,0 +1,9 @@
+{
+  "reportId": "report-meets-bar",
+  "window": { "from": "2026-11-01T00:00:00Z", "to": "2026-11-28T00:00:00Z" },
+  "threshold": 0.9,
+  "sampleSize": 420,
+  "agreement": 0.99,
+  "falseApproveRate": 0.004,
+  "perCheck": { "v1": { "agreement": 0.99, "sampleSize": 420 } }
+}

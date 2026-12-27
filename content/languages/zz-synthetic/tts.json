@@ -1,0 +1,29 @@
+{
+  "languageCode": "zz-synthetic",
+  "provider": "google",
+  "model": "fixture-model-a",
+  "voices": [
+    {
+      "key": "zz-a",
+      "character": "Zed A",
+      "role": "fixture voice",
+      "voiceId": "zz-voice-a",
+      "design": "content/languages/zz-synthetic/tts.json",
+      "style": null
+    },
+    {
+      "key": "zz-b",
+      "character": "Zed B",
+      "role": "fixture voice",
+      "voiceId": "zz-voice-b",
+      "design": "content/languages/zz-synthetic/tts.json",
+      "style": null
+    }
+  ],
+  "sampleRateHz": 24000,
+  "phoneticInput": {
+    "supported": false,
+    "formats": []
+  },
+  "g2p": null
+}

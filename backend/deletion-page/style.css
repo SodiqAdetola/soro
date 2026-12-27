@@ -1,0 +1,101 @@
+/* The deletion page (T099). System fonts only: no third-party requests. Colours follow the
+   design system's light and dark `bg`, `text`, `primary` and `incorrect` roles (docs/design). */
+:root {
+  color-scheme: light dark;
+  --bg: #fbf8f3;
+  --surface: #ffffff;
+  --text: #1d1a16;
+  --muted: #5c554c;
+  --primary: #1f5f4a;
+  --on-primary: #ffffff;
+  --border: #8a8277;
+  --focus: #2b6cb0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15130f;
+    --surface: #211e19;
+    --text: #f3eee6;
+    --muted: #bdb5aa;
+    --primary: #7fcfb1;
+    --on-primary: #0d2a20;
+    --border: #8a8277;
+    --focus: #90cdf4;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    1.0625rem/1.55 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+main {
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+h1 {
+  font-size: 1.9rem;
+  line-height: 1.2;
+}
+h2 {
+  font-size: 1.2rem;
+  margin-top: 2rem;
+}
+form {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0.5rem;
+  padding: 1.25rem;
+  background: var(--surface);
+  border-radius: 1rem;
+}
+label {
+  font-weight: 600;
+}
+input {
+  font: inherit;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--bg);
+  color: var(--text);
+}
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--primary);
+  color: var(--on-primary);
+  cursor: pointer;
+}
+button.secondary {
+  background: transparent;
+  color: var(--text);
+  border: 2px solid var(--border);
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+#status {
+  min-height: 1.5em;
+  font-weight: 600;
+}
+.small {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin-top: 2rem;
+}

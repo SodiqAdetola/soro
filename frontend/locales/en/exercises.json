@@ -1,0 +1,56 @@
+{
+  "wordBankBuild": {
+    "instruction": "Build the sentence from the words below"
+  },
+  "typeTranslation": {
+    "instruction": "Type the translation"
+  },
+  "typeMissingWord": {
+    "instruction": "Type the missing word"
+  },
+  "selectMissingWord": {
+    "instruction": "Choose the missing word"
+  },
+  "chooseTranslation": {
+    "instruction": "Choose the correct translation"
+  },
+  "matchPicture": {
+    "instruction": "Choose the matching picture"
+  },
+  "matchPairs": {
+    "instruction": "Match each word with its translation",
+    "pairA11y": "{prompt}, matched with {answer}",
+    "unmatched": "Not matched yet"
+  },
+  "typeWhatYouHear": {
+    "instruction": "Type what you hear"
+  },
+  "chooseWhatYouHear": {
+    "instruction": "Choose what you hear"
+  },
+  "buildWhatYouHear": {
+    "instruction": "Build what you hear from the words below"
+  },
+  "answerInput": "Your answer",
+  "answerBuilt": "Your answer: {answer}",
+  "answerEmpty": "Your answer is empty",
+  "removeTile": "Remove {word}",
+  "addTile": "Add {word}",
+  "blank": "blank",
+  "selected": "Selected",
+  "pictureFailed": "This picture couldn't load",
+  "audio": {
+    "play": "Play",
+    "playSlow": "Play slowly",
+    "slowFace": "{rate}×"
+  },
+  "alternative": {
+    "showText": "Show as text",
+    "textLabel": "Text version",
+    "skip": "Skip this exercise"
+  },
+  "hint": {
+    "close": "Close hint",
+    "word": "{word}, {meaning}"
+  }
+}

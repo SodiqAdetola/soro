@@ -1,0 +1,26 @@
+[
+  {
+    "language_code": "zz-alpha",
+    "content_type": "text",
+    "declared_version": 1,
+    "declared_mode": "shadow",
+    "effective_mode": "shadow",
+    "reverted_at": null
+  },
+  {
+    "language_code": "zz-alpha",
+    "content_type": "audio",
+    "declared_version": 1,
+    "declared_mode": "shadow",
+    "effective_mode": "shadow",
+    "reverted_at": null
+  },
+  {
+    "language_code": "zz-alpha",
+    "content_type": "image",
+    "declared_version": 1,
+    "declared_mode": "shadow",
+    "effective_mode": "shadow",
+    "reverted_at": null
+  }
+]

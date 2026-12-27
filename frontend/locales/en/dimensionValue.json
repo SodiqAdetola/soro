@@ -1,0 +1,18 @@
+{
+  "tone": {
+    "high": "high tone",
+    "low": "low tone",
+    "mid": "mid tone"
+  },
+  "quantity": {
+    "long": "long vowel",
+    "short": "short vowel"
+  },
+  "underdot": {
+    "dot": "underdot",
+    "line": "line below"
+  },
+  "glow": {
+    "dot": "glow mark"
+  }
+}

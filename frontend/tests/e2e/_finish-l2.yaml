@@ -1,0 +1,75 @@
+# T110: shared subflow. Answers dev-fixture lesson l2 correctly from its first exercise to the
+# completion screen. Strings are copied from us1-lesson.yaml, which documents the fixture and the
+# exercise order (e12, e01, ..., e11).
+#
+# l2.e04's author set tone to strict, so its answer "ńzà" must carry its tone marks. Maestro's
+# inputText is ASCII-only on Android, so the answer is pasted from the clipboard instead. Confirm
+# on the first CI run (R-10, T145).
+appId: ${APP_ID}
+---
+# l2.e12 match pairs (introduces D): options in prompt order.
+- tapOn:
+    id: 'pair-option-yo.wD'
+- tapOn:
+    id: 'pair-option-yo.wE'
+- tapOn:
+    id: 'pair-option-yo.wF'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l2.e01, l2.e02 word banks.
+- tapOn: 'Add qẹ́lọ̀'
+- tapOn: 'Add ńzà'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'Add xọ́ọ̀'
+- tapOn: 'Add cẹ̀ṣọ́'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l2.e03 typed (lenient), l2.e04 typed with strict tone (pasted).
+- tapOn:
+    id: exercise-input
+- inputText: 'xoo'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- setClipboard: 'ńzà'
+- tapOn:
+    id: exercise-input
+- pasteText
+- tapOn: 'Check'
+- assertVisible: 'Correct'
+- tapOn: 'Continue'
+
+# l2.e05 type the missing word (lenient): "qẹ́lọ̀".
+- tapOn:
+    id: exercise-input
+- inputText: 'qelo'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l2.e06, l2.e07 select the missing word.
+- tapOn: 'qẹ́lọ̀'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'vàṣí'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l2.e08, l2.e09 choose the translation.
+- tapOn: 'test word F'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'cẹ̀ṣọ́'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l2.e10, l2.e11 match the picture.
+- tapOn: 'test picture A'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'test picture B'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+- assertVisible: 'Lesson complete!'

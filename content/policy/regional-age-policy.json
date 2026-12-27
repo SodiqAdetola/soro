@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "countries": {
+    "CA": { "minAge": 13 },
+    "GB": { "minAge": 13 },
+    "US": { "minAge": 13 }
+  },
+  "default": { "admit": false }
+}

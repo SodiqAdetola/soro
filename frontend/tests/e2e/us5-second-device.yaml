@@ -1,0 +1,42 @@
+# T102, quickstart scenario 10 (US5-9, SC-014): sign in on a second emulator → the same
+# completions appear within 1 minute. Run us5-account.yaml first on device 1 with the same EMAIL,
+# then this flow on device 2:
+#   maestro --device <emulator-2> test -e APP_ID=<id> -e MAILPIT_URL=... -e EMAIL=<same address>
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- runFlow: _admit.yaml
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 30000
+- assertVisible: 'Lesson 2, Locked'
+- tapOn: 'Settings'
+- tapOn: 'I already have an account'
+- tapOn: 'Continue with email'
+- tapOn:
+    id: account-email
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn: 'Send code'
+- extendedWaitUntil:
+    visible: 'Check your email'
+    timeout: 20000
+- runScript: _email-code.js
+- tapOn:
+    id: account-code
+- inputText: ${output.code}
+- hideKeyboard
+- tapOn:
+    id: account-verify
+- extendedWaitUntil:
+    visible: 'Signed in as ${EMAIL}'
+    timeout: 20000
+- back
+
+# SC-014: device 1's completion appears here within 1 minute of signing in (the timeout is the
+# assertion; the flow fails if it takes longer).
+- extendedWaitUntil:
+    visible: 'Lesson 1, Completed'
+    timeout: 60000

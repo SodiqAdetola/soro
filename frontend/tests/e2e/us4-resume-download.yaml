@@ -1,0 +1,39 @@
+# T083, quickstart scenario 6 (FR-060, SC-020): kill the app part-way through a download and
+# relaunch; the download resumes and the lesson installs. That no byte is fetched twice is checked
+# by the pack manager tests and the R-06 spike (_prereqs.md); here the learner sees the resume.
+# Prerequisites: _prereqs.md (backend, session, published packs).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+# Phase 5: the age screen comes first (T088).
+- runFlow: _admit.yaml
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 60000
+- tapOn: 'Downloads'
+- tapOn: 'Delete download, Unit 1 · Lesson 2'
+- tapOn: 'Download (.* MB)'
+# Kill while the progress bar shows.
+- extendedWaitUntil:
+    visible: 'Downloading, Unit 1 · Lesson 2'
+    timeout: 30000
+- killApp
+
+# Relaunch: the lesson is not available until the download finishes (FR-038).
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: lesson-l2
+    timeout: 60000
+- tapOn: 'Downloads'
+- assertNotVisible: 'Delete download, Unit 1 · Lesson 2'
+- tapOn: 'Download (.* MB)'
+- extendedWaitUntil:
+    visible: 'Delete download, Unit 1 · Lesson 2'
+    timeout: 60000
+- tapOn: 'Back'
+- tapOn:
+    id: lesson-l2
+- assertVisible: 'Check'

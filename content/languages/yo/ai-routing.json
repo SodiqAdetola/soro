@@ -1,0 +1,8 @@
+{
+  "languageCode": "yo",
+  "tasks": {
+    "draft.item": { "provider": "google", "model": "gemini-4-neon" },
+    "draft.sentence": { "provider": "google", "model": "gemini-4-neon" },
+    "draft.alternatives": { "provider": "google", "model": "gemini-4-neon" }
+  }
+}

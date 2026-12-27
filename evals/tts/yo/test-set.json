@@ -1,0 +1,43 @@
+{
+  "$comment": "NOT VERIFIED. To be completed and verified by rev-yo-01 before rating (T135). The words below are only the minimal pairs and triples named in tasks.md T135; sentences, underdot pairs (e/ẹ, o/ọ, s/ṣ) as words and in sentences, and the rest of the set are still to be written. Items with the same group form one minimal-pair group (the hard gate).",
+  "languageCode": "yo",
+  "verifiedBy": [],
+  "items": [
+    {
+      "itemId": "mp.oko.1",
+      "text": "ọkọ",
+      "kind": "word",
+      "group": "oko"
+    },
+    {
+      "itemId": "mp.oko.2",
+      "text": "ọkọ̀",
+      "kind": "word",
+      "group": "oko"
+    },
+    {
+      "itemId": "mp.oko.3",
+      "text": "ọkọ́",
+      "kind": "word",
+      "group": "oko"
+    },
+    {
+      "itemId": "mp.igba.1",
+      "text": "igbá",
+      "kind": "word",
+      "group": "igba"
+    },
+    {
+      "itemId": "mp.igba.2",
+      "text": "igba",
+      "kind": "word",
+      "group": "igba"
+    },
+    {
+      "itemId": "mp.igba.3",
+      "text": "ìgbà",
+      "kind": "word",
+      "group": "igba"
+    }
+  ]
+}

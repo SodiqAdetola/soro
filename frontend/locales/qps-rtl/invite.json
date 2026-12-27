@@ -1,0 +1,14 @@
+{
+  "adult": {
+    "title": "‮Keep your progress safe‬",
+    "body": "‮Create an account to keep your progress and learn on any device.‬",
+    "atRisk": "‮Your progress is saved only on this phone until you create an account, so it could be lost if the app is deleted.‬"
+  },
+  "teen": {
+    "title": "‮Learn on any device‬",
+    "body": "‮You can create an account to use your progress on other devices too.‬",
+    "atRisk": "‮At the moment your progress is saved only on this phone. An account also keeps a copy with Soro.‬"
+  },
+  "create": "‮Create an account‬",
+  "notNow": "‮Not now‬"
+}

@@ -1,0 +1,53 @@
+# Publishes the web account-deletion page (T099, research R-17) to GitHub Pages, free for this
+# public repository. It runs on pushes to main that touch the page, or by hand.
+#
+# Repository variables (Settings → Secrets and variables → Actions → Variables), both public:
+#   SORO_BACKEND_URL   e.g. https://<project-ref>.supabase.co
+# The page then calls ${SORO_BACKEND_URL}/functions/v1/web-deletion, pinned to London with
+# `forceFunctionRegion=eu-west-2` (a query parameter, so the browser sends no extra header and
+# CORS needs no change; research R-03). Set the function's
+# WEB_DELETION_ORIGIN secret to the Pages origin (https://<owner>.github.io) so CORS allows it.
+name: Deletion page
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/deletion-page/**', '.github/workflows/deletion-page.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fill in the backend address
+        env:
+          BACKEND_URL: ${{ vars.SORO_BACKEND_URL }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$BACKEND_URL" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
+            echo "::error::Set the SORO_BACKEND_URL repository variable (https://<project-ref>.supabase.co)"
+            exit 1
+          fi
+          mkdir -p _site
+          cp backend/deletion-page/index.html backend/deletion-page/deletion.js backend/deletion-page/style.css _site/
+          sed -i "s#__BACKEND_ORIGIN__#${BACKEND_URL}#; s#__WEB_DELETION_URL__#${BACKEND_URL}/functions/v1/web-deletion?forceFunctionRegion=eu-west-2#" _site/index.html
+          ! grep -q '__[A-Z_]*__' _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

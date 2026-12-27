@@ -1,0 +1,192 @@
+# T066, T207: User Story 1 end to end, quickstart scenarios 3 and 4, plus the curriculum structure
+# (Phase 3A), against the dev fixture course installed by the dev seed (T065). Needs a dev build
+# (SORO_APP_VARIANT=dev) with the seed built by `pnpm --filter @soro/frontend dev-seed`. CI runs
+# it once R-10 (T145) sets up Maestro.
+#
+# The fixture uses pseudo-words (content/fixtures/README.md), so scenario 3 maps to:
+#   - a word-bank tile placed with the wrong tone (l1.e01, strict by default) -> incorrect, tone;
+#   - "zoke" typed for "zọ́kẹ̀" (l1.e03, typed default lenient) -> accepted, with differences;
+#   - "nza" typed for "ńzà" where the author set tone to strict (l2.e04) -> incorrect, tone only.
+# Scenario 4: the exercise answered wrong reappears, the lesson completes, the next one unlocks.
+#
+# Curriculum (T207): the course screen shows the A1 section and the unit's can-do goal; the
+# unit-start Tip appears and is dismissed; the introducing exercise shows the "new" marker and
+# meaning; the Guidebook button (its testID is still lesson-tips) opens the guidebook mid-lesson.
+#
+# The fixture lessons open with their introductions (T199), so l1 runs e10, e11, e08, e09, e07,
+# e06, e12, e01, e02, e03, e04, e05, and l2 runs e12, e01, e02, e03, e04, ...
+# Typed answers are ASCII so they work with every emulator keyboard. Target strings are written
+# with \u escapes so they stay NFC.
+#
+# Run: maestro test -e APP_ID=<dev build bundle or package ID> frontend/tests/e2e/us1-lesson.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+# Phase 5: the age screen comes first (T088).
+- runFlow: _admit.yaml
+- extendedWaitUntil:
+    visible:
+      id: lesson-l1
+    timeout: 60000
+
+# The course screen: the A1 section, the unit's can-do goal, and only lesson 1 open.
+- assertVisible:
+    id: level-a1
+- assertVisible: 'Beginner'
+- assertVisible: 'test can-do: recognise and use test words A to F'
+- assertVisible: 'Lesson 2, Locked'
+- tapOn:
+    id: lesson-l1
+
+# The unit-start Tip, shown once before the first exercise; dismissed in one tap.
+- assertVisible: 'test tip: getting started'
+- tapOn: 'Got it'
+- assertNotVisible: 'test tip: getting started'
+
+# l1.e10 introduces word A: the "new" marker and its meaning, then match the picture.
+- assertVisible:
+    id: 'new-li.wA'
+- assertVisible: 'New'
+- assertVisible: 'test word A'
+- tapOn: 'test picture A'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l1.e11 introduces word B.
+- assertVisible:
+    id: 'new-li.wB'
+- tapOn: 'test picture B'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# The Guidebook button opens the guidebook mid-lesson: key phrases, then the on-demand Tip; closing it keeps the
+# exercise where it was.
+- tapOn:
+    id: lesson-tips
+- assertVisible: 'test tip: marks'
+- tapOn: 'Close tips'
+- assertVisible: 'Choose the correct translation'
+
+# l1.e08, l1.e09 choose the translation (introducing C and F).
+- tapOn: 'test word C'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'cẹ̀ṣọ́'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l1.e07 (introduces E), l1.e06 select the missing word.
+- tapOn: 'qẹ́lọ̀'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'vàṣí'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+
+# l1.e12 match pairs: options in prompt order.
+- tapOn:
+    id: 'pair-option-yo.wA'
+- tapOn:
+    id: 'pair-option-yo.wB'
+- tapOn:
+    id: 'pair-option-yo.wC'
+- tapOn: 'Check'
+- assertVisible: 'Correct'
+- tapOn: 'Continue'
+
+# l1.e01 word bank: the wrong-tone tile "zọ̀kẹ̀" then "vàṣí" -> incorrect, tone, correct form shown.
+- tapOn: 'Add zọ̀kẹ̀'
+- tapOn: 'Add vàṣí'
+- tapOn: 'Check'
+- assertVisible: 'Not quite'
+- assertVisible:
+    id: feedback-correct-form
+- assertVisible: 'Tone'
+- assertVisible: '.*Should be high tone, not low tone, on the 1st vowel of word 1.*'
+- tapOn: 'Continue'
+
+# l1.e02 word bank: "qẹ́lọ̀ ńzà".
+- tapOn: 'Add qẹ́lọ̀'
+- tapOn: 'Add ńzà'
+- tapOn: 'Check'
+- assertVisible: 'Correct'
+- tapOn: 'Continue'
+
+# l1.e03 typed, lenient by default: "zoke" for "zọ́kẹ̀" -> accepted with differences.
+- tapOn:
+    id: exercise-input
+- inputText: 'zoke'
+- tapOn: 'Check'
+- assertVisible: 'Correct, but check the marks'
+- assertVisible: 'Underdots and spelling'
+- assertVisible: '.*Missing underdot on the 2nd letter of word 1.*'
+- tapOn: 'Continue'
+
+# l1.e04 typed base-language answer.
+- tapOn:
+    id: exercise-input
+- inputText: 'test word B'
+- tapOn: 'Check'
+- assertVisible: 'Correct'
+- tapOn: 'Continue'
+
+# l1.e05 missing word, typed leniently.
+- tapOn:
+    id: exercise-input
+- inputText: 'vasi'
+- tapOn: 'Check'
+- assertVisible: 'Correct, but check the marks'
+- tapOn: 'Continue'
+
+# Scenario 4: l1.e01 reappears; answer it correctly.
+- assertVisible: 'Build the sentence from the words below'
+- assertVisible: 'test phrase AB'
+- tapOn: 'Add zọ́kẹ̀'
+- tapOn: 'Add vàṣí'
+- tapOn: 'Check'
+- assertVisible: 'Correct'
+- tapOn: 'Continue'
+
+# Completion, and the next lesson unlocks.
+- assertVisible: 'Lesson complete!'
+- assertVisible: 'The next lesson is now unlocked.'
+- tapOn: 'Back to the course'
+- assertVisible: 'Lesson 1, Completed'
+- assertVisible: 'Lesson 2, Unlocked'
+
+# Scenario 3, author-set strict tone: l2.e04 "nza" for "ńzà" -> incorrect, tone only.
+# The unit-start Tip was seen in lesson 1, so it does not appear again.
+- tapOn:
+    id: lesson-l2
+- assertNotVisible: 'test tip: getting started'
+# l2.e12 match pairs (introduces D): options in prompt order.
+- tapOn:
+    id: 'pair-option-yo.wD'
+- tapOn:
+    id: 'pair-option-yo.wE'
+- tapOn:
+    id: 'pair-option-yo.wF'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'Add qẹ́lọ̀'
+- tapOn: 'Add ńzà'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn: 'Add xọ́ọ̀'
+- tapOn: 'Add cẹ̀ṣọ́'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn:
+    id: exercise-input
+- inputText: 'xoo'
+- tapOn: 'Check'
+- tapOn: 'Continue'
+- tapOn:
+    id: exercise-input
+- inputText: 'nza'
+- tapOn: 'Check'
+- assertVisible: 'Not quite'
+- assertVisible: 'Tone'
+- assertNotVisible: 'Underdots and spelling'
+- assertVisible: '.*Missing high tone on the 1st syllabic nasal of word 1.*'

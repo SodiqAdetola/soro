@@ -1,0 +1,48 @@
+{
+  "packs": {
+    "yo-from-en-dev.u1.l1": {
+      "version": 15,
+      "contentHash": "fff6e804a5ad45c51187c86267e56ab01178685c74825073fa7ba3c793303073"
+    },
+    "yo-from-en-dev.u1.l2": {
+      "version": 15,
+      "contentHash": "29d7aaf64723ad01cb0c1bb915202d88cf587e05ab5638229b195efe3996f49e"
+    },
+    "yo-from-en-dev.u1.l3": {
+      "version": 12,
+      "contentHash": "12e9615957ca7809bd36592a74a7a439b774218ea91fccd55fc149500d83d76e"
+    },
+    "yo-from-en-dev.u2.l4": {
+      "version": 2,
+      "contentHash": "ab4603d3cd130e47453d1cbfca878ca64e07ef45048a277d28139120b599cd0b"
+    },
+    "yo-from-en-dev.u1.r1": {
+      "version": 1,
+      "contentHash": "0e73fb7d0ed1f2550f704aa29eca049f2ee71763cadd196dec40fcf5edc774ea"
+    },
+    "yo-from-en-dev.u2.r2": {
+      "version": 1,
+      "contentHash": "837b93275d23f079a32122b6c44c6b00dd89dcb97b3c54623f3257f6c7494328"
+    },
+    "yo-from-en-dev.a1.sr1": {
+      "version": 1,
+      "contentHash": "abe4d22d44e410e24346c6013fc52fc251d4873c09650eedf0db4bbd494741b7"
+    },
+    "yo-from-en-dev.u3.l5": {
+      "version": 1,
+      "contentHash": "e8c6876b6357053daeabcdbfcbc126e227b476200ef1b58ab06a3492e5ce223f"
+    },
+    "yo-from-en-dev.u3.r3": {
+      "version": 1,
+      "contentHash": "2f6bec839b0b739efe4bee6c730974bc387c38997956058568d5ebf1205bb1b2"
+    },
+    "yo-from-en-dev.a1b.sr2": {
+      "version": 1,
+      "contentHash": "aa60111cef1c98800e5069c51b15a7a4c36988a9eae9eca39ca378d37237afe0"
+    },
+    "yo-from-en-dev.a1b.j1b": {
+      "version": 1,
+      "contentHash": "30276530774fb99214772e4af4801008fa5490b64489fb5b062253cbbb7a6d9a"
+    }
+  }
+}

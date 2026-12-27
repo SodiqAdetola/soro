@@ -1,0 +1,40 @@
+# T102, quickstart scenario 9 (US5-7, SC-013): anonymous progress → create an account with an
+# email code captured from Mailpit → same progress, same identity.
+# Prerequisites: _prereqs.md (local stack with Mailpit, the app built against it).
+# Run: maestro test -e APP_ID=<id> -e MAILPIT_URL=http://10.0.2.2:54324 -e EMAIL=<unique address>
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- runFlow: _admit.yaml
+- tapOn:
+    id: lesson-l1
+- tapOn: 'Got it'
+- runFlow: _finish-l1.yaml
+
+# The invitation appears after the first completed lesson; "Create an account" opens email sign-up.
+- assertVisible:
+    id: invitation
+- tapOn: 'Create an account'
+- tapOn:
+    id: account-email
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn: 'Send code'
+- extendedWaitUntil:
+    visible: 'Check your email'
+    timeout: 20000
+- runScript: _email-code.js
+- tapOn:
+    id: account-code
+- inputText: ${output.code}
+- hideKeyboard
+- tapOn:
+    id: account-verify
+
+# Signed in, on the settings screen, with lesson 1 still completed.
+- extendedWaitUntil:
+    visible: 'Signed in as ${EMAIL}'
+    timeout: 20000
+- back
+- assertVisible: 'Lesson 1, Completed'

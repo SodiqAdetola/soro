@@ -1,0 +1,48 @@
+# T102, quickstart scenarios 1 and 2 (US5-1, FR-044, SC-012, SC-017).
+# Part 1 (region GB): first launch → age screen with an adult date → the first exercise appears
+# within 60 seconds of launch, with no sign-up (SC-012).
+# Part 2 (region GB): a fresh install with a date 12 years ago is blocked by a neutral message
+# that shows no cutoff; relaunching shows the block again with no form.
+# A region outside the launch markets (FR) is blocked in the same way: run part 2 again with the
+# emulator region set to FR and REGION_DATE_YEAR unchanged; see _prereqs.md.
+appId: ${APP_ID}
+---
+# Part 1: admitted; the 60-second budget covers launch, the age screen and opening lesson 1.
+- launchApp:
+    clearState: true
+- runFlow: _admit.yaml
+- tapOn:
+    id: lesson-l1
+- extendedWaitUntil:
+    visible:
+      id: lesson-screen
+    timeout: 60000
+- assertNotVisible: 'Create an account'
+
+# Part 2: blocked, neutrally, and still blocked after relaunch.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: age-screen
+    timeout: 30000
+- tapOn:
+    id: age-day
+- inputText: '1'
+- tapOn:
+    id: age-month
+- inputText: '1'
+- tapOn:
+    id: age-year
+- inputText: '2014'
+- hideKeyboard
+- tapOn:
+    id: age-continue
+- assertVisible: "Soro isn't available for you right now"
+- assertNotVisible: '.*13.*'
+- assertNotVisible: '.*old enough.*'
+- stopApp
+- launchApp
+- assertVisible: "Soro isn't available for you right now"
+- assertNotVisible:
+    id: age-continue

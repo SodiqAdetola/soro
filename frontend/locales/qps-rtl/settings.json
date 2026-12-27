@@ -1,0 +1,35 @@
+{
+  "title": "‮Settings‬",
+  "empty": "‮There are no settings yet.‬",
+  "on": "‮On‬",
+  "off": "‮Off‬",
+  "appearance": {
+    "title": "‮Appearance‬",
+    "theme": "‮Theme‬",
+    "system": "‮System‬",
+    "light": "‮Light‬",
+    "dark": "‮Dark‬"
+  },
+  "lessons": {
+    "title": "‮Lessons‬",
+    "downloads": "‮Downloads‬",
+    "downloadsSub": "‮Lessons saved on this phone‬",
+    "listening": "‮Listening exercises‬",
+    "listeningSub": "‮Type or tap what you hear‬",
+    "autoplayAudio": "‮Autoplay audio‬",
+    "autoplayAudioSub": "‮Plays each sentence when an exercise opens‬",
+    "cantUseAudio": "‮I can’t use audio‬",
+    "cantUseAudioSub": "‮Shows a text version of listening exercises‬",
+    "speaking": "‮Speaking exercises‬",
+    "speakingSub": "‮Say your answers out loud‬",
+    "micConsent": "‮Microphone consent‬",
+    "micConsentSub": "‮Given. Withdraw it and we’ll ask again before your next speaking exercise.‬",
+    "micConsentWithdraw": "‮Withdraw microphone consent‬",
+    "micConsentWithdrawn": "‮Microphone consent withdrawn‬",
+    "wifiOnly": "‮Download on Wi-Fi only‬",
+    "wifiOnlySub": "‮Saves your mobile data‬"
+  },
+  "account": {
+    "title": "‮Account‬"
+  }
+}

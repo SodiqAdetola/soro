@@ -1,0 +1,15 @@
+[
+  {
+    "id": "0190b000-0000-7000-8000-00000000a001",
+    "language_code": "zz-alpha",
+    "content_type": "text",
+    "policy_version": 3,
+    "from_mode": "auto_with_audit",
+    "to_mode": "shadow",
+    "reason": "autoRevert",
+    "rationale": "Audited agreement 0.95 over the last 100 audits fell below 0.98.",
+    "evidence": null,
+    "at": "2026-12-10T09:30:00Z",
+    "synced_to_bundle": false
+  }
+]

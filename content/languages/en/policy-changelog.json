@@ -1,0 +1,68 @@
+[
+  {
+    "changeId": "en.created.text",
+    "at": "2026-11-28T00:00:00Z",
+    "policyVersion": 1,
+    "contentType": "text",
+    "from": null,
+    "to": "shadow",
+    "entry": {
+      "mode": "shadow",
+      "threshold": 0.9,
+      "bar": {
+        "minAgreement": 0.98,
+        "minSample": 300,
+        "maxFalseApprove": 0.01,
+        "auditWindow": 100
+      }
+    },
+    "reason": "created",
+    "rationale": "Launch policy: shadow for every content type (constitution v2.0.0). The bar values are placeholders until the first move to auto_with_audit.",
+    "evidence": null,
+    "actor": "maintainer"
+  },
+  {
+    "changeId": "en.created.audio",
+    "at": "2026-11-28T00:00:00Z",
+    "policyVersion": 1,
+    "contentType": "audio",
+    "from": null,
+    "to": "shadow",
+    "entry": {
+      "mode": "shadow",
+      "threshold": 0.9,
+      "bar": {
+        "minAgreement": 0.98,
+        "minSample": 300,
+        "maxFalseApprove": 0.01,
+        "auditWindow": 100
+      }
+    },
+    "reason": "created",
+    "rationale": "Launch policy: shadow for every content type (constitution v2.0.0). The bar values are placeholders until the first move to auto_with_audit.",
+    "evidence": null,
+    "actor": "maintainer"
+  },
+  {
+    "changeId": "en.created.image",
+    "at": "2026-11-28T00:00:00Z",
+    "policyVersion": 1,
+    "contentType": "image",
+    "from": null,
+    "to": "shadow",
+    "entry": {
+      "mode": "shadow",
+      "threshold": 0.9,
+      "bar": {
+        "minAgreement": 0.98,
+        "minSample": 100,
+        "maxFalseApprove": 0.01,
+        "auditWindow": 50
+      }
+    },
+    "reason": "created",
+    "rationale": "Launch policy: shadow for every content type (constitution v2.0.0). The bar values are placeholders until the first move to auto_with_audit.",
+    "evidence": null,
+    "actor": "maintainer"
+  }
+]

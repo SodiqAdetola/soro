@@ -1,0 +1,37 @@
+{
+  "languages": {
+    "en": {
+      "speech": {
+        "source": "none"
+      },
+      "aiRouting": {}
+    },
+    "yo": {
+      "speech": {
+        "source": "none",
+        "onDeviceOnly": true
+      },
+      "aiRouting": {
+        "draft.item": {
+          "provider": "google",
+          "model": "gemini-4-neon"
+        },
+        "draft.sentence": {
+          "provider": "google",
+          "model": "gemini-4-neon"
+        },
+        "draft.alternatives": {
+          "provider": "google",
+          "model": "gemini-4-neon"
+        }
+      }
+    },
+    "zz-synthetic": {
+      "speech": {
+        "source": "none",
+        "onDeviceOnly": true
+      },
+      "aiRouting": {}
+    }
+  }
+}

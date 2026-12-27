@@ -1,0 +1,6 @@
+# Pinned Python tools for subprocess validator adapters (T177; contracts/language-bundle.md).
+# Local use only: never shipped in the app, and CI uses recorded outputs, so CI needs no Python.
+#
+# No tool is listed yet: R-19 (T179, 2026-12-04) has not cleared any candidate. When a tool is
+# cleared in a bundle's resources.json, pin it here with an exact version and a hash, e.g.
+#   some-tool==1.2.3 --hash=sha256:<hash>

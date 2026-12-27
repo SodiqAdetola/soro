@@ -1,0 +1,88 @@
+<!doctype html>
+<!--
+  Soro account deletion page (T099, research R-17; FR-049, SC-018; Google Play's account-deletion
+  requirement). Static, with no tracking: no cookies, no analytics, no third-party fonts or
+  scripts. The only request it makes is to Soro's `web-deletion` function. Deployed to GitHub
+  Pages by .github/workflows/deletion-page.yml, which fills in the two placeholders below.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src __BACKEND_ORIGIN__; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta name="soro-deletion-endpoint" content="__WEB_DELETION_URL__" />
+    <title>Delete your Soro account</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="deletion.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Delete your Soro account</h1>
+      <p>
+        You can delete your Soro account and its data here, without the app. You can also delete it
+        in the app: <strong>Settings → Account → Delete account</strong>.
+      </p>
+
+      <h2>How it works</h2>
+      <ol>
+        <li>Enter the email address of your Soro account.</li>
+        <li>We email a code to that address, to check that the account is yours.</li>
+        <li>Enter the code. Your account is deleted straight away.</li>
+      </ol>
+
+      <form id="email-step" novalidate>
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="email" required />
+        <button type="submit">Send code</button>
+      </form>
+
+      <form id="code-step" novalidate hidden>
+        <p id="code-intro"></p>
+        <label for="code">Code</label>
+        <input
+          id="code"
+          name="code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          pattern="[0-9]{6,10}"
+          maxlength="10"
+          required
+        />
+        <button type="submit">Delete my account permanently</button>
+        <button type="button" id="restart" class="secondary">Use a different email</button>
+      </form>
+
+      <p id="status" role="status" aria-live="polite"></p>
+
+      <h2>What is deleted</h2>
+      <ul>
+        <li>Your account and its email address or Google or Apple sign-in.</li>
+        <li>Your learning progress, answers and settings.</li>
+        <li>Any usage events linked to your account.</li>
+      </ul>
+      <p>Deletion is permanent and cannot be undone.</p>
+
+      <h2>What is kept</h2>
+      <ul>
+        <li>
+          A record that a deletion took place and when, with nothing that identifies you. We keep it
+          as evidence that your request was carried out.
+        </li>
+        <li>
+          To limit how often codes can be requested, Soro keeps a one-way code derived from the
+          email address (not the address itself) for 24 hours, then deletes it.
+        </li>
+      </ul>
+
+      <p class="small">
+        If you used Soro without an account, your progress is only on your phone and with Soro under
+        an anonymous ID with no email. Delete it in the app: Settings → Account → Delete my data.
+      </p>
+    </main>
+  </body>
+</html>

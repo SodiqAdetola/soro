@@ -1,0 +1,21 @@
+{
+  "name": "@soro/tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "@soro/ai": "workspace:^",
+    "@soro/content-schema": "workspace:^",
+    "@soro/engine": "workspace:^"
+  },
+  "scripts": {
+    "a11y": "tsx src/cli.ts a11y contrast"
+  }
+}

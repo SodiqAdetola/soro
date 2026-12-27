@@ -1,0 +1,10 @@
+{
+  "appName": "Soro",
+  "home": {
+    "title": "Soro",
+    "subtitle": "Learn Yoruba, one lesson at a time.",
+    "settings": "Settings"
+  },
+  "lessonsCount": "{count, plural, one {# lesson} other {# lessons}}",
+  "loading": "Loading"
+}
