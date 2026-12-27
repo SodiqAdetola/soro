@@ -17,10 +17,20 @@
 // its section's design approved.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { spotCheckCoverage, wasSectionApproved, type SpotCheck } from '@soro/content-schema';
+import {
+  coursePlanSchema,
+  isSectionApproved,
+  planUnitsInOrder,
+  spineSchema,
+  spotCheckCoverage,
+  wasSectionApproved,
+  type CoursePlan,
+  type SpotCheck,
+} from '@soro/content-schema';
 import { get, type FetchFn } from '../lib/backend.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
+import { spineFile } from '../lib/content-roots.ts';
 import { contentRoot, coursesRoot, findCourseDir } from '../lib/paths.ts';
 import { readCourseForSpotCheck, unitScope } from '../lib/spot-check.ts';
 
@@ -114,10 +124,12 @@ export function statusCommand(fetchFn: FetchFn): Command {
     name: 'status',
     summary:
       'Per unit: items, sentences and clips by review state, spot-check coverage, released pack version and whether it is ready for a prod build.',
-    usage: 'soro status --course <id> [--unit <id>] [--courses <dir>] [--content <dir>]',
+    usage:
+      'soro status --course <id> [--unit <id>] [--spine <file>] [--courses <dir>] [--content <dir>]',
     options: {
       course: { type: 'string' },
       unit: { type: 'string' },
+      spine: { type: 'string' },
       courses: { type: 'string' },
       content: { type: 'string' },
     },
@@ -181,7 +193,21 @@ export function statusCommand(fetchFn: FetchFn): Command {
             };
 
       const wanted = (u: string) => values.unit === undefined || values.unit === u;
-      const units = course.sections.flatMap((s) => s.units.map((u) => ({ ...u, section: s })));
+      // The plan's units in plan order (FR-012: a unit of an approved plan section can be drafted
+      // before it is generated): a unit already in course.json keeps its course entry; one not
+      // generated yet is listed from the plan, its section approved only as it stands with its
+      // spine section (as `soro draft` checks). Course units not in the plan follow.
+      const generated = course.sections.flatMap((s) =>
+        s.units.map((u) => ({ ...u, section: s, planned: undefined })),
+      );
+      const plannedUnits = plannedFrom(dir, values, ctx);
+      const byId = new Map(generated.map((u) => [u.unitId, u]));
+      const units = plannedUnits
+        ? [
+            ...plannedUnits.map((p) => byId.get(p.unitId) ?? { ...p.unit, planned: p }),
+            ...generated.filter((u) => !plannedUnits.some((p) => p.unitId === u.unitId)),
+          ]
+        : generated;
       const owners = [
         ...learning.map((o) => ({ o, kind: 'learningItem' as const })),
         ...sentences.map((o) => ({ o, kind: 's' as const })),
@@ -232,6 +258,19 @@ export function statusCommand(fetchFn: FetchFn): Command {
           const covers =
             spotCheckCoverage(unitScope(spot, u.unitId), spot.checks as SpotCheck[]).status ===
             'covered';
+          if (u.planned) {
+            return {
+              unitId: u.unitId,
+              title: u.planned.title,
+              sectionId: u.planned.sectionId,
+              sectionApproved: u.planned.approved,
+              generated: false,
+              counts,
+              spotCheck: { ...(last ? { at: last.at } : {}), coversCurrentScope: covers },
+              released: packVersion !== undefined ? { packVersion } : {},
+              ready: false,
+            };
+          }
           const ps = plan?.sections.find((s) => s.sectionId === u.section.sectionId);
           const sectionApproved = !plan
             ? true
@@ -247,6 +286,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
             title: typeof canDo === 'string' ? canDo : u.unitId,
             sectionId: u.section.sectionId,
             sectionApproved,
+            generated: true,
             counts,
             spotCheck: { ...(last ? { at: last.at } : {}), coversCurrentScope: covers },
             released: packVersion !== undefined ? { packVersion } : {},
@@ -261,4 +301,48 @@ export function statusCommand(fetchFn: FetchFn): Command {
       };
     },
   };
+}
+
+type Planned = {
+  unitId: string;
+  /** The unit's can-do, from the plan. */
+  title: string;
+  sectionId: string;
+  /** Approved as it stands with its spine section (the check `soro draft` makes). */
+  approved: boolean;
+};
+
+/** The course plan's units in plan order, or undefined with no (valid) plan.json. */
+function plannedFrom(
+  dir: string,
+  values: Parameters<Command['run']>[0],
+  ctx: Parameters<Command['run']>[1],
+): (Planned & { unit: { unitId: string } })[] | undefined {
+  const file = path.join(dir, 'plan.json');
+  if (!existsSync(file)) return undefined;
+  const plan = coursePlanSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+  if (!plan.success) return undefined;
+  const found = spineFile(values, ctx, dir);
+  const spine = found.ok
+    ? spineSchema.safeParse(JSON.parse(readFileSync(found.file, 'utf8')))
+    : undefined;
+  const approved = (section: CoursePlan['sections'][number]) => {
+    if (!spine?.success) return false;
+    const spineSection = spine.data.sections.find(
+      (s) => s.spineSectionId === section.spineSectionId,
+    );
+    return (
+      !!spineSection && isSectionApproved(spineSection) && isSectionApproved(section, spineSection)
+    );
+  };
+  return planUnitsInOrder(plan.data).map((u) => {
+    const section = plan.data.sections.find((s) => s.sectionId === u.sectionId)!;
+    return {
+      unitId: u.unitId,
+      unit: { unitId: u.unitId },
+      title: u.canDo,
+      sectionId: u.sectionId,
+      approved: approved(section),
+    };
+  });
 }

@@ -4,6 +4,7 @@ import { screen, within } from '@testing-library/react';
 import Dashboard from '../app/index.tsx';
 import { Guard } from '../src/auth/Guard.tsx';
 import type { UnitStatus } from '../src/gateway/types.ts';
+import { ownerLinksShown } from '../src/ui/owner-links.ts';
 import {
   CONFIG,
   fakeAuthClient,
@@ -40,6 +41,7 @@ const unit = (unitId: string, o: Partial<UnitStatus> = {}): UnitStatus => ({
   spotCheck: { coversCurrentScope: false },
   released: {},
   ready: false,
+  generated: true,
   ...o,
 });
 const STATUS = {
@@ -78,7 +80,7 @@ const BUDGET = {
   ],
 };
 
-function show(session = REVIEWER) {
+function show(session = REVIEWER, status: typeof STATUS = STATUS) {
   withConsoleToken();
   const bridge = fakeBridge({
     'GET /config': CONFIG,
@@ -91,7 +93,7 @@ function show(session = REVIEWER) {
         version: '1',
       },
     ]),
-    'GET /courses/zz-synthetic-dev/status': ok(STATUS),
+    'GET /courses/zz-synthetic-dev/status': ok(status),
     'GET /budget': ok(BUDGET),
   });
   renderWith(
@@ -152,5 +154,60 @@ describe('dashboard', () => {
         'draft.item, draft.sentence, draft.alternatives: $3.62 of $15.00 spent, $11.38 left',
       ),
     ).toBeTruthy();
+  });
+
+  it('gives the maintainer a Draft link on each unit row and a Release link for the course', async () => {
+    show({ ...REVIEWER, isMaintainer: true });
+    const table = await screen.findByRole('table', { name: 'Units of zz-synthetic-dev' });
+    for (const id of ['u1', 'u3']) {
+      const row = within(table).getByTestId(`unit-${id}`);
+      expect(
+        within(row)
+          .getByRole('link', { name: `Draft ${id}` })
+          .getAttribute('href'),
+      ).toBe(`/owner/c/zz-synthetic-dev/u/${id}/draft`);
+    }
+    expect(
+      screen.getByRole('link', { name: 'Release zz-synthetic-dev' }).getAttribute('href'),
+    ).toBe('/owner/c/zz-synthetic-dev/release');
+  });
+
+  it('gives a reviewer no Draft or Release link', async () => {
+    show();
+    const table = await screen.findByRole('table');
+    expect(within(table).queryByRole('link', { name: /^Draft / })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Release / })).toBeNull();
+  });
+
+  it('lists a unit not generated yet from the plan, marked as such, ready to draft', async () => {
+    show(
+      { ...REVIEWER, isMaintainer: true },
+      {
+        ...STATUS,
+        units: [
+          unit('u01', { title: 'I can greet people.', generated: false }),
+          unit('u05', { title: 'I can order food.', generated: false, sectionApproved: false }),
+        ],
+      },
+    );
+    const table = await screen.findByRole('table', { name: 'Units of zz-synthetic-dev' });
+    const u01 = within(table).getByTestId('unit-u01');
+    expect(within(u01).getByText('u01: I can greet people.')).toBeTruthy();
+    expect(within(u01).getByText('Not generated yet')).toBeTruthy();
+    expect(within(u01).queryByText('Section design not approved')).toBeNull();
+    expect(within(u01).getByRole('link', { name: 'Draft u01' })).toBeTruthy();
+    const u05 = within(table).getByTestId('unit-u05');
+    expect(within(u05).getByText('Section design not approved')).toBeTruthy();
+  });
+});
+
+describe('owner links', () => {
+  const maintainer = { ...REVIEWER, isMaintainer: true };
+  it('are shown to the maintainer only, and only where the owner screens are in the build', () => {
+    expect(ownerLinksShown(maintainer, { ownerScreens: true })).toBe(true);
+    expect(ownerLinksShown(REVIEWER, { ownerScreens: true })).toBe(false);
+    // A hosted build leaves the owner screens out (research D3).
+    expect(ownerLinksShown(maintainer, {})).toBe(false);
+    expect(ownerLinksShown(undefined, { ownerScreens: true })).toBe(false);
   });
 });

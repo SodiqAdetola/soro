@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useConsoleT } from '../i18n/index.ts';
 import { KeyboardHelp } from './KeyboardHelp.tsx';
+import { useOwnerLinks } from './owner-links.ts';
 import { isTyping } from './typing.ts';
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -17,6 +18,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const styles = useStyles(makeStyles);
   const [help, setHelp] = useState(false);
   const pendingG = useRef(false);
+  const ownerLinks = useOwnerLinks();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,6 +50,11 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link href="/reports" style={styles.link}>
             <Text color="link">{t('console.nav.reports')}</Text>
           </Link>
+          {ownerLinks ? (
+            <Link href="/owner/design" style={styles.link}>
+              <Text color="link">{t('console.nav.design')}</Text>
+            </Link>
+          ) : null}
         </View>
         <View style={styles.end}>
           {session ? (

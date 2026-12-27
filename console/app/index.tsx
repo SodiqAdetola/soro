@@ -12,6 +12,7 @@ import { UnitsTable } from '../src/dashboard/UnitsTable.tsx';
 import type { Result } from '../src/gateway/bridge.ts';
 import type { BudgetStatus, CourseStatus, CourseSummary } from '../src/gateway/types.ts';
 import { useConsoleT } from '../src/i18n/index.ts';
+import { useOwnerLinks } from '../src/ui/owner-links.ts';
 import { isTyping } from '../src/ui/typing.ts';
 import { Empty, ErrorState, Loading } from '../src/ui/states.tsx';
 
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const { review } = auth;
   const styles = useStyles(makeStyles);
   const isMaintainer = auth.state.kind === 'signedIn' && auth.state.session.isMaintainer;
+  const ownerLinks = useOwnerLinks();
   const [courses, setCourses] = useState<Result<CourseSummary[]>>();
   const [statuses, setStatuses] = useState<Record<string, Result<CourseStatus>>>({});
   const [budget, setBudget] = useState<Result<BudgetStatus>>();
@@ -85,17 +87,32 @@ export default function Dashboard() {
                   targetLanguage: c.targetLanguage,
                 })}
               </Text>
-              <Link href={`/c/${encodeURIComponent(c.courseId)}/preview`} style={styles.link}>
-                <Text color="link">
-                  {t('console.dashboard.previewLink', { courseId: c.courseId })}
-                </Text>
-              </Link>
+              <View style={styles.courseLinks}>
+                <Link href={`/c/${encodeURIComponent(c.courseId)}/preview`} style={styles.link}>
+                  <Text color="link">
+                    {t('console.dashboard.previewLink', { courseId: c.courseId })}
+                  </Text>
+                </Link>
+                {ownerLinks ? (
+                  <Link
+                    href={`/owner/c/${encodeURIComponent(c.courseId)}/release`}
+                    aria-label={t('console.dashboard.releaseLink', { courseId: c.courseId })}
+                    style={styles.link}
+                  >
+                    <Text color="link">{t('console.dashboard.release')}</Text>
+                  </Link>
+                ) : null}
+              </View>
               {!s ? (
                 <Loading />
               ) : !s.outcome.ok || !s.outcome.data ? (
                 <ErrorState errors={s.outcome.errors} onRetry={() => void load()} />
               ) : (
-                <UnitsTable courseId={c.courseId} units={s.outcome.data.units} />
+                <UnitsTable
+                  courseId={c.courseId}
+                  units={s.outcome.data.units}
+                  ownerLinks={ownerLinks}
+                />
               )}
             </View>
           );
@@ -110,4 +127,5 @@ const makeStyles = (t: Theme) =>
     page: { gap: t.space[4] },
     course: { gap: t.space[2] },
     link: { minHeight: 24, justifyContent: 'center' },
+    courseLinks: { flexDirection: 'row', gap: t.space[4] },
   });

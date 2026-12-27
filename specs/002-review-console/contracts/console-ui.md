@@ -20,7 +20,10 @@ below are binding, because tests and SC-001 to SC-003 depend on them. All copy c
 | `/owner/c/:course/release` | Build, release plan, publish | O |
 | `/owner/c/:course/outliers` | Error-rate outliers | O |
 
-`/owner/*` routes and their modules are absent from a hosted build (research D3).
+`/owner/*` routes and their modules are absent from a hosted build (research D3). Where they are
+present, the maintainer reaches them from links (added 2026-12-27): Design approvals in the main
+navigation, Release beside each course on the dashboard, and Draft on each unit row, including a
+plan unit not generated yet. Reviewers, and a hosted build, get none of these links.
 
 ## Keyboard map
 

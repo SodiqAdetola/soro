@@ -137,6 +137,9 @@ export type UnitStatus = {
   spotCheck: { at?: string; coversCurrentScope: boolean };
   released: { packVersion?: number };
   ready: boolean;
+  /** False for a unit of the plan not yet in course.json (`soro course generate`): listed from
+   * the plan so it can be drafted (FR-012). */
+  generated: boolean;
 };
 
 export type CourseStatus = { courseId: string; languageCode: string; units: UnitStatus[] };

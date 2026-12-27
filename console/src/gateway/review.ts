@@ -39,6 +39,9 @@ export interface ReviewGateway {
   chooseTake(courseId: string, itemId: string, version: number): Promise<Result<unknown>>;
   /** A clip's or master's bytes from a bridge media path (`Take.clipUrl`, `Take.masterUrl`). */
   media(url: string): Promise<Blob | undefined>;
+  /** True where the owner screens are in this build (the local console), so the maintainer is
+   * offered links to them; a hosted adapter leaves it out (research D3). */
+  ownerScreens?: boolean;
   /** Per-unit review state for the dashboard (`soro status`). */
   status(courseId: string): Promise<Result<CourseStatus>>;
   /** This month's spend against each cap (`soro budget status`). Locally an owner operation
@@ -86,6 +89,7 @@ export interface ReviewGateway {
 
 export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
   return {
+    ownerScreens: true,
     config: () => bridge.get('/config'),
     session: () => bridge.get('/session'),
     courses: () => bridge.get('/courses'),

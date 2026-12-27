@@ -1,6 +1,7 @@
 // A course's units on the dashboard (spec 002 T061; US3; docs/design/README.md "Data table"): each
 // unit's review state counts (items and sentences together, clips apart), its spot check and
-// whether it is ready, with links to its text and audio review. j/k move between rows.
+// whether it is ready, with links to its text and audio review and, for the maintainer, to draft
+// it. A unit of the plan not generated yet is marked so. j/k move between rows.
 import { Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
 import { Link } from 'expo-router';
@@ -19,7 +20,16 @@ const COLUMNS: [keyof StateCounts, ConsoleKey][] = [
   ['released', 'console.dashboard.col.released'],
 ];
 
-export function UnitsTable({ courseId, units }: { courseId: string; units: UnitStatus[] }) {
+export function UnitsTable({
+  courseId,
+  units,
+  ownerLinks = false,
+}: {
+  courseId: string;
+  units: UnitStatus[];
+  /** The maintainer's Draft link on each row (owner-links.ts). */
+  ownerLinks?: boolean;
+}) {
   const t = useConsoleT();
   const styles = useStyles(makeStyles);
   const header = (key: ConsoleKey, numeric = false) => (
@@ -47,6 +57,11 @@ export function UnitsTable({ courseId, units }: { courseId: string; units: UnitS
         <View role="row" key={u.unitId} style={styles.row} testID={`unit-${u.unitId}`}>
           <View role="rowheader" style={[styles.cell, styles.unit]}>
             <Text>{t('console.dashboard.unit', { unitId: u.unitId, title: u.title })}</Text>
+            {!u.generated ? (
+              <Text variant="bodyS" color="textMuted">
+                {t('console.dashboard.notGenerated')}
+              </Text>
+            ) : null}
             {!u.sectionApproved ? (
               <Text variant="bodyS" color="incorrect">
                 {t('console.dashboard.sectionNotApproved')}
@@ -97,6 +112,15 @@ export function UnitsTable({ courseId, units }: { courseId: string; units: UnitS
             >
               <Text color="link">{t('console.dashboard.spot')}</Text>
             </Link>
+            {ownerLinks ? (
+              <Link
+                href={`/owner/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(u.unitId)}/draft`}
+                aria-label={t('console.dashboard.draftLink', { unitId: u.unitId })}
+                style={styles.link}
+              >
+                <Text color="link">{t('console.dashboard.draft')}</Text>
+              </Link>
+            ) : null}
           </View>
         </View>
       ))}

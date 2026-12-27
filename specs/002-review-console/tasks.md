@@ -318,6 +318,14 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
 - [ ] T102 Time SC-001 and SC-002 on a real unit (console against the CLI for text; total clip time plus 5 s per clip for audio) and record the results in specs/002-review-console/research.md. **Open**: needs the maintainer, timing by hand on a real unit
 - [ ] T103 Run every scenario in specs/002-review-console/quickstart.md and record the outcome; mark the spec's success criteria met or not in specs/002-review-console/checklists/requirements.md notes. **Partly done (2026-12-27)**: fixture and automated outcomes recorded there; the by-hand steps on a real unit remain
 - [X] T104 Final self-review against the constitution's pre-merge checklist, then open the pull request from `002-review-console` to `main`. Self-review done 2026-12-27; PR #2 stays a draft until T009, T102, T103's by-hand steps and Phase 13 are done
+- [X] T105 [US3] [US4] Plan units and owner links (FR-010, FR-012; added 2026-12-27 after the
+  first real use): with a plan, `soro status` lists the plan's units in plan order, marking one not
+  yet generated `generated: false` with its section approved only as it stands (as `soro draft`
+  checks), so a new course's units show on the dashboard before `soro course generate`. The
+  maintainer gets links to the owner screens (none existed): Design approvals in the navigation,
+  Release beside each course, Draft on each unit row; never for reviewers or in a hosted build
+  (`ReviewGateway.ownerScreens`). Tests first in tools/tests/status-plan.test.ts,
+  console/tests/dashboard.test.tsx and console/tests/navigation.test.tsx
 
 ---
 

@@ -8,7 +8,8 @@
       "reports": "‮Problem reports‬",
       "signedInAs": "‮Signed in as ‬{reviewerId}",
       "signOut": "‮Sign out‬",
-      "help": "‮Keyboard shortcuts‬"
+      "help": "‮Keyboard shortcuts‬",
+      "design": "‮Design approvals‬"
     },
     "token": {
       "title": "‮Open the link printed by soro console‬",
@@ -230,7 +231,12 @@
       "noCaps": "‮No spending caps are in force this month.‬",
       "spotLink": "‮Spot check of ‬{unitId}",
       "spot": "‮Spot check‬",
-      "previewLink": "‮Preview ‬{courseId}‮ as a learner‬"
+      "previewLink": "‮Preview ‬{courseId}‮ as a learner‬",
+      "notGenerated": "‮Not generated yet‬",
+      "draft": "‮Draft‬",
+      "draftLink": "‮Draft ‬{unitId}",
+      "release": "‮Release‬",
+      "releaseLink": "‮Release ‬{courseId}"
     },
     "draft": {
       "title": "‮Draft and voice: unit ‬{unitId}",

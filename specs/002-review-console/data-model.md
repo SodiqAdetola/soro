@@ -43,7 +43,7 @@ enforces roles on every call.
 UnitStatus { unitId, title, sectionId, sectionApproved: boolean,
   counts: { items: StateCounts, sentences: StateCounts, clips: StateCounts },
   spotCheck: { at?: date, coversCurrentScope: boolean },
-  released: { packVersion?: int } , ready: boolean }
+  released: { packVersion?: int } , ready: boolean, generated: boolean }
 StateCounts { drafted, inReview, changesRequested, approved, voiced, released }
 ```
 
@@ -52,6 +52,11 @@ StateCounts { drafted, inReview, changesRequested, approved, voiced, released }
   otherwise it counts under the least advanced part's state.
 - `voiced` (items and sentences only): every clip of its target text is approved.
 - `ready`: what the pack build would accept for this unit (research D14).
+- Units are the course plan's, in plan order, when there is a plan (FR-012; added 2026-12-27): a
+  unit not yet in `course.json` (`soro course generate`) has `generated: false`, its plan can-do as
+  `title`, `ready: false`, and `sectionApproved` only when its plan section is approved as it
+  stands with its spine section (the check `soro draft` makes). Generated units keep their own
+  status; course units not in the plan follow.
 
 ### BudgetStatus (`soro budget status`)
 
