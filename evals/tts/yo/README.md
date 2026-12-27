@@ -3,7 +3,7 @@
 See [../README.md](../README.md) for the steps.
 
 - **Candidates** (`candidates.json`): the Gemini API (`gemini-3.8-flash-tts`) with three designed
-  voices, Tola, Kẹ́mi and Bísí (primary; chosen by the maintainer's informal tone test on
+  voices, Tola, Kemi and Bisi (primary; chosen by the maintainer's informal tone test on
   2026-12-05, which counts as the candidate selection), and ElevenLabs Eleven v3 (fallback, not
   subscribed; its voice is `TO_CONFIRM`).
 - **Formal blind check (still required before release)**: sample clips of **every** voice, with the
