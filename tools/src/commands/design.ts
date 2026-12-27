@@ -230,19 +230,22 @@ export function designCommands(now: () => Date = () => new Date()): Command[] {
   const planApprove: Command = {
     name: 'plan approve',
     summary:
-      'Approve one plan section as it stands, bound to its approved spine section (maintainer only).',
+      'Approve one plan section as it stands, bound to its approved spine section, or the personal names list (maintainer only).',
     usage:
-      'soro plan approve --course <id> --section <sectionId> --by <id> [--spine <file>] [--courses <dir>]',
+      'soro plan approve --course <id> (--section <sectionId> | --names) --by <id> [--spine <file>] [--courses <dir>]',
     options: {
       course: { type: 'string' },
       section: { type: 'string' },
+      names: { type: 'boolean' },
       by: { type: 'string' },
       spine: { type: 'string' },
       courses: { type: 'string' },
       content: { type: 'string' },
     },
     async run(values, ctx) {
-      if (typeof values.section !== 'string') throw new UsageError('--section is required');
+      if ((typeof values.section === 'string') === (values.names === true)) {
+        throw new UsageError('give exactly one of --section or --names');
+      }
       const by = approver(values);
       if (typeof by !== 'string') return by;
       const plan = loadPlan(values, ctx);
@@ -252,8 +255,22 @@ export function designCommands(now: () => Date = () => new Date()): Command[] {
       }
       const spine = loadSpine(values, ctx, path.dirname(plan.file));
       if (!spine.ok) return spine.outcome;
-      const errors = planIssues(plan.value, spine.value, values.section);
-      const section = plan.value.sections.find((s) => s.sectionId === values.section);
+      // --names (spec 002 T083; FR-030): the personal names list, approved as it stands, only
+      // when the whole plan passes its check.
+      if (values.names === true) {
+        const names = plan.value.personalNames;
+        if (!names) return failed('NAMES_NOT_FOUND', 'the plan has no personalNames list');
+        const errors = planIssues(plan.value, spine.value);
+        if (errors.length) return result(errors);
+        if (!isSectionApproved(names)) {
+          names.approvals = [...(names.approvals ?? []), approval(names, by)];
+        }
+        writeJson(plan.file, plan.value);
+        return result([], { file: plan.file });
+      }
+      const sectionId = String(values.section);
+      const errors = planIssues(plan.value, spine.value, sectionId);
+      const section = plan.value.sections.find((s) => s.sectionId === sectionId);
       const spineSection = spine.value.sections.find(
         (s) => s.spineSectionId === section?.spineSectionId,
       );

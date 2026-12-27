@@ -2,7 +2,7 @@
 // only. Left out of a hosted build (T035; FR-005a, FR-005b): only modules under app/owner/ and
 // src/owner/ may import it (eslint.config.js "console gateways").
 import type { BridgeClient, Result } from './bridge.ts';
-import type { Estimate, EstimateRequest, Job } from './types.ts';
+import type { DesignView, Estimate, EstimateRequest, Job } from './types.ts';
 
 export interface OwnerGateway {
   /** What a draft or synthesis run would cost, with no provider call (POST /estimates). */
@@ -11,6 +11,16 @@ export interface OwnerGateway {
   startJob(estimateId: string, confirmed: boolean): Promise<Result<Job>>;
   /** The run's progress and outcome (GET /jobs/:jobId). */
   job(jobId: string): Promise<Result<Job>>;
+  /** The spine's sections and settings, each approved as it stands or not (US7). */
+  designSpine(): Promise<Result<DesignView[]>>;
+  /** A course plan's sections and names list. */
+  designPlan(courseId: string): Promise<Result<DesignView[]>>;
+  /** Approves one part as it stands (`spine approve` / `plan approve`, as the caller). */
+  approveDesign(part: {
+    kind: DesignView['kind'];
+    courseId?: string;
+    id?: string;
+  }): Promise<Result<unknown>>;
 }
 
 export function localOwnerGateway(bridge: BridgeClient): OwnerGateway {
@@ -18,5 +28,8 @@ export function localOwnerGateway(bridge: BridgeClient): OwnerGateway {
     estimate: (request) => bridge.post('/estimates', request),
     startJob: (estimateId, confirmed) => bridge.post('/jobs', { estimateId, confirmed }),
     job: (jobId) => bridge.get(`/jobs/${encodeURIComponent(jobId)}`),
+    designSpine: () => bridge.get('/design/spine'),
+    designPlan: (courseId) => bridge.get(`/design/plans/${encodeURIComponent(courseId)}`),
+    approveDesign: (part) => bridge.post('/design/approve', part),
   };
 }

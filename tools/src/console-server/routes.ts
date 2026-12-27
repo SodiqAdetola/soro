@@ -18,6 +18,7 @@ import type { BridgeConfig, Operation, PaidState, Roots, RunCommand } from './op
 import { audioReviewOperations } from './ops/audio-review.ts';
 import { dashboardOperations } from './ops/dashboard.ts';
 import { decisionOperations } from './ops/decisions.ts';
+import { designOperations } from './ops/design.ts';
 import { paidOperations } from './ops/paid.ts';
 import { reportOperations } from './ops/reports.ts';
 import { sessionOperations } from './ops/session.ts';
@@ -172,4 +173,5 @@ export const OPERATIONS: readonly Operation[] = [
   ...paidOperations,
   ...spotCheckOperations,
   ...reportOperations,
+  ...designOperations,
 ];

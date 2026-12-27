@@ -257,10 +257,10 @@ approval, correct, withdraw or dismiss.
 **Independent Test**: Approvals and refusals match `soro spine approve` / `soro plan approve`
 (spec US7).
 
-- [ ] T082 [P] [US7] (TDD) Tests for `soro plan approve --names` in tools/tests/design.test.ts: appends a `DesignApproval` with the current content hash to `personalNames.approvals`; refused when `plan check` fails; `--by` required
-- [ ] T083 [US7] Implement `plan approve --names` in tools/src/commands/design.ts and document it in specs/001-core-learning-loop/contracts/tools-cli.md
-- [ ] T084 [US7] Implement `GET /design/spine`, `GET /design/plans/:courseId` and `POST /design/approve` (O) in tools/src/console-server/routes.ts, mapping to data-model.md `DesignView.kind`, `DesignView.approvedAsItStands` and `DesignView.changedSince` (a data-model.md `Diff` against the last approved version, read from the private repository's git history), with `--by` from the session; parity tests in tools/tests/console-server/design.test.ts
-- [ ] T085 [US7] Implement the design screen in console/app/owner/design.tsx with components in console/src/owner/design/ (spine sections and settings, plan sections, names list, approved or changed-since state, approve with the command's refusal shown), with tests in console/tests/design.test.tsx
+- [X] T082 [P] [US7] (TDD) Tests for `soro plan approve --names` in tools/tests/design.test.ts: appends a `DesignApproval` with the current content hash to `personalNames.approvals`; refused when `plan check` fails; `--by` required
+- [X] T083 [US7] Implement `plan approve --names` in tools/src/commands/design.ts and document it in specs/001-core-learning-loop/contracts/tools-cli.md
+- [X] T084 [US7] Implement `GET /design/spine`, `GET /design/plans/:courseId` and `POST /design/approve` (O) in tools/src/console-server/routes.ts, mapping to data-model.md `DesignView.kind`, `DesignView.approvedAsItStands` and `DesignView.changedSince` (a data-model.md `Diff` against the last approved version, read from the private repository's git history), with `--by` from the session; parity tests in tools/tests/console-server/design.test.ts
+- [X] T085 [US7] Implement the design screen in console/app/owner/design.tsx with components in console/src/owner/design/ (spine sections and settings, plan sections, names list, approved or changed-since state, approve with the command's refusal shown), with tests in console/tests/design.test.tsx
 
 ---
 

@@ -244,3 +244,14 @@ export type AcceptedAnswer = {
   status?: string;
   validation: ValidationResult;
 };
+
+/** data-model.md `DesignView`, with the part's content for reading. */
+export type DesignView = {
+  kind: 'spineSection' | 'spineSettings' | 'planSection' | 'names';
+  id: string;
+  hash: string;
+  approvals: { contentHash: string; approvedBy: string; approvedAt: string }[];
+  approvedAsItStands: boolean;
+  changedSince?: { path: string; before?: unknown; after?: unknown }[];
+  content: Record<string, unknown>;
+};

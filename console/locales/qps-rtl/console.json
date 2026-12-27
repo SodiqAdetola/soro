@@ -326,6 +326,27 @@
       "cancel": "‮Cancel‬",
       "corrected": "‮Correction saved; it is checked and reviewed before release. Reports resolved.‬",
       "withdrawn": "‮Item withdrawn; devices stop showing it. Reports resolved.‬"
+    },
+    "design": {
+      "title": "‮Course design‬",
+      "spine": "‮Spine‬",
+      "plan": "‮Plan for ‬{courseId}",
+      "kind": {
+        "spineSection": "‮Spine section ‬{id}",
+        "spineSettings": "‮Spine settings‬",
+        "planSection": "‮Plan section ‬{id}",
+        "names": "‮Personal names list‬"
+      },
+      "approved": "‮Approved as it stands‬",
+      "changed": "‮Changed since it was approved‬",
+      "never": "‮Never approved‬",
+      "change": "{path}‮: ‬{before}‮ → ‬{after}",
+      "none": "‮(none)‬",
+      "approve": "‮Approve ‬{part}‮ as it stands‬",
+      "approvedNow": "{part}‮ approved‬",
+      "refused": "‮Not approved: ‬{codes}",
+      "issues": "‮The check found problems: ‬{codes}",
+      "content": "‮Show the content of ‬{part}"
     }
   }
 }

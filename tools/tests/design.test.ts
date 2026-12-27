@@ -276,3 +276,68 @@ describe('soro plan approve', () => {
     expect(r.errors.map((e) => e.code)).toContain('PUBLIC_REPOSITORY');
   });
 });
+
+// Spec 002 T082 (FR-030; research D13), written first: the plan's names list is approved like a
+// section, with the content hash it has now, and only when the plan passes its check.
+describe('soro plan approve --names', () => {
+  const withNames = (planFile: string, names = ['Ade', 'Bisi']) => {
+    const plan = read<CoursePlan>(planFile);
+    writeFileSync(planFile, JSON.stringify({ ...plan, personalNames: { names } }, null, 2));
+  };
+
+  it('appends a DesignApproval with the names list’s current hash', async () => {
+    const s = setup();
+    withNames(s.planFile);
+    const r = await s.run('plan approve', {
+      course: 'yo-from-en-test',
+      names: true,
+      by: 'rev-yo-01',
+    });
+    expect(r.ok).toBe(true);
+    const names = read<CoursePlan>(s.planFile).personalNames!;
+    expect(names.approvals).toEqual([
+      { contentHash: designHash(names), approvedBy: 'rev-yo-01', approvedAt: NOW.toISOString() },
+    ]);
+    expect(isSectionApproved(names)).toBe(true);
+    // Approving again as it stands adds nothing; a changed list needs a new approval.
+    await s.run('plan approve', { course: 'yo-from-en-test', names: true, by: 'rev-yo-01' });
+    expect(read<CoursePlan>(s.planFile).personalNames!.approvals).toHaveLength(1);
+  });
+
+  it('is refused when plan check fails, and when the plan has no names list', async () => {
+    const s = setup();
+    const r = await s.run('plan approve', {
+      course: 'yo-from-en-test',
+      names: true,
+      by: 'rev-yo-01',
+    });
+    expect(r.errors[0]!.code).toBe('NAMES_NOT_FOUND');
+    withNames(s.planFile);
+    const plan = read<CoursePlan & { sections: { units: unknown[] }[] }>(s.planFile);
+    plan.sections[0]!.units = [];
+    writeFileSync(s.planFile, JSON.stringify(plan));
+    const bad = await s.run('plan approve', {
+      course: 'yo-from-en-test',
+      names: true,
+      by: 'rev-yo-01',
+    });
+    expect(bad.ok).toBe(false);
+    expect(read<CoursePlan>(s.planFile).personalNames!.approvals ?? []).toEqual([]);
+  });
+
+  it('needs --by, and exactly one of --section and --names', async () => {
+    const s = setup();
+    withNames(s.planFile);
+    await expect(s.run('plan approve', { course: 'yo-from-en-test', names: true })).rejects.toThrow(
+      /--by/,
+    );
+    await expect(
+      s.run('plan approve', {
+        course: 'yo-from-en-test',
+        names: true,
+        section: 's1',
+        by: 'rev-yo-01',
+      }),
+    ).rejects.toThrow(/--section or --names/);
+  });
+});
