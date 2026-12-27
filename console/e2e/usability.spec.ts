@@ -110,14 +110,12 @@ test('a whole unit row opens its next step, with hover feedback; icon buttons ha
 test('Escape closes dialogs, and a dialog stays in view on a scrolled page', async ({ page }) => {
   await page.setViewportSize({ width: 420, height: 600 });
   await signIn(page, 'owner@example.test');
-  await page.goto(`${origin()}/owner/c/zz-synthetic-dev/u/u1/draft`);
-  // (The fixture course has no plan, so voicing is the run it can estimate.)
-  await page
-    .getByRole('radio', { name: 'Voice the unit’s approved texts that have no clip' })
-    .click();
+  await page.goto(`${origin()}/c/zz-synthetic-dev/u/u1/text`);
+  await expect(page.getByRole('region', { name: /^(Learning item|Sentence) / })).toBeVisible();
   await page.mouse.wheel(0, 2000);
-  await page.getByRole('button', { name: 'Estimate the cost' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Start this run?' });
+  // The reason dialog for requesting changes: nothing is recorded when it is closed.
+  await page.keyboard.press('r');
+  const dialog = page.getByRole('dialog');
   await expect(dialog).toBeInViewport();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

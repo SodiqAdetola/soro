@@ -122,12 +122,22 @@ describe('dashboard', () => {
     expect(within(u1).getByText('can-do u1')).toBeTruthy();
     expect(within(u1).getByText('u1 · 6 words and phrases · 2 sentences')).toBeTruthy();
     // Items and sentences in review together: 3 + 2.
-    expect(within(u1).getByRole('img', { name: 'Unit 1: Review text, 5 waiting' })).toBeTruthy();
+    expect(
+      within(u1).getByRole('img', {
+        name: 'Unit 1: Review text, Words and phrases in review · 5 waiting · Next: review them',
+      }),
+    ).toBeTruthy();
+    // The unit's current step, in words, on its row.
+    expect(within(u1).getByTestId('where-u1').textContent).toBe(
+      'Words and phrases in review · 5 waitingNext: review them',
+    );
     expect(within(u1).getByRole('link', { name: 'Review: Unit 1' }).getAttribute('href')).toBe(
       '/c/zz-synthetic-dev/u/u1/text',
     );
     const u3 = row('u3');
-    expect(within(u3).getByRole('img', { name: 'Unit 2: Ready' })).toBeTruthy();
+    expect(
+      within(u3).getByRole('img', { name: 'Unit 2: Ready, Ready for release · Next: release' }),
+    ).toBeTruthy();
     // Releasing is the maintainer's: a reviewer has no action on a ready unit.
     expect(within(u3).queryByRole('link', { name: /^Release/ })).toBeNull();
   });
@@ -154,9 +164,11 @@ describe('dashboard', () => {
       within(next).getByRole('heading', { name: 'Finish reviewing Unit 1’s words and phrases' }),
     ).toBeTruthy();
     expect(within(next).getByText('5 of 8 are waiting for you.')).toBeTruthy();
-    expect(within(next).getByRole('link', { name: 'Review 5 items' }).getAttribute('href')).toBe(
-      '/c/zz-synthetic-dev/u/u1/text',
-    );
+    expect(
+      within(next)
+        .getByRole('link', { name: 'Review Unit 1’s words and phrases' })
+        .getAttribute('href'),
+    ).toBe('/c/zz-synthetic-dev/u/u1/text');
     expect(
       screen.getByRole('img', { name: /^Course progress: 0 of 2 units released/ }),
     ).toBeTruthy();
@@ -233,17 +245,65 @@ describe('dashboard', () => {
     expect(within(u01).getByText('u01 · not drafted yet')).toBeTruthy();
     expect(within(u01).queryByText('Section design not approved')).toBeNull();
     expect(within(u01).getByRole('link', { name: 'Draft: Unit 1' }).getAttribute('href')).toBe(
-      '/owner/c/zz-synthetic-dev/u/u01/draft',
+      '/owner/c/zz-synthetic-dev/u/u01/draft?step=items',
     );
-    expect(within(row('u02')).getByRole('img', { name: 'Unit 2: Up next' })).toBeTruthy();
+    expect(
+      within(row('u02')).getByRole('img', {
+        name: 'Unit 2: Up next, Not started · Next: draft words and phrases',
+      }),
+    ).toBeTruthy();
+    expect(within(row('u05')).getByTestId('where-u05').textContent).toBe(
+      'Not started · design not approved',
+    );
     expect(within(row('u05')).getByText('Section design not approved')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Section 2' })).toBeTruthy();
     const next = screen.getByTestId('next-up');
     expect(
       within(next).getByRole('heading', { name: 'Draft Unit 1’s words and phrases' }),
     ).toBeTruthy();
-    expect(within(next).getByRole('link', { name: 'Draft Unit 1' }).getAttribute('href')).toBe(
-      '/owner/c/zz-synthetic-dev/u/u01/draft',
+    expect(
+      within(next)
+        .getByRole('link', { name: 'Draft Unit 1’s words and phrases' })
+        .getAttribute('href'),
+    ).toBe('/owner/c/zz-synthetic-dev/u/u01/draft?step=items');
+  });
+
+  // The case drafted again by mistake (2026-12-27): once a unit's words and phrases are approved,
+  // Next up and the unit's row point at its sentences, opening the draft page on that step.
+  it('after a unit’s words and phrases are approved, points at drafting its sentences', async () => {
+    show(
+      { ...REVIEWER, isMaintainer: true },
+      {
+        ...STATUS,
+        units: [
+          unit('u01', {
+            title: 'I can greet people.',
+            counts: {
+              items: counts({ approved: 13 }),
+              sentences: counts(),
+              clips: counts(),
+            },
+          }),
+          unit('u02', { title: 'I can say my name.', generated: false }),
+        ],
+      },
+    );
+    const next = await screen.findByTestId('next-up');
+    expect(within(next).getByRole('heading', { name: 'Draft Unit 1’s sentences' })).toBeTruthy();
+    expect(
+      within(next).getByRole('link', { name: 'Draft Unit 1’s sentences' }).getAttribute('href'),
+    ).toBe('/owner/c/zz-synthetic-dev/u/u01/draft?step=sentences');
+    const u01 = row('u01');
+    expect(within(u01).getByTestId('where-u01').textContent).toBe(
+      '13 words and phrases approvedNext: draft sentences',
+    );
+    expect(
+      within(u01).getByRole('img', {
+        name: 'Unit 1: Draft, 13 words and phrases approved · Next: draft sentences',
+      }),
+    ).toBeTruthy();
+    expect(within(u01).getByRole('link', { name: 'Draft: Unit 1' }).getAttribute('href')).toBe(
+      '/owner/c/zz-synthetic-dev/u/u01/draft?step=sentences',
     );
   });
 });

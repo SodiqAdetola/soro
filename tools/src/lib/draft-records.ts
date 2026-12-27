@@ -127,10 +127,76 @@ export function supersedeDraftRuns(
 const UNDECIDED = new Set(['drafted', 'auto_checked', 'in_review']);
 
 export type UnreviewedDraft = { runId: string; createdAt: string; undecided: number };
+export type ApprovedDraft = { runId: string; createdAt: string; approved: number };
 
-/** The newest run of `task` for the unit, not superseded, with items not decided yet (latest
- * versions in `content_items`; an item never submitted counts as undecided), or none. Drafting
- * the unit again would supersede it, so the console asks first (spec 002, added 2026-12-27). */
+/** The latest version's status of each item (`content_items`), read in chunks. */
+async function latestStatuses(
+  fetchFn: FetchFn,
+  ctx: Context,
+  itemIds: string[],
+): Promise<{ ok: true; status: Map<string, string> } | { ok: false; outcome: Outcome }> {
+  const latest = new Map<string, { version: number; status: string }>();
+  for (let i = 0; i < itemIds.length; i += 100) {
+    const chunk = itemIds
+      .slice(i, i + 100)
+      .map(encodeURIComponent)
+      .join(',');
+    const r = await get(
+      fetchFn,
+      ctx,
+      `/rest/v1/content_items?select=item_id,version,approval_status&item_id=in.(${chunk})`,
+    );
+    if (!r.ok) return r;
+    for (const row of r.data as { item_id: string; version: number; approval_status: string }[]) {
+      const prev = latest.get(row.item_id);
+      if (!prev || row.version > prev.version)
+        latest.set(row.item_id, { version: row.version, status: row.approval_status });
+    }
+  }
+  return { ok: true, status: new Map([...latest].map(([id, v]) => [id, v.status])) };
+}
+
+/** What drafting the unit's `task` again would replace: the newest run of it, not superseded,
+ * with items not decided yet (latest versions in `content_items`; an item never submitted counts
+ * as undecided), and the newest such run with approved items. Drafting the unit again supersedes
+ * them, so the console asks first (spec 002, added 2026-12-27; approved: added the same day,
+ * after an approved unit was drafted again by mistake). */
+export async function earlierDrafts(
+  fetchFn: FetchFn,
+  ctx: Context,
+  runsDir: string,
+  unitId: string,
+  task: string,
+): Promise<
+  | { ok: true; unreviewed?: UnreviewedDraft; approved?: ApprovedDraft }
+  | { ok: false; outcome: Outcome }
+> {
+  const runs = readDraftRuns(runsDir).filter(
+    (r) => !r.supersededBy && r.unitId === unitId && r.task === task,
+  );
+  let unreviewed: UnreviewedDraft | undefined;
+  let approved: ApprovedDraft | undefined;
+  for (const run of runs.reverse()) {
+    if (unreviewed && approved) break;
+    const r = await latestStatuses(fetchFn, ctx, run.itemIds);
+    if (!r.ok) return r;
+    const undecided = run.itemIds.filter((id) => {
+      const s = r.status.get(id);
+      return !s || UNDECIDED.has(s);
+    }).length;
+    const ok = run.itemIds.filter((id) => r.status.get(id) === 'approved').length;
+    if (undecided && !unreviewed)
+      unreviewed = { runId: run.runId, createdAt: run.createdAt, undecided };
+    if (ok && !approved) approved = { runId: run.runId, createdAt: run.createdAt, approved: ok };
+  }
+  return {
+    ok: true,
+    ...(unreviewed ? { unreviewed } : {}),
+    ...(approved ? { approved } : {}),
+  };
+}
+
+/** The newest undecided draft of the unit's `task` (see `earlierDrafts`), or none. */
 export async function unreviewedDraft(
   fetchFn: FetchFn,
   ctx: Context,
@@ -138,34 +204,7 @@ export async function unreviewedDraft(
   unitId: string,
   task: string,
 ): Promise<{ ok: true; draft?: UnreviewedDraft } | { ok: false; outcome: Outcome }> {
-  const runs = readDraftRuns(runsDir).filter(
-    (r) => !r.supersededBy && r.unitId === unitId && r.task === task,
-  );
-  for (const run of runs.reverse()) {
-    const status = new Map<string, { version: number; status: string }>();
-    for (let i = 0; i < run.itemIds.length; i += 100) {
-      const chunk = run.itemIds
-        .slice(i, i + 100)
-        .map(encodeURIComponent)
-        .join(',');
-      const r = await get(
-        fetchFn,
-        ctx,
-        `/rest/v1/content_items?select=item_id,version,approval_status&item_id=in.(${chunk})`,
-      );
-      if (!r.ok) return r;
-      for (const row of r.data as { item_id: string; version: number; approval_status: string }[]) {
-        const prev = status.get(row.item_id);
-        if (!prev || row.version > prev.version)
-          status.set(row.item_id, { version: row.version, status: row.approval_status });
-      }
-    }
-    const undecided = run.itemIds.filter((id) => {
-      const s = status.get(id);
-      return !s || UNDECIDED.has(s.status);
-    }).length;
-    if (undecided)
-      return { ok: true, draft: { runId: run.runId, createdAt: run.createdAt, undecided } };
-  }
-  return { ok: true };
+  const r = await earlierDrafts(fetchFn, ctx, runsDir, unitId, task);
+  if (!r.ok) return r;
+  return { ok: true, ...(r.unreviewed ? { draft: r.unreviewed } : {}) };
 }

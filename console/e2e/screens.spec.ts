@@ -1,5 +1,6 @@
-// Screenshot tests for the redesigned console (docs/design/console mockups): the dashboard and the
-// two review screens, wide (1440 px) and narrow (420 px), light and dark, on the e2e fixtures.
+// Screenshot tests for the redesigned console (docs/design/console mockups): the dashboard, the
+// two review screens, the draft page's steps and a finished step's completion state (added
+// 2026-12-27), wide (1440 px) and narrow (420 px), light and dark, on the e2e fixtures.
 // Baselines live in screens.spec.ts-snapshots/ per platform; refresh them with
 // `pnpm --filter @soro/console e2e screens --update-snapshots` after an intended change.
 // SORO_SCREENSHOT_DIR also saves each full page there, for comparing by eye with the mockups.
@@ -25,6 +26,19 @@ const SCREENS = [
     name: 'audio-review',
     route: '/c/zz-synthetic-dev/u/u2/audio',
     ready: (page: Page) => page.getByRole('region', { name: /^Clip for / }),
+  },
+  {
+    // u1's words and phrases are in review: the steps' states, nothing estimated.
+    name: 'draft-steps',
+    route: '/owner/c/zz-synthetic-dev/u/u1/draft',
+    ready: (page: Page) => page.getByRole('link', { name: 'Review them: Draft words and phrases' }),
+  },
+  {
+    // u3 is released: its text review has nothing waiting, so it shows the completion state.
+    name: 'step-done',
+    route: '/c/zz-synthetic-dev/u/u3/text',
+    ready: (page: Page) =>
+      page.getByTestId('step-done').getByRole('link', { name: 'Back to the dashboard' }),
   },
 ];
 

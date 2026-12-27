@@ -21,9 +21,15 @@ test('a reviewer decides a unit’s clips with the keyboard only', async ({ page
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('playback')).toHaveText('Stopped');
 
-  // Choose take 2: it is approved and the others get changes requested.
+  // Choose take 2: it is approved and the others get changes requested. That was the unit's last
+  // clip: the queue shows its completion state, which the live region says.
   await page.keyboard.press('a');
-  await expect(page.getByTestId('live-region')).toHaveText('Approved li.wG', {
-    timeout: 10_000,
-  });
+  const done = page.getByTestId('step-done');
+  await expect(done).toBeVisible({ timeout: 10_000 });
+  await expect(done.getByRole('heading')).toHaveText('Clips reviewed: 2 approved, 1 take to redo');
+  await expect(page.getByTestId('live-region')).toHaveText(
+    'Clips reviewed: 2 approved, 1 take to redo',
+  );
+  await expect(done.getByRole('link', { name: 'Back to the dashboard' })).toBeVisible();
+  await axeClean(page);
 });

@@ -38,6 +38,24 @@ const STATUS = {
 };
 const PATH = '/courses/zz-synthetic-dev/units/u3/spot-check';
 
+const zero = { drafted: 0, inReview: 0, changesRequested: 0, approved: 0, voiced: 0, released: 0 };
+/** u3 just spot-checked, so ready; u1 released. */
+const unitStatus = (unitId: string, ready: boolean) => ({
+  unitId,
+  title: `can-do ${unitId}`,
+  sectionId: 's1',
+  sectionApproved: true,
+  counts: {
+    items: ready ? { ...zero, voiced: 1 } : { ...zero, released: 1 },
+    sentences: ready ? { ...zero, voiced: 1 } : { ...zero, released: 1 },
+    clips: { ...zero, approved: 1 },
+  },
+  spotCheck: { coversCurrentScope: true },
+  released: ready ? {} : { packVersion: 1 },
+  ready,
+  generated: true,
+});
+
 function show() {
   withConsoleToken();
   const bridge = fakeBridge({
@@ -45,6 +63,11 @@ function show() {
     'GET /session': ok(REVIEWER),
     [`GET ${PATH}`]: ok(STATUS),
     [`POST ${PATH}`]: ok({ ...STATUS.last, at: '2026-12-27T12:00:00Z', reviewerId: 'rev-zz-01' }),
+    'GET /courses/zz-synthetic-dev/status': ok({
+      courseId: 'zz-synthetic-dev',
+      languageCode: 'zz-synthetic',
+      units: [unitStatus('u1', false), unitStatus('u3', true)],
+    }),
   });
   renderWith(
     <Guard>
@@ -87,5 +110,10 @@ describe('spot-check screen', () => {
       expect(posts(bridge.calls)).toEqual([{ result: 'problemsFixed', note: 'one clip redone' }]),
     );
     expect(await screen.findByText('Spot check recorded for u3')).toBeTruthy();
+    // The step's completion state: releasing is the maintainer's, so a reviewer is told so.
+    const done = await screen.findByTestId('step-done');
+    expect(await within(done).findByText('Spot check recorded for Unit 2')).toBeTruthy();
+    expect(within(done).getByText('Next, the maintainer releases Unit 2.')).toBeTruthy();
+    expect(within(done).getByRole('link', { name: 'Back to the dashboard' })).toBeTruthy();
   });
 });

@@ -414,4 +414,33 @@ describe('estimates and paid jobs (written first)', () => {
     });
     expect(ok.status).toBe(202);
   });
+
+  it('an approved draft of the step → 409 APPROVED_DRAFT, unless the caller confirms drafting it again', async () => {
+    const withApproved = () => ({
+      operation: 'draft.item',
+      calls: 1,
+      estimateUsd: 0.12,
+      fits: true,
+      route: { provider: 'google', model: 'gemini-4-neon' },
+      cap: { tasks: ['draft.item'], limitUsd: 15, spentUsd: 1, leftUsd: 14 },
+      approvedDraft: { runId: 'r4', createdAt: '2026-12-27T20:04:45Z', approved: 74 },
+    });
+    const refused = harness({ estimate: withApproved });
+    const r = await refused.call('POST', '/jobs', maintainerToken, {
+      estimateId: refused.idOf(await refused.estimate()),
+      confirmed: true,
+    });
+    expect(r.status).toBe(409);
+    expect(code(r)).toBe('APPROVED_DRAFT');
+    expect(refused.reads()).toBe(0);
+    expect(paid(refused.seen)).toEqual([]);
+
+    const confirmed = harness({ estimate: withApproved });
+    const ok = await confirmed.call('POST', '/jobs', maintainerToken, {
+      estimateId: confirmed.idOf(await confirmed.estimate()),
+      confirmed: true,
+      replaceApproved: true,
+    });
+    expect(ok.status).toBe(202);
+  });
 });

@@ -80,6 +80,7 @@
       "RUN_RECORD_MISSING": "‮The run finished, but its record wasn’t found, so nothing was checked or put in review. Don’t run it again until this is fixed: another run costs again.‬",
       "NOTHING_PRODUCED": "‮The run produced nothing, so there is nothing to review.‬",
       "UNREVIEWED_DRAFT": "‮This unit has an earlier draft that isn’t reviewed yet. Nothing was started. Review it first, or confirm that the new run replaces it.‬",
+      "APPROVED_DRAFT": "‮This step is already drafted and approved. Nothing was started. Use “Draft again” on the step and confirm, if you really want replacements.‬",
       "POLICY_MISMATCH": "‮Nothing was recorded: the backend has no approval policy for this language yet, or a different one from this computer’s. The maintainer publishes it for each language with soro policy publish --language and the language code (see “A local backend, the first time” in the console guide), then try again.‬"
     },
     "help": {
@@ -159,7 +160,6 @@
       "approved": "‮Approved ‬{id}",
       "rejected": "‮Changes requested on ‬{id}",
       "decidedElsewhere": "{id}‮ was decided elsewhere first. Its entry has been refreshed.‬",
-      "allDone": "‮Every entry in this unit is decided.‬",
       "position": "{n}‮ of ‬{total}",
       "partOption": "{role}‮ · ‬{itemId}",
       "eyebrow": "{unitId}‮ · Pass 1 of 2: text‬",
@@ -241,7 +241,6 @@
       "approved": "‮Approved ‬{ownerId}",
       "requested": "‮New take requested for ‬{ownerId}",
       "noAudio": "‮This language has no text-to-speech voice, so there is no audio to review.‬",
-      "allDone": "‮Every clip in this unit is decided.‬",
       "position": "{n}‮ of ‬{total}",
       "wave": {
         "label": "‮Waveform of the master and the trimmed clip‬",
@@ -305,20 +304,11 @@
       "audioItem": "‮Audio review‬",
       "spotItem": "‮Spot check‬",
       "draftItem": "‮Draft and voice‬",
-      "trackerLabel": "‮Unit ‬{n}‮: ‬{stage}",
       "trackerLabelDetail": "‮Unit ‬{n}‮: ‬{stage}‮, ‬{detail}"
     },
     "draft": {
-      "title": "‮Draft and voice: unit ‬{unitId}",
-      "operation": "‮What to run‬",
-      "op": {
-        "draft.item": "‮Draft the unit’s learning items‬",
-        "draft.sentence": "‮Draft sentences for the unit‬",
-        "synthesize": "‮Voice the unit’s approved texts that have no clip‬",
-        "redo": "‮Voice the takes a reviewer asked to redo‬"
-      },
+      "title": "‮Draft and voice · Unit ‬{n}‮: ‬{name}",
       "noAudio": "‮This language has no text-to-speech voice, so nothing can be voiced.‬",
-      "estimate": "‮Estimate the cost‬",
       "estimating": "‮Estimating…‬",
       "confirmTitle": "‮Start this run?‬",
       "produces": "‮It will produce: ‬{kinds}",
@@ -336,10 +326,43 @@
       "running": "‮Running: step ‬{done}‮ of ‬{total}",
       "succeeded": "‮Done: ‬{produced,plural,one{#‮ item‬} other{#‮ items‬}}‮ drafted, checked and put in your review queue (‬{assigned}‮ assigned). Actual cost: $‬{usd}‮.‬",
       "failed": "‮The run stopped: ‬{reason}‮. Actual cost: $‬{usd}‮.‬",
-      "openReview": "‮Open the unit’s text review‬",
       "voiceRequested": "‮Voice requested takes‬",
       "unreviewed": "‮This unit already has a draft from ‬{time}‮ UTC with ‬{undecided,plural,one{#‮ item‬} other{#‮ items‬}}‮ not reviewed yet. Drafting again replaces it: the earlier draft is marked superseded and is never reviewed.‬",
-      "replaceUnreviewed": "‮Draft again and replace the earlier draft‬"
+      "replaceUnreviewed": "‮Draft again and replace the earlier draft‬",
+      "steps": "‮Steps for this unit‬",
+      "step": {
+        "items": "‮Draft words and phrases‬",
+        "sentences": "‮Draft sentences‬",
+        "voice": "‮Voice approved text‬",
+        "redo": "‮Redo requested takes‬"
+      },
+      "state": {
+        "done": "‮Done · ‬{count}‮ approved‬",
+        "doneVoice": "‮Done · ‬{count}‮ voiced‬",
+        "next": "‮Next step‬",
+        "nextCount": "‮Next step · ‬{count,plural,one{#‮ to do‬} other{#‮ to do‬}}",
+        "ready": "‮Ready · ‬{count,plural,one{#‮ to do‬} other{#‮ to do‬}}",
+        "review": "‮In review · ‬{count}‮ waiting‬",
+        "reviewClips": "‮In review · ‬{count,plural,one{#‮ clip‬} other{#‮ clips‬}}‮ waiting‬",
+        "changes": "{count}‮ sent back for changes · draft again to replace‬",
+        "waitingDesign": "‮Waiting for: approve this section’s design first‬",
+        "waitingItems": "‮Waiting for: approve the words and phrases first‬",
+        "waitingSentences": "‮Waiting for: approve the sentences first‬",
+        "nothing": "‮Nothing to do‬"
+      },
+      "again": "‮Draft again‬",
+      "againWarning": "‮These ‬{count} {count,plural,one{‮item is‬} other{‮items are‬}}‮ already approved; drafting again creates replacements for review.‬",
+      "againWarningReview": "‮These ‬{count} {count,plural,one{‮item is‬} other{‮items are‬}}‮ waiting for review; drafting again replaces them.‬",
+      "againConfirm": "‮Yes, draft again‬",
+      "againCancel": "‮Keep what’s there‬",
+      "reviewThem": "‮Review them‬",
+      "openDesign": "‮Open design approvals‬",
+      "pulling": "‮Bringing approved text into the course…‬",
+      "pulled": "{count,plural,one{#‮ approved entry‬} other{#‮ approved entries‬}}‮ brought into the course first.‬",
+      "estimateAgain": "‮Estimate again‬",
+      "replaceApproved": "‮Draft again and create replacements for the approved items‬",
+      "approvedEarlier": "‮This step’s draft from ‬{time}‮ UTC is already approved (‬{approved}‮ items). Drafting again creates replacements for review.‬",
+      "nextElsewhere": "‮Nothing to draft or voice right now.‬"
     },
     "spot": {
       "title": "‮Spot check: unit ‬{unitId}",
@@ -475,17 +498,6 @@
       "released": "‮Released‬",
       "notStarted": "‮Not started‬",
       "upNext": "‮Up next‬",
-      "detail": {
-        "reviewText": "{count}‮ waiting‬",
-        "redoText": "{count}‮ to redo‬",
-        "voice": "{count}‮ to voice‬",
-        "reviewAudio": "{count}‮ waiting‬",
-        "draftSentences": "‮sentences next‬",
-        "notReady": "‮not ready yet‬",
-        "spotStale": "‮out of date‬",
-        "released": "‮version ‬{version}",
-        "designNotApproved": "‮design not approved‬"
-      },
       "action": {
         "reviewText": "‮Review‬",
         "redoText": "‮Draft‬",
@@ -506,45 +518,37 @@
         "title": "‮Finish reviewing Unit ‬{n}‮’s words and phrases‬",
         "titleSentences": "‮Finish reviewing Unit ‬{n}‮’s sentences‬",
         "body": "{count}‮ of ‬{total}‮ are waiting for you.‬",
-        "bodyThenSentences": "{count}‮ of ‬{total}‮ are waiting for you. Once they’re approved, you can draft Unit ‬{n}‮’s sentences.‬",
-        "action": "‮Review ‬{count,plural,one{#‮ item‬} other{#‮ items‬}}"
+        "bodyThenSentences": "{count}‮ of ‬{total}‮ are waiting for you. Once they’re approved, you can draft Unit ‬{n}‮’s sentences.‬"
       },
       "redoText": {
         "title": "‮Rework what came back in Unit ‬{n}",
-        "body": "{count,plural,one{#‮ entry needs‬} other{#‮ entries need‬}}‮ changes. Correct them in text review, or draft them again.‬",
-        "action": "‮Draft Unit ‬{n}"
+        "body": "{count,plural,one{#‮ entry needs‬} other{#‮ entries need‬}}‮ changes. Correct them in text review, or draft them again.‬"
       },
       "draftItems": {
         "title": "‮Draft Unit ‬{n}‮’s words and phrases‬",
         "body": "‮Its plan is approved. You’ll see the cost before anything is spent.‬",
         "bodyNotApproved": "‮Approve this section’s design first: drafting checks it.‬",
-        "action": "‮Draft Unit ‬{n}",
         "actionDesign": "‮Open design approvals‬"
       },
       "draftSentences": {
         "title": "‮Draft Unit ‬{n}‮’s sentences‬",
-        "body": "‮Its words and phrases are approved. You’ll see the cost before anything is spent.‬",
-        "action": "‮Draft sentences‬"
+        "body": "‮Its words and phrases are approved. You’ll see the cost before anything is spent.‬"
       },
       "voice": {
         "title": "‮Voice Unit ‬{n}",
-        "body": "{count,plural,one{#‮ approved text has‬} other{#‮ approved texts have‬}}‮ no clip yet. You’ll see the cost before anything is spent.‬",
-        "action": "‮Voice Unit ‬{n}"
+        "body": "{count,plural,one{#‮ approved text has‬} other{#‮ approved texts have‬}}‮ no clip yet. You’ll see the cost before anything is spent.‬"
       },
       "reviewAudio": {
         "title": "‮Listen to Unit ‬{n}‮’s clips‬",
-        "body": "{count,plural,one{#‮ clip is‬} other{#‮ clips are‬}}‮ waiting for you.‬",
-        "action": "‮Review ‬{count,plural,one{#‮ clip‬} other{#‮ clips‬}}"
+        "body": "{count,plural,one{#‮ clip is‬} other{#‮ clips are‬}}‮ waiting for you.‬"
       },
       "spotCheck": {
         "title": "‮Spot-check Unit ‬{n}",
-        "body": "‮Its text and audio are approved. Go through it once, as a learner would meet it.‬",
-        "action": "‮Start the spot check‬"
+        "body": "‮Its text and audio are approved. Go through it once, as a learner would meet it.‬"
       },
       "release": {
         "title": "‮Release Unit ‬{n}",
-        "body": "‮It passes every check and is ready for learners.‬",
-        "action": "‮Open release‬"
+        "body": "‮It passes every check and is ready for learners.‬"
       },
       "none": {
         "title": "‮Nothing is waiting for you‬",
@@ -577,6 +581,79 @@
       "requestingTake": "‮Requesting a new take of ‬{id}‮. It’s recorded in a few seconds unless you undo.‬",
       "undone": "‮Undone: nothing was recorded for ‬{id}‮.‬",
       "legend": "‮Undo‬"
+    },
+    "flow": {
+      "go": {
+        "draftItems": "‮Draft Unit ‬{n}‮’s words and phrases‬",
+        "draftSentences": "‮Draft Unit ‬{n}‮’s sentences‬",
+        "reviewItems": "‮Review Unit ‬{n}‮’s words and phrases‬",
+        "reviewSentences": "‮Review Unit ‬{n}‮’s sentences‬",
+        "redoText": "‮Rework Unit ‬{n}‮’s text‬",
+        "voice": "‮Voice Unit ‬{n}",
+        "reviewAudio": "‮Listen to Unit ‬{n}‮’s clips‬",
+        "spotCheck": "‮Spot-check Unit ‬{n}",
+        "release": "‮Release Unit ‬{n}"
+      },
+      "dashboard": "‮Back to the dashboard‬",
+      "nothingNext": "‮Nothing else is waiting for you right now.‬",
+      "waitingOwner": "‮Next, the maintainer ‬{step}‮.‬",
+      "ownerStep": {
+        "draftItems": "‮drafts Unit ‬{n}‮’s words and phrases‬",
+        "draftSentences": "‮drafts Unit ‬{n}‮’s sentences‬",
+        "redoText": "‮reworks Unit ‬{n}‮’s text‬",
+        "voice": "‮voices Unit ‬{n}",
+        "release": "‮releases Unit ‬{n}"
+      },
+      "nextLabel": "‮Next step‬"
+    },
+    "where": {
+      "notStarted": "‮Not started‬",
+      "designNotApproved": "‮Not started · design not approved‬",
+      "itemsApproved": "{count,plural,one{#‮ word or phrase‬} other{#‮ words and phrases‬}}‮ approved‬",
+      "itemsInReview": "‮Words and phrases in review · ‬{count}‮ waiting‬",
+      "sentencesInReview": "‮Sentences in review · ‬{count}‮ waiting‬",
+      "itemsSentBack": "‮Words and phrases: ‬{count}‮ sent back for changes‬",
+      "sentencesSentBack": "‮Sentences: ‬{count}‮ sent back for changes‬",
+      "textApproved": "‮Text approved · ‬{count}‮ to voice‬",
+      "clipsInReview": "‮Clips in review · ‬{count}‮ waiting‬",
+      "allApproved": "‮Text and audio approved‬",
+      "textAllApproved": "‮Text approved‬",
+      "spotStale": "‮Spot check out of date‬",
+      "ready": "‮Ready for release‬",
+      "notReady": "‮Not ready yet‬",
+      "released": "‮Released‬",
+      "releasedVersion": "‮Released · version ‬{version}"
+    },
+    "whereNext": {
+      "draftItems": "‮Next: draft words and phrases‬",
+      "draftSentences": "‮Next: draft sentences‬",
+      "reviewText": "‮Next: review them‬",
+      "redoText": "‮Next: rework or draft again‬",
+      "voice": "‮Next: voice the text‬",
+      "reviewAudio": "‮Next: listen to the clips‬",
+      "spotCheck": "‮Next: spot check‬",
+      "release": "‮Next: release‬"
+    },
+    "done": {
+      "eyebrow": "‮Step complete‬",
+      "textItems": "{approved,plural,one{‮The ‬#‮ word or phrase is approved‬} other{‮All ‬#‮ words and phrases approved‬}}",
+      "textItemsSentBack": "‮Words and phrases reviewed: ‬{approved}‮ approved, ‬{back}‮ sent back for changes‬",
+      "textItemsOthers": "‮Your queue is empty: ‬{waiting}‮ still in review with others‬",
+      "textSentences": "{approved,plural,one{‮The ‬#‮ sentence is approved‬} other{‮All ‬#‮ sentences approved‬}}",
+      "textSentencesSentBack": "‮Sentences reviewed: ‬{approved}‮ approved, ‬{back}‮ sent back for changes‬",
+      "textSentencesOthers": "‮Your queue is empty: ‬{waiting}‮ still in review with others‬",
+      "audio": "{approved,plural,one{‮The ‬#‮ clip is approved‬} other{‮All ‬#‮ clips approved‬}}",
+      "audioSentBack": "‮Clips reviewed: ‬{approved}‮ approved, ‬{back,plural,one{#‮ take‬} other{#‮ takes‬}}‮ to redo‬",
+      "spot": "‮Spot check recorded for Unit ‬{n}",
+      "release": "‮Released: ‬{packs,plural,one{#‮ pack‬} other{#‮ packs‬}}‮ published‬",
+      "draft": {
+        "items": "‮Unit ‬{n}‮’s words and phrases are drafted: ‬{waiting}‮ waiting for review‬",
+        "sentences": "‮Unit ‬{n}‮’s sentences are drafted: ‬{waiting}‮ waiting for review‬",
+        "voice": "‮Unit ‬{n}‮ is voiced: ‬{waiting,plural,one{#‮ clip‬} other{#‮ clips‬}}‮ waiting for you‬",
+        "redo": "‮The requested takes are voiced again: ‬{waiting,plural,one{#‮ clip‬} other{#‮ clips‬}}‮ waiting for you‬"
+      },
+      "textEmpty": "‮Nothing is waiting for you in this unit’s text review‬",
+      "audioEmpty": "‮Nothing is waiting for you in this unit’s audio review‬"
     }
   }
 }

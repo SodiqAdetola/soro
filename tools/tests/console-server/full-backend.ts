@@ -1,5 +1,6 @@
 // The whole bridge for the cross-cutting tests (spec 002 T097, T099): every real command a
 // console operation calls, wired to one stateful fake backend over the console fixtures.
+import { contentPullCommand } from '../../src/commands/content-pull.ts';
 import { checkCommand } from '../../src/commands/check.ts';
 import { contentLifecycleCommands } from '../../src/commands/content-lifecycle.ts';
 import { designCommands } from '../../src/commands/design.ts';
@@ -23,6 +24,7 @@ export const allCommands = (f: FetchFn): Command[] => [
   ...contentLifecycleCommands(f, () => NOW),
   checkCommand(f, () => NOW),
   statusCommand(f),
+  contentPullCommand(f),
   budgetStatusCommand(() => NOW),
   spotCheckRecordCommand,
   spotCheckStatusCommand,

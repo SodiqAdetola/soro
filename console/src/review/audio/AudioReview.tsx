@@ -4,7 +4,7 @@
 // p plays every clip in order and Esc stops. Approving a clip with several takes approves the
 // chosen take and requests changes on the others; n (or r) requests a new take with a reason. A clip that
 // cannot be played cannot be approved. Playback is said in words, never by sound alone.
-import { InfoCard, Text } from '@soro/frontend/ui';
+import { Text } from '@soro/frontend/ui';
 import { useStyles, useTheme, type Theme } from '@soro/frontend/theme';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -19,6 +19,7 @@ import { hover } from '../../ui/hover.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import { useAnnounce } from '../../ui/LiveRegion.tsx';
 import { Empty, ErrorState, Loading, useIssueText } from '../../ui/states.tsx';
+import { StepDone } from '../../ui/StepDone.tsx';
 import { useReviewKeys, type ReviewAction } from '../keyboard.ts';
 import { UndoBar } from '../UndoBar.tsx';
 import { UNDO_MS, useUndoableDecision } from '../undo.ts';
@@ -299,7 +300,7 @@ export function AudioReview({
     ) : !entries ? (
       <Loading />
     ) : !entries.length ? (
-      <Empty />
+      <StepDone courseId={courseId} unitId={unitId} finished={{ screen: 'audio' }} />
     ) : undefined;
   if (state || !entries) return <ReviewState>{state}</ReviewState>;
   const allDone = entries.every((e) => decided.has(keyOf(e)));
@@ -337,8 +338,8 @@ export function AudioReview({
         label={t('console.audio.progressLabel', { done, total: entries.length, left })}
       />
       {allDone ? (
-        <View role="status" style={styles.banner}>
-          <InfoCard title={t('console.audio.allDone')} />
+        <View style={styles.banner}>
+          <StepDone courseId={courseId} unitId={unitId} finished={{ screen: 'audio' }} />
         </View>
       ) : null}
       <ReviewColumns>

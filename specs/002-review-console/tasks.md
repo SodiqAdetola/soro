@@ -341,6 +341,28 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   `console.text.checkLabel.<checkId>`, with the raw ID for a check that has no label
   (tools/tests/status-plan.test.ts, console/tests/text-review.test.tsx)
 
+- [X] T107 [US1] [US2] [US3] [US4] [US5] [US9] Guided workflow (2026-12-27, after an approved unit
+  was drafted again by mistake and finished queues sat silent): every screen shows where the unit
+  is and what's next (contracts/console-ui.md "Guided workflow"). The draft page becomes the unit's
+  ordered steps (words and phrases, sentences, voice, redo takes) with states in words, the next
+  step pre-selected with its estimate and Start under it, and finished steps only behind "Draft
+  again" with a warning and confirmation; the bridge refuses drafting an approved step again
+  without `replaceApproved: true` (`409 APPROVED_DRAFT`; `draft --estimate` reports
+  `approvedDraft`). A completion card (what was finished, a primary next-step button, a link back
+  to the dashboard) on text and audio review, the draft page, spot check and release. Next up and
+  unit rows name the real next step; draft links carry `?step=`. **Cause of the mistaken draft**:
+  "Draft sentences" opened the draft page with nothing selected (it read only `?run=redo`) and
+  "Draft the unit's learning items" first, and nothing guarded an approved step. Drafting
+  sentences and voicing read approved records from the course files, so the draft page first runs
+  `soro content pull` through the new owner-only `POST /content/pull`. `content pull` no longer
+  writes a superseded run's content items (run 20261227211030-452fba replaced 382d0a, both
+  approved: only 452fba's reach the course) and starts from an empty items.json. Tests:
+  console/tests/steps.test.ts, draft.test.tsx (rewritten), workflow.test.tsx (one synthetic unit
+  from draft to release through each next-step button), text/audio/spot-check/release/dashboard
+  tests; tools/tests/content-pull.test.ts, draft-records.test.ts, console-server/jobs.test.ts,
+  status.test.ts (pull parity), no-repo-writes.test.ts; Playwright console/e2e/workflow.spec.ts
+  and screenshots of the draft steps and a completion card (macOS and Linux)
+
 ---
 
 ## Dependencies & Execution Order

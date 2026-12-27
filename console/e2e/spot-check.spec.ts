@@ -10,8 +10,9 @@ test('a reviewer records a unit’s spot check', async ({ page }) => {
   await axeClean(page);
   await page.getByRole('radio', { name: 'Passed' }).click();
   await page.getByRole('button', { name: 'Record the spot check' }).click();
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Spot check recorded for u2' }),
-  ).toBeVisible();
+  const done = page.getByTestId('step-done');
+  await expect(done.getByRole('heading')).toHaveText('Spot check recorded for Unit 2');
+  await expect(done.getByRole('link', { name: 'Back to the dashboard' })).toBeVisible();
   await expect(page.getByText(/^Last checked .* by rev-zz-01: Passed$/)).toBeVisible();
+  await axeClean(page);
 });

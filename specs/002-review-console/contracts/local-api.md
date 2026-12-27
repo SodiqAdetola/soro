@@ -96,7 +96,8 @@ maintainer, local build only).
 | Method and path | G | Command | Notes |
 |---|---|---|---|
 | `POST /estimates` `{operation, courseId, unitId \| sentenceId \| learningItemId, direction?, redoRequested?}` | O | `draft --estimate` / `content synthesize --estimate` (new flags) | `Estimate`. No provider call, no key read. |
-| `POST /jobs` `{estimateId, confirmed: true}` | O | `draft` / `content synthesize`, then `check`, `review assign` to the caller | Refused unless the estimate exists, is unexpired, its inputs are unchanged and it still fits (`409 ESTIMATE_STALE`, `409 OVER_CAP`). Reads the Keychain only here. `409 JOB_RUNNING` if a paid job is running. |
+| `POST /jobs` `{estimateId, confirmed: true, replaceUnreviewed?, replaceApproved?}` | O | `draft` / `content synthesize`, then `check`, `review assign` to the caller | Refused unless the estimate exists, is unexpired, its inputs are unchanged and it still fits (`409 ESTIMATE_STALE`, `409 OVER_CAP`). A run that would supersede an undecided draft needs `replaceUnreviewed: true` (`409 UNREVIEWED_DRAFT`), and one that would draft an approved step again needs `replaceApproved: true` (`409 APPROVED_DRAFT`; added 2026-12-27). Reads the Keychain only here. `409 JOB_RUNNING` if a paid job is running. |
+| `POST /content/pull` `{courseId}` | O | `content pull --course` | Added 2026-12-27: brings approved items and drafted records into the course files, which drafting sentences and voicing read; the draft page runs it before estimating those steps. A superseded run's content items are never brought in. |
 | `GET /jobs/:jobId` | O | – | `Job`. The poll's token replaces the job's token (research D6). |
 
 ## Spot checks

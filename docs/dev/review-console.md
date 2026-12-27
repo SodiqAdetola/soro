@@ -88,6 +88,18 @@ language, because the meanings, translations and base-language answers are revie
 `Cmd+Enter`. Every decision goes through the same `soro` command as the terminal, with your own
 session, so records and refusals are identical.
 
+## A unit's steps
+
+Each unit goes: draft words and phrases, review them, draft sentences, review them, voice the
+approved text, listen to the clips, spot-check, release. The dashboard says where each unit is
+and what comes next, and **Next up** links to that step. A unit's **Draft** page lists its steps
+in order, says which are done, in review, waiting or next, and starts on the next one with its
+cost under it. A finished step can be drafted again only through **Draft again** and its
+confirmation, which says what it replaces. Before drafting sentences or voicing, the page brings
+the approved words into the course (`soro content pull`), so you no longer run that by hand.
+When a queue empties or a run, spot check or release finishes, the screen says what was done and
+offers the next step.
+
 ## Drafting and voicing, and the provider key
 
 The Gemini key stays in the macOS Keychain under `soro-gemini-api-key`

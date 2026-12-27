@@ -7,7 +7,9 @@ test('the dashboard shows each unit’s state and leads to its review', async ({
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'Section 1' })).toBeVisible();
   await expect(
-    page.getByTestId('unit-u1').getByRole('img', { name: /^Unit 1: Review text, \d+ waiting$/ }),
+    page.getByTestId('unit-u1').getByRole('img', {
+      name: /^Unit 1: Review text, Words and phrases in review · \d+ waiting · Next: review them$/,
+    }),
   ).toBeVisible();
   await expect(page.getByTestId('next-up')).toContainText('Finish reviewing Unit 1');
   await axeClean(page);

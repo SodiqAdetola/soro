@@ -184,6 +184,15 @@ export type Estimate = {
   expiresAt: string;
   /** An earlier draft of the unit with items not decided yet: this run would supersede it. */
   unreviewedDraft?: { runId: string; createdAt: string; undecided: number };
+  /** The step's newest draft already has approved items: drafting again replaces them. */
+  approvedDraft?: { runId: string; createdAt: string; approved: number };
+};
+
+/** What `content pull` returns (only the parts the console reads). */
+export type PullResult = {
+  added: number;
+  updated: number;
+  records: { learningItems: number; sentences: number; alternatives: number } | null;
 };
 
 /** data-model.md `Job`. */

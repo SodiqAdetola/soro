@@ -31,6 +31,23 @@ const PLAN = {
   refused: [],
 };
 
+const zero = { drafted: 0, inReview: 0, changesRequested: 0, approved: 0, voiced: 0, released: 0 };
+const unitStatus = (unitId: string, ready: boolean) => ({
+  unitId,
+  title: `can-do ${unitId}`,
+  sectionId: 's1',
+  sectionApproved: true,
+  counts: {
+    items: ready ? { ...zero, voiced: 3 } : zero,
+    sentences: ready ? { ...zero, voiced: 2 } : zero,
+    clips: ready ? { ...zero, approved: 5 } : zero,
+  },
+  spotCheck: { coversCurrentScope: ready },
+  released: {},
+  ready,
+  generated: true,
+});
+
 function show(routes: Record<string, Parameters<typeof fakeBridge>[0][string]> = {}) {
   withConsoleToken();
   let builds = 0;
@@ -40,10 +57,7 @@ function show(routes: Record<string, Parameters<typeof fakeBridge>[0][string]> =
     'GET /courses/zz-synthetic-dev/status': ok({
       courseId: 'zz-synthetic-dev',
       languageCode: 'zz-synthetic',
-      units: [
-        { unitId: 'u3', ready: true },
-        { unitId: 'u1', ready: false },
-      ],
+      units: [unitStatus('u3', true), unitStatus('u1', false)],
     }),
     'POST /releases/build': () => ok({ ...PLAN, buildId: `build-${++builds}` }),
     'POST /releases/publish': ok({ published: 1 }),
@@ -88,6 +102,10 @@ describe('release screen', () => {
       ]),
     );
     expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    // The step's completion state, with the next step.
+    const done = await screen.findByTestId('step-done');
+    expect(within(done).getByText('Released: 1 pack published')).toBeTruthy();
+    expect(within(done).getByRole('link', { name: 'Back to the dashboard' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Build and check' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     fireEvent.click(

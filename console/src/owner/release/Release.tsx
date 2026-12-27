@@ -13,6 +13,7 @@ import { Modal } from '../../ui/Modal.tsx';
 import { useConsoleT } from '../../i18n/index.ts';
 import { useAnnounce } from '../../ui/LiveRegion.tsx';
 import { useIssueText } from '../../ui/states.tsx';
+import { StepDone } from '../../ui/StepDone.tsx';
 import { useOwner } from '../context.tsx';
 
 export function Release({ courseId }: { courseId: string }) {
@@ -27,6 +28,8 @@ export function Release({ courseId }: { courseId: string }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
+  /** Packs published in this visit: the step's completion state shows. */
+  const [published, setPublished] = useState<number>();
 
   useEffect(() => {
     void review
@@ -51,6 +54,7 @@ export function Release({ courseId }: { courseId: string }) {
   const publish = async () => {
     const id = plan?.data?.buildId;
     if (!id) return;
+    const packs = plan?.data?.packs.length ?? 0;
     setConfirming(false);
     // A build is published once: another publish needs a new build and confirmation.
     setPlan(undefined);
@@ -59,6 +63,7 @@ export function Release({ courseId }: { courseId: string }) {
     setBusy(false);
     if (!r.outcome.ok) return setMessage(issueText(r.outcome.errors[0]));
     announce(t('console.release.published'));
+    setPublished(packs);
   };
 
   return (
@@ -66,6 +71,9 @@ export function Release({ courseId }: { courseId: string }) {
       <Text variant="title" role="heading">
         {t('console.release.title', { courseId })}
       </Text>
+      {published !== undefined ? (
+        <StepDone courseId={courseId} finished={{ screen: 'release', packs: published }} />
+      ) : null}
       <Text>
         {ready?.length
           ? t('console.release.ready', { units: ready.join(', ') })

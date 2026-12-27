@@ -10,6 +10,7 @@ import {
   currentDraftRecords,
   readDraftRuns,
   supersedeDraftRuns,
+  earlierDrafts,
   unreviewedDraft,
 } from '../src/lib/draft-records.ts';
 import type { Context } from '../src/lib/command.ts';
@@ -112,5 +113,32 @@ describe('draft records', () => {
       draft: { runId: 'r2', createdAt: '2026-12-27T20:04:45Z', undecided: 2 },
     });
     expect(await unreviewedDraft(fetchFn, ctx, dir, 'u02', 'draft.item')).toEqual({ ok: true });
+  });
+
+  it('reports the newest current run with approved items: drafting a finished step again', async () => {
+    const dir = runsDir([
+      run('r1', '2026-12-27T19:59:58Z', ['li.a'], { supersededBy: 'r2' }),
+      run('r2', '2026-12-27T20:04:45Z', ['li.a', 'li.b']),
+    ]);
+    const approved = new Set([
+      'r2.li.a.form',
+      'r2.li.a.meaning',
+      'r2.li.b.form',
+      'r2.li.b.meaning',
+    ]);
+    const fetchFn = (async (url: string) => {
+      const ids = /=in\.\(([^)]*)\)/.exec(decodeURIComponent(url))![1]!.split(',');
+      const rows = ids
+        .filter((id) => approved.has(id))
+        .map((id) => ({ item_id: id, version: 1, approval_status: 'approved' }));
+      return new Response(JSON.stringify(rows), { status: 200 });
+    }) as never;
+    const ctx: Context = { repoRoot: '/repo', env: { ...backendEnv }, homeDir: '/home' };
+    expect(await earlierDrafts(fetchFn, ctx, dir, 'u01', 'draft.item')).toEqual({
+      ok: true,
+      approved: { runId: 'r2', createdAt: '2026-12-27T20:04:45Z', approved: 4 },
+    });
+    expect(await unreviewedDraft(fetchFn, ctx, dir, 'u01', 'draft.item')).toEqual({ ok: true });
+    expect(await earlierDrafts(fetchFn, ctx, dir, 'u01', 'draft.sentence')).toEqual({ ok: true });
   });
 });

@@ -1,82 +1,148 @@
-// Draft and voice a unit (spec 002 T070; US4; FR-012 to FR-014; research D6, D7). Owner-only.
-// The cost is always shown first: an estimate (no provider call, no key), then a dialog with what
-// will be produced, the estimate, the cap and what is left, and an explicit Start that names the
-// amount. There is no "don't ask again": every run needs a new estimate and a new confirmation,
-// and an estimate that does not fit has no Start. The run's progress, outcome and actual cost
-// follow. A language with no voice is not offered voicing.
-import { Button, Text } from '@soro/frontend/ui';
+// Draft and voice a unit (spec 002 T070; US4; FR-012 to FR-014; research D6, D7), as the unit's
+// ordered steps (redesigned 2026-12-27, after an approved unit was drafted again by mistake):
+// 1 Draft words and phrases, 2 Draft sentences, 3 Voice approved text, 4 Redo requested takes.
+// Accepted answers are drafted with each word and sentence, so they are no step of their own.
+// Each step says where it stands in plain words (src/dashboard/steps.ts). The next step is
+// pre-selected and highlighted, with its estimate and Start directly under it; a link's `?step=`
+// pre-selects that step when it can start. A finished step opens only behind "Draft again", with a
+// warning and an explicit confirmation, and the bridge refuses the run without it
+// (APPROVED_DRAFT). Steps that wait for an earlier one, or have nothing to do, cannot be chosen.
+//
+// The cost is always shown first: an estimate (no provider call, no key) with what will be
+// produced, the estimate, the cap and what is left, and a Start that names the amount. There is
+// no "don't ask again": every run needs a new estimate and its own Start, and an estimate that
+// does not fit has no Start. Before estimating sentences or voicing, approved records are brought
+// into the course (`soro content pull`), since those steps read them from there. When a run
+// succeeds, the step's completion state offers the next step.
+import { Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
-import { Link } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useAuth } from '../../auth/AuthProvider.tsx';
 import type { Issue } from '../../gateway/bridge.ts';
-import type { Estimate, EstimateRequest, Job } from '../../gateway/types.ts';
-import { Modal } from '../../ui/Modal.tsx';
+import type { Estimate, Job, UnitStatus } from '../../gateway/types.ts';
+import { preselect, unitSteps, type StepId, type UnitStep } from '../../dashboard/steps.ts';
 import { useConsoleT, type ConsoleKey } from '../../i18n/index.ts';
-import { useIssueText } from '../../ui/states.tsx';
+import { Action, card, fonts } from '../../ui/controls.tsx';
+import { ErrorState, Loading, useIssueText } from '../../ui/states.tsx';
+import { StepDone } from '../../ui/StepDone.tsx';
 import { useOwner } from '../context.tsx';
 
-type Choice = 'draft.item' | 'draft.sentence' | 'synthesize' | 'redo';
 const usd = (n: number) => n.toFixed(2);
+const enc = encodeURIComponent;
+
+/** Steps that draft text: they can be drafted again behind a confirmation. */
+const TEXT_STEPS: ReadonlySet<StepId> = new Set(['items', 'sentences']);
+/** Steps whose run reads approved records from the course files. */
+const PULL_FIRST: ReadonlySet<StepId> = new Set(['sentences', 'voice', 'redo']);
 
 export function DraftRun({
   courseId,
   unitId,
   hasAudio,
-  initial,
+  initialStep,
   pollMs = 1000,
 }: {
   courseId: string;
   unitId: string;
   hasAudio: boolean;
-  initial?: Choice;
+  /** The step a link asked for (`?step=`); pre-selected when it can start. */
+  initialStep?: string;
   pollMs?: number;
 }) {
   const t = useConsoleT();
   const owner = useOwner();
+  const { review } = useAuth();
   const issueText = useIssueText();
   const styles = useStyles(makeStyles);
-  const choices: Choice[] = hasAudio
-    ? ['draft.item', 'draft.sentence', 'synthesize', 'redo']
-    : ['draft.item', 'draft.sentence'];
-  const [choice, setChoice] = useState<Choice | undefined>(
-    initial && choices.includes(initial) ? initial : undefined,
-  );
+
+  const [unit, setUnit] = useState<{ status: UnitStatus; n: number }>();
+  const [loadErrors, setLoadErrors] = useState<Issue[]>();
+  const [selected, setSelected] = useState<StepId>();
+  /** Finished steps the maintainer confirmed drafting again. */
+  const [again, setAgain] = useState<ReadonlySet<StepId>>(new Set());
+  /** The finished step whose "Draft again" warning is open. */
+  const [asking, setAsking] = useState<StepId>();
   const [estimate, setEstimate] = useState<Estimate>();
+  const [pulled, setPulled] = useState<number>();
   const [job, setJob] = useState<Job>();
+  const [jobStep, setJobStep] = useState<StepId>();
   const [error, setError] = useState<Issue[]>();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'estimate' | 'start'>();
+  const chosen = useRef(false);
 
-  const request = (c: Choice): EstimateRequest =>
-    c === 'synthesize' || c === 'redo'
-      ? {
-          operation: 'synthesize',
-          courseId,
-          unitId,
-          ...(c === 'redo' ? { redoRequested: true } : {}),
+  const load = useCallback(async () => {
+    const r = await review.status(courseId);
+    if (!r.outcome.ok || !r.outcome.data) return setLoadErrors(r.outcome.errors);
+    const at = r.outcome.data.units.findIndex((u) => u.unitId === unitId);
+    if (at < 0) return setLoadErrors([{ code: 'UNIT_NOT_FOUND', message: unitId }]);
+    setLoadErrors(undefined);
+    setUnit({ status: r.outcome.data.units[at]!, n: at + 1 });
+  }, [review, courseId, unitId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const steps = unit ? unitSteps(unit.status, hasAudio) : [];
+  const startable = (s: UnitStep) => s.state === 'todo' || s.state === 'changes' || again.has(s.id);
+
+  // Pre-select once the status is read: the step the link asked for, else the next one.
+  useEffect(() => {
+    if (!unit || chosen.current) return;
+    chosen.current = true;
+    setSelected(preselect(unitSteps(unit.status, hasAudio), initialStep));
+  }, [unit, hasAudio, initialStep]);
+
+  const ask = useCallback(
+    async (s: StepId) => {
+      setBusy('estimate');
+      setError(undefined);
+      setEstimate(undefined);
+      setPulled(undefined);
+      if (PULL_FIRST.has(s)) {
+        const p = await owner.pullContent(courseId);
+        if (!p.outcome.ok || !p.outcome.data) {
+          setBusy(undefined);
+          return setError(p.outcome.errors);
         }
-      : { operation: c, courseId, unitId };
+        const r = p.outcome.data.records;
+        const brought = (r?.learningItems ?? 0) + (r?.sentences ?? 0);
+        if (brought) setPulled(brought);
+      }
+      const r = await owner.estimate(
+        s === 'voice' || s === 'redo'
+          ? {
+              operation: 'synthesize',
+              courseId,
+              unitId,
+              ...(s === 'redo' ? { redoRequested: true } : {}),
+            }
+          : { operation: s === 'items' ? 'draft.item' : 'draft.sentence', courseId, unitId },
+      );
+      setBusy(undefined);
+      if (!r.outcome.ok || !r.outcome.data) return setError(r.outcome.errors);
+      setEstimate(r.outcome.data);
+    },
+    [owner, courseId, unitId],
+  );
 
-  const ask = async () => {
-    if (!choice) return;
-    setBusy(true);
-    setError(undefined);
-    setJob(undefined);
-    const r = await owner.estimate(request(choice));
-    setBusy(false);
-    if (!r.outcome.ok || !r.outcome.data) return setError(r.outcome.errors);
-    setEstimate(r.outcome.data);
-  };
+  // The selected step's estimate, as soon as it is chosen (free: no provider call).
+  const selectedStep = steps.find((s) => s.id === selected);
+  const canStart = !!selectedStep && startable(selectedStep);
+  useEffect(() => {
+    if (selected && canStart && !job) void ask(selected);
+  }, [selected, canStart]);
 
-  const start = async (replaceUnreviewed: boolean) => {
-    if (!estimate) return;
+  const start = async (replaceUnreviewed: boolean, replaceApproved: boolean) => {
+    if (!estimate || !selected) return;
     const id = estimate.estimateId;
     // The estimate is used once, whatever happens next.
     setEstimate(undefined);
-    setBusy(true);
-    const r = await owner.startJob(id, true, replaceUnreviewed);
-    setBusy(false);
+    setBusy('start');
+    const r = await owner.startJob(id, true, replaceUnreviewed, replaceApproved);
+    setBusy(undefined);
     if (!r.outcome.ok || !r.outcome.data) return setError(r.outcome.errors);
+    setJobStep(selected);
     setJob(r.outcome.data);
   };
 
@@ -88,67 +154,293 @@ export function DraftRun({
     }, pollMs);
     return () => clearTimeout(timer);
   }, [job, owner, pollMs]);
+  // A finished run changes where the unit stands: read it again. A step drafted again is
+  // finished once more, so it goes back behind "Draft again".
+  const jobDone = job?.state === 'succeeded' ? job.jobId : undefined;
+  useEffect(() => {
+    if (!jobDone) return;
+    setAgain(new Set());
+    void load();
+  }, [jobDone, load]);
+
+  if (loadErrors) return <ErrorState errors={loadErrors} onRetry={() => void load()} />;
+  if (!unit) return <Loading />;
+  const { status: u, n } = unit;
+  const unitBase = `/c/${enc(courseId)}/u/${enc(unitId)}`;
+
+  const choose = (s: UnitStep) => {
+    if (job?.state === 'running' || busy) return;
+    if (!startable(s)) return;
+    setJob(undefined);
+    setError(undefined);
+    if (selected === s.id) return void ask(s.id);
+    setSelected(s.id);
+  };
 
   return (
     <View style={styles.page}>
-      <Text variant="title" role="heading">
-        {t('console.draft.title', { unitId })}
+      <Text variant="title" role="heading" aria-level={1}>
+        {t('console.draft.title', { n, name: u.title })}
       </Text>
-      <View role="radiogroup" aria-label={t('console.draft.operation')} style={styles.choices}>
-        {choices.map((c) => (
-          <Pressable
-            key={c}
-            role="radio"
-            aria-checked={choice === c}
-            onPress={() => setChoice(c)}
-            style={[styles.choice, choice === c && styles.chosen]}
-          >
-            <Text>{t(`console.draft.op.${c}` as ConsoleKey)}</Text>
-          </Pressable>
-        ))}
-      </View>
       {!hasAudio ? <Text color="textMuted">{t('console.draft.noAudio')}</Text> : null}
-      <View style={styles.row}>
-        <Button
-          label={busy ? t('console.draft.estimating') : t('console.draft.estimate')}
-          disabled={!choice || busy || job?.state === 'running'}
-          onPress={() => void ask()}
+      {job?.state === 'succeeded' && jobStep ? (
+        <StepDone
+          courseId={courseId}
+          unitId={unitId}
+          hasAudio={hasAudio}
+          finished={{ screen: 'draft', step: jobStep }}
         />
-      </View>
-      {error ? (
-        <View role="alert">
-          <Text color="incorrect">{issueText(error[0])}</Text>
-        </View>
       ) : null}
-      {job ? <JobStatus job={job} courseId={courseId} unitId={unitId} /> : null}
-      {estimate ? (
-        <ConfirmRun
-          estimate={estimate}
-          onStart={(replace) => void start(replace)}
-          onCancel={() => setEstimate(undefined)}
+      {!steps.some((s) => s.next || s.state === 'changes') && !job ? (
+        <Text color="textMuted" testID="draft-nothing">
+          {t('console.draft.nextElsewhere')}
+        </Text>
+      ) : null}
+      <View role="radiogroup" aria-label={t('console.draft.steps')} style={styles.steps}>
+        {steps.map((s, i) => {
+          const isSelected = selected === s.id && startable(s);
+          const off = !startable(s);
+          return (
+            <View
+              key={s.id}
+              style={[styles.step, s.next && styles.stepNext, isSelected && styles.stepSelected]}
+              testID={`step-${s.id}`}
+            >
+              <Pressable
+                role="radio"
+                aria-checked={isSelected}
+                disabled={off}
+                aria-disabled={off || undefined}
+                aria-label={`${i + 1}. ${t(`console.draft.step.${s.id}`)}: ${stateText(t, s)}`}
+                onPress={() => choose(s)}
+                style={styles.stepHead}
+              >
+                <View
+                  style={[
+                    styles.num,
+                    s.state === 'done' ? styles.numDone : s.next ? styles.numNext : styles.numIdle,
+                  ]}
+                >
+                  <Text
+                    style={styles.numText}
+                    color={s.state === 'done' || s.next ? 'onPrimary' : 'textMuted'}
+                  >
+                    {s.state === 'done' ? '✓' : String(i + 1)}
+                  </Text>
+                </View>
+                <View style={styles.stepText}>
+                  <Text
+                    style={styles.stepName}
+                    color={off && s.state !== 'done' ? 'textMuted' : 'text'}
+                  >
+                    {t(`console.draft.step.${s.id}`)}
+                  </Text>
+                  <Text
+                    style={styles.stepState}
+                    color={s.next ? 'accentText' : s.state === 'done' ? 'correct' : 'textMuted'}
+                  >
+                    {stateText(t, s)}
+                  </Text>
+                </View>
+              </Pressable>
+              <StepLinks
+                step={s}
+                unitBase={unitBase}
+                canAgain={
+                  TEXT_STEPS.has(s.id) &&
+                  !again.has(s.id) &&
+                  (s.state === 'done' || s.state === 'review')
+                }
+                onAgain={() => setAsking(s.id)}
+              />
+              {asking === s.id ? (
+                <View role="alert" style={styles.warning} testID={`again-${s.id}`}>
+                  <Text>
+                    {t(
+                      s.state === 'review'
+                        ? 'console.draft.againWarningReview'
+                        : 'console.draft.againWarning',
+                      { count: s.count },
+                    )}
+                  </Text>
+                  <View style={styles.row}>
+                    <Action
+                      size="m"
+                      variant="danger"
+                      label={t('console.draft.againConfirm')}
+                      onPress={() => {
+                        setAgain((a) => new Set(a).add(s.id));
+                        setAsking(undefined);
+                        setJob(undefined);
+                        setSelected(s.id);
+                      }}
+                    />
+                    <Action
+                      size="m"
+                      variant="link"
+                      label={t('console.draft.againCancel')}
+                      onPress={() => setAsking(undefined)}
+                    />
+                  </View>
+                </View>
+              ) : null}
+              {isSelected && !(job?.state === 'running' && jobStep === s.id) ? (
+                <View style={styles.run}>
+                  {busy === 'estimate' ? (
+                    <Text color="textMuted">
+                      {PULL_FIRST.has(s.id) && !estimate
+                        ? t('console.draft.pulling')
+                        : t('console.draft.estimating')}
+                    </Text>
+                  ) : null}
+                  {pulled ? (
+                    <Text color="textMuted">{t('console.draft.pulled', { count: pulled })}</Text>
+                  ) : null}
+                  {error ? (
+                    <View role="alert">
+                      <Text color="incorrect">{issueText(error[0])}</Text>
+                    </View>
+                  ) : null}
+                  {!estimate && !busy ? (
+                    <View style={styles.row}>
+                      <Action
+                        size="m"
+                        label={t('console.draft.estimateAgain')}
+                        onPress={() => void ask(s.id)}
+                      />
+                    </View>
+                  ) : null}
+                  {estimate ? (
+                    <EstimatePanel
+                      estimate={estimate}
+                      confirmedAgain={again.has(s.id)}
+                      busy={busy === 'start'}
+                      onStart={(ru, ra) => void start(ru, ra)}
+                    />
+                  ) : null}
+                </View>
+              ) : null}
+              {job && jobStep === s.id ? <JobStatus job={job} /> : null}
+            </View>
+          );
+        })}
+      </View>
+      <View style={styles.row}>
+        <Action variant="link" label={t('console.flow.dashboard')} href="/" />
+      </View>
+    </View>
+  );
+}
+
+function stateText(t: ReturnType<typeof useConsoleT>, s: UnitStep): string {
+  switch (s.state) {
+    case 'done':
+      return t(s.id === 'voice' ? 'console.draft.state.doneVoice' : 'console.draft.state.done', {
+        count: s.count,
+      });
+    case 'todo':
+      return s.next
+        ? s.count
+          ? t('console.draft.state.nextCount', { count: s.count })
+          : t('console.draft.state.next')
+        : t('console.draft.state.ready', { count: s.count });
+    case 'review':
+      return t(
+        s.id === 'voice' ? 'console.draft.state.reviewClips' : 'console.draft.state.review',
+        {
+          count: s.count,
+        },
+      );
+    case 'changes':
+      return t('console.draft.state.changes', { count: s.count });
+    case 'waiting':
+      return s.waitingFor === 'design'
+        ? t('console.draft.state.waitingDesign')
+        : s.waitingFor === 'sentences'
+          ? t('console.draft.state.waitingSentences')
+          : t('console.draft.state.waitingItems');
+    case 'nothing':
+      return t('console.draft.state.nothing');
+  }
+}
+
+/** A step's links: to its review screen while it waits there, to design approvals while it
+ * waits for them, and "Draft again" behind a warning for a finished or reviewed text step. */
+function StepLinks({
+  step: s,
+  unitBase,
+  canAgain,
+  onAgain,
+}: {
+  step: UnitStep;
+  unitBase: string;
+  canAgain: boolean;
+  onAgain: () => void;
+}) {
+  const t = useConsoleT();
+  const styles = useStyles(makeStyles);
+  const review =
+    s.state === 'review'
+      ? s.id === 'voice'
+        ? `${unitBase}/audio`
+        : `${unitBase}/text`
+      : undefined;
+  if (!review && !canAgain && s.waitingFor !== 'design') return null;
+  return (
+    <View style={styles.links}>
+      {review ? (
+        <Action
+          size="m"
+          label={t('console.draft.reviewThem')}
+          accessibilityLabel={`${t('console.draft.reviewThem')}: ${t(`console.draft.step.${s.id}` as ConsoleKey)}`}
+          href={review}
+        />
+      ) : null}
+      {s.waitingFor === 'design' ? (
+        <Action size="m" label={t('console.draft.openDesign')} href="/owner/design" />
+      ) : null}
+      {canAgain ? (
+        <Action
+          size="m"
+          variant="link"
+          label={t('console.draft.again')}
+          accessibilityLabel={`${t('console.draft.again')}: ${t(`console.draft.step.${s.id}` as ConsoleKey)}`}
+          onPress={onAgain}
         />
       ) : null}
     </View>
   );
 }
 
-function ConfirmRun({
+/** The estimate, directly under its step, and the Start that names the amount. */
+function EstimatePanel({
   estimate: e,
+  confirmedAgain,
+  busy,
   onStart,
-  onCancel,
 }: {
   estimate: Estimate;
-  onStart: (replaceUnreviewed: boolean) => void;
-  onCancel: () => void;
+  /** The maintainer already confirmed drafting this step again ("Draft again"). */
+  confirmedAgain: boolean;
+  busy: boolean;
+  onStart: (replaceUnreviewed: boolean, replaceApproved: boolean) => void;
 }) {
   const t = useConsoleT();
   const styles = useStyles(makeStyles);
   const kinds = e.produces.kinds.join(', ');
   const bounded = e.estimateUsd !== null;
-  const earlier = e.unreviewedDraft;
+  const earlier = confirmedAgain ? undefined : e.unreviewedDraft;
+  const approved = confirmedAgain ? undefined : e.approvedDraft;
   const [replace, setReplace] = useState(false);
+  const [replaceApproved, setReplaceApproved] = useState(false);
+  const blocked = (!!earlier && !replace) || (!!approved && !replaceApproved);
   return (
-    <Modal title={t('console.draft.confirmTitle')} onClose={onCancel}>
+    <View
+      style={styles.estimate}
+      testID="estimate"
+      role="group"
+      aria-label={t('console.draft.confirmTitle')}
+    >
       <Text>
         {e.produces.count !== undefined
           ? t('console.draft.producesCount', { count: e.produces.count, kinds })
@@ -179,41 +471,82 @@ function ConfirmRun({
         </View>
       ) : null}
       {earlier ? (
-        <View role="alert" style={styles.earlier} testID="unreviewed-draft">
+        <View role="alert" style={styles.gap} testID="unreviewed-draft">
           <Text color="incorrect">
             {t('console.draft.unreviewed', {
               time: earlier.createdAt.slice(0, 16).replace('T', ' '),
               undecided: earlier.undecided,
             })}
           </Text>
-          <Pressable
-            role="checkbox"
-            aria-checked={replace}
+          <Check
+            checked={replace}
             onPress={() => setReplace(!replace)}
-            style={styles.choice}
-          >
-            <Text>{t('console.draft.replaceUnreviewed')}</Text>
-          </Pressable>
+            label={t('console.draft.replaceUnreviewed')}
+          />
+        </View>
+      ) : null}
+      {approved ? (
+        <View role="alert" style={styles.gap} testID="approved-draft">
+          <Text color="incorrect">
+            {t('console.draft.approvedEarlier', {
+              time: approved.createdAt.slice(0, 16).replace('T', ' '),
+              approved: approved.approved,
+            })}
+          </Text>
+          <Check
+            checked={replaceApproved}
+            onPress={() => setReplaceApproved(!replaceApproved)}
+            label={t('console.draft.replaceApproved')}
+          />
         </View>
       ) : null}
       <Text variant="bodyS" color="textMuted">
         {t('console.draft.expires', { time: e.expiresAt.slice(11, 16) })}
       </Text>
-      <View style={styles.actions}>
-        <Button label={t('console.draft.cancel')} variant="ghost" onPress={onCancel} />
-        {e.fits && bounded ? (
-          <Button
+      {e.fits && bounded ? (
+        <View style={styles.row}>
+          <Action
+            variant="primary"
             label={t('console.draft.start', { usd: usd(e.estimateUsd!) })}
-            disabled={!!earlier && !replace}
-            onPress={() => onStart(!!earlier && replace)}
+            disabled={blocked || busy}
+            busy={busy}
+            onPress={() =>
+              onStart(
+                confirmedAgain ? !!e.unreviewedDraft : !!earlier && replace,
+                confirmedAgain ? !!e.approvedDraft : !!approved && replaceApproved,
+              )
+            }
+            testID="start-run"
           />
-        ) : null}
-      </View>
-    </Modal>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
-function JobStatus({ job, courseId, unitId }: { job: Job; courseId: string; unitId: string }) {
+function Check({
+  checked,
+  onPress,
+  label,
+}: {
+  checked: boolean;
+  onPress: () => void;
+  label: string;
+}) {
+  const styles = useStyles(makeStyles);
+  return (
+    <Pressable
+      role="checkbox"
+      aria-checked={checked}
+      onPress={onPress}
+      style={[styles.check, checked && styles.checked]}
+    >
+      <Text>{label}</Text>
+    </Pressable>
+  );
+}
+
+function JobStatus({ job }: { job: Job }) {
   const t = useConsoleT();
   const issueText = useIssueText();
   return (
@@ -226,18 +559,13 @@ function JobStatus({ job, courseId, unitId }: { job: Job; courseId: string; unit
           })}
         </Text>
       ) : job.state === 'succeeded' ? (
-        <>
-          <Text>
-            {t('console.draft.succeeded', {
-              produced: job.result?.produced ?? 0,
-              assigned: job.result?.assigned ?? 0,
-              usd: usd(job.actualUsd ?? 0),
-            })}
-          </Text>
-          <Link href={`/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(unitId)}/text`}>
-            <Text color="link">{t('console.draft.openReview')}</Text>
-          </Link>
-        </>
+        <Text>
+          {t('console.draft.succeeded', {
+            produced: job.result?.produced ?? 0,
+            assigned: job.result?.assigned ?? 0,
+            usd: usd(job.actualUsd ?? 0),
+          })}
+        </Text>
       ) : (
         <Text color="incorrect">
           {t('console.draft.failed', {
@@ -250,12 +578,47 @@ function JobStatus({ job, courseId, unitId }: { job: Job; courseId: string; unit
   );
 }
 
-const makeStyles = (t: Theme) =>
-  StyleSheet.create({
-    earlier: { gap: t.space[2] },
-    page: { gap: t.space[4] },
-    choices: { gap: t.space[2] },
-    choice: {
+const makeStyles = (t: Theme) => {
+  const f = fonts(t);
+  return StyleSheet.create({
+    page: { gap: t.space[5] },
+    steps: { gap: t.space[3] },
+    step: {
+      ...card(t),
+      padding: t.space[4],
+      gap: t.space[3],
+    },
+    stepNext: { borderColor: t.color.primary, borderWidth: 2 },
+    stepSelected: { backgroundColor: t.color.primarySubtle },
+    stepHead: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 44 },
+    num: {
+      width: 32,
+      height: 32,
+      borderRadius: t.radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    numDone: { backgroundColor: t.color.correct },
+    numNext: { backgroundColor: t.color.primary },
+    numIdle: { backgroundColor: t.color.surfaceSunken },
+    numText: { fontFamily: f.semibold, fontSize: 15, lineHeight: 20 },
+    stepText: { gap: 2, flexShrink: 1 },
+    stepName: { fontFamily: f.semibold, fontSize: 17, lineHeight: 24 },
+    stepState: { fontFamily: f.regular, fontSize: 14, lineHeight: 20 },
+    links: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3] },
+    warning: {
+      gap: t.space[3],
+      padding: t.space[3],
+      borderRadius: t.radius.m,
+      borderWidth: 1,
+      borderColor: t.color.incorrect,
+    },
+    run: { gap: t.space[3], paddingTop: t.space[1] },
+    estimate: { gap: t.space[2] },
+    gap: { gap: t.space[2] },
+    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3] },
+    check: {
       padding: t.space[3],
       minHeight: 24,
       borderWidth: 2,
@@ -263,7 +626,6 @@ const makeStyles = (t: Theme) =>
       borderRadius: t.radius.m,
       backgroundColor: t.color.surface,
     },
-    chosen: { borderColor: t.color.primary, backgroundColor: t.color.primarySubtle },
-    row: { flexDirection: 'row', gap: t.space[3] },
-    actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: t.space[2] },
+    checked: { borderColor: t.color.primary, backgroundColor: t.color.primarySubtle },
   });
+};

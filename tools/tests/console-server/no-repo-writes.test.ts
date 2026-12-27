@@ -77,6 +77,7 @@ describe('the console writes nothing into this repository', () => {
       ['POST', '/content/withdraw', { itemId: 'zz.wG', reason: 'unsafe' }, maintainerToken],
       ['POST', '/design/approve', { kind: 'spineSettings' }, maintainerToken],
       ['POST', '/releases/build', { courseId: COURSE_ID }, maintainerToken],
+      ['POST', '/content/pull', { courseId: COURSE_ID }, maintainerToken],
     ];
     for (const [method, p, body, token] of writes) {
       const r = await api(method, p, token, body);

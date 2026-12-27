@@ -1,6 +1,8 @@
 // The dashboard's data (spec 002 T060; contracts/local-api.md "Session and dashboard"):
 // `GET /courses/:courseId/status` runs `soro status` (review-only), `GET /budget` runs
-// `soro budget status` (owner-only).
+// `soro budget status` (owner-only). `POST /content/pull` runs `soro content pull` (owner-only;
+// added 2026-12-27): it brings a unit's approved words, phrases and sentences into the course
+// files, which drafting sentences and voicing read, so the draft page runs it before those steps.
 import { z } from 'zod';
 import { operation } from '../operation.ts';
 import { courseFor } from './common.ts';
@@ -36,5 +38,16 @@ export const dashboardOperations = [
         .optional(),
     }),
     handle: ({ query, run }) => run('budget status', query.month ? { month: query.month } : {}),
+  }),
+  operation({
+    method: 'POST',
+    path: '/content/pull',
+    gateway: 'O',
+    body: z.strictObject({ courseId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/) }),
+    async handle({ body, session, config, run }) {
+      const course = courseFor(config, session, body.courseId);
+      if (!course.ok) return course.result;
+      return run('content pull', { course: body.courseId });
+    },
   }),
 ];

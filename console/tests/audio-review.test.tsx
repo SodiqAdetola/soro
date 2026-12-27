@@ -209,6 +209,58 @@ describe('audio review screen', () => {
     );
   });
 
+  // Added 2026-12-27: a finished queue says so and offers the next step.
+  it('when the last clip is decided: what was approved, and a button for the next step', async () => {
+    const zero = {
+      drafted: 0,
+      inReview: 0,
+      changesRequested: 0,
+      approved: 0,
+      voiced: 0,
+      released: 0,
+    };
+    setup({
+      'GET /courses/zz-synthetic-dev/status': ok({
+        courseId: 'zz-synthetic-dev',
+        languageCode: 'zz-synthetic',
+        units: [
+          {
+            unitId: 'u2',
+            title: 'can-do u2',
+            sectionId: 's1',
+            sectionApproved: true,
+            counts: {
+              items: { ...zero, voiced: 2 },
+              sentences: { ...zero, voiced: 1 },
+              clips: { ...zero, approved: 3 },
+            },
+            spotCheck: { coversCurrentScope: false },
+            released: {},
+            ready: false,
+            generated: true,
+          },
+        ],
+      }),
+    });
+    await screen.findByRole('region', { name: 'Clip for li.wG' });
+    await key('a');
+    await waitFor(() => expect(current().getAttribute('aria-label')).toBe('Clip for li.wH'));
+    await waitFor(() =>
+      expect(screen.getByTestId('live-region').textContent).toBe('Approved li.wG'),
+    );
+    await key('a');
+    await waitFor(() => expect(current().getAttribute('aria-label')).toBe('Clip for li.wX'));
+    await waitFor(() =>
+      expect(screen.getByTestId('live-region').textContent).toBe('Approved li.wH'),
+    );
+    await key('a');
+    const done = await screen.findByTestId('step-done');
+    expect(await within(done).findByText('All 3 clips approved')).toBeTruthy();
+    expect(within(done).getByRole('link', { name: 'Spot-check Unit 1' }).getAttribute('href')).toBe(
+      '/c/zz-synthetic-dev/u/u2/spot-check',
+    );
+  });
+
   it('r requests a new take with a reason', async () => {
     const { bridge } = setup();
     await screen.findByRole('region', { name: 'Clip for li.wG' });

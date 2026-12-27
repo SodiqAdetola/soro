@@ -5,7 +5,7 @@
 // recorded, and nothing is shown as decided that was not. Correct (maintainer) saves a new
 // version through `soro review correct` and shows its new checks before Approve is offered again.
 // After a decision, focus moves to the next undecided entry.
-import { Button, InfoCard, Text } from '@soro/frontend/ui';
+import { Button, Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -17,13 +17,13 @@ import { useConsoleDataOptional } from '../../data/ConsoleData.tsx';
 import { Action, Chip, fonts } from '../../ui/controls.tsx';
 import { useAnnounce } from '../../ui/LiveRegion.tsx';
 import {
-  Empty,
   ErrorState,
   Loading,
   PartialResult,
   useIssueText,
   type PartResult,
 } from '../../ui/states.tsx';
+import { StepDone } from '../../ui/StepDone.tsx';
 import { useReviewKeys, type ReviewAction } from '../keyboard.ts';
 import { UndoBar } from '../UndoBar.tsx';
 import { UNDO_MS, useUndoableDecision } from '../undo.ts';
@@ -283,10 +283,11 @@ export function TextReview({
         <Loading />
       </ReviewState>
     );
+  // Nothing (left) in the queue: the step's completion state, never an idle screen.
   if (!entries.length)
     return (
       <ReviewState>
-        <Empty />
+        <StepDone courseId={courseId} unitId={unitId} finished={{ screen: 'text' }} />
       </ReviewState>
     );
   const allDone = entries.every((e) => decided.has(e.id));
@@ -309,8 +310,15 @@ export function TextReview({
         label={t('console.text.progressLabel', { done, total: entries.length, left })}
       />
       {allDone ? (
-        <View role="status" style={styles.banner}>
-          <InfoCard title={t('console.text.allDone')} />
+        <View style={styles.banner}>
+          <StepDone
+            courseId={courseId}
+            unitId={unitId}
+            finished={{
+              screen: 'text',
+              kind: entries.some((e) => e.kind === 'sentence') ? 'sentence' : 'learningItem',
+            }}
+          />
         </View>
       ) : null}
       <ReviewColumns>

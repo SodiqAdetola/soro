@@ -70,7 +70,7 @@ import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
-import { supersedeDraftRuns, unreviewedDraft } from '../lib/draft-records.ts';
+import { earlierDrafts, supersedeDraftRuns } from '../lib/draft-records.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import { corporaRoot, retrieveExamples } from '../lib/retrieval.ts';
 
@@ -540,17 +540,17 @@ export function draftCommand(deps: DraftDeps): Command {
       // upper-bound cost, from the same per-call estimate the budget guard checks before each
       // attempt, and stop. No provider is created, so no key is read and nothing is called.
       if (values.estimate) {
-        // An earlier draft of this unit still undecided: drafting again would supersede it.
+        // An earlier draft of this unit, undecided or approved: drafting again would supersede it.
         const earlier =
           drafts.ok && (task === 'draft.item' || task === 'draft.sentence')
-            ? await unreviewedDraft(
+            ? await earlierDrafts(
                 deps.fetchFn,
                 ctx,
                 path.join(drafts.dir, course.courseId),
                 unitId,
                 task,
               )
-            : ({ ok: true } as { ok: true; draft?: undefined });
+            : ({ ok: true } as Awaited<ReturnType<typeof earlierDrafts>>);
         if (!earlier.ok) return earlier.outcome;
         const estimate = draftEstimate({
           ctx,
@@ -567,10 +567,14 @@ export function draftCommand(deps: DraftDeps): Command {
           ...(itemArg ? { learningItemId: itemArg } : {}),
           count: task === 'draft.sentence' ? count : undefined,
         });
-        return estimate.ok && earlier.draft
+        return estimate.ok && (earlier.unreviewed || earlier.approved)
           ? {
               ...estimate,
-              data: { ...(estimate.data as object), unreviewedDraft: earlier.draft },
+              data: {
+                ...(estimate.data as object),
+                ...(earlier.unreviewed ? { unreviewedDraft: earlier.unreviewed } : {}),
+                ...(earlier.approved ? { approvedDraft: earlier.approved } : {}),
+              },
             }
           : estimate;
       }

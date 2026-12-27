@@ -404,9 +404,70 @@ describe('text review screen', () => {
     expect(screen.getByTestId('undo-bar').textContent).toMatch(/^Approving s\.p1\./);
   });
 
-  it('an empty unit says nothing is waiting', async () => {
+  // Added 2026-12-27: a finished queue says so in plain words and offers the next step.
+  it('when the last entry is decided: what was approved, and a button for the next step', async () => {
+    const zero = {
+      drafted: 0,
+      inReview: 0,
+      changesRequested: 0,
+      approved: 0,
+      voiced: 0,
+      released: 0,
+    };
+    let approved = 0;
+    setup(
+      {
+        [LIST]: ok([entry('li.wA'), entry('li.wB')]),
+        'POST /decisions': () => {
+          approved++;
+          return ok({ pass: 'text', decision: 'approve', decided: [], undecided: [] });
+        },
+        'GET /courses/zz-synthetic-dev/status': () =>
+          ok({
+            courseId: 'zz-synthetic-dev',
+            languageCode: 'zz-synthetic',
+            units: [
+              {
+                unitId: 'u1',
+                title: 'can-do u1',
+                sectionId: 's1',
+                sectionApproved: true,
+                counts: {
+                  items: { ...zero, approved, inReview: 2 - approved },
+                  sentences: zero,
+                  clips: zero,
+                },
+                spotCheck: { coversCurrentScope: false },
+                released: {},
+                ready: false,
+                generated: true,
+              },
+            ],
+          }),
+      },
+      { ...REVIEWER, isMaintainer: true },
+    );
+    await screen.findByRole('region', { name: /^Learning item li\.wA/ });
+    await key('a');
+    await screen.findByRole('region', { name: /^Learning item li\.wB/ });
+    await key('a');
+    const done = await screen.findByTestId('step-done');
+    expect(await within(done).findByText('All 2 words and phrases approved')).toBeTruthy();
+    expect(
+      within(done).getByRole('link', { name: 'Draft Unit 1’s sentences' }).getAttribute('href'),
+    ).toBe('/owner/c/zz-synthetic-dev/u/u1/draft?step=sentences');
+    expect(within(done).getByRole('link', { name: 'Back to the dashboard' })).toBeTruthy();
+  });
+
+  it('an empty queue is never idle: it says where the unit stands and offers the next step', async () => {
     setup({ [LIST]: ok([]) });
-    expect(await screen.findByText('Nothing waiting for review in this unit')).toBeTruthy();
+    const done = await screen.findByTestId('step-done');
+    expect(
+      await within(done).findByText('Nothing is waiting for you in this unit’s text review'),
+    ).toBeTruthy();
+    expect(
+      within(done).getByRole('link', { name: 'Back to the dashboard' }).getAttribute('href'),
+    ).toBe('/');
   });
 });
 

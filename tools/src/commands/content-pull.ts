@@ -16,6 +16,12 @@
 // learning item must be one of its plan unit's target items, and a sentence must pass the core
 // checks (T260) against the course. Anything else is left out and reported. A local record is
 // never replaced or dropped, and a file is written only when it changes.
+//
+// A superseded run's content items (lib/draft-records.ts) are never written to items.json either,
+// even when they were approved before the newer run replaced them: the newer run's items stand
+// for the same records, so writing both would put the same words in the course twice (spec 002,
+// added 2026-12-27). An item that a run not superseded also lists is kept. A course with no
+// items.json yet (a designed course before its first pull) starts from an empty list.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { contentItemSchema, isApprovalValid, type ContentItem } from '@soro/content-schema';
@@ -102,6 +108,12 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
         bundles.set(code, b.value);
       }
 
+      // Content items of superseded draft runs, left out below.
+      const drafts = draftsRoot(values, ctx);
+      const superseded = drafts.ok
+        ? supersededItemIds(path.join(drafts.dir, values.course))
+        : new Set<string>();
+
       const r = await get(
         fetchFn,
         ctx,
@@ -114,8 +126,13 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
       // non-withdrawn rows; every row is checked again here all the same.
       const warnings: Issue[] = [];
       const pulled = new Map<string, ContentItem>();
+      let leftOutSuperseded = 0;
       for (const row of r.data as Row[]) {
         const where = { itemId: row.item_id, message: `version ${row.version}` };
+        if (superseded.has(row.item_id)) {
+          leftOutSuperseded++;
+          continue;
+        }
         if (row.approval_status !== 'approved') {
           warnings.push({ code: 'ITEM_NOT_APPROVED', ...where });
           continue;
@@ -143,7 +160,7 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
       }
 
       const file = path.join(courseDir, 'items.json');
-      const before = readFileSync(file, 'utf8');
+      const before = existsSync(file) ? readFileSync(file, 'utf8') : '[]\n';
       const local = JSON.parse(before) as ContentItem[];
       const index = new Map(local.map((i, n) => [i.itemId, n]));
       let added = 0;
@@ -165,7 +182,6 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
       if (after !== before && (added || updated)) writeFileSync(file, after);
 
       // Drafted records (T297), when a drafts directory is known.
-      const drafts = draftsRoot(values, ctx);
       let records: { learningItems: number; sentences: number; alternatives: number } | null = null;
       if (drafts.ok) {
         const usable = (id: string) => {
@@ -188,7 +204,7 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
       }
       return {
         ok: true,
-        data: { file, added, updated, unchanged, records },
+        data: { file, added, updated, unchanged, superseded: leftOutSuperseded, records },
         errors: [],
         warnings,
       };
@@ -204,6 +220,34 @@ const writeIfChanged = (f: string, list: unknown[]) => {
   if (existsSync(f) && JSON.stringify(JSON.parse(readFileSync(f, 'utf8'))) === now) return;
   writeFileSync(f, JSON.stringify(list, null, 2) + '\n');
 };
+
+/** The content items only superseded draft runs list (none when the folder is missing). */
+function supersededItemIds(runsDir: string): Set<string> {
+  if (!existsSync(runsDir)) return new Set();
+  const runs = readdirSync(runsDir)
+    .filter((f) => f.endsWith('.json'))
+    .flatMap((f) => {
+      try {
+        return [
+          JSON.parse(readFileSync(path.join(runsDir, f), 'utf8')) as {
+            supersededBy?: unknown;
+            items?: { itemId?: unknown }[];
+          },
+        ];
+      } catch {
+        return [];
+      }
+    });
+  const idsOf = (run: (typeof runs)[number]) =>
+    Array.isArray(run.items) ? run.items.map((i) => String(i.itemId)) : [];
+  const live = new Set(runs.filter((run) => typeof run.supersededBy !== 'string').flatMap(idsOf));
+  return new Set(
+    runs
+      .filter((run) => typeof run.supersededBy === 'string')
+      .flatMap(idsOf)
+      .filter((id) => !live.has(id)),
+  );
+}
 
 /** Brings the drafted records of every run file into the course files (T297). */
 function pullRecords(args: {

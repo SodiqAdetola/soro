@@ -9,6 +9,7 @@ import { createClipPlayer } from '../../audio/player.ts';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import type { Result } from '../../gateway/bridge.ts';
 import type { SpotCheckStatus } from '../../gateway/types.ts';
+import { StepDone } from '../../ui/StepDone.tsx';
 import { useConsoleT } from '../../i18n/index.ts';
 import { useAnnounce } from '../../ui/LiveRegion.tsx';
 import { ErrorState, Loading, useIssueText } from '../../ui/states.tsx';
@@ -44,6 +45,8 @@ export function SpotCheck({
     [review, audio.createAudio, audio.createObjectURL],
   );
   useEffect(() => () => player.dispose(), [player]);
+  /** Recorded in this visit: the step's completion state shows above. */
+  const [recorded, setRecorded] = useState(false);
   const load = useCallback(
     () => void review.spotCheckStatus(courseId, unitId).then(setStatus),
     [review, courseId, unitId],
@@ -77,6 +80,7 @@ export function SpotCheck({
     // Said once, in the live region, only after the bridge recorded it.
     announce(t('console.spot.recorded', { unitId }));
     setMessage(undefined);
+    setRecorded(true);
     load();
   };
 
@@ -85,6 +89,9 @@ export function SpotCheck({
       <Text variant="title" role="heading">
         {t('console.spot.title', { unitId })}
       </Text>
+      {recorded ? (
+        <StepDone courseId={courseId} unitId={unitId} finished={{ screen: 'spot' }} />
+      ) : null}
       <Text color="textMuted">{t('console.spot.intro')}</Text>
       <Text>
         {s.last

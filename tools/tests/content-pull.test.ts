@@ -2,7 +2,7 @@
 // into a course's items.json. Only approved, non-withdrawn items with a valid approval record are
 // written; a course directory inside this public repository (except under content/fixtures/) is
 // refused; running it twice changes nothing. The backend is a fake fetch: no network.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -366,5 +366,51 @@ describe('content pull: drafted records (T297)', () => {
     expect(readFileSync(lif, 'utf8')).toBe(before);
     expect(readFileSync(path.join(s.courseDir, 'sentences.json'), 'utf8')).toBe(sentences);
     expect(readJson(s, 'learning-items.json').some((l) => l.learningItemId === 'li.wA')).toBe(true);
+  });
+
+  // Spec 002 (added 2026-12-27): a unit drafted again after its first draft was approved leaves
+  // two approved runs of the same records. Only the newer one's content items and records come in.
+  it("never writes a superseded run's content items, even approved ones, nor its records", async () => {
+    const newer = runOf({
+      runId: 'run2',
+      createdAt: '2026-12-05T11:00:00Z',
+      items: [{ itemId: 'zz.wI' }, { itemId: 'en.wI' }],
+      learningItems: [liI],
+    });
+    const { s, drafts } = drafted(
+      runOf({
+        supersededBy: 'run2',
+        items: [{ itemId: 'zz.old.wI' }, { itemId: 'en.old.wI' }],
+        learningItems: [{ ...liI, formItemIds: ['zz.old.wI'], meaningItemId: 'en.old.wI' }],
+      }),
+      (s) => [
+        approved(s, 'zz.old.wI', '\u05E4\u05E4', 'zz.wB'),
+        approved(s, 'en.old.wI', 'test word I', 'en.wB'),
+      ],
+    );
+    writeFileSync(path.join(drafts, COURSE, 'run2.json'), JSON.stringify(newer));
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    const ids = s.items().map((i) => i.itemId);
+    expect(ids).toContain('zz.wI');
+    expect(ids).not.toContain('zz.old.wI');
+    expect(ids).not.toContain('en.old.wI');
+    expect(ids.filter((id) => id === 'zz.wI')).toHaveLength(1);
+    const lis = readJson(s, 'learning-items.json').filter((l) => l.learningItemId === 'li.wI');
+    expect(lis).toEqual([liI]);
+    expect(s.result().data).toMatchObject({ superseded: 2, records: { learningItems: 1 } });
+    // Running it again changes nothing.
+    const before = readFileSync(s.itemsFile, 'utf8');
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    expect(readFileSync(s.itemsFile, 'utf8')).toBe(before);
+  });
+
+  it('starts from an empty items.json when the course has none yet', async () => {
+    const { s, drafts } = drafted(runOf({ learningItems: [liI] }));
+    const kept = s.items().length;
+    rmSync(s.itemsFile);
+    expect(await s.run(['--drafts', drafts])).toBe(0);
+    expect(s.items().length).toBeGreaterThan(0);
+    expect(s.items().length).toBeLessThan(kept + 10);
+    expect(readJson(s, 'learning-items.json').some((l) => l.learningItemId === 'li.wI')).toBe(true);
   });
 });

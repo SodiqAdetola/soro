@@ -9,7 +9,10 @@
 //                  estimate is run again: ESTIMATE_STALE if what the run would do has changed,
 //                  OVER_CAP if it no longer fits, UNREVIEWED_DRAFT if the unit has an earlier draft
 //                  still undecided and the request does not say `replaceUnreviewed: true`
-//                  (drafting again supersedes it; added 2026-12-27). Only then is the key read
+//                  (drafting again supersedes it; added 2026-12-27), APPROVED_DRAFT if the unit's
+//                  newest draft of that task has approved items and the request does not say
+//                  `replaceApproved: true` (drafting a finished step again; added the same day).
+//                  Only then is the key read
 //                  from the Keychain, once, for this job (KEY_UNAVAILABLE without one).
 // GET /jobs/:jobId the job's state; the poll's token replaces the job's.
 import { z } from 'zod';
@@ -108,6 +111,8 @@ export const paidOperations = [
       confirmed: z.unknown().optional(),
       /** The caller confirmed that drafting again supersedes the unit's undecided draft. */
       replaceUnreviewed: z.boolean().optional(),
+      /** The caller confirmed drafting again a step whose draft is already approved. */
+      replaceApproved: z.boolean().optional(),
     }),
     async handle({ body, session, token, run, paid }) {
       if (body.confirmed !== true) {
@@ -134,6 +139,12 @@ export const paidOperations = [
         return conflict(
           'UNREVIEWED_DRAFT',
           'This unit has an earlier draft that is not reviewed yet. Confirm that this run replaces it.',
+        );
+      }
+      if (data.approvedDraft && body.replaceApproved !== true) {
+        return conflict(
+          'APPROVED_DRAFT',
+          'This step is already drafted and approved. Confirm that you want to draft it again.',
         );
       }
       const key = await paid.keychain();

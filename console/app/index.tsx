@@ -16,6 +16,7 @@ import {
   unitProgress,
   type UnitProgress,
 } from '../src/dashboard/progress.ts';
+import { goKey, stepForNeed } from '../src/dashboard/steps.ts';
 import { actionHref, ownerOnly, UnitsTable, type UnitView } from '../src/dashboard/UnitsTable.tsx';
 import type { CourseSummary, UnitStatus } from '../src/gateway/types.ts';
 import { useConsoleT, type ConsoleKey } from '../src/i18n/index.ts';
@@ -249,7 +250,8 @@ function NextUp({
     const { unit: u, progress: p, n } = view;
     const k = p.need as Exclude<UnitProgress['need'], 'released' | 'notReady'>;
     const v = { n, count: p.count, total: p.items + p.sentences };
-    const href = actionHref(course.courseId, u.unitId, p.need)!;
+    const href = actionHref(course.courseId, u.unitId, p.need, stepForNeed(u, p.need))!;
+    const go = t(goKey(u, p.need) as ConsoleKey, v);
     switch (k) {
       case 'reviewText':
         title = t(
@@ -264,7 +266,7 @@ function NextUp({
             : 'console.next.reviewText.body',
           v,
         );
-        action = { label: t('console.next.reviewText.action', v), href };
+        action = { label: go, href };
         break;
       case 'draftItems':
         title = t('console.next.draftItems.title', v);
@@ -275,13 +277,13 @@ function NextUp({
           v,
         );
         action = u.sectionApproved
-          ? { label: t('console.next.draftItems.action', v), href }
+          ? { label: go, href }
           : { label: t('console.next.draftItems.actionDesign'), href: '/owner/design' };
         break;
       default:
         title = t(`console.next.${k}.title` as ConsoleKey, v);
         body = t(`console.next.${k}.body` as ConsoleKey, v);
-        action = { label: t(`console.next.${k}.action` as ConsoleKey, v), href };
+        action = { label: go, href };
     }
     if (ownerOnly(p.need) && !owner) action = undefined;
   }

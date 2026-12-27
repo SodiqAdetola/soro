@@ -2,7 +2,14 @@
 // only. Left out of a hosted build (T035; FR-005a, FR-005b): only modules under app/owner/ and
 // src/owner/ may import it (eslint.config.js "console gateways").
 import type { BridgeClient, Result } from './bridge.ts';
-import type { DesignView, Estimate, EstimateRequest, Job, ReleasePlan } from './types.ts';
+import type {
+  DesignView,
+  Estimate,
+  EstimateRequest,
+  Job,
+  PullResult,
+  ReleasePlan,
+} from './types.ts';
 
 export interface OwnerGateway {
   /** What a draft or synthesis run would cost, with no provider call (POST /estimates). */
@@ -10,11 +17,17 @@ export interface OwnerGateway {
   /** Starts the run for that estimate: needs the maintainer's confirmation, every time. */
   /** `replaceUnreviewed`: the caller confirmed that this run supersedes the unit's undecided
    * draft (the estimate's `unreviewedDraft`). */
+  /** `replaceApproved`: the caller confirmed drafting again a step whose draft is approved (the
+   * estimate's `approvedDraft`). */
   startJob(
     estimateId: string,
     confirmed: boolean,
     replaceUnreviewed?: boolean,
+    replaceApproved?: boolean,
   ): Promise<Result<Job>>;
+  /** Brings approved records into the course files (`soro content pull`; POST /content/pull):
+   * drafting sentences and voicing read them from there. */
+  pullContent(courseId: string): Promise<Result<PullResult>>;
   /** The run's progress and outcome (GET /jobs/:jobId). */
   job(jobId: string): Promise<Result<Job>>;
   /** The spine's sections and settings, each approved as it stands or not (US7). */
@@ -36,12 +49,14 @@ export interface OwnerGateway {
 export function localOwnerGateway(bridge: BridgeClient): OwnerGateway {
   return {
     estimate: (request) => bridge.post('/estimates', request),
-    startJob: (estimateId, confirmed, replaceUnreviewed) =>
+    startJob: (estimateId, confirmed, replaceUnreviewed, replaceApproved) =>
       bridge.post('/jobs', {
         estimateId,
         confirmed,
         ...(replaceUnreviewed ? { replaceUnreviewed: true } : {}),
+        ...(replaceApproved ? { replaceApproved: true } : {}),
       }),
+    pullContent: (courseId) => bridge.post('/content/pull', { courseId }),
     job: (jobId) => bridge.get(`/jobs/${encodeURIComponent(jobId)}`),
     designSpine: () => bridge.get('/design/spine'),
     designPlan: (courseId) => bridge.get(`/design/plans/${encodeURIComponent(courseId)}`),

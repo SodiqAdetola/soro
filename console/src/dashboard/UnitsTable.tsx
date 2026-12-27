@@ -14,15 +14,21 @@ import { Glyph } from '../ui/icons.tsx';
 import { clickableRow } from '../ui/hover.ts';
 import { Menu, type MenuItem } from '../ui/Menu.tsx';
 import { STAGES, type Need, type UnitProgress } from './progress.ts';
+import { stepForNeed, unitWhere, type StepId } from './steps.ts';
 
 export type UnitView = { unit: UnitStatus; progress: UnitProgress; n: number };
 
 const enc = encodeURIComponent;
 
-/** Where a unit's next action leads, and whether only the maintainer has it. */
-export function actionHref(courseId: string, unitId: string, need: Need): string | undefined {
+/** Where a unit's next action leads; a draft-page link names the step it opens on. */
+export function actionHref(
+  courseId: string,
+  unitId: string,
+  need: Need,
+  step?: StepId,
+): string | undefined {
   const unit = `/c/${enc(courseId)}/u/${enc(unitId)}`;
-  const draft = `/owner/c/${enc(courseId)}/u/${enc(unitId)}/draft`;
+  const draft = `/owner/c/${enc(courseId)}/u/${enc(unitId)}/draft${step ? `?step=${step}` : ''}`;
   switch (need) {
     case 'reviewText':
       return `${unit}/text`;
@@ -52,33 +58,6 @@ const OWNER_NEEDS: ReadonlySet<Need> = new Set([
   'release',
 ]);
 export const ownerOnly = (need: Need) => OWNER_NEEDS.has(need);
-
-/** The step's detail ("4 waiting"), or none. */
-function detailKey(
-  p: UnitProgress,
-  u: UnitStatus,
-): [ConsoleKey, Record<string, unknown>] | undefined {
-  switch (p.need) {
-    case 'reviewText':
-    case 'redoText':
-    case 'voice':
-    case 'reviewAudio':
-      return [`console.stage.detail.${p.need}`, { count: p.count }];
-    case 'draftSentences':
-    case 'notReady':
-      return [`console.stage.detail.${p.need}`, {}];
-    case 'draftItems':
-      return u.sectionApproved ? undefined : ['console.stage.detail.designNotApproved', {}];
-    case 'spotCheck':
-      return u.spotCheck.at ? ['console.stage.detail.spotStale', {}] : undefined;
-    case 'released':
-      return u.released.packVersion !== undefined
-        ? ['console.stage.detail.released', { version: u.released.packVersion }]
-        : undefined;
-    default:
-      return undefined;
-  }
-}
 
 export function UnitsTable({
   courseId,
@@ -177,9 +156,13 @@ function UnitRow({
         : upNext
           ? t('console.stage.upNext')
           : t('console.stage.notStarted');
-  const detail = active || p.need === 'released' ? detailKey(p, u) : undefined;
-  const detailText = detail ? t(detail[0], detail[1] as never) : '';
-  const href = actionHref(courseId, u.unitId, p.need);
+  // Where it stands in words, and what comes next (for a unit begun, or the next one up).
+  const w = unitWhere(u, hasAudio);
+  const whereText = t(`console.where.${w.where}` as ConsoleKey, w.whereValues as never);
+  const nextText =
+    w.next && (active || upNext) ? t(`console.whereNext.${w.next}` as ConsoleKey) : '';
+  const line = nextText ? `${whereText} · ${nextText}` : whereText;
+  const href = actionHref(courseId, u.unitId, p.need, stepForNeed(u, p.need));
   const showAction = !!href && (!ownerOnly(p.need) || ownerLinks);
   const actionLabel = t(`console.stage.action.${p.need as Exclude<Need, 'notReady'>}`);
 
@@ -279,15 +262,11 @@ function UnitRow({
       <View style={styles.track}>
         <View
           role="img"
-          aria-label={
-            detailText
-              ? t('console.dashboard.trackerLabelDetail', {
-                  n,
-                  stage: stageName,
-                  detail: detailText,
-                })
-              : t('console.dashboard.trackerLabel', { n, stage: stageName })
-          }
+          aria-label={t('console.dashboard.trackerLabelDetail', {
+            n,
+            stage: stageName,
+            detail: line,
+          })}
           style={styles.segments}
         >
           {STAGES.map((s, i) => (
@@ -298,10 +277,14 @@ function UnitRow({
             />
           ))}
         </View>
-        <Text style={styles.meta} color="textMuted" aria-hidden>
-          <Text style={styles.stage}>{stageName}</Text>
-          {detailText ? ` · ${detailText}` : ''}
-        </Text>
+        <View aria-hidden testID={`where-${u.unitId}`}>
+          <Text style={styles.stage}>{whereText}</Text>
+          {nextText ? (
+            <Text style={styles.meta} color="textMuted">
+              {nextText}
+            </Text>
+          ) : null}
+        </View>
       </View>
       <View style={styles.actions}>
         {showAction ? (
@@ -376,7 +359,7 @@ const makeStyles = (t: Theme) => {
     goal: { fontFamily: f.semibold, fontSize: 16, lineHeight: 22 },
     meta: { fontFamily: f.regular, fontSize: 13, lineHeight: 18 },
     stage: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18 },
-    track: { flexGrow: 0, flexShrink: 1, flexBasis: 240, gap: 6 },
+    track: { flexGrow: 0, flexShrink: 1, flexBasis: 260, gap: 6 },
     segments: { flexDirection: 'row', gap: t.space[1] },
     actions: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], marginStart: 'auto' },
     more: {

@@ -17,7 +17,7 @@ and the queue below the entry), checked by screenshot tests at 1440 and 420 px w
 | `/c/:course/u/:unit/spot-check` | Spot check | R |
 | `/reports` | Problem reports | R (+O for accept, correct, withdraw) |
 | `/c/:course/preview[/:lesson]` | Course preview | R |
-| `/owner/c/:course/u/:unit/draft` | Draft and synthesize, with estimate and confirm | O |
+| `/owner/c/:course/u/:unit/draft[?step=items\|sentences\|voice\|redo]` | The unit's steps: draft and voice, each with its estimate and Start | O |
 | `/owner/design` | Spine, plan sections, names list | O |
 | `/owner/c/:course/release` | Build, release plan, publish | O |
 | `/owner/c/:course/outliers` | Error-rate outliers | O |
@@ -26,6 +26,38 @@ and the queue below the entry), checked by screenshot tests at 1440 and 420 px w
 present, the maintainer reaches them from links (added 2026-12-27): Design approvals in the main
 navigation, Release beside each course on the dashboard, and Draft on each unit row, including a
 plan unit not generated yet. Reviewers, and a hosted build, get none of these links.
+
+## Guided workflow (added 2026-12-27)
+
+Binding. Every screen shows where the unit is and what comes next; no finished screen is left
+idle or silent.
+
+- **Unit rows** say the unit's current step in words, with the next one below it ("13 words and
+  phrases approved", "Next: draft sentences"; `console.where.*`, `console.whereNext.*`), worked
+  out from `soro status` only (`console/src/dashboard/steps.ts`).
+- **Next up** and every next-step button point at the real next step. A draft step links to the
+  draft page with `?step=` naming it ("Draft Unit 1's sentences" opens it with sentences
+  selected).
+- **The draft page** lists the unit's steps in order: 1 Draft words and phrases, 2 Draft
+  sentences, 3 Voice approved text, 4 Redo requested takes (audio steps only for a language with
+  a voice; accepted answers are drafted with each word and sentence, so they are no step). Each
+  says its state in words: "Done · 13 approved", "Next step", "In review · 4 waiting" with a link
+  to that review, "N sent back for changes · draft again to replace", "Waiting for: approve the
+  sentences first" or "Nothing to do". Waiting and finished steps cannot be chosen. The next step
+  (or the one `?step=` names, when it can start) is pre-selected and highlighted, and its estimate
+  and Start appear directly under it. A finished or reviewed text step opens only behind "Draft
+  again", which warns what it replaces ("These 13 items are already approved; drafting again
+  creates replacements for review") and needs "Yes, draft again"; the bridge refuses such a run
+  without that confirmation (`APPROVED_DRAFT`, `UNREVIEWED_DRAFT`). Drafting sentences and voicing
+  first bring approved records into the course (`POST /content/pull`).
+- **Completion state**: when a step finishes (a review queue emptied, also when opened empty; a
+  draft or voicing run done; a spot check recorded; a release published) the screen shows a
+  completion card with what was finished in plain words ("All 13 words and phrases approved",
+  "Words and phrases reviewed: 12 approved, 1 sent back for changes"), a primary button for the
+  unit's next step (else the course's next unit with something to do), or, when the next step is
+  the maintainer's, says so ("Next, the maintainer releases Unit 2."), and a link back to the
+  dashboard. It takes focus and its words are said once through the live region. The words come
+  from the unit's status read again at that moment.
 
 ## Keyboard map
 
@@ -85,11 +117,14 @@ A decision already recorded is changed only the usual way (a correction, or chan
 - **Keyboard**: a "Skip to content" link is the first stop; Tab order follows the page (sidebar,
   then content); shortcuts never fire while typing in a field (except `Esc` and `Mod+Enter`); `Esc`
   closes every dialog.
-- **Safety**: every paid run and every publish asks for confirmation in a dialog, every time.
+- **Safety**: every paid run needs its own estimate and its own Start, which names the amount,
+  every time (on the draft page, directly under the step); every publish asks for confirmation in
+  a dialog, every time. Drafting a finished step again needs "Draft again" and its confirmation.
 
 ## Required states on every data screen
 
-- **Loading**, **empty** ("Nothing waiting for review in this unit"), **error** (plain words and
+- **Loading**, **empty** (a review queue with nothing waiting shows the completion state above),
+  **error** (plain words and
   what to do; FR-038), **signed out** (session expired: says whether the last action was recorded,
   then returns to the same place after sign-in).
 - An action shows as done only after the bridge returns `ok: true`. Partial results (FR-017) list
