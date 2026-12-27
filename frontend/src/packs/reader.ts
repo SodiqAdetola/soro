@@ -8,7 +8,7 @@ import {
   type TrustedKey,
   type VerifiedPack,
 } from '@soro/content-schema';
-import { TRUSTED_KEYS } from './trusted-keys.ts';
+import { TRUSTED_KEYS } from './release-keys.ts';
 
 /** Lists and reads the files of a pack directory. Paths are relative and use `/`. */
 export interface PackFileSource {

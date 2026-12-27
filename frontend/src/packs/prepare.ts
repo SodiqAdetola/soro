@@ -8,5 +8,8 @@ import { appTrustedKeys } from './trusted-keys.ts';
 
 export async function prepareContent(db: Db, store: PackStore): Promise<void> {
   const seed = devSeed as Partial<typeof devSeed>;
-  if (seed.installDevSeed) await seed.installDevSeed(db, store, appTrustedKeys());
+  if (!seed.installDevSeed) return;
+  const report = await seed.installDevSeed(db, store, appTrustedKeys());
+  // Developer-facing only (shown in the Metro terminal): a refused seed pack is otherwise silent.
+  if (__DEV__ && report.refused.length) console.warn('Dev seed packs refused:', report.refused);
 }

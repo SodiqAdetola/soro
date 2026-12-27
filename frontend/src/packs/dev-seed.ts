@@ -8,7 +8,8 @@
 // (signature, hashes, approval). The dev key is trusted only here.
 import type { TrustedKey } from '@soro/content-schema';
 import type { Db } from '../db/index.ts';
-import { installPack, installedVersion, type PackStore } from './store.ts';
+import { readInstalledPack } from './reader.ts';
+import { installPack, type PackStore } from './store.ts';
 
 export type DevSeed = {
   trustedKey: TrustedKey;
@@ -39,7 +40,32 @@ export function hexToBytes(hex: string): Uint8Array {
 
 export type SeedReport = { installed: string[]; skipped: string[]; refused: string[] };
 
-/** Installs every seed pack that is not already installed at the same version. */
+/** True when the pack is recorded at this version and its recorded files still read and verify.
+ * iOS gives an app's data folder a new absolute path when the app (or Expo Go) is updated, so a
+ * recorded path can name a folder that no longer exists. */
+async function installedAndReadable(
+  db: Db,
+  store: PackStore,
+  trustedKeys: readonly TrustedKey[],
+  pack: { packId: string; packVersion: number },
+): Promise<boolean> {
+  const row = await db.getFirstAsync<{ pack_version: number; path: string }>(
+    'SELECT pack_version, path FROM packs WHERE pack_id = ?',
+    pack.packId,
+  );
+  if (row?.pack_version !== pack.packVersion) return false;
+  const withdrawn = await db.getAllAsync<{ item_id: string }>(
+    'SELECT item_id FROM withdrawn_items',
+  );
+  const read = await readInstalledPack(row.path, {
+    source: store,
+    withdrawnItemIds: new Set(withdrawn.map((w) => w.item_id)),
+    trustedKeys,
+  });
+  return read.ok;
+}
+
+/** Installs every seed pack that is not already installed, readable, at the same version. */
 export async function installDevSeed(
   db: Db,
   store: PackStore,
@@ -49,7 +75,7 @@ export async function installDevSeed(
   const report: SeedReport = { installed: [], skipped: [], refused: [] };
   if (!seed) return report;
   for (const p of seed.packs) {
-    if ((await installedVersion(db, p.packId)) === p.packVersion) {
+    if (await installedAndReadable(db, store, trustedKeys, p)) {
       report.skipped.push(p.packId);
       continue;
     }

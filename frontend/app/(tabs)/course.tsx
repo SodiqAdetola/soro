@@ -166,11 +166,12 @@ export function CourseScreen() {
           readProgress(db),
         ]);
         if (live) setLoaded({ courses, progress });
-      })().catch(
-        () =>
-          live &&
-          setLoaded({ courses: [], progress: { completed: new Set(), unlocked: new Set() } }),
-      );
+      })().catch((e: unknown) => {
+        // Developer-facing only (shown in the Metro terminal); learners see the empty course.
+        if (__DEV__) console.warn('Loading the course failed:', e);
+        if (live)
+          setLoaded({ courses: [], progress: { completed: new Set(), unlocked: new Set() } });
+      });
       return () => {
         live = false;
       };

@@ -65,6 +65,28 @@ describe('installDevSeed', () => {
     expect(again.skipped).toHaveLength(2);
   });
 
+  it('reinstalls a pack recorded at the same version whose recorded files cannot be read', async () => {
+    // iOS gives an app's data folder a new absolute path when the app (here Expo Go) is updated:
+    // the files move, but the paths recorded in `packs` still name the old folder.
+    const { db, store } = await setup();
+    const seed = seedOf();
+    await installDevSeed(db, store, devTrustedKeys(seed), seed);
+    await db.runAsync(
+      "UPDATE packs SET path = replace(path, 'mem://packs/', 'mem://old-container/packs/')",
+    );
+    const opts = { db, source: store, trustedKeys: devTrustedKeys(seed) };
+    expect(await loadInstalledCourses(opts)).toEqual([]);
+
+    const report = await installDevSeed(db, store, devTrustedKeys(seed), seed);
+    expect(report).toEqual({
+      installed: ['yo-from-en-dev.u1.l1', 'yo-from-en-dev.u1.l2'],
+      skipped: [],
+      refused: [],
+    });
+    const [course] = await loadInstalledCourses(opts);
+    expect([...course!.lessons.keys()].sort()).toEqual(['l1', 'l2']);
+  });
+
   it('refuses a tampered seed pack, records nothing and leaves no files', async () => {
     const { db, store } = await setup();
     const seed = seedOf();
