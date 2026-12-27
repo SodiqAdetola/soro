@@ -41,9 +41,10 @@ describe('installDevSeed', () => {
     const rows = await db.getAllAsync<{ pack_id: string; path: string }>(
       'SELECT pack_id, path FROM packs ORDER BY pack_id',
     );
+    // Recorded relative to the documents folder (T302).
     expect(rows.map((r) => r.path)).toEqual([
-      'mem://packs/yo-from-en-dev.u1.l1@1',
-      'mem://packs/yo-from-en-dev.u1.l2@1',
+      'packs/yo-from-en-dev.u1.l1@1',
+      'packs/yo-from-en-dev.u1.l2@1',
     ]);
     const [course] = await loadInstalledCourses({
       db,

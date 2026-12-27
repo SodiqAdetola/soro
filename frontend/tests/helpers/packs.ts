@@ -170,12 +170,16 @@ export function buildLessonPack(
   return { packId, packVersion: manifest.packVersion, files };
 }
 
-/** A PackStore over a Map, rooted at `mem://packs/`. */
-export function memoryStore(): PackStore & { dirs: Map<string, Map<string, Uint8Array>> } {
+/** A PackStore over a Map, rooted at `root` (the documents folder; default `mem://`). */
+export function memoryStore(
+  opts: { root?: string } = {},
+): PackStore & { dirs: Map<string, Map<string, Uint8Array>> } {
+  const root = opts.root ?? 'mem://';
   const dirs = new Map<string, Map<string, Uint8Array>>();
   return {
     dirs,
-    packDir: (name) => `mem://packs/${name}`,
+    documentsUri: () => root,
+    packDir: (name) => `${root}packs/${name}`,
     async writeFile(dir, rel, bytes) {
       if (!dirs.has(dir)) dirs.set(dir, new Map());
       dirs.get(dir)!.set(rel, bytes);
@@ -201,9 +205,10 @@ export const toHex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 /** An in-memory StagingStore (T070): staging directories, appends, an atomic move, free space,
  * and an optional "disk full" point after which writes fail. */
 export function memoryStagingStore(
-  opts: { freeBytes?: number; failWritesAfterBytes?: number } = {},
+  opts: { freeBytes?: number; failWritesAfterBytes?: number; root?: string } = {},
 ) {
-  const base = memoryStore();
+  const root = opts.root ?? 'mem://';
+  const base = memoryStore({ root });
   let written = 0;
   const full = () => {
     const e = new Error('ENOSPC: no space left on device');
@@ -218,7 +223,7 @@ export function memoryStagingStore(
   const store: StagingStore & { dirs: typeof base.dirs; moves: [string, string][] } = {
     ...base,
     moves: [],
-    stagingDir: (name) => `mem://packs/.staging/${name}`,
+    stagingDir: (name) => `${root}packs/.staging/${name}`,
     async writeFile(dir, rel, bytes) {
       count(bytes.length);
       await base.writeFile(dir, rel, bytes);
@@ -254,7 +259,7 @@ export function memoryStagingStore(
       return opts.freeBytes ?? null;
     },
     async stagingNames() {
-      const prefix = 'mem://packs/.staging/';
+      const prefix = `${root}packs/.staging/`;
       return [...base.dirs.keys()]
         .filter((d) => d.startsWith(prefix))
         .map((d) => d.slice(prefix.length));
@@ -295,4 +300,17 @@ export function fakeRemote(packs: BuiltPack[]) {
     },
   };
   return { remote, served, signed, tampered, state };
+}
+
+/** What iOS does to an app's data when the app is updated: every directory keeps its place under
+ * the documents folder, but the folder itself gets a new absolute path (`to`). */
+export function moveDocumentsFolder(
+  from: { documentsUri(): string; dirs: Map<string, Map<string, Uint8Array>> },
+  to: { documentsUri(): string; dirs: Map<string, Map<string, Uint8Array>> },
+): void {
+  const a = from.documentsUri();
+  for (const [dir, files] of from.dirs) {
+    if (dir.startsWith(a)) to.dirs.set(to.documentsUri() + dir.slice(a.length), files);
+  }
+  from.dirs.clear();
 }

@@ -7,6 +7,7 @@ import type { PackFileSource } from './reader.ts';
 import type { PackStore } from './store.ts';
 
 const join = (dir: string, rel: string) => `${dir.replace(/\/$/, '')}/${rel}`;
+const documentsUri = () => new Directory(Paths.document).uri;
 
 export const expoPackFileSource: PackFileSource = {
   async listFiles(dir) {
@@ -28,8 +29,10 @@ export const expoPackFileSource: PackFileSource = {
 /** Installed packs live under `<document>/packs/` (data-model.md §3). */
 export const expoPackStore: PackStore = {
   ...expoPackFileSource,
+  documentsUri,
   packDir(name) {
-    return join(new Directory(Paths.document, 'packs').uri, name);
+    // Under the documents folder, so its location is recorded relative to it (T302).
+    return join(join(documentsUri(), 'packs'), name);
   },
   async writeFile(dir, rel, bytes) {
     const file = new File(join(dir, rel));

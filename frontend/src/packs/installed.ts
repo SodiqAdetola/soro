@@ -6,6 +6,7 @@
 import type { CourseOutline, SpeechRoute, TrustedKey, VerifiedPack } from '@soro/content-schema';
 import { loadProfile, type LanguageProfile } from '@soro/engine';
 import type { Db } from '../db/index.ts';
+import { resolvePackDir, type DocumentsFolder } from './locations.ts';
 import { isNewerVersion as newer, storedOutline } from './outline.ts';
 import { readInstalledPack, type PackFileSource } from './reader.ts';
 import { appTrustedKeys } from './trusted-keys.ts';
@@ -37,7 +38,8 @@ export type InstalledCourse = {
 
 export type ContentDeps = {
   db: Db;
-  source: PackFileSource;
+  /** Reads pack files; recorded locations are resolved against its documents folder (T302). */
+  source: PackFileSource & DocumentsFolder;
   trustedKeys?: readonly TrustedKey[];
 };
 
@@ -61,7 +63,8 @@ async function coursesFrom(deps: ContentDeps, rows: PackRow[]): Promise<Installe
   const trustedKeys = deps.trustedKeys ?? appTrustedKeys();
   const courses = new Map<string, InstalledCourse & { lessons: Map<string, InstalledLesson> }>();
   for (const row of rows) {
-    const r = await readInstalledPack(row.path, {
+    const dir = resolvePackDir(deps.source, row.path);
+    const r = await readInstalledPack(dir, {
       source: deps.source,
       withdrawnItemIds: withdrawn,
       trustedKeys,
@@ -71,7 +74,7 @@ async function coursesFrom(deps: ContentDeps, rows: PackRow[]): Promise<Installe
     const profile = loadProfile(config.language.profile);
     const baseProfile = loadProfile(config.baseLanguage.profile);
     if (!profile.ok || !baseProfile.ok) continue;
-    const lesson: InstalledLesson = { pack: r.pack, dir: row.path };
+    const lesson: InstalledLesson = { pack: r.pack, dir };
     const existing = courses.get(config.courseId);
     if (!existing) {
       courses.set(config.courseId, {
