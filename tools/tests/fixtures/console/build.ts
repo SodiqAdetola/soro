@@ -20,6 +20,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 const source = path.join(repoRoot, 'content/fixtures/zz-synthetic-dev');
 export const COURSE_ID = 'zz-synthetic-dev';
 export const LANGUAGE = 'zz-synthetic';
+/** The course's base language: its meanings and translations are reviewed in it, so the
+ * course's reviewers review both languages (the backend shows a reviewer only their languages). */
+export const BASE_LANGUAGE = (
+  JSON.parse(readFileSync(path.join(source, 'course.json'), 'utf8')) as { baseLanguage: string }
+).baseLanguage;
 
 export type Row = {
   item_id: string;
@@ -71,6 +76,29 @@ type Item = {
 };
 
 const json = (f: string) => JSON.parse(readFileSync(f, 'utf8')) as unknown;
+
+/** A short mono 16-bit WAV with a quiet tone, which every browser plays. */
+function wav(seconds: number, hz: number): Buffer {
+  const rate = 8000;
+  const n = Math.round(seconds * rate);
+  const b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0);
+  b.writeUInt32LE(36 + n * 2, 4);
+  b.write('WAVE', 8);
+  b.write('fmt ', 12);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write('data', 36);
+  b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++)
+    b.writeInt16LE(Math.round(2000 * Math.sin((2 * Math.PI * hz * i) / rate)), 44 + i * 2);
+  return b;
+}
 const fp = (n: number) => n.toString(16).padStart(64, 'c');
 
 const rowOf = (i: Item, status = i.approval.status): Row => ({
@@ -147,7 +175,7 @@ export function buildConsoleFixtures(
   const takes: Item[] = [2, 3, 4].map((version, t) => ({
     ...clip,
     version,
-    mediaPath: `media/zz.aG.v${version}.m4a`,
+    mediaPath: `media/zz.aG.v${version}.wav`,
     provenance: {
       ...clip.provenance,
       take: { index: t + 1, of: 3 },
@@ -167,9 +195,9 @@ export function buildConsoleFixtures(
     },
     approval: { ...clip.approval, status: 'in_review' },
   }));
-  const clipBytes = readFileSync(path.join(source, clip.mediaPath!));
+  // Takes are short WAV files, so a browser plays them in the end-to-end tests.
   for (const t of takes) {
-    writeFileSync(path.join(drafts, COURSE_ID, t.mediaPath!), clipBytes);
+    writeFileSync(path.join(drafts, COURSE_ID, t.mediaPath!), wav(0.4, 220 + 110 * t.version));
     rows.push(rowOf(t));
   }
   writeFileSync(
@@ -186,10 +214,10 @@ export function buildConsoleFixtures(
       2,
     ),
   );
-  writeFileSync(path.join(cache, `${fp(3)}.m4a`), clipBytes);
+  writeFileSync(path.join(cache, `${fp(3)}.wav`), wav(2.4, 330));
   writeFileSync(
     path.join(cache, `${fp(3)}.json`),
-    JSON.stringify({ fingerprint: fp(3), mimeType: 'audio/m4a' }),
+    JSON.stringify({ fingerprint: fp(3), mimeType: 'audio/wav' }),
   );
 
   const reports: Report[] = [

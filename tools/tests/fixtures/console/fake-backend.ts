@@ -15,7 +15,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildConsoleFixtures, LANGUAGE, type ConsoleFixtures, type Row } from './build.ts';
+import {
+  BASE_LANGUAGE,
+  buildConsoleFixtures,
+  LANGUAGE,
+  type ConsoleFixtures,
+  type Row,
+} from './build.ts';
 
 export const E2E_CODE = '123456';
 
@@ -31,13 +37,13 @@ export const E2E_USERS: User[] = [
     id: '00000000-0000-4000-8000-000000000001',
     email: 'reviewer@example.test',
     role: 'reviewer',
-    reviewer: { reviewer_id: 'rev-zz-01', language_codes: [LANGUAGE] },
+    reviewer: { reviewer_id: 'rev-zz-01', language_codes: [LANGUAGE, BASE_LANGUAGE] },
   },
   {
     id: '00000000-0000-4000-8000-000000000002',
     email: 'owner@example.test',
     role: 'admin',
-    reviewer: { reviewer_id: 'rev-owner', language_codes: [LANGUAGE] },
+    reviewer: { reviewer_id: 'rev-owner', language_codes: [LANGUAGE, BASE_LANGUAGE] },
   },
   { id: '00000000-0000-4000-8000-000000000003', email: 'learner@example.test' },
 ];

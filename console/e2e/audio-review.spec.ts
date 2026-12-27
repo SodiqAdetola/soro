@@ -1,0 +1,27 @@
+// Spec 002 T056 (US2; SC-003): audio review with the keyboard only, axe-clean: play a take,
+// move between clips, choose a take, request a new one with a reason. The takes are clips the
+// bridge serves from the drafts root, played from blob: URLs.
+import { expect, test } from '@playwright/test';
+import { axeClean, origin, signIn } from './helpers.ts';
+
+test('a reviewer decides a unit’s clips with the keyboard only', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${origin()}/c/zz-synthetic-dev/u/u2/audio`);
+  const clip = page.getByRole('region', { name: 'Clip for li.wG' });
+  await expect(clip).toBeVisible();
+  await expect(clip.getByRole('radio')).toHaveCount(3);
+  await axeClean(page);
+
+  // Take 2 plays; its cut is described in words.
+  await page.keyboard.press('2');
+  await expect(page.getByTestId('playback')).toHaveText(/Take 2 of 3|Loading the clip/);
+  await expect(page.getByTestId('waveform-text')).toHaveText(
+    'Master 2.40 s long; pause from 0.90 s to 1.20 s; cut at 1.05 s.',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('playback')).toHaveText('Stopped');
+
+  // Choose take 2: it is approved and the others get changes requested.
+  await page.keyboard.press('a');
+  await expect(page.getByTestId('live-region')).toHaveText('Approved li.wG');
+});

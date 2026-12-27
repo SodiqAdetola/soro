@@ -150,12 +150,42 @@ function courseUnits(values: Values, ctx: Context): ReviewUnit[] | Outcome {
 
 const unique = (ids: string[]) => [...new Set(ids)];
 
+/** What a clip's provenance tells the reviewer: its voice, take and trim (T300; FR-021, FR-106). */
+type ClipProvenance = {
+  sourceItemId?: string;
+  provider?: string;
+  model?: string;
+  voiceName?: string;
+  voiceKey?: string;
+  take?: { index: number; of: number };
+  trim?: Record<string, unknown>;
+};
+
+/** A take of a clip waiting for review: the versions the reviewer chooses between (spec 002
+ * FR-022). */
+const takeView = (r: ItemRow & { provenance?: ClipProvenance }) => ({
+  itemId: r.item_id,
+  version: r.version,
+  status: r.approval_status,
+  ...(r.media_path !== null ? { mediaPath: r.media_path } : {}),
+  voice: {
+    provider: r.provenance?.provider,
+    model: r.provenance?.model,
+    voiceName: r.provenance?.voiceName,
+    ...(r.provenance?.voiceKey ? { voiceKey: r.provenance.voiceKey } : {}),
+  },
+  ...(r.provenance?.take ? { take: r.provenance.take } : {}),
+  ...(r.provenance?.trim ? { trim: r.provenance.trim } : {}),
+  validation: reviewView(r).validation,
+});
+
 /** The latest version of each item, by ID. */
 async function latestRows(fetchFn: FetchFn, ctx: Context, ids: string[], clips = false) {
   if (!ids.length)
     return {
       ok: true as const,
-      rows: new Map<string, ItemRow & { provenance?: { sourceItemId?: string } }>(),
+      rows: new Map<string, ItemRow & { provenance?: ClipProvenance }>(),
+      all: [] as (ItemRow & { provenance?: ClipProvenance })[],
     };
   const list = unique(ids).join(',');
   const filter = clips
@@ -167,13 +197,14 @@ async function latestRows(fetchFn: FetchFn, ctx: Context, ids: string[], clips =
     `/rest/v1/content_items?select=${ITEM_COLUMNS},provenance${filter}&order=item_id,version.desc`,
   );
   if (!r.ok) return { ok: false as const, outcome: r.outcome };
-  const rows = new Map<string, ItemRow & { provenance?: { sourceItemId?: string } }>();
-  for (const row of r.data as (ItemRow & { provenance?: { sourceItemId?: string } })[]) {
+  const all = r.data as (ItemRow & { provenance?: ClipProvenance })[];
+  const rows = new Map<string, ItemRow & { provenance?: ClipProvenance }>();
+  for (const row of all) {
     const key = clips ? (row.provenance?.sourceItemId ?? row.item_id) : row.item_id;
     const prev = rows.get(key);
     if (!prev || row.version > prev.version) rows.set(key, row);
   }
-  return { ok: true as const, rows };
+  return { ok: true as const, rows, all };
 }
 
 /** One unit's parts for a pass, with their rows; the audio pass needs every text part approved. */
@@ -205,6 +236,11 @@ async function unitParts(fetchFn: FetchFn, ctx: Context, unit: ReviewUnit, pass:
     textApproved,
     parts: unique(unit.target).flatMap((id) => {
       const row = clips.rows.get(id);
+      // Every version of the clip waiting for review: its takes (one when there are none).
+      const takes = clips.all
+        .filter((r) => r.item_id === row?.item_id && r.approval_status === 'in_review')
+        .sort((a, b) => a.version - b.version)
+        .map(takeView);
       return row
         ? [
             {
@@ -212,6 +248,7 @@ async function unitParts(fetchFn: FetchFn, ctx: Context, unit: ReviewUnit, pass:
               itemId: row.item_id,
               of: id,
               text: text.rows.get(id)?.text ?? null,
+              takes,
               row,
             },
           ]

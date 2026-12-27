@@ -144,6 +144,50 @@
     },
     "dialog": {
       "cancel": "Cancel"
+    },
+    "audio": {
+      "title": "Audio review: unit {unitId}",
+      "listLabel": "Clips in review",
+      "entryLabel": "Clip for {ownerId}",
+      "text": "Approved text",
+      "voice": "Voice: {voiceName}",
+      "take": "Take {n} of {of}",
+      "version": "Version {version}",
+      "takes": "Takes",
+      "playTake": "Play take {n}",
+      "play": "Play",
+      "pause": "Pause",
+      "playAll": "Play all",
+      "stop": "Stop",
+      "approve": "Approve this take",
+      "requestTake": "Request a new take",
+      "requestTitle": "Request a new take of {ownerId}",
+      "requestBody": "This take gets “changes requested” with your reason, and a new take can be voiced.",
+      "requestConfirm": "Request a new take",
+      "state": {
+        "idle": "Stopped",
+        "loading": "Loading the clip…",
+        "playing": "Playing {label}",
+        "paused": "Paused: {label}",
+        "failed": "Can’t play this clip"
+      },
+      "playingAll": "Playing all: clip {n} of {total}",
+      "cantPlay": "Can’t play this clip, so it can’t be approved. Request a new take, or check the clip with the soro command.",
+      "flags": "Flagged by checks: {flags}",
+      "approved": "Approved {ownerId}",
+      "requested": "New take requested for {ownerId}",
+      "noAudio": "This language has no text-to-speech voice, so there is no audio to review.",
+      "allDone": "Every clip in this unit is decided.",
+      "position": "{n} of {total}",
+      "wave": {
+        "label": "Waveform of the master and the trimmed clip",
+        "master": "Master",
+        "clip": "Trimmed clip",
+        "cut": "Cut",
+        "text": "Master {source} s long; pause from {start} s to {end} s; cut at {cut} s."
+      },
+      "takeOption": "{take}. Press {n} to play it",
+      "playingAllState": "{all}. {state}"
     }
   }
 }

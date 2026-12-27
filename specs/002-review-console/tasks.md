@@ -159,17 +159,17 @@ between takes; records match `soro review decide --pass audio` (spec US2).
 ### Tests for User Story 2
 
 - [X] T048 [US2] (TDD) Resolve research O1 first: a pgTAP test in backend/tests/ that `content_review_decision` approves version 1 of an audio item while versions 2 and 3 are in review; if it fails, add the smallest migration that allows it (next free number in backend/supabase/migrations/) and record the outcome in research.md O1
-- [ ] T049 [P] [US2] (TDD) Tests for `POST /takes/choose` in tools/tests/console-server/takes.test.ts: approves the chosen version and requests changes on every other take still in review with "another take chosen", one `review decide --item` call per version, matching the CLI calls exactly
-- [ ] T050 [P] [US2] Parity tests for `GET …/review?pass=audio` against `soro review queue --pass audio` in tools/tests/console-server/audio-review.test.ts (data-model.md `AudioReviewEntry`, `Take.trim` from `provenance.trim`, flags); clips of an item whose text is not fully approved are not offered (FR-020)
-- [ ] T051 [P] [US2] Screen tests in console/tests/audio-review.test.tsx with a fake audio element: `Space` plays and pauses, `←`/`→` move, `1`–`9` play takes, `p` plays all in order and `Esc` stops, an unplayable clip disables Approve, playback state is shown as text
+- [X] T049 [P] [US2] (TDD) Tests for `POST /takes/choose` in tools/tests/console-server/takes.test.ts: approves the chosen version and requests changes on every other take still in review with "another take chosen", one `review decide --item` call per version, matching the CLI calls exactly
+- [X] T050 [P] [US2] Parity tests for `GET …/review?pass=audio` against `soro review queue --pass audio` in tools/tests/console-server/audio-review.test.ts (data-model.md `AudioReviewEntry`, `Take.trim` from `provenance.trim`, flags); clips of an item whose text is not fully approved are not offered (FR-020)
+- [X] T051 [P] [US2] Screen tests in console/tests/audio-review.test.tsx with a fake audio element: `Space` plays and pauses, `←`/`→` move, `1`–`9` play takes, `p` plays all in order and `Esc` stops, an unplayable clip disables Approve, playback state is shown as text
 
 ### Implementation for User Story 2
 
-- [ ] T052 [US2] Implement `GET …/review?pass=audio`, `GET /media/clip/:itemId/:version`, `GET /media/master/:itemId/:version` and `POST /takes/choose` in tools/src/console-server/routes.ts
-- [ ] T053 [US2] Implement the audio player in console/src/audio/player.ts: fetch clips with the console token as blobs, play from `blob:` URLs, preload the next two clips (start within 150 ms), "play all" queue
-- [ ] T054 [P] [US2] Implement the waveform in console/src/audio/waveform.tsx: decode master and trimmed clip with the Web Audio API, draw both with the pause span and the cut at data-model.md `Take.trim.cutSec`, and a text equivalent (length, pause span, cut in seconds)
-- [ ] T055 [US2] Implement the audio review screen in console/app/c/[course]/u/[unit]/audio.tsx with components in console/src/review/audio/ (clip row with approved text, voice name and flags, takes switcher, request-new-take dialog); for a language whose text-to-speech provider is `"none"`, audio review is not offered, tested with a no-audio variant of the synthetic language in the console fixtures (T030)
-- [ ] T056 [US2] Add US2 strings and an e2e journey in console/e2e/audio-review.spec.ts (keyboard only, axe clean)
+- [X] T052 [US2] Implement `GET …/review?pass=audio`, `GET /media/clip/:itemId/:version`, `GET /media/master/:itemId/:version` and `POST /takes/choose` in tools/src/console-server/routes.ts
+- [X] T053 [US2] Implement the audio player in console/src/audio/player.ts: fetch clips with the console token as blobs, play from `blob:` URLs, preload the next two clips (start within 150 ms), "play all" queue
+- [X] T054 [P] [US2] Implement the waveform in console/src/audio/waveform.tsx: decode master and trimmed clip with the Web Audio API, draw both with the pause span and the cut at data-model.md `Take.trim.cutSec`, and a text equivalent (length, pause span, cut in seconds)
+- [X] T055 [US2] Implement the audio review screen in console/app/c/[course]/u/[unit]/audio.tsx with components in console/src/review/audio/ (clip row with approved text, voice name and flags, takes switcher, request-new-take dialog); for a language whose text-to-speech provider is `"none"`, audio review is not offered, tested with a no-audio variant of the synthetic language in the console fixtures (T030) (the bridge refuses the list with `NO_TTS_PROVIDER`; the no-audio variant is a temporary copy of the bundles in tools/tests/console-server/audio-review.test.ts; `soro review queue --pass audio` now also lists each clip's takes with voice and trim)
+- [X] T056 [US2] Add US2 strings and an e2e journey in console/e2e/audio-review.spec.ts (keyboard only, axe clean)
 
 **Checkpoint**: US1 and US2 both work: daily review can move to the console.
 

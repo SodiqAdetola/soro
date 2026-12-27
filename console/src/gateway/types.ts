@@ -84,3 +84,34 @@ export type CorrectionData = {
   status?: string;
   validation: ValidationResult;
 };
+
+/** data-model.md `Take`: one take of a clip; its media through the bridge only. */
+export type Take = {
+  itemId: string;
+  version: number;
+  takeIndex?: number;
+  of?: number;
+  status: string;
+  voiceName: string;
+  voiceKey?: string;
+  provider: string;
+  model: string;
+  clipUrl: string;
+  masterUrl?: string;
+  trim?: {
+    sourceSeconds: number;
+    pauseStartSec: number;
+    pauseEndSec: number;
+    cutSec: number;
+    fadeMs: number;
+  };
+};
+
+/** data-model.md `AudioReviewEntry`, with the text's writing direction and screen-reader lang. */
+export type AudioReviewEntry = {
+  ownerKind: 'learningItem' | 'sentence';
+  ownerId: string;
+  text: { itemId: string; text: string; writingDirection: 'ltr' | 'rtl'; lang: string };
+  takes: Take[];
+  flags: string[];
+};

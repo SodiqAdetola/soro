@@ -9,6 +9,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { loadBundle } from '../../lib/bundle.ts';
 import { operation } from '../operation.ts';
+import { toAudioReviewEntries } from './audio-review.ts';
 import { courseFor } from './common.ts';
 
 type Check = { checkId: string; verdict: string; score: number; informational?: boolean };
@@ -154,26 +155,37 @@ export const textReviewOperations = [
     method: 'GET',
     path: '/courses/:courseId/units/:unitId/review',
     gateway: 'R',
-    query: z.strictObject({ pass: z.enum(['text']) }),
-    async handle({ params, session, config, run }) {
+    query: z.strictObject({ pass: z.enum(['text', 'audio']) }),
+    async handle({ params, query, session, config, run }) {
       const course = courseFor(config, session, params.courseId!);
       if (!course.ok) return course.result;
       if (!id.safeParse(params.unitId).success) {
         return { ok: false, errors: [{ code: 'VALIDATION', path: 'unitId' }], warnings: [] };
       }
+      // A language with no text-to-speech provider has no clips to review (T055; T234).
+      if (query.pass === 'audio') {
+        const b = loadBundle(path.join(config.ctx.repoRoot, 'content'), course.targetLanguage);
+        if (b.ok && b.value.tts.provider === 'none') {
+          return {
+            ok: false,
+            errors: [{ code: 'NO_TTS_PROVIDER', message: `${course.targetLanguage} has no audio` }],
+            warnings: [],
+          };
+        }
+      }
       const r = await run('review queue', {
         by: 'sentence',
-        pass: 'text',
+        pass: query.pass,
         course: params.courseId,
       });
       if (!r.ok) return r;
+      const opts = { courseDir: course.dir, unitId: params.unitId!, repoRoot: config.ctx.repoRoot };
       return {
         ...r,
-        data: toTextReviewEntries(r.data as QueueUnit[], {
-          courseDir: course.dir,
-          unitId: params.unitId!,
-          repoRoot: config.ctx.repoRoot,
-        }),
+        data:
+          query.pass === 'text'
+            ? toTextReviewEntries(r.data as QueueUnit[], opts)
+            : toAudioReviewEntries(r.data as never, opts),
       };
     },
   }),

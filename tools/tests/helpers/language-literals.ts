@@ -49,6 +49,8 @@ export const ALLOWED_SHORT_WORDS = new Set([
   'tip',
   // The HTML element for a keyboard hint (docs/design/README.md "Keyboard hint"; spec 002 T034).
   'kbd',
+  // The ARIA role of the console's waveform (spec 002 T054).
+  'img',
 ]);
 
 const stripComments = (code: string) =>

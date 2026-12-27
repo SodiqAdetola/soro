@@ -7,10 +7,12 @@ import type {
   CourseSummary,
   DecisionData,
   DecisionRequest,
+  AudioReviewEntry,
   PublicConfig,
   Session,
   TextReviewEntry,
 } from './types.ts';
+import { API_BASE } from './bridge.ts';
 
 export interface ReviewGateway {
   /** The backend's public values for sign-in (local bridge: GET /config). */
@@ -24,6 +26,12 @@ export interface ReviewGateway {
   /** A correction in review (`soro review correct`). Locally this is an owner operation
    * (POST /corrections), so the console offers it to the maintainer only (research D3 gap 4). */
   correct(courseId: string, itemId: string, text: string): Promise<Result<CorrectionData>>;
+  /** A unit's clips in review with their takes (GET …/review?pass=audio). */
+  listAudioReview(courseId: string, unitId: string): Promise<Result<AudioReviewEntry[]>>;
+  /** Approves one take and requests changes on the others (POST /takes/choose). */
+  chooseTake(courseId: string, itemId: string, version: number): Promise<Result<unknown>>;
+  /** A clip's or master's bytes from a bridge media path (`Take.clipUrl`, `Take.masterUrl`). */
+  media(url: string): Promise<Blob | undefined>;
 }
 
 export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
@@ -37,5 +45,16 @@ export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
         `/courses/${encodeURIComponent(courseId)}/units/${encodeURIComponent(unitId)}/review?pass=text`,
       ),
     correct: (courseId, itemId, text) => bridge.post('/corrections', { courseId, itemId, text }),
+    listAudioReview: (courseId, unitId) =>
+      bridge.get(
+        `/courses/${encodeURIComponent(courseId)}/units/${encodeURIComponent(unitId)}/review?pass=audio`,
+      ),
+    chooseTake: (courseId, itemId, version) =>
+      bridge.post('/takes/choose', { courseId, itemId, version }),
+    media: async (url) => {
+      if (!url.startsWith(`${API_BASE}/media/`)) return undefined;
+      const r = await bridge.blob(url.slice(API_BASE.length));
+      return r.blob;
+    },
   };
 }

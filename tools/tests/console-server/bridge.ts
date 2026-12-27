@@ -17,6 +17,11 @@ export const BACKEND_ENV = {
   SORO_BACKEND_PUBLISHABLE_KEY: BACKEND.publishableKey,
 };
 
+/** As testApi, with another repository root (for a variant of a language bundle). */
+export function testApiAt(root: string, opts: Parameters<typeof testApi>[0]) {
+  return testApi({ ...opts, repoRootOverride: root });
+}
+
 export function testApi(opts: {
   fetch: FetchFn;
   commands: readonly Command[];
@@ -24,12 +29,13 @@ export function testApi(opts: {
   roots?: Roots;
   env?: Record<string, string | undefined>;
   homeDir?: string;
+  repoRootOverride?: string;
 }) {
   const auth = createAuth({ ...BACKEND, fetch: opts.fetch });
   const api = createApi(
     {
       ctx: {
-        repoRoot,
+        repoRoot: opts.repoRootOverride ?? repoRoot,
         env: { ...BACKEND_ENV, ...opts.env },
         homeDir: opts.homeDir ?? '/nonexistent-home',
       },

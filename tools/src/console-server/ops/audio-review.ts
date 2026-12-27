@@ -1,0 +1,213 @@
+// Audio review, pass 2 (spec 002 T052; contracts/local-api.md "Audio review"; data-model.md
+// `AudioReviewEntry`, `Take`). The list is `soro review queue --by sentence --pass audio` for the
+// course, kept to the unit: each clip beside its approved text, with every take waiting for
+// review (voice, take number, trim) and the checks that failed or flagged it. Clips play through
+// the bridge's media paths, never a file path. A clip is offered only once all the text of its
+// item or sentence is approved (FR-020): the command already holds those back.
+import path from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { z } from 'zod';
+import { loadBundle } from '../../lib/bundle.ts';
+import { readClip, readMaster } from '../media.ts';
+import { operation } from '../operation.ts';
+import { API_PREFIX } from '../server.ts';
+import { courseFor } from './common.ts';
+
+type Check = { checkId: string; verdict: string; informational?: boolean };
+type QueueTake = {
+  itemId: string;
+  version: number;
+  status: string;
+  voice: { provider?: string; model?: string; voiceName?: string; voiceKey?: string };
+  take?: { index: number; of: number };
+  trim?: {
+    sourceSeconds: number;
+    pauseStartSec: number;
+    pauseEndSec: number;
+    cutSec: number;
+    fadeMs: number;
+  };
+  validation: { checks: Check[] } | null;
+};
+type QueueUnit = {
+  sentenceId?: string;
+  learningItemId?: string;
+  parts: {
+    role: string;
+    itemId: string;
+    of?: string;
+    text?: string | null;
+    languageCode: string;
+    takes?: QueueTake[];
+  }[];
+};
+
+export type Take = {
+  itemId: string;
+  version: number;
+  takeIndex?: number;
+  of?: number;
+  status: string;
+  voiceName: string;
+  voiceKey?: string;
+  provider: string;
+  model: string;
+  clipUrl: string;
+  masterUrl?: string;
+  trim?: QueueTake['trim'];
+};
+
+export type AudioReviewEntry = {
+  ownerKind: 'learningItem' | 'sentence';
+  ownerId: string;
+  text: { itemId: string; text: string; writingDirection: 'ltr' | 'rtl'; lang: string };
+  takes: Take[];
+  flags: string[];
+};
+
+const media = (kind: 'clip' | 'master', itemId: string, version: number) =>
+  `${API_PREFIX}/media/${kind}/${encodeURIComponent(itemId)}/${version}`;
+
+function unitOf(courseDir: string) {
+  const m = new Map<string, string>();
+  const read = (f: string) =>
+    existsSync(path.join(courseDir, f))
+      ? (JSON.parse(readFileSync(path.join(courseDir, f), 'utf8')) as Record<string, unknown>[])
+      : [];
+  for (const s of read('sentences.json')) m.set(`s:${String(s.sentenceId)}`, String(s.unitId));
+  for (const l of read('learning-items.json'))
+    m.set(`l:${String(l.learningItemId)}`, String(l.unitId));
+  return m;
+}
+
+export function toAudioReviewEntries(
+  units: QueueUnit[],
+  opts: { courseDir: string; unitId: string; repoRoot: string },
+): AudioReviewEntry[] {
+  const units_ = unitOf(opts.courseDir);
+  const display = new Map<string, { writingDirection: 'ltr' | 'rtl'; lang: string }>();
+  const displayOf = (code: string) => {
+    if (!display.has(code)) {
+      const b = loadBundle(path.join(opts.repoRoot, 'content'), code);
+      const p = b.ok ? b.value.profile : undefined;
+      display.set(code, {
+        writingDirection: p?.direction === 'rtl' ? 'rtl' : 'ltr',
+        lang: p?.screenReaderLang ?? code,
+      });
+    }
+    return display.get(code)!;
+  };
+  const out: AudioReviewEntry[] = [];
+  for (const u of units) {
+    const key = u.sentenceId ? `s:${u.sentenceId}` : `l:${u.learningItemId}`;
+    if (units_.get(key) !== opts.unitId) continue;
+    for (const p of u.parts.filter((x) => x.role === 'clip')) {
+      const takes = (p.takes ?? []).map((t): Take => ({
+        itemId: t.itemId,
+        version: t.version,
+        ...(t.take ? { takeIndex: t.take.index, of: t.take.of } : {}),
+        status: t.status,
+        voiceName: t.voice.voiceName ?? '',
+        ...(t.voice.voiceKey ? { voiceKey: t.voice.voiceKey } : {}),
+        provider: t.voice.provider ?? '',
+        model: t.voice.model ?? '',
+        clipUrl: media('clip', t.itemId, t.version),
+        ...(t.trim ? { masterUrl: media('master', t.itemId, t.version), trim: t.trim } : {}),
+      }));
+      if (!takes.length) continue;
+      const flags = new Set<string>();
+      for (const t of p.takes ?? []) {
+        for (const c of t.validation?.checks ?? []) {
+          if (!c.informational && c.verdict !== 'pass') flags.add(c.checkId);
+        }
+      }
+      out.push({
+        ownerKind: u.sentenceId ? 'sentence' : 'learningItem',
+        ownerId: (u.sentenceId ?? u.learningItemId)!,
+        text: { itemId: p.of ?? p.itemId, text: p.text ?? '', ...displayOf(p.languageCode) },
+        takes,
+        flags: [...flags].sort(),
+      });
+    }
+  }
+  return out;
+}
+
+const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
+const version = z.coerce.number().int().min(1);
+const ANOTHER_TAKE = 'another take chosen';
+
+export const audioReviewOperations = [
+  operation({
+    method: 'GET',
+    path: '/media/clip/:itemId/:version',
+    gateway: 'R',
+    async handle({ params, session, config }) {
+      return readClip(config.roots, session, params.itemId!, Number(params.version));
+    },
+  }),
+  operation({
+    method: 'GET',
+    path: '/media/master/:itemId/:version',
+    gateway: 'R',
+    async handle({ params, session, config }) {
+      return readMaster(config.roots, session, params.itemId!, Number(params.version));
+    },
+  }),
+  operation({
+    method: 'POST',
+    path: '/takes/choose',
+    gateway: 'R',
+    body: z.strictObject({
+      courseId: id,
+      itemId: id,
+      version: version,
+      note: z.string().max(2000).optional(),
+    }),
+    async handle({ body, session, config, run }) {
+      const course = courseFor(config, session, body.courseId);
+      if (!course.ok) return course.result;
+      // The clip's takes in review, as `soro review queue --pass audio` lists them.
+      const queue = await run('review queue', { pass: 'audio', language: course.targetLanguage });
+      if (!queue.ok) return queue;
+      const inReview = (queue.data as { itemId: string; version: number }[])
+        .filter((r) => r.itemId === body.itemId)
+        .map((r) => r.version);
+      if (!inReview.includes(body.version)) {
+        return {
+          ok: false,
+          errors: [
+            {
+              code: 'TAKE_NOT_IN_REVIEW',
+              itemId: body.itemId,
+              message: `version ${body.version} is not in review`,
+            },
+          ],
+          warnings: [],
+        };
+      }
+      const decide = (v: number, approve: boolean) =>
+        run('review decide', {
+          item: body.itemId,
+          version: String(v),
+          pass: 'audio',
+          ...(approve
+            ? { approve: true, ...(body.note ? { note: body.note } : {}) }
+            : { 'request-changes': true, note: ANOTHER_TAKE }),
+        });
+      const chosen = await decide(body.version, true);
+      if (!chosen.ok) return chosen;
+      const others: { version: number; ok: boolean; errors: unknown[] }[] = [];
+      for (const v of inReview.filter((x) => x !== body.version).sort((a, b) => a - b)) {
+        const r = await decide(v, false);
+        others.push({ version: v, ok: r.ok, errors: r.errors });
+      }
+      return {
+        ok: others.every((o) => o.ok),
+        data: { chosen: { itemId: body.itemId, version: body.version }, others },
+        errors: others.flatMap((o) => o.errors as never[]),
+        warnings: [],
+      };
+    },
+  }),
+];
