@@ -296,6 +296,10 @@ would, and refuses what they refuse (spec US9).
 
 **Goal**: Show a month's outlier items to the maintainer and link to their content.
 
+**Blocked (2026-12-27)**: this story calls `soro report error-rates --outliers`, which does not exist
+yet: it is open task 001 T283, over the backend function `content_item_error_rates` (open task
+001 T282). CLAUDE.md keeps 001's open tasks for their own branch, so T094 to T096 wait for them.
+
 **Independent Test**: Matches `soro report error-rates --outliers` for the month (spec US10).
 
 - [ ] T094 [P] [US10] Parity tests in tools/tests/console-server/outliers.test.ts for `GET /courses/:courseId/error-rates?month=`: ended months only, empty result shown as none available, refused for non-maintainers, nothing cached or written by the bridge
@@ -306,14 +310,14 @@ would, and refuses what they refuse (spec US9).
 
 ## Phase 14: Polish & cross-cutting
 
-- [ ] T097 [P] Secrets scan test in console/tests/no-secrets.test.ts and tools/tests/console-server/no-secrets.test.ts: the static export and every bridge response recorded across the suite contain no provider-key pattern, no `service_role`, no console token outside the startup line, and no path outside the configured roots (SC-004); plus tools/tests/console-server/no-repo-writes.test.ts: every write operation in contracts/local-api.md, run with the courses, drafts and cache roots outside this repository, leaves `git status --porcelain` in this repository unchanged (FR-006, SC-009)
-- [ ] T098 [P] Full accessibility pass: every route in console/e2e/a11y.spec.ts with axe (WCAG 2.2 AA) and a keyboard-only walk, in light and dark themes, with a right-to-left variant of the synthetic language's display settings (SC-003, FR-035, FR-037)
-- [ ] T099 [P] Confirm every bridge operation in contracts/local-api.md has a parity test; add any missing to tools/tests/console-server/ (SC-005)
-- [ ] T100 [P] Write the maintainer guide docs/dev/review-console.md (start, sign in, the token URL, what is owner-only, what to do when the key is unavailable) and link it from docs/dev/content-repository.md
-- [ ] T101 [P] Update specs/001-core-learning-loop/contracts/backend-api.md "Content review and administration" to say the console uses these functions through `tools/` (spec 002), and add any migration from the O1 task
-- [ ] T102 Time SC-001 and SC-002 on a real unit (console against the CLI for text; total clip time plus 5 s per clip for audio) and record the results in specs/002-review-console/research.md
-- [ ] T103 Run every scenario in specs/002-review-console/quickstart.md and record the outcome; mark the spec's success criteria met or not in specs/002-review-console/checklists/requirements.md notes
-- [ ] T104 Final self-review against the constitution's pre-merge checklist, then open the pull request from `002-review-console` to `main`
+- [X] T097 [P] Secrets scan test in console/tests/no-secrets.test.ts and tools/tests/console-server/no-secrets.test.ts: the static export and every bridge response recorded across the suite contain no provider-key pattern, no `service_role`, no console token outside the startup line, and no path outside the configured roots (SC-004); plus tools/tests/console-server/no-repo-writes.test.ts: every write operation in contracts/local-api.md, run with the courses, drafts and cache roots outside this repository, leaves `git status --porcelain` in this repository unchanged (FR-006, SC-009)
+- [X] T098 [P] Full accessibility pass: every route in console/e2e/a11y.spec.ts with axe (WCAG 2.2 AA) and a keyboard-only walk, in light and dark themes, with a right-to-left variant of the synthetic language's display settings (SC-003, FR-035, FR-037)
+- [X] T099 [P] Confirm every bridge operation in contracts/local-api.md has a parity test; add any missing to tools/tests/console-server/ (SC-005)
+- [X] T100 [P] Write the maintainer guide docs/dev/review-console.md (start, sign in, the token URL, what is owner-only, what to do when the key is unavailable) and link it from docs/dev/content-repository.md
+- [X] T101 [P] Update specs/001-core-learning-loop/contracts/backend-api.md "Content review and administration" to say the console uses these functions through `tools/` (spec 002), and add any migration from the O1 task
+- [ ] T102 Time SC-001 and SC-002 on a real unit (console against the CLI for text; total clip time plus 5 s per clip for audio) and record the results in specs/002-review-console/research.md. **Open**: needs the maintainer, timing by hand on a real unit
+- [ ] T103 Run every scenario in specs/002-review-console/quickstart.md and record the outcome; mark the spec's success criteria met or not in specs/002-review-console/checklists/requirements.md notes. **Partly done (2026-12-27)**: fixture and automated outcomes recorded there; the by-hand steps on a real unit remain
+- [X] T104 Final self-review against the constitution's pre-merge checklist, then open the pull request from `002-review-console` to `main`. Self-review done 2026-12-27; PR #2 stays a draft until T009, T102, T103's by-hand steps and Phase 13 are done
 
 ---
 

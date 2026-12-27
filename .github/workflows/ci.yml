@@ -153,6 +153,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @soro/console build
+      # The static export holds no key and no local path (T097).
+      - run: pnpm --filter @soro/console exec jest tests/no-secrets.test.ts
+        env:
+          SORO_REQUIRE_DIST: '1'
       # A hosted (review-only) export must contain no owner route or module (T035).
       - run: pnpm --filter @soro/console exec jest tests/hosted-build.test.ts
         env:
