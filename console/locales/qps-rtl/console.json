@@ -79,7 +79,8 @@
       "NO_TTS_PROVIDER": "‮This language has no text-to-speech voice.‬",
       "RUN_RECORD_MISSING": "‮The run finished, but its record wasn’t found, so nothing was checked or put in review. Don’t run it again until this is fixed: another run costs again.‬",
       "NOTHING_PRODUCED": "‮The run produced nothing, so there is nothing to review.‬",
-      "UNREVIEWED_DRAFT": "‮This unit has an earlier draft that isn’t reviewed yet. Nothing was started. Review it first, or confirm that the new run replaces it.‬"
+      "UNREVIEWED_DRAFT": "‮This unit has an earlier draft that isn’t reviewed yet. Nothing was started. Review it first, or confirm that the new run replaces it.‬",
+      "POLICY_MISMATCH": "‮Nothing was recorded: the backend has no approval policy for this language yet, or a different one from this computer’s. The maintainer publishes it for each language with soro policy publish --language and the language code (see “A local backend, the first time” in the console guide), then try again.‬"
     },
     "help": {
       "title": "‮Keyboard shortcuts‬",

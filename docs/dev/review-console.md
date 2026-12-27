@@ -32,6 +32,34 @@ with Ctrl-C; its token stops working with it.
 The drafts root defaults to `../drafts` beside the courses root, and the clip cache to
 `~/.soro/audio-cache`. Both stay outside this repository.
 
+## A local backend, the first time
+
+To run the console against a local backend (`supabase start` in `backend/`, which applies every
+migration; `supabase migration up` applies new ones to a stack you already have), publish the
+approval policy of **every language you review**, the course's target and base languages, before
+the first decision. A fresh database has no policy state, and the backend refuses every review
+decision until it has one: the console says "Not recorded … POLICY_MISMATCH".
+
+Publish them the intended way, from your own maintainer session, so the change log records you.
+On a local stack, `scripts/local-admin.mjs` signs you in with a code from the local mail catcher
+and runs one `soro` command with that session (it refuses any backend that is not on this Mac):
+
+```sh
+export SORO_BACKEND_URL=http://127.0.0.1:54321
+export SORO_BACKEND_PUBLISHABLE_KEY=sb_publishable_…   # from `supabase status`
+node scripts/local-admin.mjs --email you@example.com policy publish --language yo
+node scripts/local-admin.mjs --email you@example.com policy publish --language en
+node scripts/local-admin.mjs --email you@example.com policy show --language yo
+```
+
+(Wait a minute between runs: the local auth server sends one code a minute per address.) Each
+publishes the bundle's declared policy (`content/languages/<code>/approval-policy.json`, today
+`shadow` for every content type) with its change-log entries, recorded as published by your
+reviewer ID. `policy show` should list `effectiveMode: shadow`. The backend never accepts
+`auto_with_audit` without a qualifying agreement report ([adding a
+language](../languages/adding-a-language.md)). On the hosted project, run `pnpm soro policy publish`
+yourself with your own session; never point the script at it.
+
 ## Sign in
 
 Enter the email of your Soro account, then the code it receives. The account must be in

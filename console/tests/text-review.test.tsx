@@ -273,6 +273,26 @@ describe('text review screen', () => {
     expect(current().getAttribute('aria-label')).toBe('Learning item li.wA');
   });
 
+  it('POLICY_MISMATCH is explained in plain words, with what to do', async () => {
+    setup({
+      'POST /decisions': {
+        outcome: {
+          ok: false,
+          data: { decided: [], failed: 'zz.li.wA', undone: ['en.li.wA'] },
+          errors: [{ code: 'POLICY_MISMATCH', itemId: 'zz.li.wA' }],
+          warnings: [],
+        },
+      },
+    });
+    await screen.findByRole('region', { name: 'Learning item li.wA' });
+    await key('a');
+    const partial = await screen.findByTestId('state-partial');
+    expect(within(partial).getByText('zz.li.wA').nextSibling?.textContent).toBe('Not recorded');
+    expect(within(partial).getByTestId('partial-reason-POLICY_MISMATCH').textContent).toMatch(
+      /^Nothing was recorded: the backend has no approval policy for this language yet.*soro policy publish --language/,
+    );
+  });
+
   it('a decision refused because it was decided elsewhere says so and refreshes the entry', async () => {
     let lists = 0;
     const bridge = setup({

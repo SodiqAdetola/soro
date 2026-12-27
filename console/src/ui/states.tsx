@@ -47,6 +47,7 @@ const ERROR_KEYS = new Set([
   'RUN_RECORD_MISSING',
   'NOTHING_PRODUCED',
   'UNREVIEWED_DRAFT',
+  'POLICY_MISMATCH',
 ]);
 
 /** Plain words for a refusal: the known codes have their own; any other says what to do. */
@@ -82,6 +83,11 @@ export type PartResult = { label: string; recorded: boolean; code?: string };
 export function PartialResult({ parts }: { parts: PartResult[] }) {
   const t = useConsoleT();
   const styles = useStyles(makeStyles);
+  const text = useIssueText();
+  // What to do, once per known reason (several parts usually share one).
+  const reasons = [...new Set(parts.map((p) => p.code).filter((c): c is string => !!c))].filter(
+    (c) => ERROR_KEYS.has(c),
+  );
   return (
     <View role="alert" testID="state-partial" style={styles.partial}>
       <Text variant="bodyStrong">{t('console.states.partialTitle')}</Text>
@@ -97,6 +103,11 @@ export function PartialResult({ parts }: { parts: PartResult[] }) {
             </Text>
           ) : null}
         </View>
+      ))}
+      {reasons.map((c) => (
+        <Text key={c} testID={`partial-reason-${c}`}>
+          {text({ code: c })}
+        </Text>
       ))}
     </View>
   );
