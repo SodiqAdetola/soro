@@ -33,6 +33,7 @@ describe('loadProfile', () => {
     p.dimensions[0].marks.combining = ['x'];
     delete p.dimensions[0].marks.valueLabelKeys; // they would name marks no longer declared
     p.inputEquivalences[0].dimension = 'nasal';
+    delete p.properNames; // their spoken forms use the tone marks removed above
     const r = loadProfile(p);
     expect(r.ok).toBe(false);
     if (!r.ok) {

@@ -1,6 +1,6 @@
 {
   "languageCode": "yo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "script": "Latn",
   "direction": "ltr",
   "segmentation": "space",
@@ -66,5 +66,22 @@
     "defaultAcceptThreshold": 0.6
   },
   "reviewBaseline": "Standard Yoruba (Nigerian standard orthography)",
-  "screenReaderLang": "yo"
+  "screenReaderLang": "yo",
+  "properNames": [
+    {
+      "display": "Tola",
+      "spoken": "T\u1ecd\u0301l\u00e1",
+      "voiceKey": "tola"
+    },
+    {
+      "display": "Kemi",
+      "spoken": "K\u1eb9\u0301mi",
+      "voiceKey": "kemi"
+    },
+    {
+      "display": "Bisi",
+      "spoken": "B\u00eds\u00ed",
+      "voiceKey": "bisi"
+    }
+  ]
 }

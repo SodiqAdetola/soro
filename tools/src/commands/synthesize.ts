@@ -38,6 +38,8 @@ import {
 } from '@soro/ai';
 import {
   contentItemSchema,
+  properNamesOf,
+  spokenForm,
   TTS_NO_PROVIDER,
   ttsPronunciationOf,
   ttsVoiceFor,
@@ -62,7 +64,7 @@ import { failed, UsageError, type Command, type Context, type Outcome } from '..
 import type { Issue } from '../lib/issues.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import type { TtsProviders } from '../lib/tts.ts';
-import { assignVoice } from '../lib/voices.ts';
+import { assignVoice, selfIntroducedVoice } from '../lib/voices.ts';
 
 export const TTS_TASK = 'tts.synthesize';
 
@@ -279,6 +281,9 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
           : failed('G2P_NOT_AVAILABLE', 'phoneme input arrives with T243');
       }
 
+      // The characters' names (the profile's properNames; decided 2026-12-27): shown plain in the
+      // item, spoken from their marked form, recorded as the clip's speechInput.text.
+      const names = properNamesOf(bundle.value.profile);
       // Every requested item must be an approved, spoken, target-language text item.
       const errors: Issue[] = [];
       const sources: ContentItem[] = [];
@@ -302,7 +307,18 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
             approvedText: item.text!,
             ...(bundle.value.profile ? { profile: bundle.value.profile } : {}),
           });
+          // What is spoken: the item with the characters' names in their marked form.
+          const spoken = spokenForm(item.text!, names);
+          const spokenGate =
+            spoken === item.text
+              ? gate
+              : checkSpeakableText({
+                  text: spoken,
+                  ...(bundle.value.profile ? { profile: bundle.value.profile } : {}),
+                });
           if (!gate.ok) errors.push({ code: gate.code, itemId, message: gate.reason });
+          else if (!spokenGate.ok)
+            errors.push({ code: spokenGate.code, itemId, message: spokenGate.reason });
           else sources.push(item);
         }
       }
@@ -314,7 +330,6 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       const budget = createBudgetGuard({ limits: loadBudgetLimits(ctx), log, env, now: deps.now });
       const store = fsClipStore(clipCacheDir(values, ctx));
       const providers = deps.providers(ctx);
-      const speechInput = { kind: 'text' as const };
       const runId = deps.newRunId(now);
       const outDir = path.join(drafts.dir, course.courseId);
 
@@ -358,8 +373,16 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         const current = source.audioItemId ? latest.get(source.audioItemId) : undefined;
         const currentProvenance =
           current?.provenance.origin === 'aiSynthesized' ? current.provenance : undefined;
-        // FR-106: the item's voice, kept from its current clip while that voice is listed.
-        const assigned = assignVoice(tts, source.itemId, currentProvenance?.voiceKey)!;
+        const spoken = spokenForm(source.text!, names);
+        const speechInput =
+          spoken === source.text
+            ? { kind: 'text' as const }
+            : { kind: 'text' as const, text: spoken };
+        // FR-106: the item's voice, kept from its current clip while that voice is listed; a
+        // character introducing themselves speaks in their own voice (added 2026-12-27).
+        const assigned =
+          selfIntroducedVoice(tts, source.text!, names) ??
+          assignVoice(tts, source.itemId, currentProvenance?.voiceKey)!;
         const voice = ttsVoiceFor(tts, assigned.key)!;
         const isForm = formIds.has(source.itemId) && !sentenceIds.has(source.itemId);
         const carrierPhrase = isForm ? pronunciation.carrierPhrase : undefined;
@@ -377,7 +400,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
           ...(redo.has(source.itemId) ? { redo: baseVersion + i + 1 } : {}),
         }));
         const fingerprints = renders.map((render) =>
-          clipFingerprint({ tts, voiceKey: assigned.key, text: source.text!, speechInput, render }),
+          clipFingerprint({ tts, voiceKey: assigned.key, text: spoken, speechInput, render }),
         );
         if (
           !redo.has(source.itemId) &&
@@ -400,7 +423,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
             if (store.get(fingerprints[t]!)) estimate.cachedFree++;
             else {
               estimate.calls++;
-              estimate.usd += estimateOf(source.text!, render, voice);
+              estimate.usd += estimateOf(spoken, render, voice);
             }
             continue;
           }
@@ -413,7 +436,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
               : undefined;
             const estimate =
               adapter?.estimateCostUsd?.({
-                text: spokenText(source.text!, render),
+                text: spokenText(spoken, render),
                 voice,
                 ...(render.lessonStyle ? { lessonStyle: render.lessonStyle } : {}),
               }) ?? 0;
@@ -425,7 +448,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
             voiceKey: assigned.key,
             providers,
             store,
-            text: source.text!,
+            text: spoken,
             speechInput,
             render,
           });
@@ -457,7 +480,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
 
           // A clip much longer than what it was asked to say is drafted but flagged for review:
           // the model may have said something else (T301: inline style text was read aloud).
-          const length = checkClipLength(clip.audio, spokenText(source.text!, render));
+          const length = checkClipLength(clip.audio, spokenText(spoken, render));
           if (!length.ok) {
             const { ok: _ok, ...flag } = length;
             needsReview.push({ itemId: source.itemId, ...flag });

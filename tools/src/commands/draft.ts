@@ -31,6 +31,8 @@ import {
   AI_OUTPUT_SCHEMAS,
   contentItemSchema,
   coursePlanSchema,
+  displayForm,
+  properNamesOf,
   isSectionApproved,
   learningItemSchema,
   planUnitsInOrder,
@@ -91,6 +93,11 @@ export const RETRIEVAL_FROM_VERSION = 3;
 /** `draft.sentence` is offered the plan's approved personal names from this prompt version on
  * (decided 2026-12-26). Earlier versions are offered none, so a sentence with a name is left out. */
 export const NAMES_FROM_VERSION = 4;
+
+/** From this `draft.sentence` version, names are the course's characters (the target profile's
+ * properNames), written in their plain display form; a name the model writes with its marks is
+ * put back in its display form (decided 2026-12-27). */
+export const PLAIN_NAMES_FROM_VERSION = 5;
 
 export const DIRECTIONS = ['targetToBase', 'baseToTarget'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
@@ -477,6 +484,15 @@ export function draftCommand(deps: DraftDeps): Command {
               "the plan's personalNames list is not approved as it stands",
             );
           }
+          // Names only from the characters list (the profile's properNames; decided 2026-12-27).
+          const characters = new Set(properNamesOf(targetProfile).map((n) => n.display));
+          const strangers = (pn?.names ?? []).filter((n) => !characters.has(n.normalize('NFC')));
+          if (strangers.length) {
+            return failed(
+              'NAME_NOT_A_CHARACTER',
+              `not one of the language's characters: ${strangers.join(', ')}`,
+            );
+          }
           offeredNames = (pn?.names ?? []).map((n) => ({
             itemId: nameTileId(course.targetLanguage, n),
             text: n.normalize('NFC'),
@@ -734,7 +750,12 @@ export function draftCommand(deps: DraftDeps): Command {
         }
       } else if (task === 'draft.sentence') {
         type Out = { text: string; meaning: string; learningItemIds: string[]; notes?: string };
-        const out = (result.value as { sentences: Out[] }).sentences;
+        const out = (result.value as { sentences: Out[] }).sentences.map((o) =>
+          // A character's name written with its marks is put back in its plain display form.
+          Number(version) >= PLAIN_NAMES_FROM_VERSION
+            ? { ...o, text: displayForm(o.text, properNamesOf(targetProfile)) }
+            : o,
+        );
         const formText = (id: string) => approvedText.get(id);
         const offeredById = new Map(offered.map((li) => [li.learningItemId, li]));
         // Existing base tiles in the course, by token, so a token keeps one tile item.

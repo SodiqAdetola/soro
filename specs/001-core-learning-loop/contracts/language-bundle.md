@@ -318,9 +318,17 @@ Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; sever
     so the voice can be recreated if the provider deletes it.
   - `style`: a natural-language style for providers that take one, or null. **Null for Yoruba**
     (decided 2026-12-05: the designed voices carry their accents, and a style prompt gave Tola and
-    Kẹ́mi a Yoruba accent in English). The field stays for future use; the Google adapter refuses a
+    Kemi a Yoruba accent in English). The field stays for future use; the Google adapter refuses a
     non-null style rather than send it.
   Keys and voice IDs are unique within the list.
+- `selfIntroductions` (optional; added 2026-12-27): target-language lines in which a character
+  introduces themselves, each with one `{name}` (NFC), e.g. `"Orúkọ mi ni {name}"`. A sentence
+  that contains one with a character's name (the profile's `properNames`, either form) is voiced
+  by that character's voice (`voiceKey`), instead of the assignment below. Each `properNames`
+  `voiceKey` must be a key in `voices`.
+- **Proper names** (added 2026-12-27): before synthesis, each character's name in its `display`
+  form is replaced by its marked `spoken` form; the provider is given that text, the clip's
+  fingerprint covers it, and `speechInput.text` records it. The displayed text never changes.
 - **Voice assignment** (FR-106; T298): each spoken text item (a learning-item form or a sentence)
   gets the voice whose key scores highest in a SHA-256 hash of the item ID and the key
   (rendezvous hashing): deterministic, balanced, and stable when voices are added or removed. Once

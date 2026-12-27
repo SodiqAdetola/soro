@@ -153,7 +153,10 @@ export type TtsVoiceConfig = {
 
 /** What the provider is given (FR-084): the fully marked displayed text, or a phonetic
  * transcription. The displayed text itself never changes. */
-export type SpeechInput = { kind: 'text' } | { kind: 'phonemes'; format: string; value: string };
+/** What a provider speaks. `text`, when present, is what was spoken in place of the item's own
+ * text: the item with its proper names in their marked form (added 2026-12-27). */
+export type SpeechInput =
+  { kind: 'text'; text?: string } | { kind: 'phonemes'; format: string; value: string };
 
 export type SynthesizedAudio = {
   audio: Uint8Array;

@@ -63,6 +63,25 @@ describe('coreChecks', () => {
     expect(lex.details?.[0]).toMatchObject({ wordIndex: 0, expected: wA.text });
   });
 
+  // Decided 2026-12-27: a character's name is shown plain (Bisi) though an approved item has
+  // it marked (Bísí); names from the profile's list are exempt from the lexicon mark check.
+  it('lexicon: a character’s name in its plain form is not flagged; other words still are', () => {
+    const marked = {
+      ...draft(wA, 'Bísí'.normalize('NFC')),
+      itemId: 'yo.name',
+      approval: wA.approval,
+    };
+    const approvedItems = [...yoItems, marked];
+    const ok = coreChecks(draft(wA, 'Orúkọ mi ni Bisi'.normalize('NFC')), {
+      profile: yo,
+      approvedItems,
+    });
+    expect(verdicts(ok).lexicon).toBe('pass');
+    const noNames = { ...yo, properNames: [] };
+    const flagged = coreChecks(draft(wA, 'Bisi'), { profile: noNames, approvedItems });
+    expect(verdicts(flagged).lexicon).toBe('flag');
+  });
+
   it('schema: an invalid item fails', () => {
     const bad = { ...draft(wA, wA.text!), version: 0 } as ContentItem;
     expect(verdicts(coreChecks(bad, { profile: yo, approvedItems: [] })).schema).toBe('fail');
@@ -117,6 +136,19 @@ describe.each([
     // s.p4 (unit u2) uses li.wG; move the sentence to u1, before li.wG is introduced.
     const s = { ...sentences.find((x) => x.sentenceId === 's.p4')!, unitId: 'u1' };
     expect(v(s)['sentence-words']).toBe('fail');
+  });
+
+  it('a character’s name from the profile is allowed in a sentence, in either form', () => {
+    // A language with no word segmentation reads a sentence as one word: nothing to exempt.
+    if (ctx.target.segmentation === 'none') return;
+    const name = ctx.target.properNames![0]!;
+    const s0 = sentences[0]!;
+    for (const form of [name.display, name.spoken]) {
+      const txt = `${text(s0.targetItemId)} ${form}`;
+      const c = { ...ctx, text: (id: string) => (id === s0.targetItemId ? txt : text(id)) };
+      const r = sentenceChecks(s0, c).find((x) => x.checkId === 'sentence-words')!;
+      expect(r.verdict, form).toBe('pass');
+    }
   });
 
   it('tiles that do not join to the sentence fail', () => {

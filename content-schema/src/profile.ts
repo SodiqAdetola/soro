@@ -90,6 +90,18 @@ export const typoToleranceSchema = z.strictObject({
   minWordLength: z.int().min(1),
 });
 
+/** One of the language's characters' names (decided 2026-12-27; proper-names.ts): shown in a
+ * plain `display` form, spoken from its fully marked `spoken` form, which differs from it only in
+ * the profile's dimension marks. `voiceKey` is the voice character (tts.json) who has this name. */
+export const properNameSchema = z.strictObject({
+  display: nfcStringSchema.regex(/^\S+$/u, { message: 'singleWord' }),
+  spoken: nfcStringSchema.regex(/^\S+$/u, { message: 'singleWord' }),
+  voiceKey: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]*$/)
+    .optional(),
+});
+
 export const languageProfileSchema = z
   .strictObject({
     languageCode: languageCodeSchema,
@@ -106,6 +118,8 @@ export const languageProfileSchema = z
     screenReaderLang: languageCodeSchema,
     spellingVariants: spellingVariantsSchema.optional(),
     typoTolerance: typoToleranceSchema.optional(),
+    /** The characters' names: the only personal names content may use (proper-names.ts). */
+    properNames: z.array(properNameSchema).optional(),
   })
   .superRefine((p, ctx) => {
     const ids = new Set<string>();
@@ -185,6 +199,39 @@ export const languageProfileSchema = z
         }
         variantWords.add(key);
       });
+    });
+
+    // A name's display form has no dimension mark, and its spoken form differs only in marks.
+    const declared = new Set(p.dimensions.flatMap((d) => d.marks.combining));
+    const bare = (w: string) =>
+      [...w.normalize('NFD')]
+        .filter((c) => !declared.has(c))
+        .join('')
+        .normalize('NFC');
+    const shown = new Set<string>();
+    (p.properNames ?? []).forEach((n, i) => {
+      if ([...n.display.normalize('NFD')].some((c) => declared.has(c))) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'nameDisplayMarked',
+          path: ['properNames', i, 'display'],
+        });
+      }
+      if (bare(n.spoken) !== n.display) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'nameSpokenDiffers',
+          path: ['properNames', i, 'spoken'],
+        });
+      }
+      if (shown.has(n.display.toLowerCase())) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'duplicateName',
+          path: ['properNames', i, 'display'],
+        });
+      }
+      shown.add(n.display.toLowerCase());
     });
 
     if (p.segmentation === 'custom' && !p.segmenter) {

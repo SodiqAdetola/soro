@@ -110,7 +110,14 @@ export const provenanceSchema = z.discriminatedUnion('origin', [
     /** Every generation setting, as the provider names them (speed, pitch, style, …). */
     settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
     /** What the provider was given (FR-084). Phoneme input arrives with T243. */
-    speechInput: z.strictObject({ kind: z.literal('text') }).default({ kind: 'text' }),
+    speechInput: z
+      .strictObject({
+        kind: z.literal('text'),
+        /** What was spoken, when it differs from the item's text: the item with its proper names
+         * in their marked spoken form (proper-names.ts; added 2026-12-27). */
+        text: z.string().min(1).optional(),
+      })
+      .default({ kind: 'text' }),
     sourceItemId: idSchema,
     sourceItemVersion: z.int().min(1),
     /** A word clip spoken in the carrier phrase: the pause found and where it was cut (T300). */

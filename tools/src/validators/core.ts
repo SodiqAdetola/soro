@@ -4,6 +4,8 @@
 import { joinWords, tokenize } from '@soro/engine';
 import {
   checkSentenceTiles,
+  isProperNameWord,
+  properNamesOf,
   contentItemSchema,
   type ContentItem,
   type LanguageProfile,
@@ -98,8 +100,12 @@ export function coreChecks(item: ContentItem, ctx: CoreContext): CheckResult[] {
     }
   }
   const details: CheckDetail[] = [];
+  // A character's name (the profile's properNames) is shown plain and spoken marked: it is never
+  // flagged for its marks (decided 2026-12-27).
+  const names = properNamesOf(ctx.profile);
   if (ctx.profile.segmentation !== 'none' && item.kind === 'text') {
     for (const t of tokenize(text, ctx.profile)) {
+      if (isProperNameWord(t.text.replace(/^\p{P}+|\p{P}+$/gu, ''), names)) continue;
       const forms = known.get(stripDimensions(t.text, ctx.profile));
       const mine = t.text.normalize('NFC').toLowerCase();
       if (forms && !forms.has(mine)) {
@@ -150,6 +156,11 @@ export function sentenceChecks(sentence: Sentence, ctx: SentenceContext): CheckR
     for (const f of li.formItemIds) {
       for (const t of tokenize(ctx.text(f) ?? '', ctx.target)) allowed.add(comparable(t.text));
     }
+  }
+  // The characters' names, in either form (the profile's properNames; decided 2026-12-27).
+  for (const n of properNamesOf(ctx.target)) {
+    allowed.add(comparable(n.display));
+    allowed.add(comparable(n.spoken));
   }
   const target = ctx.text(sentence.targetItemId);
   if (target === undefined) {

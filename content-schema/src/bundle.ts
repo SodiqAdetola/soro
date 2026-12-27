@@ -307,6 +307,17 @@ export const ttsVoiceConfigSchema = z
     }),
     g2p: g2pConfigSchema.nullable().optional(),
     pronunciation: ttsPronunciationSchema.optional(),
+    /** Lines in which a character introduces themselves, each with one `{name}` (NFC), for
+     * example "My name is {name}". A sentence that matches one, with a character's name, is
+     * voiced by that character instead of its usual voice (added 2026-12-27). */
+    selfIntroductions: z
+      .array(
+        z
+          .string()
+          .refine((s) => s.split('{name}').length === 2, { message: 'nameSlot' })
+          .refine((s) => s === s.normalize('NFC'), { message: 'notNfc' }),
+      )
+      .optional(),
     /** Settings with no field here, validated by the adapter's own schema. */
     providerSettings: z.record(z.string(), z.unknown()).optional(),
   })
@@ -424,6 +435,22 @@ export const languageBundleSchema = z
         ctx.addIssue({ code: 'custom', message: 'languageCodeMismatch', path: [part] });
       }
     }
+    // A character's name names a voice the language has (proper-names.ts).
+    const keys = new Set(
+      b.tts.provider === TTS_NO_PROVIDER
+        ? []
+        : (b.tts as { voices: { key: string }[] }).voices.map((v) => v.key),
+    );
+    (b.profile?.properNames ?? []).forEach((n, i) => {
+      // (A language with no voice, as when tts.json says none, has no voice to name.)
+      if (keys.size > 0 && n.voiceKey !== undefined && !keys.has(n.voiceKey)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'unknownVoiceKey',
+          path: ['profile', 'properNames', i, 'voiceKey'],
+        });
+      }
+    });
     const ids = new Set(b.resources.resources.map((r) => r.id));
     b.validators.validators.forEach((v, i) => {
       for (const id of v.resources) {

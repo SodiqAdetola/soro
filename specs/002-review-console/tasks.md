@@ -369,6 +369,16 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   `*-linux.png` to the branch and uploads them; docs/dev/review-console.md "Screenshots". The e2e
   setup stops the fake backend and `soro console` as whole process groups and fails the run if any
   process is left (console/e2e/processes.ts; console/tests/e2e-processes.test.ts)
+- [X] T109 Personal names are the characters only (decided 2026-12-27): the target profile's
+  `properNames` (Yoruba 1.2.0: Tola/Tọ́lá, Kemi/Kẹ́mi, Bisi/Bísí, each with its voice) are the only
+  names; `plan check` and `plan approve --names` refuse any other (`NAME_NOT_A_CHARACTER`), and so
+  does `soro draft`. Names are shown plain and spoken marked: synthesis gives text-to-speech the
+  marked form and records it as `speechInput.text`; a self-introduction (`selfIntroductions` in
+  tts.json) is voiced by that character. Typed answers accept either form (engine). The `lexicon`
+  and `sentence-words` checks exempt them. `draft.sentence` 5 (locked) offers them plain and puts a
+  marked name back in its plain form. Voice characters renamed Kemi and Bisi in tts.json and docs.
+  docs/curriculum/authoring.md "Proper names", content/languages/yo/README.md. The yo-from-en names
+  list (soro-content) is edited to Tola, Kemi, Bisi and needs the maintainer's re-approval
 ---
 
 ## Dependencies & Execution Order

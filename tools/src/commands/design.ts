@@ -10,6 +10,7 @@ import {
   coursePlanSchema,
   designHash,
   isSectionApproved,
+  properNamesOf,
   pseudonymousIdSchema,
   spineSchema,
   type CoursePlan,
@@ -24,6 +25,7 @@ import {
   type Outcome,
   type Values,
 } from '../lib/command.ts';
+import { loadBundle } from '../lib/bundle.ts';
 import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
 import { contentRoot, coursesRoot, isPublicLocation } from '../lib/paths.ts';
@@ -121,6 +123,26 @@ const planIssues = (plan: CoursePlan, spine: Spine, forApproval?: string): Issue
     ...(v.unitId ? { unitId: v.unitId } : {}),
     ...(v.learningItemId ? { learningItemId: v.learningItemId } : {}),
   }));
+
+/** The plan's personal names that are not the language's characters (the target profile's
+ * properNames; decided 2026-12-27): names come only from the characters list, and a name is
+ * added only with a new character. */
+function nameIssues(plan: CoursePlan, planPath: string, values: Values, ctx: Context): Issue[] {
+  const names = plan.personalNames?.names ?? [];
+  if (!names.length) return [];
+  const courseFile = path.join(path.dirname(planPath), 'course.json');
+  const language = existsSync(courseFile)
+    ? (JSON.parse(readFileSync(courseFile, 'utf8')) as { targetLanguage?: string }).targetLanguage
+    : undefined;
+  if (!language) return [{ code: 'COURSE_LANGUAGE_UNKNOWN', message: courseFile }];
+  const bundle = loadBundle(contentRoot(values, ctx), language);
+  const characters = new Set(
+    properNamesOf(bundle.ok ? bundle.value.profile : undefined).map((n) => n.display),
+  );
+  return names
+    .filter((n) => !characters.has(n.normalize('NFC')))
+    .map((n) => ({ code: 'NAME_NOT_A_CHARACTER', message: n }));
+}
 
 const result = (errors: Issue[], data?: unknown): Outcome => ({
   ok: errors.length === 0,
@@ -223,7 +245,10 @@ export function designCommands(now: () => Date = () => new Date()): Command[] {
       if (!plan.ok) return plan.outcome;
       const spine = loadSpine(values, ctx, path.dirname(plan.file));
       if (!spine.ok) return spine.outcome;
-      return result(planIssues(plan.value, spine.value), { file: plan.file, spine: spine.file });
+      return result(
+        [...planIssues(plan.value, spine.value), ...nameIssues(plan.value, plan.file, values, ctx)],
+        { file: plan.file, spine: spine.file },
+      );
     },
   };
 
@@ -260,7 +285,10 @@ export function designCommands(now: () => Date = () => new Date()): Command[] {
       if (values.names === true) {
         const names = plan.value.personalNames;
         if (!names) return failed('NAMES_NOT_FOUND', 'the plan has no personalNames list');
-        const errors = planIssues(plan.value, spine.value);
+        const errors = [
+          ...planIssues(plan.value, spine.value),
+          ...nameIssues(plan.value, plan.file, values, ctx),
+        ];
         if (errors.length) return result(errors);
         if (!isSectionApproved(names)) {
           names.approvals = [...(names.approvals ?? []), approval(names, by)];

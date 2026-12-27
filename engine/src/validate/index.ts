@@ -1,7 +1,7 @@
 // Answer validation (contracts/engine-api.md "Answer validation and classification"; FR-014 to
 // FR-021). Gated by the start-up self-check: on a faulty platform it returns ENGINE_UNAVAILABLE
 // and never a grade.
-import type { LanguageProfile, StrictnessLevel } from '@soro/content-schema';
+import { properNamesOf, type LanguageProfile, type StrictnessLevel } from '@soro/content-schema';
 import {
   analyzer,
   areVariants,
@@ -69,6 +69,7 @@ function grade(
   strictness: Strictness,
   matched: string,
   typo: TypoAllowance | undefined,
+  nameOf: (w: Word) => number,
 ): Scored {
   type Pair = ReturnType<typeof compareWords> & { typo?: boolean };
   const VARIANT: Pair = { letters: 0, cost: 0, marks: [], markChars: [], firstLetterChar: 0 };
@@ -88,15 +89,19 @@ function grade(
         const compared = compareWords(inputWords[i]!, x, a);
         // A declared spelling variant is the same word (T191); a small slip in a long enough
         // base-language word is a typo (T192).
+        // A character's name typed in either form, plain or fully marked, is that name.
+        const name = nameOf(x);
         const c: Pair =
-          compared.letters > 0 && areVariants(inputWords[i]!, x, a)
+          name >= 0 && nameOf(inputWords[i]!) === name
             ? VARIANT
-            : typo &&
-                compared.letters > 0 &&
-                compared.letters <= typo.maxEdits &&
-                x.clusters.length >= typo.minWordLength
-              ? { ...compared, typo: true }
-              : compared;
+            : compared.letters > 0 && areVariants(inputWords[i]!, x, a)
+              ? VARIANT
+              : typo &&
+                  compared.letters > 0 &&
+                  compared.letters <= typo.maxEdits &&
+                  x.clusters.length >= typo.minWordLength
+                ? { ...compared, typo: true }
+                : compared;
         const len = Math.max(inputWords[i]!.clusters.length, x.clusters.length);
         const cost = c.letters === 0 ? c.cost : 0.5 + 0.5 * Math.min(1, c.letters / len);
         const total = cost + best[i + 1]![j + 1]!.cost;
@@ -179,9 +184,17 @@ function validate(args: ValidateArgs): ValidationResult {
   const a = analyzer(args.profile, args.ignoreCaseAndPunctuation ?? true);
   const inputWords = wordsOf(args.input, a);
   const typo = args.asBaseLanguage ? args.profile.typoTolerance : undefined;
+  // The profile's proper names (decided 2026-12-27): either form of a name is the name.
+  const names = properNamesOf(args.profile).map((n) =>
+    [n.display, n.spoken].map((f) => f.normalize('NFC').toLowerCase()),
+  );
+  const nameOf = (w: Word) => {
+    const t = w.text.normalize('NFC').toLowerCase();
+    return names.findIndex((forms) => forms.includes(t));
+  };
   let chosen: Scored | undefined;
   for (const accepted of args.accepted) {
-    const r = grade(inputWords, wordsOf(accepted, a), a, args.strictness, accepted, typo);
+    const r = grade(inputWords, wordsOf(accepted, a), a, args.strictness, accepted, typo, nameOf);
     if (
       !chosen ||
       RANK[r.outcome] < RANK[chosen.outcome] ||

@@ -28,6 +28,11 @@ function setup() {
   mkdirSync(path.dirname(planFile), { recursive: true });
   writeFileSync(spineFile, JSON.stringify(planSpine('yo'), null, 2));
   writeFileSync(planFile, JSON.stringify(planFixture('yo'), null, 2));
+  // The plan's course, for its target language (names come from its characters).
+  writeFileSync(
+    path.join(path.dirname(planFile), 'course.json'),
+    JSON.stringify({ courseId: 'yo-from-en-test', targetLanguage: 'yo', baseLanguage: 'en' }),
+  );
   const ctx: Context = { repoRoot: repo, env: { SORO_COURSES_ROOT: courses }, homeDir: priv };
   const run = (name: string, values: Record<string, string | boolean>) =>
     cmd(name).run(values, ctx);
@@ -280,7 +285,7 @@ describe('soro plan approve', () => {
 // Spec 002 T082 (FR-030; research D13), written first: the plan's names list is approved like a
 // section, with the content hash it has now, and only when the plan passes its check.
 describe('soro plan approve --names', () => {
-  const withNames = (planFile: string, names = ['Ade', 'Bisi']) => {
+  const withNames = (planFile: string, names = ['Tola', 'Bisi']) => {
     const plan = read<CoursePlan>(planFile);
     writeFileSync(planFile, JSON.stringify({ ...plan, personalNames: { names } }, null, 2));
   };
@@ -323,6 +328,29 @@ describe('soro plan approve --names', () => {
     });
     expect(bad.ok).toBe(false);
     expect(read<CoursePlan>(s.planFile).personalNames!.approvals ?? []).toEqual([]);
+  });
+
+  // Decided 2026-12-27: names come only from the language's characters (the profile's
+  // properNames), so a list with any other name cannot be approved, and plan check says so.
+  it('refuses a name that is not one of the language’s characters', async () => {
+    const s = setup();
+    withNames(s.planFile, ['Tola', 'Ade']);
+    const r = await s.run('plan approve', {
+      course: 'yo-from-en-test',
+      names: true,
+      by: 'rev-yo-01',
+    });
+    expect(r.ok).toBe(false);
+    expect(r.errors).toContainEqual(
+      expect.objectContaining({ code: 'NAME_NOT_A_CHARACTER', message: 'Ade' }),
+    );
+    expect(read<CoursePlan>(s.planFile).personalNames!.approvals ?? []).toEqual([]);
+    expect((await s.run('plan check', { course: 'yo-from-en-test' })).ok).toBe(false);
+    // The marked form is how the name is spoken, not a name in the list.
+    withNames(s.planFile, ['Bísí'.normalize('NFC')]);
+    expect((await s.run('plan check', { course: 'yo-from-en-test' })).ok).toBe(false);
+    withNames(s.planFile, ['Tola', 'Kemi', 'Bisi']);
+    expect((await s.run('plan check', { course: 'yo-from-en-test' })).errors).toEqual([]);
   });
 
   it('needs --by, and exactly one of --section and --names', async () => {

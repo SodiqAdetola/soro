@@ -38,6 +38,24 @@ answers in each direction, the learning items used (in order), and the tiles of 
 word must fall inside a form of one of its learning items (`SENTENCE_UNKNOWN_WORD`), the tiles must
 join to the text, and no item may be introduced after the sentence's unit.
 
+### Proper names (decided 2026-12-27)
+
+- **Names come only from the language's characters**: the profile's `properNames`, which are the
+  voice characters (for Yoruba: Tola, Kemi and Bisi). A course's `personalNames` list may hold only
+  these; `soro plan check` refuses any other name (`NAME_NOT_A_CHARACTER`). A new name is added
+  only when a new character is added, to the profile and to `tts.json`, with its voice.
+- **A name is shown in its plain display form** (`Bisi`), without tone marks or underdots,
+  everywhere learners see it: lessons, tiles and answers. Every other word stays fully marked.
+- **It is spoken from its fully marked form** (`Bísí`), the profile's `spoken` form: voicing puts
+  it in the text it gives text-to-speech and records that text as the clip's `speechInput.text`,
+  so the name is still pronounced correctly.
+- **Typed answers accept either form** of a name.
+- **A character introducing themselves** ("Orúkọ mi ni Bisi") is voiced in that character's own
+  voice, from the language's `selfIntroductions` lines in `tts.json`.
+- Names are exempt from the mark checks (`lexicon`) and are allowed words in a sentence
+  (`sentence-words`). `draft.sentence` from version 5 offers only these names, in their display
+  form.
+
 ## Files in a course directory
 
 | File                  | Holds                                                                                                                |

@@ -25,3 +25,12 @@ choose ease.
   answers. The first time a contraction appears, a Tip and the word hint show its parts. See
   [docs/curriculum/authoring.md](../../../docs/curriculum/authoring.md).
 - Gliding tones: two vowels (`òó`), never a circumflex or caron.
+- Proper names (profile 1.2.0, decided 2026-12-27): the only personal names are the three
+  characters, Tola, Kemi and Bisi (`properNames`), each the name of a voice in `tts.json`. A name
+  is shown plain, without tone marks or underdots (`Bisi`), and spoken from its fully marked form
+  (`Bísí`, `Kẹ́mi`, `Tọ́lá`), which voicing gives text-to-speech as the clip's `speechInput.text`.
+  Typed answers accept either form. All other Yoruba stays fully marked. A name is added only with
+  a new character. A sentence in which a character introduces themselves (`Orúkọ mi ni Bisi`,
+  `Èmi ni Bisi`, `Bisi ni orúkọ mi`: `selfIntroductions` in `tts.json`) is voiced in that
+  character's own voice. See [docs/curriculum/authoring.md](../../../docs/curriculum/authoring.md)
+  "Proper names".

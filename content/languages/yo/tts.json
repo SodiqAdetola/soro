@@ -13,18 +13,18 @@
     },
     {
       "key": "kemi",
-      "character": "Kẹ́mi",
+      "character": "Kemi",
       "role": "New York friend",
       "voiceId": "voice_wmcmaeay74ry",
-      "design": "docs/audio/voice-characters.md#kẹ́mi",
+      "design": "docs/audio/voice-characters.md#kemi",
       "style": null
     },
     {
       "key": "bisi",
-      "character": "Bísí",
+      "character": "Bisi",
       "role": "native tutor",
       "voiceId": "voice_zhc5qgocq71n",
-      "design": "docs/audio/voice-characters.md#bísí",
+      "design": "docs/audio/voice-characters.md#bisi",
       "style": null
     }
   ],
@@ -38,5 +38,6 @@
     "temperature": 1,
     "takes": 1
   },
-  "g2p": null
+  "g2p": null,
+  "selfIntroductions": ["Orúkọ mi ni {name}", "Èmi ni {name}", "{name} ni orúkọ mi"]
 }
