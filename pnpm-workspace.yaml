@@ -4,5 +4,6 @@ packages:
   - ai
   - backend
   - frontend
+  - console
   - tools
   - evals

@@ -21,7 +21,16 @@ import { fixupPluginRules } from '@eslint/compat';
 import reactNativeA11y from 'eslint-plugin-react-native-a11y';
 import soroRules from './eslint-rules/no-raw-colors.js';
 
-const PACKAGES = ['engine', 'content-schema', 'ai', 'backend', 'frontend', 'tools', 'evals'];
+const PACKAGES = [
+  'engine',
+  'content-schema',
+  'ai',
+  'backend',
+  'frontend',
+  'console',
+  'tools',
+  'evals',
+];
 
 /** Relative imports that climb into another workspace package. */
 const crossPackageRelative = {
@@ -115,9 +124,10 @@ export default tseslint.config(
     ]),
   },
 
-  // frontend/: type-only imports from @soro/ai/interfaces; nothing else from @soro/ai.
+  // frontend/ and console/ (spec 002 T014): type-only imports from @soro/ai/interfaces; nothing
+  // else from @soro/ai.
   {
-    files: ['frontend/**'],
+    files: ['frontend/**', 'console/**'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -194,7 +204,12 @@ export default tseslint.config(
 
   // CommonJS config and tooling scripts in frontend/ (Metro, Jest transforms).
   {
-    files: ['frontend/*.config.js', 'frontend/scripts/**/*.js', 'frontend/tests/helpers/*.js'],
+    files: [
+      'frontend/*.config.js',
+      'frontend/scripts/**/*.js',
+      'frontend/tests/helpers/*.js',
+      'console/*.config.js',
+    ],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
@@ -202,7 +217,7 @@ export default tseslint.config(
   // frontend/: accessibility lint (T044; Principle X). The plugin predates flat config and
   // ESLint 9+, so its rules are wrapped with @eslint/compat.
   {
-    files: ['frontend/**/*.tsx'],
+    files: ['frontend/**/*.tsx', 'console/**/*.tsx'],
     plugins: { 'react-native-a11y': fixupPluginRules(reactNativeA11y) },
     rules: {
       ...reactNativeA11y.configs.all.rules,
@@ -212,10 +227,16 @@ export default tseslint.config(
     },
   },
 
-  // frontend/ screens and components: no user-facing string literals in JSX (T040; Principle V).
+  // frontend/ and console/ screens and components: no user-facing string literals in JSX (T040;
+  // Principle V; spec 002 T014).
   // Copy comes from locale files through useT().
   {
-    files: ['frontend/app/**/*.tsx', 'frontend/src/**/*.tsx'],
+    files: [
+      'frontend/app/**/*.tsx',
+      'frontend/src/**/*.tsx',
+      'console/app/**/*.tsx',
+      'console/src/**/*.tsx',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -244,7 +265,12 @@ export default tseslint.config(
   // frontend/ screens and components: colours come from the generated theme through useTheme(),
   // never raw values or raw tokens (T215; spec SC-027; constitution Principle X v2.1.0).
   {
-    files: ['frontend/app/**/*.{ts,tsx}', 'frontend/src/**/*.{ts,tsx}'],
+    files: [
+      'frontend/app/**/*.{ts,tsx}',
+      'frontend/src/**/*.{ts,tsx}',
+      'console/app/**/*.{ts,tsx}',
+      'console/src/**/*.{ts,tsx}',
+    ],
     ignores: ['frontend/src/ui/theme.generated.ts'],
     plugins: { soro: soroRules },
     rules: { 'soro/no-raw-colors': 'error' },

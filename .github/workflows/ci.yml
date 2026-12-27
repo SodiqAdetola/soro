@@ -47,8 +47,10 @@ jobs:
         run: pnpm lint
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
+      # Colour contrast of the design tokens. The console's axe checks need its build and a
+      # browser, so they run in the console job below (spec 002 T016).
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm a11y
+        run: pnpm --filter '!@soro/console' -r --if-present run a11y
       # Approval policies, from the repository alone (T175; contracts/language-bundle.md). CI is
       # never given a backend credential, for this or any other step (contracts/backend-api.md):
       # publishing and drift detection run in the backend, not here.
@@ -135,6 +137,24 @@ jobs:
         run: supabase test db tests/pgtap
       - if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
         run: deno test --config supabase/functions/deno.json --allow-env --allow-net=127.0.0.1 tests/functions
+
+  # The review console (spec 002 T016): its static export, then the end-to-end and axe
+  # accessibility tests against `soro console` on the fixture course and a fake backend. Its unit
+  # tests run in the checks job (`pnpm test`). No backend credential and no provider key here.
+  console:
+    name: console (build, e2e, a11y)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @soro/console build
+      - run: pnpm --filter @soro/console exec playwright install --with-deps chromium
+      - run: pnpm --filter @soro/console e2e
 
   secrets:
     name: secret scan (gitleaks)

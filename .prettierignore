@@ -9,6 +9,10 @@ specs/
 CLAUDE.md
 .hermes-harness/
 frontend/locales/qps-rtl/
+console/locales/qps-rtl/
+# Playwright output (spec 002)
+test-results/
+playwright-report/
 
 # dev pack seed (T065), generated and gitignored
 frontend/src/packs/dev-seed.generated.ts
