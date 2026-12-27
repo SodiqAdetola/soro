@@ -144,7 +144,8 @@ what a screen looks like:
 <branch>`). It runs the same tests on Linux exactly as CI's `console` job does, commits any
    changed `*-linux.png` to the branch, and uploads them as the `linux-screenshots` artifact. Pull
    afterwards. Its commit is pushed with the workflow's token, so it does not start CI by itself:
-   push again or re-run CI to check it.
+   push again or re-run CI to check it. (GitHub offers the manual run only once the workflow is
+   on `main`; until then it runs when a push changes the workflow file.)
 
 Don't make Linux baselines in Docker on the Mac: the Playwright image runs under emulation on
 Apple silicon and takes 20 to 40 minutes.
