@@ -363,6 +363,12 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   status.test.ts (pull parity), no-repo-writes.test.ts; Playwright console/e2e/workflow.spec.ts
   and screenshots of the draft steps and a completion card (macOS and Linux)
 
+- [X] T108 Linux screenshot baselines from CI, not Docker (2026-12-27): the manual "Update Linux
+  screenshots" workflow (.github/workflows/linux-screenshots.yml; also runs when its own file
+  changes, until it is on main) runs the screenshot tests as CI's console job does, commits changed
+  `*-linux.png` to the branch and uploads them; docs/dev/review-console.md "Screenshots". The e2e
+  setup stops the fake backend and `soro console` as whole process groups and fails the run if any
+  process is left (console/e2e/processes.ts; console/tests/e2e-processes.test.ts)
 ---
 
 ## Dependencies & Execution Order
