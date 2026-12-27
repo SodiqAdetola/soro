@@ -37,6 +37,7 @@ export function testApi(opts: {
       auth,
       roots: opts.roots ?? {},
       fetch: opts.fetch,
+      publicConfig: { backendUrl: BACKEND.url, publishableKey: BACKEND.publishableKey },
     },
     opts.operations,
   );

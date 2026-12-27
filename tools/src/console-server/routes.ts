@@ -8,62 +8,23 @@
 // own access token as SORO_ADMIN_ACCESS_TOKEN and the configured roots. The bridge's own
 // environment never holds an access token, a provider key or AI_LIVE: a confirmed paid job adds
 // those to its own context only (jobs.ts).
-import { z } from 'zod';
-import type { FetchFn } from '../lib/backend.ts';
-import {
-  UsageError,
-  type Command,
-  type Context,
-  type Outcome,
-  type Values,
-} from '../lib/command.ts';
+import type { z } from 'zod';
+import { UsageError, type Context } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
-import { refuse, requireMaintainer, type Auth, type Session } from './auth.ts';
+import { refuse, requireMaintainer } from './auth.ts';
+import type { BridgeConfig, Operation, Roots, RunCommand } from './operation.ts';
+import { sessionOperations } from './ops/session.ts';
 import type { ApiHandler, ApiRequest, ApiResult } from './server.ts';
 
-export type Gateway = 'R' | 'O';
-
-export type Roots = { courses?: string; drafts?: string; cache?: string };
-
-export type BridgeConfig = {
-  /** repoRoot and homeDir as the CLI's; env is sanitised by `bridgeEnv`. */
-  ctx: Context;
-  commands: readonly Command[];
-  auth: Auth;
-  roots: Roots;
-  fetch: FetchFn;
-};
-
-export type RunCommand = (
-  name: string,
-  values: Values,
-  extraEnv?: Record<string, string>,
-) => Promise<Outcome>;
-
-export type OpArgs<B, Q> = {
-  session: Session;
-  /** The caller's access token, for commands only; never returned or stored. */
-  token: string;
-  params: Record<string, string>;
-  body: B;
-  query: Q;
-  run: RunCommand;
-  config: BridgeConfig;
-};
-
-export type Operation<B = unknown, Q = unknown> = {
-  method: 'GET' | 'POST';
-  /** With `:name` segments, e.g. `/courses/:courseId/status`. */
-  path: string;
-  gateway: Gateway;
-  body?: z.ZodType<B>;
-  query?: z.ZodType<Q>;
-  handle(args: OpArgs<B, Q>): Promise<Outcome | ApiResult>;
-};
-
-/** Declares an operation with its body and query types inferred from the schemas. */
-export const operation = <B = undefined, Q = undefined>(op: Operation<B, Q>) =>
-  op as unknown as Operation;
+export {
+  operation,
+  type BridgeConfig,
+  type Gateway,
+  type OpArgs,
+  type Operation,
+  type Roots,
+  type RunCommand,
+} from './operation.ts';
 
 const SECRET_ENV = /(^AI_LIVE$|_API_KEY$|^SORO_ADMIN_ACCESS_TOKEN$)/;
 
@@ -131,6 +92,14 @@ const validationIssues = (where: 'body' | 'query', error: z.ZodError): Issue[] =
 /** The API handler: the reviewer's session, then the operation (after server.ts's checks). */
 export function createApi(config: BridgeConfig, operations: readonly Operation[]): ApiHandler {
   return async (req: ApiRequest): Promise<ApiResult> => {
+    // The one operation before sign-in: the backend's public values, so the console can sign the
+    // reviewer in (server.ts has already checked Host, Origin and the console token).
+    if (req.method === 'GET' && req.path === '/config') {
+      return {
+        status: 200,
+        body: { ok: true, data: config.publicConfig, errors: [], warnings: [] },
+      };
+    }
     const auth = await config.auth.authenticate(req.headers.authorization);
     if (!auth.ok) return { status: auth.status, body: auth.outcome };
     let found: { op: Operation; params: Record<string, string> } | undefined;
@@ -174,3 +143,6 @@ export function createApi(config: BridgeConfig, operations: readonly Operation[]
     return 'status' in result ? result : { status: 200, body: result };
   };
 }
+
+/** Every operation of the bridge (contracts/local-api.md), in one table. */
+export const OPERATIONS: readonly Operation[] = [...sessionOperations];

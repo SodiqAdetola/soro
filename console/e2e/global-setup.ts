@@ -7,7 +7,8 @@ import path from 'node:path';
 
 // Playwright loads this file as CommonJS.
 const repoRoot = path.resolve(__dirname, '../..');
-const fixtures = path.join(repoRoot, 'tools/tests/fixtures/console');
+// The fixture set is built into a temporary directory outside this repository (T030).
+const fakeBackend = path.join(repoRoot, 'tools/tests/fixtures/console/fake-backend.ts');
 
 /** Resolves with the first line of a child's stdout that matches `pattern`. */
 function firstLine(child: ChildProcess, pattern: RegExp, what: string): Promise<string> {
@@ -29,14 +30,14 @@ function firstLine(child: ChildProcess, pattern: RegExp, what: string): Promise<
 export default async function globalSetup() {
   // Nothing to start before the first journey exists.
   if (!readdirSync(__dirname).some((f) => f.endsWith('.spec.ts'))) return;
-  const backend = spawn(
-    process.execPath,
-    ['--import', 'tsx', path.join(fixtures, 'fake-backend.ts')],
-    { cwd: path.join(repoRoot, 'tools'), stdio: ['ignore', 'pipe', 'inherit'] },
-  );
-  const backendUrl = (await firstLine(backend, /^http:\/\/127\.0\.0\.1:\d+/, 'fake backend')).split(
-    /\s/,
-  )[0]!;
+  const backend = spawn('pnpm', ['-s', 'exec', 'tsx', fakeBackend], {
+    cwd: path.join(repoRoot, 'tools'),
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  // One line: `<backend url> <fixtures base directory>`.
+  const [backendUrl, base] = (
+    await firstLine(backend, /^http:\/\/127\.0\.0\.1:\d+ /, 'fake backend')
+  ).split(' ') as [string, string];
   const consoleServer = spawn(
     'pnpm',
     [
@@ -46,16 +47,21 @@ export default async function globalSetup() {
       '--port',
       '0',
       '--courses',
-      path.join(fixtures, 'courses'),
+      path.join(base, 'courses'),
       '--drafts',
-      path.join(fixtures, 'drafts'),
+      path.join(base, 'drafts'),
       '--cache',
-      path.join(fixtures, 'cache'),
+      path.join(base, 'cache'),
     ],
     {
       cwd: repoRoot,
       stdio: ['ignore', 'pipe', 'inherit'],
-      env: { ...process.env, SORO_BACKEND_URL: backendUrl, AI_LIVE: '0' },
+      env: {
+        ...process.env,
+        SORO_BACKEND_URL: backendUrl,
+        SORO_BACKEND_PUBLISHABLE_KEY: 'e2e-publishable',
+        AI_LIVE: '0',
+      },
     },
   );
   const startUrl = (

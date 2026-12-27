@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { a11yContrastCommand } from './commands/a11y-contrast.ts';
 import { checkCommand } from './commands/check.ts';
 import { courseGenerateCommand } from './commands/course-generate.ts';
+import { consoleCommand, defaultConsoleDeps } from './commands/console.ts';
 import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
 import { contentPullCommand } from './commands/content-pull.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
@@ -58,6 +59,7 @@ export const COMMANDS: Command[] = [
   packPublishCommand((u, i) => fetch(u, i)),
   contentPullCommand((u, i) => fetch(u, i)),
   ...evalCommands(defaultEvalDeps()),
+  consoleCommand(defaultConsoleDeps(() => COMMANDS)),
 ];
 
 export type Io = { out: (s: string) => void; err: (s: string) => void };
