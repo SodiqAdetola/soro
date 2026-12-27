@@ -12,7 +12,8 @@
 ## Project context
 
 - Constitution: .specify/memory/constitution.md (binding)
-- Current feature: specs/001-core-learning-loop/ (spec.md, plan.md, research.md, data-model.md, contracts/, tasks.md)
+- Current feature: specs/002-review-console/ (spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md; tasks.md next), on branch 002-review-console.
+- 001-core-learning-loop (specs/001-core-learning-loop/) still has open tasks in its tasks.md; they will be continued on a new branch, not on 002-review-console.
 - Work through tasks.md one phase at a time; mark tasks complete as you go.
 
 ## Devices

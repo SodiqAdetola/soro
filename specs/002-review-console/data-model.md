@@ -1,0 +1,154 @@
+# Data Model: Soro Review Console
+
+**Feature**: [spec.md](./spec.md) | **Research**: [research.md](./research.md)
+
+The console adds **no new backend table and no new stored file**. It reads and writes the data
+feature 001 already defines (001 data-model.md), through existing and new `soro` commands. This
+document lists:
+
+1. the two content-schema additions;
+2. the view models the bridge returns to the browser (contracts/local-api.md);
+3. the bridge's in-memory state;
+4. how console actions map to the existing approval state machine.
+
+## 1. Content-schema additions (stored)
+
+Both are optional fields on the `humanAuthored` provenance (`content-schema/src/item.ts`). The
+backend's `content_provenance_ok` ignores them (research D8, D10), so no migration.
+
+| Field | Type | Set by | Meaning |
+|---|---|---|---|
+| `editedFrom` | `{ version: int ≥ 1 }` | `soro review correct` | This version is a reviewer's edit of that version of the same item (FR-016). |
+| `problemReport` | `{ exerciseId: id, reportIds: uuid[] (≥1) }` | `soro review reports accept-answer` | This accepted answer came from these learner reports; approving it resolves them (FR-028a). |
+
+Validation: `reportIds` are UUIDv4 (as `report_problem` requires); `editedFrom.version` is lower
+than the item's own version.
+
+## 2. View models (bridge → browser; never stored)
+
+All target-language text is passed through exactly as stored (NFC, fully marked; FR-019). Every
+list is already limited to the caller's languages (FR-002).
+
+### Session
+
+`{ reviewerId, userId, languages: string[], isMaintainer: boolean, expiresAt }`
+
+`isMaintainer` = `app_metadata.role === 'admin'`. It only hides owner-only screens; the backend
+enforces roles on every call.
+
+### CourseStatus (dashboard, `soro status`)
+
+```
+{ courseId, languageCode, units: UnitStatus[] }
+UnitStatus { unitId, title, sectionId, sectionApproved: boolean,
+  counts: { items: StateCounts, sentences: StateCounts, clips: StateCounts },
+  spotCheck: { at?: date, coversCurrentScope: boolean },
+  released: { packVersion?: int } , ready: boolean }
+StateCounts { drafted, inReview, changesRequested, approved, voiced, released }
+```
+
+- `inReview` counts `auto_checked` and `in_review` (both wait for a human under `shadow`).
+- A learning item or sentence is counted in a state only when **every** part is in it;
+  otherwise it counts under the least advanced part's state.
+- `voiced` (items and sentences only): every clip of its target text is approved.
+- `ready`: what the pack build would accept for this unit (research D14).
+
+### BudgetStatus (`soro budget status`)
+
+`{ month: 'YYYY-MM', caps: [{ tasks: string[], limitUsd, spentUsd, leftUsd, reached: boolean }] }`
+
+Amounts in US dollars to 6 decimal places, as the cost log records them.
+
+### TextReviewEntry (pass 1)
+
+```
+{ kind: 'learningItem' | 'sentence', id, unitId, languageCode,
+  parts: Part[], validation: ValidationSummary, allPartsInReview: boolean }
+Part { role: 'form'|'meaning'|'sentence'|'translation'|'acceptedAnswer'|'tile',
+  direction?: 'targetToBase'|'baseToTarget', itemId, version, text, languageCode,
+  status, validation: ValidationResult }
+ValidationSummary { score, verdict, failedChecks: string[] }
+```
+
+### AudioReviewEntry (pass 2)
+
+```
+{ ownerKind, ownerId, text: { itemId, version, text },
+  takes: Take[], flags: ('CLIP_TOO_LONG'|'NO_CLEAR_PAUSE'|string)[] }
+Take { itemId, version, takeIndex?, of?, status, voiceName, voiceKey?, provider, model,
+  clipUrl, masterUrl?, trim?: { sourceSeconds, pauseStartSec, pauseEndSec, cutSec, fadeMs } }
+```
+
+`clipUrl` and `masterUrl` are bridge paths (`/local/v1/media/…`), never file-system paths.
+
+### SpotCheckStatus (`soro review spot-check status`)
+
+```
+{ unitId, scope: { learningItemIds, sentenceIds, audioItemIds },
+  last?: SpotCheck,               // 001 data-model.md SpotCheck
+  addedSince: string[],           // IDs in scope not covered by `last`
+  correctedSince: string[],       // covered IDs with a newer approved version
+  sameAsApprover: boolean }       // worked out, never typed
+```
+
+### ReportGroup (problem reports)
+
+As `problem_reports_list` returns it (001 contracts/backend-api.md), plus, when the course is on
+disk, the exercise's prompt, expected answer and source (sentence or learning item, direction),
+and `pendingAnswer?: { itemId, version, status }` when an accepted answer from these reports is
+awaiting review.
+
+### DesignView
+
+`{ kind: 'spineSection'|'spineSettings'|'planSection'|'names', id, hash,
+   approvals: DesignApproval[], approvedAsItStands: boolean, changedSince?: Diff }`
+
+### Estimate
+
+```
+{ estimateId, operation: 'draft.item'|'draft.sentence'|'draft.alternatives'|'synthesize',
+  courseId, unitId, produces: { count, kinds },
+  calls, cachedFree, estimateUsd, cap: { tasks, limitUsd, spentUsd, leftUsd },
+  fits: boolean, expiresAt }
+```
+
+### Job
+
+`{ jobId, operation, state: 'running'|'succeeded'|'failed', startedAt, progress?: { done, total },
+   outcome?: Outcome, actualUsd? }` (`Outcome` as `tools/src/lib/command.ts`).
+
+### ReleasePlan
+
+`{ packs: [{ packId, unitId, fromVersion?, toVersion, items, sentences, clips }],
+   refused: [{ unitId, issues: Issue[] }], buildId }`
+
+## 3. Bridge in-memory state (lost on restart, by design)
+
+| State | Key | Lifetime | Notes |
+|---|---|---|---|
+| Console token | – | until the server stops | 32 random bytes, new each start, never written anywhere. Required on every API call. |
+| Token cache | SHA-256 of token | 60 s | Result of `/auth/v1/user` + reviewer row. The token itself is not kept. |
+| Estimates | `estimateId` (random UUID) | 10 min | With a hash of the inputs; single use: consumed by one confirmed run. |
+| Jobs | `jobId` | until restart | At most one paid job running. Holds the caller's newest token while running. |
+| Release builds | `buildId` | 30 min | The built output awaiting publish confirmation. |
+
+Nothing the bridge holds is written to disk except what the commands themselves write (drafts,
+cost log, `spot-checks.json`, plans, packs), exactly as from the CLI.
+
+## 4. Console actions on the approval state machine
+
+The state machine is 001 data-model.md "Approval state machine", unchanged.
+
+| Console action | Transition(s) | Through |
+|---|---|---|
+| Approve (text part or take) | `in_review → approved` | `review decide` |
+| Reject with reason / request new take | `in_review → changes_requested` | `review decide --request-changes` |
+| Pick take *n* | take *n* `in_review → approved`; other takes in review `→ changes_requested` ("another take chosen") | `review decide` per version |
+| Correct (in review) | old `in_review → changes_requested` ("corrected in review"); new version `drafted → auto_checked → in_review` | `review correct` (submit, check, assign) |
+| Correct (released) | `approved → (v+1) drafted → …` | `content correct` |
+| Withdraw | `approved → withdrawn` | `content withdraw` |
+| Accept answer | new item `drafted → auto_checked → in_review`; approval later as above resolves its reports | `review reports accept-answer`, then `review decide` |
+| Draft / synthesize | new items `drafted → auto_checked → in_review` (assigned to the caller) | `draft` / `content synthesize`, then `check`, `review assign` |
+
+Under `human` and `shadow`, nothing in the console can set `approved` automatically; only a
+reviewer's explicit decision does.
