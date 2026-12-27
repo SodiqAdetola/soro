@@ -75,7 +75,9 @@
       "JOB_RUNNING": "Another paid run is in progress. Wait for it to finish.",
       "SESSION_EXPIRING": "Your session ends in a few minutes. Sign in again, then start the run.",
       "KEY_UNAVAILABLE": "No provider key in this Mac’s Keychain (soro-gemini-api-key), so the run can’t start. Review still works.",
-      "NO_TTS_PROVIDER": "This language has no text-to-speech voice."
+      "NO_TTS_PROVIDER": "This language has no text-to-speech voice.",
+      "RUN_RECORD_MISSING": "The run finished, but its record wasn’t found, so nothing was checked or put in review. Don’t run it again until this is fixed: another run costs again.",
+      "NOTHING_PRODUCED": "The run produced nothing, so there is nothing to review."
     },
     "help": {
       "title": "Keyboard shortcuts",
@@ -327,7 +329,7 @@
       "start": "Spend up to ${usd} and start",
       "cancel": "Cancel",
       "running": "Running: step {done} of {total}",
-      "succeeded": "Done. Actual cost: ${usd}. The drafts are checked and in your review queue.",
+      "succeeded": "Done: {produced, plural, one {# item} other {# items}} drafted, checked and put in your review queue ({assigned} assigned). Actual cost: ${usd}.",
       "failed": "The run stopped: {reason}. Actual cost: ${usd}.",
       "openReview": "Open the unit’s text review",
       "voiceRequested": "Voice requested takes"

@@ -43,6 +43,7 @@ const JOB = {
   progress: { done: 3, total: 3 },
   actualUsd: 0.05,
   outcome: { ok: true, errors: [] },
+  result: { produced: 12, checked: 12, assigned: 12 },
 };
 
 function show(
@@ -106,10 +107,33 @@ describe('draft and voice', () => {
     );
     expect(
       await screen.findByText(
-        'Done. Actual cost: $0.05. The drafts are checked and in your review queue.',
+        'Done: 12 items drafted, checked and put in your review queue (12 assigned). Actual cost: $0.05.',
       ),
     ).toBeTruthy();
     expect(posts(bridge.calls, '/jobs')).toEqual([{ estimateId: 'est-1', confirmed: true }]);
+  });
+
+  it('a run that put nothing in review says what happened and what it cost, never “Done”', async () => {
+    show({
+      'GET /jobs/job-1': ok({
+        ...JOB,
+        state: 'failed',
+        actualUsd: 0.066393,
+        outcome: { ok: false, errors: [{ code: 'RUN_RECORD_MISSING' }] },
+        result: { produced: 0, checked: 0, assigned: 0 },
+      }),
+    });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Draft sentences for the unit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate the cost' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Spend up to $0.12 and start',
+      }),
+    );
+    const status = await screen.findByTestId('job-status');
+    await waitFor(() => expect(status.textContent).toMatch(/its record wasn’t found/));
+    expect(status.textContent).toMatch(/\$0\.07/);
+    expect(status.textContent).not.toMatch(/Done/);
   });
 
   it('every run needs a new estimate and confirmation', async () => {
@@ -122,7 +146,7 @@ describe('draft and voice', () => {
           name: 'Spend up to $0.12 and start',
         }),
       );
-      await screen.findByText(/^Done\./);
+      await screen.findByText(/^Done:/);
     }
     expect(posts(bridge.calls, '/estimates')).toHaveLength(2);
     expect(posts(bridge.calls, '/jobs')).toEqual([

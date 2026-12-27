@@ -215,7 +215,13 @@ function JobStatus({ job, courseId, unitId }: { job: Job; courseId: string; unit
         </Text>
       ) : job.state === 'succeeded' ? (
         <>
-          <Text>{t('console.draft.succeeded', { usd: usd(job.actualUsd ?? 0) })}</Text>
+          <Text>
+            {t('console.draft.succeeded', {
+              produced: job.result?.produced ?? 0,
+              assigned: job.result?.assigned ?? 0,
+              usd: usd(job.actualUsd ?? 0),
+            })}
+          </Text>
           <Link href={`/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(unitId)}/text`}>
             <Text color="link">{t('console.draft.openReview')}</Text>
           </Link>

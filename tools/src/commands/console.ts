@@ -12,7 +12,8 @@ import { macKeychain, type KeyReader } from '../console-server/keychain.ts';
 import { createApi, OPERATIONS, type Roots } from '../console-server/routes.ts';
 import { startConsoleServer, type ConsoleServer } from '../console-server/server.ts';
 import type { FetchFn } from '../lib/backend.ts';
-import { failed, type Command } from '../lib/command.ts';
+import { failed, type Command, type Context, type Values } from '../lib/command.ts';
+import { draftsRoot } from '../lib/paths.ts';
 
 export const DEFAULT_CONSOLE_PORT = 4317;
 
@@ -51,6 +52,28 @@ export const defaultConsoleDeps = (
 const resolved = (v: unknown, env: string | undefined) =>
   typeof v === 'string' ? path.resolve(v) : env ? path.resolve(env) : undefined;
 
+/** The directories the bridge reads and passes to commands. The drafts root is the one `soro
+ * draft` writes to (`--drafts`, SORO_DRAFTS_ROOT, else beside the courses root), so a paid run's
+ * record is found and its items are checked and put in review. A drafts root inside this public
+ * repository is refused. */
+export function consoleRoots(
+  values: Values,
+  ctx: Context,
+): { ok: true; roots: Roots } | { ok: false; code: string; message: string } {
+  const drafts = draftsRoot(values, ctx);
+  if (!drafts.ok && drafts.code === 'PUBLIC_REPOSITORY') return drafts;
+  const courses = resolved(values.courses, ctx.env.SORO_COURSES_ROOT);
+  const cache = resolved(values.cache, ctx.env.SORO_AUDIO_CACHE);
+  return {
+    ok: true,
+    roots: {
+      ...(courses ? { courses } : {}),
+      ...(drafts.ok ? { drafts: drafts.dir } : {}),
+      ...(cache ? { cache } : {}),
+    },
+  };
+}
+
 export function consoleCommand(deps: ConsoleDeps): Command {
   return {
     name: 'console',
@@ -83,17 +106,9 @@ export function consoleCommand(deps: ConsoleDeps): Command {
           'set SORO_BACKEND_URL and SORO_BACKEND_PUBLISHABLE_KEY (public values) for sign-in',
         );
       }
-      const roots: Roots = {
-        ...(resolved(values.courses, ctx.env.SORO_COURSES_ROOT)
-          ? { courses: resolved(values.courses, ctx.env.SORO_COURSES_ROOT)! }
-          : {}),
-        ...(resolved(values.drafts, ctx.env.SORO_DRAFTS_ROOT)
-          ? { drafts: resolved(values.drafts, ctx.env.SORO_DRAFTS_ROOT)! }
-          : {}),
-        ...(resolved(values.cache, ctx.env.SORO_AUDIO_CACHE)
-          ? { cache: resolved(values.cache, ctx.env.SORO_AUDIO_CACHE)! }
-          : {}),
-      };
+      const rooted = consoleRoots(values, ctx);
+      if (!rooted.ok) return failed(rooted.code, rooted.message);
+      const roots = rooted.roots;
       const token = newConsoleToken();
       const api = createApi(
         {

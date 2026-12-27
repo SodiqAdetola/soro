@@ -44,6 +44,8 @@ const ERROR_KEYS = new Set([
   'SESSION_EXPIRING',
   'KEY_UNAVAILABLE',
   'NO_TTS_PROVIDER',
+  'RUN_RECORD_MISSING',
+  'NOTHING_PRODUCED',
 ]);
 
 /** Plain words for a refusal: the known codes have their own; any other says what to do. */

@@ -3,7 +3,12 @@
 // a time. The provider key and AI_LIVE are given to the paid step only; the checks and the
 // assignment run without them. Each step uses the job's current access token: a poll by the same
 // reviewer with a newer token replaces it, so a long run does not outlive the session it started
-// with. The actual cost is read back from the cost log.
+// with. The actual cost is read back from the cost log: the entries for the job's tasks appended
+// since it started.
+//
+// A job succeeds only when the run produced items and they were checked and put in the caller's
+// review queue; `result` says how many at each step. A run whose record cannot be read, or that
+// produced nothing, fails (RUN_RECORD_MISSING, NOTHING_PRODUCED), saying what it cost.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +26,8 @@ export type JobView = {
   progress: { done: number; total: number };
   outcome?: Outcome;
   actualUsd?: number;
+  /** What the run did: items it produced, items checked, items put in the review queue. */
+  result?: { produced: number; checked: number; assigned: number };
 };
 
 type Job = JobView & { userId: string; token: string; startMs: number };
@@ -46,32 +53,58 @@ export function createJobRunner(deps: {
   ) {
     const step = (name: string, values: Values, extraEnv?: Record<string, string>) =>
       deps.runner(job.token)(name, values, extraEnv);
+    const log = jsonlCostLog(costLogPath({ ...deps.config.ctx, env: deps.config.ctx.env }));
+    // Entries appended after this point are this job's (one paid job at a time). The log's times
+    // are whole seconds, so comparing them with the job's start would drop a call made in the
+    // same second.
+    const logged = log.read().length;
+    const result = { produced: 0, checked: 0, assigned: 0 };
     const finish = (state: JobState, outcome: Outcome) => {
       const tasks = TASK_OF[job.operation] ?? [];
-      const spent = jsonlCostLog(costLogPath({ ...deps.config.ctx, env: deps.config.ctx.env }))
+      const spent = log
         .read()
-        .filter((e) => tasks.includes(e.task) && Date.parse(e.at) >= job.startMs)
+        .slice(logged)
+        .filter((e) => tasks.includes(e.task))
         .reduce((s, e) => s + e.costUsd, 0);
-      Object.assign(job, { state, outcome, actualUsd: Math.round(spent * 1e6) / 1e6 });
+      Object.assign(job, { state, outcome, result, actualUsd: Math.round(spent * 1e6) / 1e6 });
     };
+    const fail = (code: string, message: string, data?: unknown) =>
+      finish('failed', {
+        ok: false,
+        ...(data !== undefined ? { data } : {}),
+        errors: [{ code, message }],
+        warnings: [],
+      });
     try {
       // 1. The paid step: the only one with the key and AI_LIVE.
       const paid = await step(p.command, p.values, { GEMINI_API_KEY: p.key, AI_LIVE: '1' });
       job.progress = { done: 1, total: 3 };
       if (!paid.ok) return finish('failed', paid);
-      const runId = (paid.data as { runId?: unknown } | undefined)?.runId;
+      // The run's record: the file the command says it wrote (else the drafts root's).
+      const data = (paid.data ?? {}) as { runId?: unknown; file?: unknown };
       const file =
-        typeof runId === 'string' && deps.config.roots.drafts
-          ? path.join(deps.config.roots.drafts, p.courseId, `${runId}.json`)
-          : undefined;
+        typeof data.file === 'string'
+          ? data.file
+          : typeof data.runId === 'string' && deps.config.roots.drafts
+            ? path.join(deps.config.roots.drafts, p.courseId, `${data.runId}.json`)
+            : undefined;
+      if (!file || !existsSync(file)) {
+        return fail(
+          'RUN_RECORD_MISSING',
+          `The run's record was not found${file ? ` at ${file}` : ''}, so nothing was checked or put in review.`,
+          paid.data,
+        );
+      }
       const items =
-        file && existsSync(file)
-          ? ((
-              JSON.parse(readFileSync(file, 'utf8')) as {
-                items?: { itemId: string; languageCode: string }[];
-              }
-            ).items ?? [])
-          : [];
+        (
+          JSON.parse(readFileSync(file, 'utf8')) as {
+            items?: { itemId: string; languageCode: string }[];
+          }
+        ).items ?? [];
+      result.produced = new Set(items.map((i) => i.itemId)).size;
+      if (!items.length) {
+        return fail('NOTHING_PRODUCED', 'The run produced no items.', paid.data);
+      }
       // 2. The checks on what it produced, per language (evidence before any review).
       for (const language of [...new Set(items.map((i) => i.languageCode))]) {
         const ids = [
@@ -79,17 +112,17 @@ export function createJobRunner(deps: {
         ];
         const checked = await step('check', { language, items: ids.join(',') });
         if (!checked.ok) return finish('failed', checked);
+        result.checked += ids.length;
       }
       job.progress = { done: 2, total: 3 };
       // 3. Into the caller's review queue.
-      if (items.length) {
-        const ids = [...new Set(items.map((i) => i.itemId))];
-        const assigned = await step('review assign', {
-          items: ids.join(','),
-          reviewer: p.reviewerId,
-        });
-        if (!assigned.ok) return finish('failed', assigned);
-      }
+      const ids = [...new Set(items.map((i) => i.itemId))];
+      const assigned = await step('review assign', {
+        items: ids.join(','),
+        reviewer: p.reviewerId,
+      });
+      if (!assigned.ok) return finish('failed', assigned);
+      result.assigned = ids.length;
       job.progress = { done: 3, total: 3 };
       finish('succeeded', paid);
     } catch (e) {

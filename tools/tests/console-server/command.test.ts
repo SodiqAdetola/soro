@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.ts';
-import { consoleCommand, type ConsoleDeps } from '../../src/commands/console.ts';
+import { consoleCommand, consoleRoots, type ConsoleDeps } from '../../src/commands/console.ts';
 import type { ConsoleServer } from '../../src/console-server/server.ts';
 import { captureIo } from '../helpers/fake-backend.ts';
 import { fakeSupabase, reviewerToken, USERS } from './auth-fixtures.ts';
@@ -96,6 +96,29 @@ describe('soro console', () => {
     expect(logs.join('\n')).not.toContain(token);
     expect(logs.length).toBeGreaterThan(0);
     await expect(raw(port, { path: '/' })).rejects.toThrow(/ECONNREFUSED/);
+  });
+
+  it('uses the drafts root `soro draft` writes to: beside the courses root unless one is given', () => {
+    const base = mkdtempSync(path.join(tmpdir(), 'soro-content-'));
+    const courses = path.join(base, 'content', 'courses');
+    const repo = repoWithBuild();
+    const at = (values: Record<string, string>, env: Record<string, string> = {}) =>
+      consoleRoots(values, { ...ctx(repo, env) });
+    expect(at({}, { SORO_COURSES_ROOT: courses })).toMatchObject({
+      ok: true,
+      roots: { courses, drafts: path.join(base, 'content', 'drafts') },
+    });
+    expect(at({ courses, drafts: '/elsewhere/drafts' })).toMatchObject({
+      roots: { drafts: '/elsewhere/drafts' },
+    });
+    expect(at({ courses }, { SORO_DRAFTS_ROOT: '/env/drafts' })).toMatchObject({
+      roots: { drafts: '/env/drafts' },
+    });
+    // Drafts are private: never inside this public repository.
+    expect(at({ courses, drafts: path.join(repo, 'drafts') })).toMatchObject({
+      ok: false,
+      code: 'PUBLIC_REPOSITORY',
+    });
   });
 
   it('is registered in the CLI', async () => {

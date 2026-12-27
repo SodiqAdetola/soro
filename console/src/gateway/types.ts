@@ -193,6 +193,8 @@ export type Job = {
   progress?: { done: number; total: number };
   outcome?: { ok: boolean; data?: unknown; errors: { code: string; message?: string }[] };
   actualUsd?: number;
+  /** What the run did: items produced, checked and put in the review queue. */
+  result?: { produced: number; checked: number; assigned: number };
 };
 
 /** A recorded spot check (001 data-model.md `SpotCheck`). */

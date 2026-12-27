@@ -131,7 +131,15 @@ everything is new).
 ### Job
 
 `{ jobId, operation, state: 'running'|'succeeded'|'failed', startedAt, progress?: { done, total },
-   outcome?: Outcome, actualUsd? }` (`Outcome` as `tools/src/lib/command.ts`).
+   outcome?: Outcome, actualUsd?, result?: { produced, checked, assigned } }` (`Outcome` as
+`tools/src/lib/command.ts`).
+
+- `succeeded` only when the run produced items and every one was checked and put in the caller's
+  review queue (added 2026-12-27). A run whose record cannot be read fails with
+  `RUN_RECORD_MISSING`, one that produced nothing with `NOTHING_PRODUCED`; `result` says how far it
+  got. The record is the file the command reports writing.
+- `actualUsd`: the job's tasks' entries appended to the cost log since the job started (the log
+  stamps whole seconds, so it is not compared by time).
 
 ### ReleasePlan
 

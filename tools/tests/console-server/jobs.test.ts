@@ -1,8 +1,9 @@
 // Spec 002 T064 (FR-012 to FR-014, SC-006; research D6, D7; contracts/local-api.md "Local server
 // security" step 6), written first: paid runs need an estimate and a fresh, explicit confirmation
 // bound to it; the provider key is read from the Keychain once per confirmed job, never for an
-// estimate, and it and AI_LIVE exist only in that job's paid step.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+// estimate, and it and AI_LIVE exist only in that job's paid step. A job reports success only when
+// its run produced items that were checked and put in review, and its cost is every call it made.
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -28,9 +29,17 @@ function harness(
     keyMissing?: boolean;
     /** More tokens the fake backend answers as the maintainer (a refreshed session). */
     moreMaintainerTokens?: string[];
+    /** Where the paid step writes its record: the bridge's drafts root (default), another
+     * directory it names in its result (as `soro draft` does), or nowhere. */
+    record?: 'drafts' | 'elsewhere' | 'none';
+    /** The record's items (two by default). */
+    items?: { itemId: string; languageCode: string }[];
+    /** A provider call the paid step logs, stamped to the whole second as the cost log is. */
+    logCost?: number;
   } = {},
 ) {
   const fx = buildConsoleFixtures();
+  const costLog = path.join(mkdtempSync(path.join(tmpdir(), 'soro-cost-')), 'log.jsonl');
   const seen: Seen[] = [];
   const clock = { t: T0 };
   let reads = 0;
@@ -69,19 +78,31 @@ function harness(
     cmd('draft', async (values) => {
       if (values.estimate) return estimateData();
       await opts.hold;
-      const dir = path.join(fx.drafts, COURSE_ID);
+      if (opts.logCost !== undefined) {
+        const at = new Date(Math.floor(clock.t / 1000) * 1000).toISOString().replace('.000', '');
+        appendFileSync(
+          costLog,
+          JSON.stringify({ task: 'draft.sentence', costUsd: opts.logCost, at }) + '\n',
+        );
+      }
+      const items = opts.items ?? [
+        { itemId: 'zz.new1', languageCode: 'zz-synthetic' },
+        { itemId: 'en.new1', languageCode: 'en' },
+      ];
+      const where = opts.record ?? 'drafts';
+      if (where === 'none') return { runId: 'job-run', items: items.length };
+      const dir =
+        where === 'drafts'
+          ? path.join(fx.drafts, COURSE_ID)
+          : mkdtempSync(path.join(tmpdir(), 'soro-other-drafts-'));
       mkdirSync(dir, { recursive: true });
-      writeFileSync(
-        path.join(dir, 'job-run.json'),
-        JSON.stringify({
-          runId: 'job-run',
-          items: [
-            { itemId: 'zz.new1', languageCode: 'zz-synthetic' },
-            { itemId: 'en.new1', languageCode: 'en' },
-          ],
-        }),
-      );
-      return { runId: 'job-run', items: 2 };
+      const file = path.join(dir, 'job-run.json');
+      writeFileSync(file, JSON.stringify({ runId: 'job-run', items }));
+      return {
+        runId: 'job-run',
+        items: items.length,
+        ...(where === 'elsewhere' ? { file } : {}),
+      };
     }),
     cmd('check', async () => ({ items: [] })),
     cmd('review assign', async () => ({ assigned: 2 })),
@@ -99,7 +120,7 @@ function harness(
     commands,
     operations: OPERATIONS,
     roots: { courses: fx.courses, drafts: fx.drafts },
-    env: { SORO_COST_LOG: path.join(mkdtempSync(path.join(tmpdir(), 'soro-cost-')), 'log.jsonl') },
+    env: { SORO_COST_LOG: costLog },
     keychain: async () => {
       reads++;
       return opts.keyMissing ? { ok: false, code: 'KEY_UNAVAILABLE' } : { ok: true, key: KEY };
@@ -312,5 +333,56 @@ describe('estimates and paid jobs (written first)', () => {
     const r = await h.call('POST', '/jobs', maintainerToken, { estimateId: id, confirmed: true });
     expect(code(r)).toBe('KEY_UNAVAILABLE');
     expect(paid(h.seen)).toEqual([]);
+  });
+
+  /** Starts a confirmed job and returns its final state. */
+  async function runJob(h: ReturnType<typeof harness>) {
+    const started = await h.call('POST', '/jobs', maintainerToken, {
+      estimateId: h.idOf(await h.estimate()),
+      confirmed: true,
+    });
+    expect(started.status).toBe(202);
+    const jobId = (outcomeOf(started).data as { jobId: string }).jobId;
+    await settle();
+    return outcomeOf(await h.call('GET', `/jobs/${jobId}`, maintainerToken)).data as {
+      state: string;
+      outcome?: { errors: { code: string }[] };
+      result?: { produced: number; checked: number; assigned: number };
+      actualUsd?: number;
+    };
+  }
+
+  it('finds the run’s record where the command wrote it, then checks it and puts it in review', async () => {
+    const h = harness({ record: 'elsewhere' });
+    const job = await runJob(h);
+    expect(job).toMatchObject({
+      state: 'succeeded',
+      result: { produced: 2, checked: 2, assigned: 2 },
+    });
+    expect(h.seen.filter((s) => s.name === 'review assign')).toHaveLength(1);
+  });
+
+  it('never succeeds when the run’s record cannot be found: nothing is checked or assigned', async () => {
+    const h = harness({ record: 'none' });
+    const job = await runJob(h);
+    expect(job.state).toBe('failed');
+    expect(job.outcome?.errors[0]?.code).toBe('RUN_RECORD_MISSING');
+    expect(job.result).toEqual({ produced: 0, checked: 0, assigned: 0 });
+    expect(h.seen.some((s) => s.name === 'check' || s.name === 'review assign')).toBe(false);
+  });
+
+  it('never succeeds when the run produced nothing', async () => {
+    const h = harness({ items: [] });
+    const job = await runJob(h);
+    expect(job.state).toBe('failed');
+    expect(job.outcome?.errors[0]?.code).toBe('NOTHING_PRODUCED');
+    expect(h.seen.some((s) => s.name === 'review assign')).toBe(false);
+  });
+
+  it('counts a call logged in the same second the job started (the log keeps whole seconds)', async () => {
+    const h = harness({ logCost: 0.066393 });
+    h.clock.t = T0 + 400; // the job starts 0.4 s into the second; the log says :00
+    const job = await runJob(h);
+    expect(job.actualUsd).toBe(0.066393);
   });
 });
