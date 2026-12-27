@@ -202,6 +202,47 @@ export default tseslint.config(
     },
   },
 
+  // Console gateways (spec 002 T033, T035; research D3): review-only modules use only the
+  // ReviewGateway, so a hosted build can leave every owner module out. Only app/owner/, src/owner/
+  // and the owner gateway itself may import the owner gateway or owner modules. The frontend/ and
+  // console/ rules above are repeated because this entry replaces them for these files.
+  {
+    files: ['console/app/**/*.{ts,tsx}', 'console/src/**/*.{ts,tsx}'],
+    ignores: ['console/app/owner/**', 'console/src/owner/**', 'console/src/gateway/owner.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@soro/ai/interfaces',
+              allowTypeImports: true,
+              message: 'frontend/ may import only types from @soro/ai/interfaces.',
+            },
+          ],
+          patterns: [
+            {
+              regex: '^@soro/ai(?!/interfaces$)(/|$)',
+              message:
+                'frontend/ must not import @soro/ai runtime code or provider adapters; use `import type` from @soro/ai/interfaces.',
+            },
+            crossPackageRelative,
+            {
+              regex: '(^|/)gateway/owner(\\.ts)?$',
+              message:
+                'Review-only console modules use the ReviewGateway only; the OwnerGateway is for app/owner/ and src/owner/ (research D3).',
+            },
+            {
+              regex: '^(\\.{1,2}/)+(src/)?owner(/|$)',
+              message:
+                'Review-only console modules may not import owner modules: a hosted build leaves them out (FR-005b).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // CommonJS config and tooling scripts in frontend/ (Metro, Jest transforms).
   {
     files: [
@@ -209,6 +250,7 @@ export default tseslint.config(
       'frontend/scripts/**/*.js',
       'frontend/tests/helpers/*.js',
       'console/*.config.js',
+      'console/hosted.js',
     ],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
     rules: { '@typescript-eslint/no-require-imports': 'off' },

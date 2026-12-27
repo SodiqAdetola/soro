@@ -12,6 +12,7 @@ import type { Roots } from './routes.ts';
 import type { ApiResult } from './server.ts';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const isText = (v: unknown): v is string => typeof v === 'string';
 const FINGERPRINT = /^[0-9a-f]{64}$/;
 const AUDIO_TYPES: Record<string, string> = {
   '.wav': 'audio/wav',
@@ -52,7 +53,7 @@ function courseLanguage(roots: Roots, courseId: string): string | undefined {
   if (!file) return undefined;
   try {
     const c = JSON.parse(readFileSync(file, 'utf8')) as { targetLanguage?: unknown };
-    return typeof c.targetLanguage === 'string' ? c.targetLanguage : undefined;
+    return isText(c.targetLanguage) ? c.targetLanguage : undefined;
   } catch {
     return undefined;
   }

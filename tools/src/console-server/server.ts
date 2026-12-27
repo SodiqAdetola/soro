@@ -165,7 +165,7 @@ export function resolveStatic(root: string, urlPath: string): string | undefined
       const found = walk(exact, tail);
       if (found) return found;
     }
-    let entries: string[] = [];
+    let entries: string[];
     try {
       entries = readdirSync(dir);
     } catch {

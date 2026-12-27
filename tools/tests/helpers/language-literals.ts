@@ -47,6 +47,8 @@ export const ALLOWED_SHORT_WORDS = new Set([
   // The design system's Tip icon name (docs/design/README.md "Icon"), used by the lesson runner
   // since it moved into frontend/src (spec 002 T004).
   'tip',
+  // The HTML element for a keyboard hint (docs/design/README.md "Keyboard hint"; spec 002 T034).
+  'kbd',
 ]);
 
 const stripComments = (code: string) =>

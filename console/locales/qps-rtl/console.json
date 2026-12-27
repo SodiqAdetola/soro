@@ -1,6 +1,89 @@
 {
   "console": {
     "title": "‮Soro Review Console‬",
-    "loading": "‮Loading…‬"
+    "loading": "‮Loading…‬",
+    "nav": {
+      "label": "‮Main‬",
+      "dashboard": "‮Dashboard‬",
+      "reports": "‮Problem reports‬",
+      "signedInAs": "‮Signed in as ‬{reviewerId}",
+      "signOut": "‮Sign out‬",
+      "help": "‮Keyboard shortcuts‬"
+    },
+    "token": {
+      "title": "‮Open the link printed by soro console‬",
+      "body": "‮This console only works from the link that `pnpm soro console` printed in your terminal. Each start prints a new link, and an old one stops working.‬",
+      "next": "‮Copy the link from the terminal and open it in this browser.‬"
+    },
+    "unreachable": {
+      "title": "‮The console server isn’t running‬",
+      "body": "‮Start it with `pnpm soro console`, then open the link it prints.‬"
+    },
+    "signIn": {
+      "title": "‮Sign in‬",
+      "intro": "‮Sign in with your Soro reviewer account. We’ll email you a code.‬",
+      "email": "‮Email address‬",
+      "sendCode": "‮Send code‬",
+      "code": "‮Code from the email‬",
+      "verify": "‮Sign in‬",
+      "codeSent": "‮We sent a code to ‬{email}‮. It works for a few minutes.‬",
+      "otherEmail": "‮Use another email‬",
+      "ended": "‮Your session ended before your last action, so it was not recorded. Sign in to carry on where you were.‬",
+      "failed": "‮That didn’t work. Check the email address or the code and try again.‬",
+      "emailRequired": "‮Enter your email address.‬",
+      "codeRequired": "‮Enter the code from the email.‬"
+    },
+    "notReviewer": {
+      "title": "‮This account isn’t a Soro reviewer‬",
+      "body": "‮Ask the maintainer to add you as a reviewer for your languages, then sign in again.‬",
+      "signOut": "‮Sign out‬"
+    },
+    "ownerOnly": {
+      "title": "‮Only the maintainer can open this‬",
+      "body": "‮This part of the console is for the maintainer. Your review work is on the dashboard.‬"
+    },
+    "states": {
+      "empty": "‮Nothing waiting for review in this unit‬",
+      "errorTitle": "‮Something went wrong‬",
+      "retry": "‮Try again‬",
+      "partialTitle": "‮Some parts were not recorded‬",
+      "decided": "‮Recorded‬",
+      "undecided": "‮Not recorded‬",
+      "code": "‮Reason code: ‬{code}"
+    },
+    "errors": {
+      "BRIDGE_UNREACHABLE": "‮The console server isn’t running. Start it with pnpm soro console.‬",
+      "NETWORK": "‮The backend couldn’t be reached. Check your connection and try again.‬",
+      "SIGN_IN": "‮Your session ended. Sign in again.‬",
+      "NOT_A_REVIEWER": "‮This account isn’t a Soro reviewer.‬",
+      "MAINTAINER_ONLY": "‮Only the maintainer can do this.‬",
+      "LANGUAGE_NOT_ALLOWED": "‮You don’t review this language.‬",
+      "CONFLICT": "‮This was decided elsewhere first (another window, the command line or another reviewer). It has been refreshed.‬",
+      "VALIDATION": "‮Something in the request isn’t right. Check the fields and try again.‬",
+      "default": "‮The action wasn’t recorded. Try again; if it keeps happening, run the same step with the soro command to see the full message.‬"
+    },
+    "help": {
+      "title": "‮Keyboard shortcuts‬",
+      "close": "‮Close‬",
+      "inFields": "‮Shortcuts don’t work while you’re typing in a field, except Esc and ‬{mod}‮+Enter.‬",
+      "next": "‮Next entry, clip or row‬",
+      "previous": "‮Previous entry, clip or row‬",
+      "play": "‮Play or pause the current clip‬",
+      "nextClip": "‮Next or previous clip‬",
+      "take": "‮Play take 1 to 9‬",
+      "approve": "‮Approve‬",
+      "edit": "‮Edit (correct)‬",
+      "reject": "‮Reject or request a new take (asks for a reason)‬",
+      "playAll": "‮Play all, or stop‬",
+      "confirm": "‮Save and confirm‬",
+      "escape": "‮Close, cancel or stop playback‬",
+      "dashboard": "‮Go to the dashboard‬",
+      "help": "‮Show these shortcuts‬"
+    },
+    "courses": {
+      "title": "‮Your courses‬",
+      "empty": "‮No courses in your languages on this computer. Check the --courses folder soro console was started with.‬",
+      "item": "{courseId}‮ (‬{targetLanguage}‮, from ‬{baseLanguage}‮)‬"
+    }
   }
 }

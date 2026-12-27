@@ -1,17 +1,42 @@
-// Spec 002 T012: the console's root layout renders a route with the learner app's theme and the
-// console's strings, through react-native-web into the DOM. The router's <Slot /> stands in for
-// the route.
+// Spec 002 T012, T034: the root layout signs the reviewer in through the bridge and renders the
+// route in the shell, with the learner app's theme and the console's strings.
 import { render, screen } from '@testing-library/react';
 import RootLayout from '../app/_layout.tsx';
+import { CONFIG, fakeBridge, ok, REVIEWER, withConsoleToken } from './helpers.tsx';
 
 jest.mock('expo-router', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   Slot: () => require('../app/index.tsx').default(),
+  usePathname: () => '/',
+  useRouter: () => ({ push: jest.fn() }),
+  Link: ({ children }: { children: React.ReactNode }) => children,
+  Redirect: () => null,
+}));
+jest.mock('expo-router/head', () => ({ __esModule: true, default: () => null }));
+jest.mock('../src/auth/client.ts', () => ({
+  supabaseAuthClient: () => ({ accessToken: async () => 'access-1' }),
 }));
 
 describe('console root layout', () => {
-  it('renders the route inside the theme and the console strings', async () => {
+  it('renders the route inside the shell once signed in', async () => {
+    withConsoleToken();
+    const bridge = fakeBridge({
+      'GET /config': CONFIG,
+      'GET /session': ok(REVIEWER),
+      'GET /courses': ok([
+        {
+          courseId: 'zz-synthetic-dev',
+          targetLanguage: 'zz-synthetic',
+          baseLanguage: 'en',
+          version: '1.2.0',
+        },
+      ]),
+    });
+    global.fetch = bridge.fetch;
     render(<RootLayout />);
     expect(await screen.findByRole('heading', { name: 'Soro Review Console' })).toBeTruthy();
+    expect(screen.getByText('Signed in as rev-zz-01')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+    expect(await screen.findByText('zz-synthetic-dev (zz-synthetic, from en)')).toBeTruthy();
   });
 });

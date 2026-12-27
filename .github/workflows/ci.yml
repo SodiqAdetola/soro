@@ -153,6 +153,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @soro/console build
+      # A hosted (review-only) export must contain no owner route or module (T035).
+      - run: pnpm --filter @soro/console exec jest tests/hosted-build.test.ts
+        env:
+          SORO_TEST_HOSTED_EXPORT: '1'
       - run: pnpm --filter @soro/console exec playwright install --with-deps chromium
       - run: pnpm --filter @soro/console e2e
 

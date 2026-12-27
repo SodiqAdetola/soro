@@ -13,6 +13,7 @@ import { UsageError, type Context } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 import { refuse, requireMaintainer } from './auth.ts';
 import type { BridgeConfig, Operation, Roots, RunCommand } from './operation.ts';
+import { decisionOperations } from './ops/decisions.ts';
 import { sessionOperations } from './ops/session.ts';
 import type { ApiHandler, ApiRequest, ApiResult } from './server.ts';
 
@@ -145,4 +146,4 @@ export function createApi(config: BridgeConfig, operations: readonly Operation[]
 }
 
 /** Every operation of the bridge (contracts/local-api.md), in one table. */
-export const OPERATIONS: readonly Operation[] = [...sessionOperations];
+export const OPERATIONS: readonly Operation[] = [...sessionOperations, ...decisionOperations];

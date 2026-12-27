@@ -69,7 +69,7 @@ const userJson = (u: User) => ({
 
 type Filter = { column: string; op: 'eq' | 'neq' | 'in'; values: string[] };
 
-function filtersOf(params: URLSearchParams): Filter[] {
+export function filtersOf(params: URLSearchParams): Filter[] {
   const out: Filter[] = [];
   for (const [key, raw] of params) {
     if (key === 'select' || key === 'order' || key === 'limit') continue;
@@ -88,7 +88,7 @@ function valueOf(row: Record<string, unknown>, column: string): string | undefin
   return v === undefined || v === null ? undefined : String(v);
 }
 
-const matches = (row: Record<string, unknown>, filters: Filter[]) =>
+export const matches = (row: Record<string, unknown>, filters: Filter[]) =>
   filters.every((f) => {
     const v = valueOf(row, f.column);
     if (f.op === 'eq') return v === f.values[0];

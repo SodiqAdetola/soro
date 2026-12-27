@@ -67,6 +67,7 @@ maintainer, local build only).
 
 | Method and path | G | Command | Notes |
 |---|---|---|---|
+| `GET /config` | – | – | The backend's public address and publishable key, for sign-in. The only operation before sign-in (console token still required). Added in T030. |
 | `GET /session` | R | – | `Session` (data-model.md). |
 | `GET /courses` | R | – | Courses on disk whose target language is in the caller's languages. |
 | `GET /courses/:courseId/status` | R | `status --course` (new) | `CourseStatus`. |
@@ -77,7 +78,7 @@ maintainer, local build only).
 | Method and path | G | Command | Notes |
 |---|---|---|---|
 | `GET /courses/:courseId/units/:unitId/review?pass=text` | R | `review queue --by item\|sentence --pass text` | `TextReviewEntry[]`, unit order. |
-| `POST /decisions` `{target: {sentence\|learningItem\|item: id}, pass, decision: approve\|requestChanges, note?, except?: id[]}` | R | `review decide` | `requestChanges` needs a non-empty `note`. Per-part results returned (FR-017). |
+| `POST /decisions` `{courseId, target: {sentence\|learningItem\|item: id}, version?, pass, decision: approve\|requestChanges, note?, except?: id[]}` | R | `review decide` | `requestChanges` needs a non-empty `note` (the command's own refusal, `USAGE`). Per-part results returned (FR-017). `courseId` finds a sentence's or learning item's parts and scopes the language; `version` picks one take of an item (added in T038). |
 | `POST /corrections` `{itemId, text}` | O | `review correct` (new) | Returns the new version and its `ValidationResult`. For a released item, use `/content/correct`. |
 
 ## Audio review (pass 2)

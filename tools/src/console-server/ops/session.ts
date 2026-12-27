@@ -5,6 +5,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { operation } from '../operation.ts';
 
+const isText = (v: unknown): v is string => typeof v === 'string';
+
 export type CourseSummary = {
   courseId: string;
   targetLanguage: string;
@@ -22,16 +24,12 @@ export function coursesOnDisk(courses: string | undefined): CourseSummary[] {
     if (!existsSync(file)) continue;
     try {
       const c = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
-      if (
-        typeof c.courseId === 'string' &&
-        typeof c.targetLanguage === 'string' &&
-        typeof c.baseLanguage === 'string'
-      ) {
+      if (isText(c.courseId) && isText(c.targetLanguage) && isText(c.baseLanguage)) {
         out.push({
           courseId: c.courseId,
           targetLanguage: c.targetLanguage,
           baseLanguage: c.baseLanguage,
-          version: typeof c.version === 'string' ? c.version : '',
+          version: isText(c.version) ? c.version : '',
         });
       }
     } catch {

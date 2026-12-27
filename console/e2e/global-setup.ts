@@ -67,11 +67,19 @@ export default async function globalSetup() {
   const startUrl = (
     await firstLine(consoleServer, /http:\/\/127\.0\.0\.1:\d+\//, 'soro console')
   ).match(/http:\/\/127\.0\.0\.1:\d+\/\S*/)![0];
+  // Keep reading their output, so neither writes to a closed pipe when stopped.
+  backend.stdout!.resume();
+  consoleServer.stdout!.resume();
   process.env.SORO_CONSOLE_E2E_URL = startUrl;
   process.env.SORO_CONSOLE_E2E_ORIGIN = new URL(startUrl).origin;
   process.env.SORO_CONSOLE_E2E_BACKEND = backendUrl;
+  const exited = (child: ChildProcess) =>
+    new Promise<void>((resolve) =>
+      child.exitCode !== null ? resolve() : child.once('exit', () => resolve()),
+    );
   return async () => {
-    consoleServer.kill();
-    backend.kill();
+    consoleServer.kill('SIGTERM');
+    backend.kill('SIGTERM');
+    await Promise.all([exited(consoleServer), exited(backend)]);
   };
 }

@@ -148,3 +148,35 @@ describe('lesson runner, exercises and UI boundary (spec 002 T007)', () => {
     expect(await restrictedImportErrors('frontend/src/lesson/Example.tsx', code)).toBe(0);
   });
 });
+
+describe('console gateways (spec 002 T033)', () => {
+  const owner = "import { localOwnerGateway } from '../gateway/owner.ts';\nexport {};\n";
+  const ownerFromApp = "import { OwnerProvider } from '../src/owner/context.tsx';\nexport {};\n";
+  const review = "import { localReviewGateway } from '../gateway/review.ts';\nexport {};\n";
+
+  it.each(['console/src/review/x.tsx', 'console/src/auth/x.tsx'])(
+    '%s may not import the owner gateway',
+    async (file) => {
+      expect(await restrictedImportErrors(file, owner)).toBeGreaterThan(0);
+      expect(await restrictedImportErrors(file, review)).toBe(0);
+    },
+  );
+
+  it('review-only routes may not import owner modules', async () => {
+    expect(await restrictedImportErrors('console/app/reports.tsx', ownerFromApp)).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it.each(['console/src/owner/x.tsx', 'console/app/owner/x.tsx'])(
+    '%s may use the owner gateway and owner modules',
+    async (file) => {
+      expect(await restrictedImportErrors(file, owner)).toBe(0);
+    },
+  );
+
+  it('console files keep the ai rule', async () => {
+    const code = "import { route } from '@soro/ai';\nexport {};\n";
+    expect(await restrictedImportErrors('console/src/review/x.tsx', code)).toBeGreaterThan(0);
+  });
+});

@@ -164,5 +164,10 @@ export async function main(
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // A reader that has gone away (`soro … | head`, or a stopped `soro console`'s parent) is not a
+  // failure of the command.
+  process.stdout.on('error', (e: NodeJS.ErrnoException) => {
+    if (e.code !== 'EPIPE') throw e;
+  });
   process.exitCode = await main(process.argv.slice(2));
 }

@@ -42,6 +42,8 @@ export async function parity(opts: {
   commands: (fetch: FetchFn) => Command[];
   /** Answers every backend request other than the session checks. */
   backend?: (call: Call, headers: Headers) => { status?: number; body: unknown };
+  /** As `backend`, but made fresh for each side (for a backend that keeps state). */
+  freshBackend?: () => (call: Call, headers: Headers) => { status?: number; body: unknown };
   /** A fresh copy of the roots (and any other state) for each side. */
   setup?: () => Roots;
   token?: string;
@@ -50,11 +52,11 @@ export async function parity(opts: {
   homeDir?: string;
 }): Promise<{ cli: Side; bridge: Side }> {
   const token = opts.token ?? reviewerToken;
-  const handler = opts.backend ?? (() => ({ body: null }));
+  const handler = () => opts.freshBackend?.() ?? opts.backend ?? (() => ({ body: null }));
   const homeDir = opts.homeDir ?? '/nonexistent-home';
 
   const cliRoots = opts.setup?.() ?? {};
-  const cliBackend = recorder(handler);
+  const cliBackend = recorder(handler());
   const io = captureIo();
   await main(
     [...opts.argv, '--json'],
@@ -69,7 +71,7 @@ export async function parity(opts: {
   const { command: _, ...cliOutcome } = io.last() as Side['outcome'] & { command: string };
 
   const bridgeRoots = opts.setup?.() ?? {};
-  const bridgeBackend = recorder(handler);
+  const bridgeBackend = recorder(handler());
   const api = testApi({
     fetch: bridgeBackend.fetch,
     commands: opts.commands(bridgeBackend.fetch),
