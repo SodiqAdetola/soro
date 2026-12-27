@@ -2,7 +2,7 @@
 // only. Left out of a hosted build (T035; FR-005a, FR-005b): only modules under app/owner/ and
 // src/owner/ may import it (eslint.config.js "console gateways").
 import type { BridgeClient, Result } from './bridge.ts';
-import type { DesignView, Estimate, EstimateRequest, Job } from './types.ts';
+import type { DesignView, Estimate, EstimateRequest, Job, ReleasePlan } from './types.ts';
 
 export interface OwnerGateway {
   /** What a draft or synthesis run would cost, with no provider call (POST /estimates). */
@@ -21,6 +21,10 @@ export interface OwnerGateway {
     courseId?: string;
     id?: string;
   }): Promise<Result<unknown>>;
+  /** Builds the course for release and checks it (no publishing). */
+  buildRelease(courseId: string): Promise<Result<ReleasePlan>>;
+  /** Publishes that build: needs the maintainer's confirmation, every time. */
+  publishRelease(buildId: string, confirmed: boolean): Promise<Result<unknown>>;
 }
 
 export function localOwnerGateway(bridge: BridgeClient): OwnerGateway {
@@ -31,5 +35,8 @@ export function localOwnerGateway(bridge: BridgeClient): OwnerGateway {
     designSpine: () => bridge.get('/design/spine'),
     designPlan: (courseId) => bridge.get(`/design/plans/${encodeURIComponent(courseId)}`),
     approveDesign: (part) => bridge.post('/design/approve', part),
+    buildRelease: (courseId) => bridge.post('/releases/build', { courseId }),
+    publishRelease: (buildId, confirmed) =>
+      bridge.post('/releases/publish', { buildId, confirmed }),
   };
 }

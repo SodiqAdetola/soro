@@ -268,3 +268,19 @@ export type PreviewOutline = {
   profiles: { target: unknown; base: unknown };
   audio: boolean;
 };
+
+/** data-model.md `ReleasePlan`. */
+export type ReleasePlan = {
+  buildId?: string;
+  expiresAt?: string;
+  packs: {
+    packId: string;
+    unitId: string;
+    fromVersion?: number;
+    toVersion: number;
+    items: number;
+    clips: number;
+    exercises?: number;
+  }[];
+  refused: { unitId: string; issues: { code: string; message?: string }[] }[];
+};

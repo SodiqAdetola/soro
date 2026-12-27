@@ -140,3 +140,35 @@ export function createJobRunner(deps: {
 }
 
 export type JobRunner = ReturnType<typeof createJobRunner>;
+
+/** Release builds awaiting the maintainer's confirmation (spec 002 T092; data-model.md §3):
+ * 30 minutes, single use, for the caller who built, with a fingerprint of the course's files so a
+ * publish after the course changed is refused. */
+export const BUILD_TTL_MS = 30 * 60_000;
+
+export type StoredBuild = {
+  buildId: string;
+  userId: string;
+  courseId: string;
+  out: string;
+  fingerprint: string;
+  expiresAt: number;
+};
+
+export function createBuildStore(now: () => number) {
+  const held = new Map<string, StoredBuild>();
+  return {
+    put(b: Omit<StoredBuild, 'buildId' | 'expiresAt'>): StoredBuild {
+      const stored = { ...b, buildId: randomUUID(), expiresAt: now() + BUILD_TTL_MS };
+      held.set(stored.buildId, stored);
+      return stored;
+    },
+    take(buildId: string, userId: string): StoredBuild | undefined {
+      const b = held.get(buildId);
+      held.delete(buildId);
+      return b && b.userId === userId && b.expiresAt > now() ? b : undefined;
+    },
+  };
+}
+
+export type BuildStore = ReturnType<typeof createBuildStore>;

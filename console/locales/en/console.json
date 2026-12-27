@@ -357,6 +357,26 @@
       "finished": "Lesson finished: {answered} answered. Nothing was recorded.",
       "jumpFinished": "Jump-ahead test finished: {result}. Nothing was recorded.",
       "back": "Back to the lessons"
+    },
+    "release": {
+      "title": "Release {courseId}",
+      "ready": "Ready units: {units}",
+      "noneReady": "No unit is ready yet.",
+      "build": "Build and check",
+      "building": "Building and checking…",
+      "plan": "What will be released",
+      "pack": "{packId}: version {from} → {to}, {items} items, {clips} clips",
+      "newPack": "{packId}: new, version {to}, {items} items, {clips} clips",
+      "refused": "Not released: unit {unitId}",
+      "issue": "{code}: {message}",
+      "failed": "The build was refused, so nothing can be published: {codes}",
+      "publish": "Publish",
+      "confirmTitle": "Publish this release?",
+      "confirmBody": "Learners download these packs. Each publish needs its own confirmation.",
+      "confirm": "Publish {count, plural, one {# pack} other {# packs}}",
+      "cancel": "Cancel",
+      "published": "Published",
+      "expires": "This build is good until {time}."
     }
   }
 }

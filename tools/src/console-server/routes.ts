@@ -13,7 +13,7 @@ import { UsageError, type Context } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 import { refuse, requireMaintainer } from './auth.ts';
 import { createEstimateStore } from './estimates.ts';
-import { createJobRunner } from './jobs.ts';
+import { createBuildStore, createJobRunner } from './jobs.ts';
 import type { BridgeConfig, Operation, PaidState, Roots, RunCommand } from './operation.ts';
 import { audioReviewOperations } from './ops/audio-review.ts';
 import { dashboardOperations } from './ops/dashboard.ts';
@@ -21,6 +21,7 @@ import { decisionOperations } from './ops/decisions.ts';
 import { designOperations } from './ops/design.ts';
 import { paidOperations } from './ops/paid.ts';
 import { previewOperations } from './ops/preview.ts';
+import { releaseOperations } from './ops/release.ts';
 import { reportOperations } from './ops/reports.ts';
 import { sessionOperations } from './ops/session.ts';
 import { spotCheckOperations } from './ops/spot-check.ts';
@@ -107,6 +108,7 @@ export function createApi(config: BridgeConfig, operations: readonly Operation[]
   const paid: PaidState = {
     estimates: createEstimateStore(now),
     jobs: createJobRunner({ config, now, runner: (token) => commandRunner(config, token) }),
+    builds: createBuildStore(now),
     keychain: config.keychain ?? (async () => ({ ok: false, code: 'KEY_UNAVAILABLE' })),
     now,
   };
@@ -176,4 +178,5 @@ export const OPERATIONS: readonly Operation[] = [
   ...reportOperations,
   ...designOperations,
   ...previewOperations,
+  ...releaseOperations,
 ];

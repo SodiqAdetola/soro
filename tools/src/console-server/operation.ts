@@ -5,7 +5,7 @@ import type { FetchFn } from '../lib/backend.ts';
 import type { Command, Context, Outcome, Values } from '../lib/command.ts';
 import type { Auth, Session } from './auth.ts';
 import type { EstimateStore } from './estimates.ts';
-import type { JobRunner } from './jobs.ts';
+import type { BuildStore, JobRunner } from './jobs.ts';
 import type { KeyReader } from './keychain.ts';
 import type { ApiResult } from './server.ts';
 
@@ -32,6 +32,7 @@ export type BridgeConfig = {
 export type PaidState = {
   estimates: EstimateStore;
   jobs: JobRunner;
+  builds: BuildStore;
   keychain: KeyReader;
   now: () => number;
 };
