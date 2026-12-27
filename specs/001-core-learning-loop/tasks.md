@@ -2683,6 +2683,17 @@ ships.
   again after the learner re-downloads it; Wi-Fi only respected; an interrupted restore resumes
   without re-fetching; low storage fails cleanly and retries; nothing is downloaded when the app
   starts a review; no automatic deletion path exists. Copy in locale files. Depends on T271 and T273.
+- [X] T302 **(TDD)** Store installed pack locations relative to the app's documents folder (FR-039,
+  FR-105; added 2026-12-27). iOS gives the app's data folder a new absolute path when the app is
+  updated, so the full paths in the device `packs` table (data-model.md) stop reading and downloaded
+  lessons are lost. `packs.path` becomes `packs/<packId>@<version>`, resolved against the current
+  documents folder whenever it is read (`frontend/src/packs/locations.ts`). A start-up migration
+  converts each full path to the relative form when the pack still reads and verifies; a pack that
+  no longer reads has its record dropped (not a learner delete, so not in `pack_deletions`) and is
+  downloaded again. The pack manager re-downloads a recorded version whose files no longer verify
+  instead of treating it as installed. Tests in `frontend/tests/packs/locations.test.ts`: an update
+  that moves the documents folder keeps every lesson with nothing downloaded; the migration; a pack
+  that genuinely no longer reads is downloaded again.
 - [X] T276 The review node and the section review node (FR-095, FR-103; section review added
   2026-12-04) in the lesson runner and course screen (after T275, which edits the same course
   screen): selection from data-model.md `item_outcomes` at the start of the attempt, offline, with

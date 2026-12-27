@@ -8,6 +8,7 @@
 // (signature, hashes, approval). The dev key is trusted only here.
 import type { TrustedKey } from '@soro/content-schema';
 import type { Db } from '../db/index.ts';
+import { resolvePackDir } from './locations.ts';
 import { readInstalledPack } from './reader.ts';
 import { installPack, type PackStore } from './store.ts';
 
@@ -40,9 +41,8 @@ export function hexToBytes(hex: string): Uint8Array {
 
 export type SeedReport = { installed: string[]; skipped: string[]; refused: string[] };
 
-/** True when the pack is recorded at this version and its recorded files still read and verify.
- * iOS gives an app's data folder a new absolute path when the app (or Expo Go) is updated, so a
- * recorded path can name a folder that no longer exists. */
+/** True when the pack is recorded at this version and its files still read and verify, so a pack
+ * whose files are missing or damaged is installed again. */
 async function installedAndReadable(
   db: Db,
   store: PackStore,
@@ -57,7 +57,7 @@ async function installedAndReadable(
   const withdrawn = await db.getAllAsync<{ item_id: string }>(
     'SELECT item_id FROM withdrawn_items',
   );
-  const read = await readInstalledPack(row.path, {
+  const read = await readInstalledPack(resolvePackDir(store, row.path), {
     source: store,
     withdrawnItemIds: new Set(withdrawn.map((w) => w.item_id)),
     trustedKeys,

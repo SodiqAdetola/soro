@@ -41,9 +41,10 @@ describe('installDevSeed', () => {
     const rows = await db.getAllAsync<{ pack_id: string; path: string }>(
       'SELECT pack_id, path FROM packs ORDER BY pack_id',
     );
+    // Recorded relative to the documents folder (T302).
     expect(rows.map((r) => r.path)).toEqual([
-      'mem://packs/yo-from-en-dev.u1.l1@1',
-      'mem://packs/yo-from-en-dev.u1.l2@1',
+      'packs/yo-from-en-dev.u1.l1@1',
+      'packs/yo-from-en-dev.u1.l2@1',
     ]);
     const [course] = await loadInstalledCourses({
       db,
@@ -65,15 +66,11 @@ describe('installDevSeed', () => {
     expect(again.skipped).toHaveLength(2);
   });
 
-  it('reinstalls a pack recorded at the same version whose recorded files cannot be read', async () => {
-    // iOS gives an app's data folder a new absolute path when the app (here Expo Go) is updated:
-    // the files move, but the paths recorded in `packs` still name the old folder.
+  it('reinstalls a pack recorded at the same version whose files no longer read', async () => {
     const { db, store } = await setup();
     const seed = seedOf();
     await installDevSeed(db, store, devTrustedKeys(seed), seed);
-    await db.runAsync(
-      "UPDATE packs SET path = replace(path, 'mem://packs/', 'mem://old-container/packs/')",
-    );
+    for (const p of seed.packs) store.dirs.delete(`mem://packs/${p.packId}@${p.packVersion}`);
     const opts = { db, source: store, trustedKeys: devTrustedKeys(seed) };
     expect(await loadInstalledCourses(opts)).toEqual([]);
 

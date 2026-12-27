@@ -9,8 +9,8 @@ import {
   loadInstalledCourses,
   loadInstalledLesson,
   mediaUriIn,
+  type ContentDeps,
 } from '../../packs/installed.ts';
-import type { PackFileSource } from '../../packs/reader.ts';
 import { getSetting, setSetting } from '../../settings/store.ts';
 import { deviceMicrophone } from '../../speech/microphone.ts';
 import { SPEECH_ADAPTERS } from '../../speech/routing.ts';
@@ -36,7 +36,8 @@ import type {
 
 export type AppContentDeps = {
   db: Db;
-  store: PackFileSource;
+  /** Reads packs; recorded locations resolve against its documents folder (T302). */
+  store: ContentDeps['source'];
   trustedKeys?: readonly TrustedKey[] | undefined;
 };
 
