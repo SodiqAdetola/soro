@@ -335,8 +335,10 @@ for that month.
   languages they are listed for.
 - **FR-003**: Actions that spend money, publish, approve course design or show error rates
   (drafting, synthesis, design approvals, publish, error-rate outliers) MUST be available only to
-  the maintainer. Other reviewers get review, spot checks, problem reports and preview for their
-  languages.
+  the maintainer. Correcting content, accepting a learner's answer and withdrawing content are
+  also maintainer-only until the backend allows the reviewer role to do them (research D3, gap
+  4). Other reviewers get review (approve and reject), spot checks, problem reports (view and
+  dismiss) and preview for their languages.
 - **FR-004**: No privileged backend key and no AI or text-to-speech provider key MUST ever reach
   the browser. Provider calls MUST be made by the local tools, using the key held in the
   computer's secure key store, never from the browser.
@@ -368,8 +370,10 @@ for that month.
 **Dashboard**
 
 - **FR-010**: The dashboard MUST show, per course and unit, counts of items, sentences and clips
-  that are drafted, in review, changes requested, approved, voiced, spot-checked and released.
-- **FR-011**: The dashboard MUST show, for each AI and text-to-speech budget cap in force this
+  that are drafted, in review, changes requested, approved, voiced and released, and, per unit,
+  whether it is spot-checked: a recorded check that covers the unit's current items, sentences
+  and clips (a per-unit flag, matching feature 001 FR-097, not a count).
+- **FR-011** (maintainer): The dashboard MUST show, for each AI and text-to-speech budget cap in force this
   month, the amount spent, the cap and the amount left, from the tools' own spending record.
 
 **Drafting and synthesis**
@@ -453,7 +457,9 @@ for that month.
 **Course preview**
 
 - **FR-031**: The reviewer MUST be able to play any generated lesson or review node as a learner
-  would, with the same exercises, answer checking, feedback and audio as the app.
+  would, with the same exercises, answer checking, feedback and audio as the app. The preview
+  runs as a new learner with no history, so review nodes use their no-history fallback (their
+  own pool). Seeding a preview with a learning history is future work.
 - **FR-032**: A preview MUST NOT record learner progress, learning events or problem reports.
 
 **Publish**

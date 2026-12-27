@@ -95,7 +95,7 @@ maintainer, local build only).
 | Method and path | G | Command | Notes |
 |---|---|---|---|
 | `POST /estimates` `{operation, courseId, unitId \| sentenceId \| learningItemId, direction?, redoRequested?}` | O | `draft --estimate` / `content synthesize --estimate` (new flags) | `Estimate`. No provider call, no key read. |
-| `POST /jobs` `{estimateId, confirmed: true}` | O | `draft` / `content synthesize`, then `check`, `review assign` to the caller | Refused unless the estimate exists, is unexpired, its inputs are unchanged and it still fits (`ESTIMATE_STALE`, `OVER_CAP`). Reads the Keychain only here. `409 JOB_RUNNING` if a paid job is running. |
+| `POST /jobs` `{estimateId, confirmed: true}` | O | `draft` / `content synthesize`, then `check`, `review assign` to the caller | Refused unless the estimate exists, is unexpired, its inputs are unchanged and it still fits (`409 ESTIMATE_STALE`, `409 OVER_CAP`). Reads the Keychain only here. `409 JOB_RUNNING` if a paid job is running. |
 | `GET /jobs/:jobId` | O | – | `Job`. The poll's token replaces the job's token (research D6). |
 
 ## Spot checks
@@ -136,7 +136,8 @@ maintainer, local build only).
 | `GET /courses/:courseId/preview/outline` | R | – | Generated course outline (`course.json`) from disk. |
 | `GET /courses/:courseId/preview/lessons/:lessonId` | R | – | The lesson, its exercises and the approved items they use, as a pack would carry them. Clips via `/media/clip`. |
 
-Preview never calls a write operation (FR-032); the browser's preview store is in memory.
+Preview never calls a write operation (FR-032); the browser's preview store is in memory. It
+runs as a new learner with no history, so review nodes use their no-history fallback (FR-031).
 
 ## Publish
 

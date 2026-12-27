@@ -103,6 +103,12 @@ awaiting review.
 `{ kind: 'spineSection'|'spineSettings'|'planSection'|'names', id, hash,
    approvals: DesignApproval[], approvedAsItStands: boolean, changedSince?: Diff }`
 
+`Diff`: the fields changed compared with the last approved version, read from the private
+repository's git history (the commit whose content hash matches the latest approval), as
+`[{ path, before, after }]`, where `path` is a JSON path within the section, names list or spine
+part. Absent when the part is approved as it stands, or when it has never been approved (then
+everything is new).
+
 ### Estimate
 
 ```
