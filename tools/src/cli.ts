@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { a11yContrastCommand } from './commands/a11y-contrast.ts';
 import { checkCommand } from './commands/check.ts';
 import { courseGenerateCommand } from './commands/course-generate.ts';
+import { courseInitCommand } from './commands/course-init.ts';
 import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
 import { contentPullCommand } from './commands/content-pull.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
@@ -32,6 +33,7 @@ import type { Issue } from './lib/issues.ts';
 
 export const COMMANDS: Command[] = [
   packBuildCommand,
+  courseInitCommand,
   courseGenerateCommand,
   contentVerifyCommand,
   languageAddCommand,

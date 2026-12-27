@@ -2694,6 +2694,15 @@ ships.
   instead of treating it as installed. Tests in `frontend/tests/packs/locations.test.ts`: an update
   that moves the documents folder keeps every lesson with nothing downloaded; the migration; a pack
   that genuinely no longer reads is downloaded again.
+- [X] T303 **(TDD)** `soro course init <courseId> [--target <code>] [--base <code>]` (FR-087;
+  contracts/tools-cli.md; added 2026-12-27). A course with an approved plan has no `course.json`
+  until `soro course generate` runs, and that needs approved items, which need drafts; but `draft`,
+  `course generate`, `status` and the review console all find a course by its `course.json`, so a
+  new course could not be started without writing one by hand. `tools/src/commands/course-init.ts`
+  writes the seed (`courseId`, target and base languages, version `0.1.0`, the plan's `spineId`,
+  `sections: []`) once the plan passes `checkPlan` with at least one section approved as it stands.
+  No content, no approvals; never overwrites; refused inside this repository. Tests in
+  `tools/tests/course-init.test.ts`.
 - [X] T276 The review node and the section review node (FR-095, FR-103; section review added
   2026-12-04) in the lesson runner and course screen (after T275, which edits the same course
   screen): selection from data-model.md `item_outcomes` at the start of the attempt, offline, with
