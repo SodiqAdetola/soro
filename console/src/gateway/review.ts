@@ -12,6 +12,8 @@ import type {
   CourseStatus,
   PublicConfig,
   Session,
+  SpotCheck,
+  SpotCheckStatus,
   TextReviewEntry,
 } from './types.ts';
 import { API_BASE } from './bridge.ts';
@@ -39,6 +41,15 @@ export interface ReviewGateway {
   /** This month's spend against each cap (`soro budget status`). Locally an owner operation
    * (GET /budget), shown to the maintainer only; a hosted adapter leaves it out (research D3). */
   budget?(): Promise<Result<BudgetStatus>>;
+  /** What a unit's spot check covers now (`soro review spot-check status`, as the caller). */
+  spotCheckStatus(courseId: string, unitId: string): Promise<Result<SpotCheckStatus>>;
+  /** Records the caller's spot check (`soro review spot-check record`). */
+  recordSpotCheck(
+    courseId: string,
+    unitId: string,
+    result: 'passed' | 'problemsFixed',
+    note?: string,
+  ): Promise<Result<SpotCheck>>;
 }
 
 export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
@@ -60,6 +71,15 @@ export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
       bridge.post('/takes/choose', { courseId, itemId, version }),
     status: (courseId) => bridge.get(`/courses/${encodeURIComponent(courseId)}/status`),
     budget: () => bridge.get('/budget'),
+    spotCheckStatus: (courseId, unitId) =>
+      bridge.get(
+        `/courses/${encodeURIComponent(courseId)}/units/${encodeURIComponent(unitId)}/spot-check`,
+      ),
+    recordSpotCheck: (courseId, unitId, result, note) =>
+      bridge.post(
+        `/courses/${encodeURIComponent(courseId)}/units/${encodeURIComponent(unitId)}/spot-check`,
+        { result, ...(note ? { note } : {}) },
+      ),
     media: async (url) => {
       if (!url.startsWith(`${API_BASE}/media/`)) return undefined;
       const r = await bridge.blob(url.slice(API_BASE.length));

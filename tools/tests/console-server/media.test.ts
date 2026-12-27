@@ -122,3 +122,24 @@ describe('console media', () => {
     expect(text(res)).not.toContain('SECRET');
   });
 });
+
+describe('approved clips by their record', () => {
+  it('reads an approved clip through its items.json mediaPath, inside the course only', async () => {
+    const r = roots();
+    const course = path.join(r.courses, 'zz-course');
+    writeFileSync(path.join(course, 'media', 'clipA.m4a'), 'NAMED-CLIP');
+    writeFileSync(
+      path.join(course, 'items.json'),
+      JSON.stringify([
+        { itemId: 'zz.aA', version: 1, kind: 'audio', mediaPath: 'media/clipA.m4a' },
+        { itemId: 'zz.aEvil', version: 1, kind: 'audio', mediaPath: '../../../secret.m4a' },
+      ]),
+    );
+    writeFileSync(path.join(r.base, 'secret.m4a'), 'SECRET');
+    const ok = await readClip(r, session, 'zz.aA', 1);
+    expect(text(ok)).toBe('NAMED-CLIP');
+    const evil = await readClip(r, session, 'zz.aEvil', 1);
+    expect(evil.status).toBe(404);
+    expect(text(evil)).not.toContain('SECRET');
+  });
+});

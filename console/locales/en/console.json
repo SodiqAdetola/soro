@@ -227,7 +227,9 @@
       "budgetTitle": "Spend this month ({month})",
       "cap": "{tasks}: ${spent} of ${limit} spent, ${left} left",
       "capReached": "{tasks}: the ${limit} cap is reached (${spent} spent)",
-      "noCaps": "No spending caps are in force this month."
+      "noCaps": "No spending caps are in force this month.",
+      "spotLink": "Spot check of {unitId}",
+      "spot": "Spot check"
     },
     "draft": {
       "title": "Draft and voice: unit {unitId}",
@@ -259,6 +261,28 @@
       "failed": "The run stopped: {reason}. Actual cost: ${usd}.",
       "openReview": "Open the unit’s text review",
       "voiceRequested": "Voice requested takes"
+    },
+    "spot": {
+      "title": "Spot check: unit {unitId}",
+      "intro": "Read every item and sentence, and listen to every clip, as a learner would meet them.",
+      "last": "Last checked {at} by {reviewerId}: {result}",
+      "never": "This unit has never been spot-checked.",
+      "result": {
+        "passed": "Passed",
+        "problemsFixed": "Problems found and fixed"
+      },
+      "items": "Learning items",
+      "sentences": "Sentences",
+      "clips": "Clips",
+      "added": "Added since the last check",
+      "corrected": "Corrected since the last check",
+      "itemRow": "{forms}: {meaning}",
+      "play": "Play the clip for {text}",
+      "sameAsApprover": "You approved some of this content. A check by someone else is preferred; it is recorded either way.",
+      "resultLabel": "Result",
+      "note": "Note (optional, no personal details)",
+      "record": "Record the spot check",
+      "recorded": "Spot check recorded for {unitId}"
     }
   }
 }

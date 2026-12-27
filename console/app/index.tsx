@@ -43,9 +43,10 @@ export default function Dashboard() {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key !== 'j' && e.key !== 'k') return;
-      const links = [...document.querySelectorAll<HTMLElement>('[data-testid^="unit-"] a')].filter(
-        (_, i) => i % 2 === 0,
-      );
+      // Each unit row's first link (its text review).
+      const links = [...document.querySelectorAll<HTMLElement>('[data-testid^="unit-"]')]
+        .map((row) => row.querySelector<HTMLElement>('a'))
+        .filter((a): a is HTMLElement => !!a);
       if (!links.length) return;
       const at = links.findIndex((l) =>
         l.closest('[data-testid^="unit-"]')?.contains(document.activeElement),

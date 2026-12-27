@@ -71,6 +71,29 @@ function findClipFile(roots: Roots, itemId: string, version: number): Found | un
       }
     }
   }
+  // An approved clip in a course, by its record's mediaPath (still inside that course).
+  for (const courseId of subdirs(roots.courses)) {
+    const dir = path.join(roots.courses!, courseId);
+    const itemsFile = confined(roots.courses!, path.join(dir, 'items.json'));
+    if (!itemsFile) continue;
+    try {
+      const items = JSON.parse(readFileSync(itemsFile, 'utf8')) as {
+        itemId?: unknown;
+        version?: unknown;
+        kind?: unknown;
+        mediaPath?: unknown;
+      }[];
+      const item = items.find(
+        (i) => i.itemId === itemId && i.version === version && i.kind === 'audio',
+      );
+      if (item && isText(item.mediaPath) && AUDIO_TYPES[path.extname(item.mediaPath)]) {
+        const file = confined(dir, path.join(dir, item.mediaPath));
+        if (file) return { file, courseId };
+      }
+    } catch {
+      // not an items file
+    }
+  }
   return undefined;
 }
 

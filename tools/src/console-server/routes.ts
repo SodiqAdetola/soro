@@ -20,6 +20,7 @@ import { dashboardOperations } from './ops/dashboard.ts';
 import { decisionOperations } from './ops/decisions.ts';
 import { paidOperations } from './ops/paid.ts';
 import { sessionOperations } from './ops/session.ts';
+import { spotCheckOperations } from './ops/spot-check.ts';
 import { textReviewOperations } from './ops/text-review.ts';
 import type { ApiHandler, ApiRequest, ApiResult } from './server.ts';
 
@@ -168,4 +169,5 @@ export const OPERATIONS: readonly Operation[] = [
   ...audioReviewOperations,
   ...dashboardOperations,
   ...paidOperations,
+  ...spotCheckOperations,
 ];

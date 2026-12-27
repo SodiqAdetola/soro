@@ -189,3 +189,31 @@ export type Job = {
   outcome?: { ok: boolean; data?: unknown; errors: { code: string; message?: string }[] };
   actualUsd?: number;
 };
+
+/** A recorded spot check (001 data-model.md `SpotCheck`). */
+export type SpotCheck = {
+  unitId: string;
+  reviewerId: string;
+  at: string;
+  learningItemIds: string[];
+  sentenceIds: string[];
+  audioItemIds: string[];
+  result: 'passed' | 'problemsFixed';
+  sameAsApprover: boolean;
+  note?: string;
+};
+
+/** data-model.md `SpotCheckStatus`, with the content the check covers. */
+export type SpotCheckStatus = {
+  unitId: string;
+  scope: { learningItemIds: string[]; sentenceIds: string[]; audioItemIds: string[] };
+  last?: SpotCheck;
+  addedSince: string[];
+  correctedSince: string[];
+  sameAsApprover: boolean;
+  content: {
+    learningItems: { learningItemId: string; forms: string[]; meaning: string }[];
+    sentences: { sentenceId: string; text: string; translation: string }[];
+    clips: { itemId: string; version: number; text: string }[];
+  };
+};

@@ -24,7 +24,7 @@ import { policyCommands } from './commands/policy.ts';
 import { reportCommands } from './commands/report.ts';
 import { reviewAuditCommands, reviewCommands, reviewReportsCommands } from './commands/review.ts';
 import { statusCommand } from './commands/status.ts';
-import { spotCheckRecordCommand } from './commands/spot-check.ts';
+import { spotCheckRecordCommand, spotCheckStatusCommand } from './commands/spot-check.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { defaultSynthesizeDeps, synthesizeCommand } from './commands/synthesize.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
@@ -53,6 +53,7 @@ export const COMMANDS: Command[] = [
   ttsExperimentCommand(defaultTtsExperimentDeps()),
   ...reviewCommands((u, i) => fetch(u, i)),
   spotCheckRecordCommand,
+  spotCheckStatusCommand,
   ...reviewReportsCommands((u, i) => fetch(u, i)),
   checkCommand((u, i) => fetch(u, i)),
   ...reviewAuditCommands((u, i) => fetch(u, i)),

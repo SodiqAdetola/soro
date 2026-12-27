@@ -90,6 +90,13 @@ export function UnitsTable({ courseId, units }: { courseId: string; units: UnitS
             >
               <Text color="link">{t('console.dashboard.audio')}</Text>
             </Link>
+            <Link
+              href={`/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(u.unitId)}/spot-check`}
+              aria-label={t('console.dashboard.spotLink', { unitId: u.unitId })}
+              style={styles.link}
+            >
+              <Text color="link">{t('console.dashboard.spot')}</Text>
+            </Link>
           </View>
         </View>
       ))}

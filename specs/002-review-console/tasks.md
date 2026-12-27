@@ -222,10 +222,10 @@ list and its spend on the dashboard (spec US4).
 **Independent Test**: A record from the console equals one from `soro review spot-check record`
 (spec US5).
 
-- [ ] T072 [P] [US5] (TDD) Tests for `soro review spot-check status` in tools/tests/spot-check.test.ts: data-model.md `SpotCheckStatus.scope`, `.addedSince` (in scope, not covered), `.correctedSince` (covered, with a newer approved version), `.sameAsApprover` worked out from approval records; agreement with what the build's coverage rule accepts
-- [ ] T073 [US5] Implement `soro review spot-check status` in tools/src/commands/spot-check.ts (using tools/src/lib/spot-check.ts), returning data-model.md `SpotCheckStatus.addedSince`, `SpotCheckStatus.correctedSince` and `SpotCheckStatus.sameAsApprover`, and document it in specs/001-core-learning-loop/contracts/tools-cli.md
-- [ ] T074 [US5] Implement `GET` and `POST /courses/:courseId/units/:unitId/spot-check` in tools/src/console-server/routes.ts, with `--reviewer` taken from the session, never from the request; parity tests in tools/tests/console-server/spot-check.test.ts
-- [ ] T075 [US5] Implement the spot-check screen in console/app/c/[course]/u/[unit]/spot-check.tsx (covered items, sentences and playable clips; added and corrected since marked; result and note), with tests in console/tests/spot-check.test.tsx and an e2e check in console/e2e/spot-check.spec.ts
+- [X] T072 [P] [US5] (TDD) Tests for `soro review spot-check status` in tools/tests/spot-check.test.ts: data-model.md `SpotCheckStatus.scope`, `.addedSince` (in scope, not covered), `.correctedSince` (covered, with a newer approved version), `.sameAsApprover` worked out from approval records; agreement with what the build's coverage rule accepts
+- [X] T073 [US5] Implement `soro review spot-check status` in tools/src/commands/spot-check.ts (using tools/src/lib/spot-check.ts), returning data-model.md `SpotCheckStatus.addedSince`, `SpotCheckStatus.correctedSince` and `SpotCheckStatus.sameAsApprover` (plus the covered content's text, so the screen can show it), and document it in specs/001-core-learning-loop/contracts/tools-cli.md
+- [X] T074 [US5] Implement `GET` and `POST /courses/:courseId/units/:unitId/spot-check` in tools/src/console-server/routes.ts, with `--reviewer` taken from the session, never from the request; parity tests in tools/tests/console-server/spot-check.test.ts
+- [X] T075 [US5] Implement the spot-check screen in console/app/c/[course]/u/[unit]/spot-check.tsx (covered items, sentences and playable clips; added and corrected since marked; result and note), with tests in console/tests/spot-check.test.tsx and an e2e check in console/e2e/spot-check.spec.ts
 
 ---
 
