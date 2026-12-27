@@ -5,9 +5,9 @@
 // sidebar sits beside the route in a wide window and above it in a narrow one. `?` opens the
 // keyboard help and `g d` goes to the dashboard.
 import { Text } from '@soro/frontend/ui';
-import { useStyles, type Theme } from '@soro/frontend/theme';
+import { useStyles, useTheme, type Theme } from '@soro/frontend/theme';
 import { Link, usePathname, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useConsoleDataOptional } from '../data/ConsoleData.tsx';
@@ -16,8 +16,10 @@ import type { CourseStatus, CourseSummary } from '../gateway/types.ts';
 import { useConsoleT } from '../i18n/index.ts';
 import { Badge, fonts } from './controls.tsx';
 import { Glyph, type ConsoleIcon } from './icons.tsx';
+import { hover } from './hover.ts';
 import { KeyboardHelp } from './KeyboardHelp.tsx';
 import { initials, useNames } from './names.ts';
+import { ThemeChoice } from './ThemeChoice.tsx';
 import { useOwnerLinks } from './owner-links.ts';
 import { isTyping } from './typing.ts';
 
@@ -63,8 +65,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const path = usePathname() ?? '';
   const styles = useStyles(makeStyles);
+  const theme = useTheme();
   const names = useNames();
   const [help, setHelp] = useState(false);
+  const main = useRef<HTMLElement | null>(null);
   const pendingG = useRef(false);
   const ownerLinks = useOwnerLinks();
   const data = useConsoleDataOptional();
@@ -160,7 +164,29 @@ export function Shell({ children }: { children: ReactNode }) {
     : [];
 
   return (
-    <View style={styles.frame}>
+    <View style={styles.frame} testID="frame">
+      {/* First on the page: past the sidebar to the screen's content (WCAG 2.4.1). */}
+      {createElement(
+        'a',
+        {
+          href: '#main',
+          'data-skip': 'true',
+          style: {
+            padding: `${theme.space[2]}px ${theme.space[4]}px`,
+            borderRadius: theme.radius.m,
+            backgroundColor: theme.color.primary,
+            color: theme.color.onPrimary,
+            fontFamily: theme.type.bodyStrong.fontFamily,
+            fontSize: 15,
+            textDecoration: 'none',
+          },
+          onClick: (e: { preventDefault(): void }) => {
+            e.preventDefault();
+            main.current?.focus?.();
+          },
+        },
+        t('console.nav.skip'),
+      )}
       <View role="navigation" aria-label={t('console.nav.label')} style={styles.nav}>
         <View style={styles.brand}>
           <Text style={styles.wordmark}>{t('console.brand')}</Text>
@@ -189,13 +215,24 @@ export function Shell({ children }: { children: ReactNode }) {
                 </Text>
               </View>
             </View>
+            <ThemeChoice />
             <View style={styles.footLinks}>
-              <Pressable role="button" onPress={() => setHelp(true)} style={styles.footLink}>
+              <Pressable
+                role="button"
+                onPress={() => setHelp(true)}
+                style={styles.footLink}
+                {...hover('link')}
+              >
                 <Text style={styles.footLinkText} color="link">
                   {t('console.nav.help')}
                 </Text>
               </Pressable>
-              <Pressable role="button" onPress={() => void auth.signOut()} style={styles.footLink}>
+              <Pressable
+                role="button"
+                onPress={() => void auth.signOut()}
+                style={styles.footLink}
+                {...hover('link')}
+              >
                 <Text style={styles.footLinkText} color="link">
                   {t('console.nav.signOut')}
                 </Text>
@@ -204,7 +241,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </View>
         ) : null}
       </View>
-      <View role="main" style={styles.main}>
+      <View role="main" ref={main as never} tabIndex={-1} nativeID="main" style={styles.main}>
         <View style={styles.inner}>{children}</View>
       </View>
       {help ? <KeyboardHelp onClose={() => setHelp(false)} /> : null}
@@ -243,6 +280,7 @@ function NavGroup({ title, items }: { title: string; items: Item[] }) {
               aria-current={it.current ? 'page' : undefined}
               testID={`nav-${it.key}`}
               style={[styles.item, it.current && styles.itemCurrent] as never}
+              {...hover('quiet')}
             >
               {body}
             </Link>

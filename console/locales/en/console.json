@@ -16,7 +16,8 @@
       "spot": "Spot checks",
       "release": "Release",
       "maintainer": "Maintainer · {languages}",
-      "reviewer": "Reviewer · {languages}"
+      "reviewer": "Reviewer · {languages}",
+      "skip": "Skip to content"
     },
     "token": {
       "title": "Open the link printed by soro console",
@@ -97,7 +98,8 @@
       "escape": "Close, cancel or stop playback",
       "dashboard": "Go to the dashboard",
       "help": "Show these shortcuts",
-      "newTake": "Make a new take (asks for a reason)"
+      "newTake": "Make a new take (asks for a reason)",
+      "undo": "Undo the last decision, before it’s recorded"
     },
     "courses": {
       "title": "Your courses",
@@ -200,7 +202,8 @@
         "tone-unavailable": "Tone check not available yet: check tones by ear"
       },
       "checkResult": "{verdict, select, pass {{label}} fail {Failed: {label}} flag {Flagged: {label}} error {Couldn’t run: {label}} other {{label}: {verdict}}}",
-      "check": "{checkId}: {verdict} ({score})"
+      "check": "{checkId}: {verdict} ({score})",
+      "recording": "Recording…"
     },
     "dialog": {
       "cancel": "Cancel"
@@ -357,7 +360,8 @@
       "resultLabel": "Result",
       "note": "Note (optional, no personal details)",
       "record": "Record the spot check",
-      "recorded": "Spot check recorded for {unitId}"
+      "recorded": "Spot check recorded for {unitId}",
+      "recording": "Recording…"
     },
     "reports": {
       "title": "Problem reports",
@@ -400,7 +404,9 @@
       "save": "Save",
       "cancel": "Cancel",
       "corrected": "Correction saved; it is checked and reviewed before release. Reports resolved.",
-      "withdrawn": "Item withdrawn; devices stop showing it. Reports resolved."
+      "withdrawn": "Item withdrawn; devices stop showing it. Reports resolved.",
+      "submitting": "Submitting and checking…",
+      "approving": "Approving…"
     },
     "design": {
       "title": "Course design",
@@ -421,7 +427,8 @@
       "approvedNow": "{part} approved",
       "refused": "Not approved: {codes}",
       "issues": "The check found problems: {codes}",
-      "content": "Show the content of {part}"
+      "content": "Show the content of {part}",
+      "approving": "Approving…"
     },
     "preview": {
       "title": "Preview: {courseId}",
@@ -450,7 +457,8 @@
       "confirm": "Publish {count, plural, one {# pack} other {# packs}}",
       "cancel": "Cancel",
       "published": "Published",
-      "expires": "This build is good until {time}."
+      "expires": "This build is good until {time}.",
+      "publishing": "Publishing…"
     },
     "brand": "Soro",
     "product": "Review console",
@@ -551,6 +559,23 @@
       "reached": "Cap reached: ${spent} of ${limit}",
       "none": "No spending caps are in force this month.",
       "note": "Calls stop when a cap is reached."
+    },
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "toast": {
+      "dismiss": "Dismiss"
+    },
+    "undo": {
+      "action": "Undo",
+      "approving": "Approving {id}. It’s recorded in a few seconds unless you undo.",
+      "requesting": "Requesting changes on {id}. It’s recorded in a few seconds unless you undo.",
+      "requestingTake": "Requesting a new take of {id}. It’s recorded in a few seconds unless you undo.",
+      "undone": "Undone: nothing was recorded for {id}.",
+      "legend": "Undo"
     }
   }
 }

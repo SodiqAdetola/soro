@@ -95,6 +95,8 @@ const LIST = `GET /courses/zz-synthetic-dev/units/u1/review`;
 function setup(
   routes: Record<string, Parameters<typeof fakeBridge>[0][string]> = {},
   session = REVIEWER,
+  /** Undo is tested on its own; elsewhere a decision is sent at once. */
+  undoMs = 0,
 ) {
   withConsoleToken();
   const bridge = fakeBridge({
@@ -106,7 +108,7 @@ function setup(
   });
   renderWith(
     <Guard>
-      <TextReview courseId="zz-synthetic-dev" unitId="u1" />
+      <TextReview courseId="zz-synthetic-dev" unitId="u1" undoMs={undoMs} />
     </Guard>,
     { fetch: bridge.fetch, makeAuthClient: () => fakeAuthClient() },
   );
@@ -337,6 +339,49 @@ describe('text review screen', () => {
     expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled')).not.toBe(
       'true',
     );
+  });
+
+  it('holds a decision for Undo: undone, nothing is recorded and the entry comes back', async () => {
+    const bridge = setup({}, REVIEWER, 300);
+    await screen.findByRole('region', { name: 'Learning item li.wA' });
+    await key('a');
+    // The next entry is shown at once; the decision is held, not sent.
+    expect(current().getAttribute('aria-label')).toBe('Sentence s.p1');
+    expect(screen.getByTestId('undo-bar').textContent).toMatch(/^Approving li\.wA\./);
+    expect(decisions(bridge.calls)).toEqual([]);
+    await key('u');
+    expect(current().getAttribute('aria-label')).toBe('Learning item li.wA');
+    expect(screen.queryByTestId('undo-bar')).toBeNull();
+    expect(screen.getByTestId('live-region').textContent).toBe(
+      'Undone: nothing was recorded for li.wA.',
+    );
+    await new Promise((r) => setTimeout(r, 400));
+    expect(decisions(bridge.calls)).toEqual([]);
+  });
+
+  it('sends a held decision when the time runs out, then says it was recorded', async () => {
+    const bridge = setup({}, REVIEWER, 100);
+    await screen.findByRole('region', { name: 'Learning item li.wA' });
+    await key('a');
+    expect(decisions(bridge.calls)).toEqual([]);
+    await waitFor(() => expect(decisions(bridge.calls)).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.getByTestId('live-region').textContent).toBe('Approved li.wA'),
+    );
+    expect(screen.queryByTestId('undo-bar')).toBeNull();
+  });
+
+  it('a second decision sends the held one first', async () => {
+    const bridge = setup({}, REVIEWER, 10_000);
+    await screen.findByRole('region', { name: 'Learning item li.wA' });
+    await key('a');
+    await key('a');
+    await waitFor(() =>
+      expect(decisions(bridge.calls).map((d) => (d as { target: unknown }).target)).toEqual([
+        { learningItem: 'li.wA' },
+      ]),
+    );
+    expect(screen.getByTestId('undo-bar').textContent).toMatch(/^Approving s\.p1\./);
   });
 
   it('an empty unit says nothing is waiting', async () => {

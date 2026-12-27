@@ -19,6 +19,10 @@ export async function signIn(page: Page, email = 'reviewer@example.test') {
 }
 
 export async function axeClean(page: Page) {
+  // Check what a reader sees: after dialogs and messages have finished fading in.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();

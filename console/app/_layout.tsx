@@ -10,13 +10,17 @@ import { AuthProvider } from '../src/auth/AuthProvider.tsx';
 import { Guard } from '../src/auth/Guard.tsx';
 import { ConsoleDataProvider } from '../src/data/ConsoleData.tsx';
 import { ConsoleI18nProvider, useConsoleT } from '../src/i18n/index.ts';
+import { GlobalStyles } from '../src/ui/GlobalStyles.tsx';
 import { LiveRegion } from '../src/ui/LiveRegion.tsx';
+import { ThemeMemory } from '../src/ui/ThemeChoice.tsx';
 import { Shell } from '../src/ui/Shell.tsx';
 
 export default function RootLayout() {
   const path = usePathname();
   return (
     <ThemeProvider>
+      <GlobalStyles />
+      <ThemeMemory />
       <FontGate>
         <ConsoleI18nProvider>
           <Title />

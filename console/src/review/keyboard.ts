@@ -16,7 +16,8 @@ export type ReviewAction =
   | { kind: 'nextClip' }
   | { kind: 'previousClip' }
   | { kind: 'playAll' }
-  | { kind: 'take'; n: number };
+  | { kind: 'take'; n: number }
+  | { kind: 'undo' };
 
 export type KeyLike = {
   key: string;
@@ -44,6 +45,8 @@ export function actionFor(e: KeyLike, mode: 'text' | 'audio'): ReviewAction | un
       return { kind: 'approve' };
     case 'r':
       return { kind: 'reject' };
+    case 'u':
+      return { kind: 'undo' };
     case 'e':
     case 'c':
       return mode === 'text' ? { kind: 'edit' } : undefined;

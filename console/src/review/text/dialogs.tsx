@@ -3,30 +3,25 @@
 // Mod+Enter confirms (only once a reason is given, where one is required).
 import { Button, Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
+import { Modal } from '../../ui/Modal.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useConsoleT } from '../../i18n/index.ts';
 
-function Dialog({ title, children }: { title: string; children: ReactNode }) {
-  const styles = useStyles(makeStyles);
+function Dialog({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   return (
-    <View style={styles.scrim}>
-      <View role="dialog" aria-modal aria-label={title} style={styles.dialog}>
-        <Text variant="title" role="heading">
-          {title}
-        </Text>
-        {children}
-      </View>
-    </View>
+    <Modal title={title} onClose={onClose}>
+      {children}
+    </Modal>
   );
-}
-
-/** Restores focus to what had it when the dialog opened. */
-function useFocusReturn() {
-  useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    return () => back?.focus?.();
-  }, []);
 }
 
 export function ReasonDialog({
@@ -48,11 +43,10 @@ export function ReasonDialog({
   const styles = useStyles(makeStyles);
   const [reason, setReason] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
-  useFocusReturn();
   useEffect(() => field.current?.focus(), []);
   const ready = !!reason.trim() && !busy;
   return (
-    <Dialog title={title}>
+    <Dialog title={title} onClose={onCancel}>
       <Text>{body}</Text>
       <Text variant="label">{t('console.text.reason')}</Text>
       <textarea
@@ -103,7 +97,6 @@ export function ConfirmDialog({
 }) {
   const t = useConsoleT();
   const styles = useStyles(makeStyles);
-  useFocusReturn();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !busy) onConfirm();
@@ -112,7 +105,7 @@ export function ConfirmDialog({
     return () => document.removeEventListener('keydown', onKey);
   }, [busy, onConfirm]);
   return (
-    <Dialog title={title}>
+    <Dialog title={title} onClose={onCancel}>
       <Text>{body}</Text>
       <View style={styles.actions}>
         <Button label={t('console.dialog.cancel')} variant="ghost" onPress={onCancel} />
@@ -124,26 +117,6 @@ export function ConfirmDialog({
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    scrim: {
-      position: 'absolute',
-      top: 0,
-      bottom: 0,
-      start: 0,
-      end: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: t.color.bg,
-    },
-    dialog: {
-      backgroundColor: t.color.surface,
-      borderRadius: t.radius.l,
-      padding: t.space[5],
-      gap: t.space[3],
-      maxWidth: 560,
-      width: '100%',
-      borderWidth: 1,
-      borderColor: t.color.border,
-    },
     actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: t.space[2] },
     textarea: {
       ...t.type.body,

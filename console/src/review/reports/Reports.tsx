@@ -209,7 +209,7 @@ function Group({ group: g, onChanged }: { group: ReportGroup; onChanged: () => v
           />
           <View style={styles.actions}>
             <Button
-              label={t('console.reports.acceptSubmit')}
+              label={busy ? t('console.reports.submitting') : t('console.reports.acceptSubmit')}
               disabled={busy || !answer.trim() || !!accepted}
               onPress={() => void submit()}
             />
@@ -238,7 +238,7 @@ function Group({ group: g, onChanged }: { group: ReportGroup; onChanged: () => v
               ))}
               {clean(accepted) ? (
                 <Button
-                  label={t('console.reports.approve')}
+                  label={busy ? t('console.reports.approving') : t('console.reports.approve')}
                   disabled={busy}
                   onPress={() => void approve()}
                 />

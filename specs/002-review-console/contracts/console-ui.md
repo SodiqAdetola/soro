@@ -44,6 +44,7 @@ text field has focus, except `Esc` and `Mod+Enter`.
 | `e`, `c` | Edit (correct) | – | – |
 | `r` | Reject (asks for reason) | Request new take (asks for reason) | – |
 | `n` | – | Request new take (asks for reason) | – |
+| `u` | Undo the last decision, before it is recorded | Same | – |
 | `p` | – | Play all / stop | – |
 | `Mod+Enter` | Save and confirm in a dialog | Confirm in a dialog | Confirm |
 | `Esc` | Close dialog, cancel edit | Stop playback, close dialog | Close |
@@ -51,6 +52,40 @@ text field has focus, except `Esc` and `Mod+Enter`.
 | `?` | Keyboard help | | |
 
 After a decision is recorded, focus moves to the next undecided entry.
+
+## Undo (added 2026-12-27)
+
+A review decision (approve, request changes, approve a take, request a new take) is held for 4
+seconds before it is sent to the bridge, with an Undo bar ("Approving li.wA… Undo", `u`). The next
+entry is shown at once. Undo in that time sends nothing, so approval records never show a decision
+reversed; the entry comes back as it was. A new decision, leaving the screen or the time running out
+sends the held one; closing the tab while one is held asks first. Once sent, a decision is shown
+only after the bridge returns `ok: true`; one that is refused brings its entry back with the reason.
+A decision already recorded is changed only the usual way (a correction, or changes requested).
+
+## Interaction (added 2026-12-27)
+
+- **Scrolling**: the page scrolls with the wheel, keyboard and scrollbar at every window size;
+  nothing has a fixed height or hides overflow that stops it. Beside an entry in a wide window, the
+  review queue stays in view and scrolls on its own; stacked under it, it scrolls with the page.
+  Dialogs are fixed to the window and scroll inside when taller than it.
+- **States** on every control, from the design tokens: hover (a subtle colour change, pointer
+  cursor), pressed (the tactile edge compresses), disabled (dimmed, `not-allowed`, not pressable),
+  selected (`primary-subtle` or the raised segment), and a 2px `focus` ring for keyboard users.
+  A whole unit row opens its next step, with hover feedback; its own action link and menu keep
+  theirs, and keyboard users reach the same step through the link. Icon-only buttons have tooltips
+  on hover and focus.
+- **Theme**: Light, Dark or System (the default, following the operating system), in the sidebar,
+  kept in this browser's localStorage; without storage the console follows the system.
+- **Feedback**: a running action says so on its button ("Recording…", "Estimating…",
+  "Publishing…") and cannot be pressed again; results stay at the bottom end of the window until
+  dismissed or replaced, and are said once to screen readers.
+- **Motion**: short transitions on hover and progress (`motion.press`), dialogs that fade and rise
+  in (`motion.sheet`); none under Reduce Motion.
+- **Keyboard**: a "Skip to content" link is the first stop; Tab order follows the page (sidebar,
+  then content); shortcuts never fire while typing in a field (except `Esc` and `Mod+Enter`); `Esc`
+  closes every dialog.
+- **Safety**: every paid run and every publish asks for confirmation in a dialog, every time.
 
 ## Required states on every data screen
 

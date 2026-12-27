@@ -17,7 +17,7 @@ test('previewing a lesson records nothing', async ({ page }) => {
   // As a new learner, the unit's first Tip opens before the first exercise.
   await page.getByRole('button', { name: 'Got it' }).click();
   // The first exercise: pick an option and check it.
-  await page.getByRole('radio').first().click();
+  await page.getByRole('main').getByRole('radio').first().click();
   await page.getByRole('button', { name: 'Check' }).click();
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
   expect(writes).toEqual([]);

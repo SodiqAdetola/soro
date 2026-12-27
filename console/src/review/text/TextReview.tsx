@@ -25,6 +25,8 @@ import {
   type PartResult,
 } from '../../ui/states.tsx';
 import { useReviewKeys, type ReviewAction } from '../keyboard.ts';
+import { UndoBar } from '../UndoBar.tsx';
+import { UNDO_MS, useUndoableDecision } from '../undo.ts';
 import {
   EntryCard,
   Queue,
@@ -39,7 +41,16 @@ import { PartRow } from './PartRow.tsx';
 type Dialog = { kind: 'reject' } | { kind: 'confirmSave' } | undefined;
 type Editing = { itemId: string; text: string } | undefined;
 
-export function TextReview({ courseId, unitId }: { courseId: string; unitId: string }) {
+export function TextReview({
+  courseId,
+  unitId,
+  undoMs = UNDO_MS,
+}: {
+  courseId: string;
+  unitId: string;
+  /** How long a decision is held for Undo before it is sent (undo.ts). */
+  undoMs?: number;
+}) {
   const t = useConsoleT();
   const auth = useAuth();
   const announce = useAnnounce();
@@ -51,6 +62,9 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
   const [loadErrors, setLoadErrors] = useState<Issue[]>();
   const [index, setIndex] = useState(0);
   const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
+  /** The entry whose decision is held for Undo: not sent yet, skipped when moving. */
+  const [heldId, setHeldId] = useState<string>();
+  const undoable = useUndoableDecision(undoMs);
   const [outcomes, setOutcomes] = useState<ReadonlyMap<string, 'approve' | 'requestChanges'>>(
     new Map(),
   );
@@ -98,7 +112,7 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
     // Decided entries are skipped.
     for (let i = 1; i <= entries.length; i++) {
       const at = (index + step * i + entries.length) % entries.length;
-      if (!decided.has(entries[at]!.id)) {
+      if (!decided.has(entries[at]!.id) && entries[at]!.id !== heldId) {
         resetEntryState();
         setIndex(at);
         setNotice(undefined);
@@ -107,37 +121,68 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
     }
   };
 
-  const decide = async (decision: 'approve' | 'requestChanges', note?: string) => {
-    if (!entry || busy || decided.has(entry.id)) return;
+  /** A decision on the current entry: held for Undo, then sent (undo.ts). The next undecided
+   * entry is shown at once; if recording fails, the entry comes back with the reason. */
+  const decide = (decision: 'approve' | 'requestChanges', note?: string) => {
+    if (!entry || !entries || busy || decided.has(entry.id) || entry.id === heldId) return;
+    const target = entry;
+    const at = index;
+    setDialog(undefined);
+    setHeldId(target.id);
+    resetEntryState();
+    setNotice(undefined);
+    const skip = (e: TextReviewEntry) => decided.has(e.id) || e.id === target.id;
+    const next = entries.findIndex((e, i) => i > at && !skip(e));
+    const wrap = entries.findIndex((e) => !skip(e));
+    if (next >= 0 || wrap >= 0) setIndex(next >= 0 ? next : wrap);
+    setFocusTick((n) => n + 1);
+    undoable.hold({
+      label: t(decision === 'approve' ? 'console.undo.approving' : 'console.undo.requesting', {
+        id: target.id,
+      }),
+      send: () => record(target, at, decision, note),
+      restore: () => {
+        setHeldId(undefined);
+        resetEntryState();
+        setIndex(at);
+        setFocusTick((n) => n + 1);
+        announce(t('console.undo.undone', { id: target.id }));
+      },
+    });
+  };
+
+  /** Sends a decision to the bridge; only an ok answer marks the entry decided. */
+  const record = async (
+    target: TextReviewEntry,
+    at: number,
+    decision: 'approve' | 'requestChanges',
+    note?: string,
+  ) => {
     setBusy(true);
     const r = await auth.review.decide({
       courseId,
-      target: entry.kind === 'sentence' ? { sentence: entry.id } : { learningItem: entry.id },
+      target: target.kind === 'sentence' ? { sentence: target.id } : { learningItem: target.id },
       pass: 'text',
       decision,
       ...(note ? { note } : {}),
     });
     setBusy(false);
-    setDialog(undefined);
+    setHeldId((h) => (h === target.id ? undefined : h));
     const data = r.outcome.data as
       { decided?: string[]; failed?: string; undone?: string[] } | undefined;
     if (r.outcome.ok) {
-      const now = new Set(decided).add(entry.id);
-      setDecided(now);
-      setOutcomes((m) => new Map(m).set(entry.id, decision));
-      resetEntryState();
-      setNotice(undefined);
+      setDecided((d) => new Set(d).add(target.id));
+      setOutcomes((m) => new Map(m).set(target.id, decision));
       announce(
         t(decision === 'approve' ? 'console.text.approved' : 'console.text.rejected', {
-          id: entry.id,
+          id: target.id,
         }),
       );
-      const next = entries!.findIndex((e, i) => i > index && !now.has(e.id));
-      const wrap = entries!.findIndex((e) => !now.has(e.id));
-      if (next >= 0 || wrap >= 0) setIndex(next >= 0 ? next : wrap);
-      setFocusTick((n) => n + 1);
       return;
     }
+    // Not recorded (or only partly): back to that entry, saying why.
+    setIndex(at);
+    setFocusTick((n) => n + 1);
     if (data?.failed) {
       setPartial([
         ...(data.decided ?? []).map((id) => ({ label: id, recorded: true })),
@@ -147,8 +192,8 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
       return;
     }
     if (r.outcome.errors[0]?.code === 'CONFLICT') {
-      setNotice(t('console.text.decidedElsewhere', { id: entry.id }));
-      await load(entry.id);
+      setNotice(t('console.text.decidedElsewhere', { id: target.id }));
+      await load(target.id);
       return;
     }
     if (r.status === 401) return; // the guard shows sign-in, saying nothing was recorded
@@ -211,9 +256,13 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
       case 'previous':
         return move(-1);
       case 'approve':
-        return void decide('approve');
+        return decide('approve');
+      case 'undo':
+        return void undoable.undo();
       case 'reject':
-        return entry && !decided.has(entry.id) ? setDialog({ kind: 'reject' }) : undefined;
+        return entry && !decided.has(entry.id) && entry.id !== heldId
+          ? setDialog({ kind: 'reject' })
+          : undefined;
       case 'edit':
         return startEdit();
       case 'cancel':
@@ -247,7 +296,7 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
   const meaning = entry?.parts.find((p) => p.role === 'meaning' || p.role === 'translation');
   const accepted = entry?.parts.filter((p) => p.role === 'acceptedAnswer') ?? [];
   const tiles = entry?.parts.filter((p) => p.role === 'tile') ?? [];
-  const isDecided = !!entry && decided.has(entry.id);
+  const isDecided = !!entry && (decided.has(entry.id) || entry.id === heldId);
 
   return (
     <View>
@@ -329,7 +378,9 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
                 label={t('console.text.approve')}
                 kbd="A"
                 disabled={busy || !!editing || isDecided}
-                onPress={() => void decide('approve')}
+                busy={busy}
+                busyLabel={t('console.text.recording')}
+                onPress={() => decide('approve')}
               />
               <Action
                 label={t('console.text.edit')}
@@ -395,12 +446,14 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
           })}
         />
       </ReviewColumns>
+      <UndoBar held={undoable.held} onUndo={() => undoable.undo()} />
       <ShortcutLegend
         items={[
           [['A'], t('console.text.legend.approve')],
           [['C'], t('console.text.legend.edit')],
           [['R'], t('console.text.legend.reject')],
           [['J', 'K'], t('console.text.legend.move')],
+          [['U'], t('console.undo.legend')],
           [['?'], t('console.text.legend.help')],
         ]}
       />
@@ -410,7 +463,7 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
           body={t('console.text.rejectBody')}
           confirmLabel={t('console.text.rejectConfirm')}
           busy={busy}
-          onConfirm={(reason) => void decide('requestChanges', reason)}
+          onConfirm={(reason) => decide('requestChanges', reason)}
           onCancel={() => setDialog(undefined)}
         />
       ) : null}

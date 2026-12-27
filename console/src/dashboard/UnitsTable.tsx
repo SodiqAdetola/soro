@@ -5,11 +5,13 @@
 // generated yet is marked so. j/k move between rows (app/index.tsx).
 import { Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
+import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import type { UnitStatus } from '../gateway/types.ts';
 import { useConsoleT, type ConsoleKey } from '../i18n/index.ts';
 import { Action, card, Chip, fonts, Segment } from '../ui/controls.tsx';
 import { Glyph } from '../ui/icons.tsx';
+import { clickableRow } from '../ui/hover.ts';
 import { Menu, type MenuItem } from '../ui/Menu.tsx';
 import { STAGES, type Need, type UnitProgress } from './progress.ts';
 
@@ -125,6 +127,7 @@ export function UnitsTable({
             key={v.unit.unitId}
             view={v}
             first={i === 0}
+            last={i === units.length - 1}
             courseId={courseId}
             current={v.n === nextUp}
             upNext={v.n === upNext}
@@ -142,6 +145,7 @@ export function UnitsTable({
 function UnitRow({
   view: { unit: u, progress: p, n },
   first,
+  last,
   courseId,
   current,
   upNext,
@@ -152,6 +156,7 @@ function UnitRow({
 }: {
   view: UnitView;
   first: boolean;
+  last: boolean;
   courseId: string;
   current: boolean;
   upNext: boolean;
@@ -162,6 +167,7 @@ function UnitRow({
 }) {
   const t = useConsoleT();
   const styles = useStyles(makeStyles);
+  const router = useRouter();
   const active = p.started || current;
   const stageName =
     p.stage >= STAGES.length
@@ -232,7 +238,25 @@ function UnitRow({
     <View
       role="listitem"
       testID={`unit-${u.unitId}`}
-      style={[styles.row, !first && styles.rowRule, menuOpen && styles.rowRaised]}
+      style={[
+        styles.row,
+        !first && styles.rowRule,
+        first && styles.rowFirst,
+        last && styles.rowLast,
+        menuOpen && styles.rowRaised,
+      ]}
+      // The whole row opens its next step; its own link and menu keep theirs. Keyboard users reach
+      // the same step through the row's action link.
+      {...((showAction
+        ? {
+            ...clickableRow,
+            onClick: (e: { target: EventTarget | null }) => {
+              if ((e.target as Element | null)?.closest?.('a, [role="button"], [role="menu"]'))
+                return;
+              router.push(href as never);
+            },
+          }
+        : {}) as object)}
     >
       <View style={styles.who}>
         <View style={[styles.num, current ? styles.numCurrent : styles.numIdle]}>
@@ -296,6 +320,7 @@ function UnitRow({
             open={menuOpen}
             onOpenChange={onMenu}
             triggerStyle={styles.more}
+            tooltip
             trigger={<Glyph name="more" color="textMuted" />}
           />
         ) : (
@@ -325,6 +350,8 @@ const makeStyles = (t: Theme) => {
     },
     rowRule: { borderTopWidth: 1, borderTopColor: t.color.border },
     rowRaised: { zIndex: 10 },
+    rowFirst: { borderTopLeftRadius: t.radius.l - 1, borderTopRightRadius: t.radius.l - 1 },
+    rowLast: { borderBottomLeftRadius: t.radius.l - 1, borderBottomRightRadius: t.radius.l - 1 },
     who: {
       flexGrow: 1,
       flexShrink: 1,

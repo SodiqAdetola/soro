@@ -6,7 +6,8 @@ import { useStyles, type Theme } from '@soro/frontend/theme';
 import { Link } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { card, fonts } from './controls.tsx';
+import { card, fonts, TooltipBubble, useTooltip } from './controls.tsx';
+import { hover } from './hover.ts';
 
 export type MenuItem = {
   key: string;
@@ -26,6 +27,7 @@ export function Menu({
   onOpenChange,
   alignEnd = true,
   triggerStyle,
+  tooltip = false,
   testID,
 }: {
   /** The button's accessible name. */
@@ -36,10 +38,13 @@ export function Menu({
   onOpenChange?: (open: boolean) => void;
   /** Line the menu up with the button's end edge (else its start edge). */
   alignEnd?: boolean;
+  /** An icon-only trigger: its name is shown on hover and focus. */
+  tooltip?: boolean;
   triggerStyle?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
   const styles = useStyles(makeStyles);
+  const tip = useTooltip();
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const setOpen = (o: boolean) => {
@@ -98,10 +103,13 @@ export function Menu({
         aria-haspopup="menu"
         aria-expanded={open}
         onPress={() => setOpen(!open)}
+        {...(tooltip ? tip.handlers : {})}
+        {...hover('quiet')}
         style={triggerStyle}
       >
         {trigger}
       </Pressable>
+      {tooltip && tip.shown && !open ? <TooltipBubble text={label} /> : null}
       {open ? (
         <View
           role="menu"
@@ -122,6 +130,7 @@ export function Menu({
                 aria-checked={it.checked}
                 onPress={() => setOpen(false)}
                 style={styles.item as never}
+                {...hover('quiet')}
               >
                 {text}
               </Link>
@@ -137,6 +146,7 @@ export function Menu({
                   button.current?.focus();
                 }}
                 style={styles.item}
+                {...hover('quiet')}
               >
                 {text}
               </Pressable>

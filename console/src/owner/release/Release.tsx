@@ -9,6 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import type { Issue } from '../../gateway/bridge.ts';
 import type { ReleasePlan } from '../../gateway/types.ts';
+import { Modal } from '../../ui/Modal.tsx';
 import { useConsoleT } from '../../i18n/index.ts';
 import { useAnnounce } from '../../ui/LiveRegion.tsx';
 import { useIssueText } from '../../ui/states.tsx';
@@ -139,35 +140,30 @@ export function Release({ courseId }: { courseId: string }) {
         </View>
       ) : null}
       {confirming && plan?.data ? (
-        <View style={styles.scrim}>
-          <View
-            role="dialog"
-            aria-modal
-            aria-label={t('console.release.confirmTitle')}
-            style={styles.dialog}
-          >
-            <Text variant="title" role="heading">
-              {t('console.release.confirmTitle')}
+        <Modal title={t('console.release.confirmTitle')} onClose={() => setConfirming(false)}>
+          <Text>{t('console.release.confirmBody')}</Text>
+          {plan.data.packs.map((p) => (
+            <Text key={p.packId} variant="bodyS">
+              {p.packId}
             </Text>
-            <Text>{t('console.release.confirmBody')}</Text>
-            {plan.data.packs.map((p) => (
-              <Text key={p.packId} variant="bodyS">
-                {p.packId}
-              </Text>
-            ))}
-            <View style={styles.actions}>
-              <Button
-                label={t('console.release.cancel')}
-                variant="ghost"
-                onPress={() => setConfirming(false)}
-              />
-              <Button
-                label={t('console.release.confirm', { count: plan.data.packs.length })}
-                onPress={() => void publish()}
-              />
-            </View>
+          ))}
+          <View style={styles.actions}>
+            <Button
+              label={t('console.release.cancel')}
+              variant="ghost"
+              onPress={() => setConfirming(false)}
+            />
+            <Button
+              label={
+                busy
+                  ? t('console.release.publishing')
+                  : t('console.release.confirm', { count: plan.data.packs.length })
+              }
+              disabled={busy}
+              onPress={() => void publish()}
+            />
           </View>
-        </View>
+        </Modal>
       ) : null}
     </View>
   );
@@ -182,26 +178,6 @@ const makeStyles = (t: Theme) =>
       padding: t.space[4],
       backgroundColor: t.color.surface,
       borderRadius: t.radius.m,
-      borderWidth: 1,
-      borderColor: t.color.border,
-    },
-    scrim: {
-      position: 'absolute',
-      top: 0,
-      bottom: 0,
-      start: 0,
-      end: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: t.color.bg,
-    },
-    dialog: {
-      backgroundColor: t.color.surface,
-      borderRadius: t.radius.l,
-      padding: t.space[5],
-      gap: t.space[3],
-      maxWidth: 560,
-      width: '100%',
       borderWidth: 1,
       borderColor: t.color.border,
     },

@@ -6,7 +6,8 @@ import { Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
 import { Link } from 'expo-router';
 import { createElement, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { hover } from '../ui/hover.ts';
 import { useConsoleT } from '../i18n/index.ts';
 import { card, fonts, Meter } from '../ui/controls.tsx';
 import { Glyph } from '../ui/icons.tsx';
@@ -120,8 +121,11 @@ export type QueueRow = {
 
 export function Queue({ title, label, rows }: { title: string; label: string; rows: QueueRow[] }) {
   const styles = useStyles(makeStyles);
+  // Beside the entry (wide window), the queue stays in view and scrolls on its own; stacked
+  // under it (narrow), it is part of the page and scrolls with it.
+  const { width } = useWindowDimensions();
   return (
-    <View style={styles.queue}>
+    <View style={[styles.queue, width >= 1000 && styles.queueSticky]}>
       <Text role="heading" aria-level={2} style={styles.queueTitle}>
         {title}
       </Text>
@@ -133,6 +137,7 @@ export function Queue({ title, label, rows }: { title: string; label: string; ro
               onPress={r.onPress}
               aria-current={r.current ? 'true' : undefined}
               style={[styles.queueRow, r.current && styles.queueRowCurrent]}
+              {...hover('quiet')}
             >
               <StateMark state={r.state} label={r.stateLabel} />
               <View style={styles.queueText}>
@@ -168,7 +173,7 @@ function StateMark({ state, label }: { state: QueueRow['state']; label: string }
 export function ShortcutLegend({ items }: { items: [keys: string[], label: string][] }) {
   const styles = useStyles(makeStyles);
   return (
-    <View style={styles.legend}>
+    <View style={styles.legend} testID="shortcut-legend">
       {items.map(([keys, label]) => (
         <Text key={label} style={styles.legendText} color="textMuted">
           {keys.map((k, i) => (
@@ -242,6 +247,12 @@ const makeStyles = (t: Theme) => {
       paddingHorizontal: t.space[2],
       paddingBottom: t.space[3],
     },
+    queueSticky: {
+      position: 'sticky' as ViewStyle['position'],
+      top: t.space[6],
+      maxHeight: 'calc(100vh - 48px)' as never,
+      overflowY: 'auto',
+    } as ViewStyle,
     queueTitle: {
       fontFamily: f.semibold,
       fontSize: 16,

@@ -22,6 +22,7 @@ jest.mock('expo-router', () => ({
       {children}
     </a>
   ),
+  useRouter: () => ({ push: jest.fn() }),
 }));
 
 const counts = (o: Partial<Record<string, number>> = {}) => ({

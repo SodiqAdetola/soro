@@ -23,5 +23,7 @@ test('a reviewer decides a unit’s clips with the keyboard only', async ({ page
 
   // Choose take 2: it is approved and the others get changes requested.
   await page.keyboard.press('a');
-  await expect(page.getByTestId('live-region')).toHaveText('Approved li.wG');
+  await expect(page.getByTestId('live-region')).toHaveText('Approved li.wG', {
+    timeout: 10_000,
+  });
 });

@@ -11,10 +11,14 @@ test('a reviewer decides a unit’s text with the keyboard only', async ({ page 
   await axeClean(page);
   const firstName = await first.getAttribute('aria-label');
 
-  // Approve the first entry; focus moves to the next.
+  // Approve the first entry; focus moves to the next at once, and the decision is held for
+  // Undo for a few seconds before it is recorded.
   await page.keyboard.press('a');
+  await expect(page.getByTestId('undo-bar')).toBeVisible();
+  await axeClean(page);
   await expect(page.getByTestId('live-region')).toHaveText(
     `Approved ${firstName!.split(' ').at(-1)}`,
+    { timeout: 10_000 },
   );
   const second = page.getByRole('region', { name: /^(Learning item|Sentence) / });
   await expect(second).not.toHaveAttribute('aria-label', firstName!);
@@ -31,6 +35,22 @@ test('a reviewer decides a unit’s text with the keyboard only', async ({ page 
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('live-region')).toHaveText(
     `Changes requested on ${secondName!.split(' ').at(-1)}`,
+    { timeout: 10_000 },
+  );
+
+  // Undo before it is recorded: the entry comes back and nothing is recorded.
+  const third = page.getByRole('region', { name: /^(Learning item|Sentence) / });
+  const thirdName = await third.getAttribute('aria-label');
+  await page.keyboard.press('a');
+  await expect(page.getByTestId('undo-bar')).toBeVisible();
+  await page.keyboard.press('u');
+  await expect(page.getByTestId('undo-bar')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /^(Learning item|Sentence) / })).toHaveAttribute(
+    'aria-label',
+    thirdName!,
+  );
+  await expect(page.getByTestId('live-region')).toHaveText(
+    `Undone: nothing was recorded for ${thirdName!.split(' ').at(-1)}.`,
   );
 
   // The keyboard help lists the shortcuts.

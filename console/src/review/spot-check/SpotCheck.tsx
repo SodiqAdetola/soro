@@ -165,7 +165,7 @@ export function SpotCheck({
       />
       <View style={styles.row}>
         <Button
-          label={t('console.spot.record')}
+          label={busy ? t('console.spot.recording') : t('console.spot.record')}
           disabled={!result || busy}
           onPress={() => void record()}
         />

@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Issue } from '../../gateway/bridge.ts';
 import type { Estimate, EstimateRequest, Job } from '../../gateway/types.ts';
+import { Modal } from '../../ui/Modal.tsx';
 import { useConsoleT, type ConsoleKey } from '../../i18n/index.ts';
 import { useIssueText } from '../../ui/states.tsx';
 import { useOwner } from '../context.tsx';
@@ -147,78 +148,68 @@ function ConfirmRun({
   const earlier = e.unreviewedDraft;
   const [replace, setReplace] = useState(false);
   return (
-    <View style={styles.scrim}>
-      <View
-        role="dialog"
-        aria-modal
-        aria-label={t('console.draft.confirmTitle')}
-        style={styles.dialog}
-      >
-        <Text variant="title" role="heading">
-          {t('console.draft.confirmTitle')}
-        </Text>
-        <Text>
-          {e.produces.count !== undefined
-            ? t('console.draft.producesCount', { count: e.produces.count, kinds })
-            : t('console.draft.produces', { kinds })}
-        </Text>
-        <Text>{t('console.draft.calls', { calls: e.calls })}</Text>
-        {e.cachedFree !== undefined ? (
-          <Text>{t('console.draft.cached', { cached: e.cachedFree })}</Text>
-        ) : null}
-        <Text variant="bodyStrong">
-          {bounded
-            ? t('console.draft.cost', { usd: usd(e.estimateUsd!) })
-            : t('console.draft.costUnknown')}
-        </Text>
-        <Text>
-          {e.cap
-            ? t('console.draft.cap', {
-                tasks: e.cap.tasks.join(', '),
-                limit: usd(e.cap.limitUsd),
-                spent: usd(e.cap.spentUsd),
-                left: usd(e.cap.leftUsd),
-              })
-            : t('console.draft.noCap')}
-        </Text>
-        {!e.fits ? (
-          <View role="alert">
-            <Text color="incorrect">{t('console.draft.doesNotFit')}</Text>
-          </View>
-        ) : null}
-        {earlier ? (
-          <View role="alert" style={styles.earlier} testID="unreviewed-draft">
-            <Text color="incorrect">
-              {t('console.draft.unreviewed', {
-                time: earlier.createdAt.slice(0, 16).replace('T', ' '),
-                undecided: earlier.undecided,
-              })}
-            </Text>
-            <Pressable
-              role="checkbox"
-              aria-checked={replace}
-              onPress={() => setReplace(!replace)}
-              style={styles.choice}
-            >
-              <Text>{t('console.draft.replaceUnreviewed')}</Text>
-            </Pressable>
-          </View>
-        ) : null}
-        <Text variant="bodyS" color="textMuted">
-          {t('console.draft.expires', { time: e.expiresAt.slice(11, 16) })}
-        </Text>
-        <View style={styles.actions}>
-          <Button label={t('console.draft.cancel')} variant="ghost" onPress={onCancel} />
-          {e.fits && bounded ? (
-            <Button
-              label={t('console.draft.start', { usd: usd(e.estimateUsd!) })}
-              disabled={!!earlier && !replace}
-              onPress={() => onStart(!!earlier && replace)}
-            />
-          ) : null}
+    <Modal title={t('console.draft.confirmTitle')} onClose={onCancel}>
+      <Text>
+        {e.produces.count !== undefined
+          ? t('console.draft.producesCount', { count: e.produces.count, kinds })
+          : t('console.draft.produces', { kinds })}
+      </Text>
+      <Text>{t('console.draft.calls', { calls: e.calls })}</Text>
+      {e.cachedFree !== undefined ? (
+        <Text>{t('console.draft.cached', { cached: e.cachedFree })}</Text>
+      ) : null}
+      <Text variant="bodyStrong">
+        {bounded
+          ? t('console.draft.cost', { usd: usd(e.estimateUsd!) })
+          : t('console.draft.costUnknown')}
+      </Text>
+      <Text>
+        {e.cap
+          ? t('console.draft.cap', {
+              tasks: e.cap.tasks.join(', '),
+              limit: usd(e.cap.limitUsd),
+              spent: usd(e.cap.spentUsd),
+              left: usd(e.cap.leftUsd),
+            })
+          : t('console.draft.noCap')}
+      </Text>
+      {!e.fits ? (
+        <View role="alert">
+          <Text color="incorrect">{t('console.draft.doesNotFit')}</Text>
         </View>
+      ) : null}
+      {earlier ? (
+        <View role="alert" style={styles.earlier} testID="unreviewed-draft">
+          <Text color="incorrect">
+            {t('console.draft.unreviewed', {
+              time: earlier.createdAt.slice(0, 16).replace('T', ' '),
+              undecided: earlier.undecided,
+            })}
+          </Text>
+          <Pressable
+            role="checkbox"
+            aria-checked={replace}
+            onPress={() => setReplace(!replace)}
+            style={styles.choice}
+          >
+            <Text>{t('console.draft.replaceUnreviewed')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <Text variant="bodyS" color="textMuted">
+        {t('console.draft.expires', { time: e.expiresAt.slice(11, 16) })}
+      </Text>
+      <View style={styles.actions}>
+        <Button label={t('console.draft.cancel')} variant="ghost" onPress={onCancel} />
+        {e.fits && bounded ? (
+          <Button
+            label={t('console.draft.start', { usd: usd(e.estimateUsd!) })}
+            disabled={!!earlier && !replace}
+            onPress={() => onStart(!!earlier && replace)}
+          />
+        ) : null}
       </View>
-    </View>
+    </Modal>
   );
 }
 
@@ -274,25 +265,5 @@ const makeStyles = (t: Theme) =>
     },
     chosen: { borderColor: t.color.primary, backgroundColor: t.color.primarySubtle },
     row: { flexDirection: 'row', gap: t.space[3] },
-    scrim: {
-      position: 'absolute',
-      top: 0,
-      bottom: 0,
-      start: 0,
-      end: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: t.color.bg,
-    },
-    dialog: {
-      backgroundColor: t.color.surface,
-      borderRadius: t.radius.l,
-      padding: t.space[5],
-      gap: t.space[3],
-      maxWidth: 560,
-      width: '100%',
-      borderWidth: 1,
-      borderColor: t.color.border,
-    },
     actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: t.space[2] },
   });

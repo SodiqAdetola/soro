@@ -108,7 +108,7 @@ function setup(routes: Record<string, Parameters<typeof fakeBridge>[0][string]> 
   const audio = fakeAudio();
   renderWith(
     <Guard>
-      <AudioReview courseId="zz-synthetic-dev" unitId="u2" audio={audio.deps} />
+      <AudioReview courseId="zz-synthetic-dev" unitId="u2" audio={audio.deps} undoMs={0} />
     </Guard>,
     { fetch: bridge.fetch, makeAuthClient: () => fakeAuthClient() },
   );

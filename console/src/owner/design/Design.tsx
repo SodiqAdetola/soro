@@ -71,7 +71,7 @@ function Part({
       ))}
       {!view.approvedAsItStands ? (
         <Button
-          label={t('console.design.approve', { part: name })}
+          label={busy ? t('console.design.approving') : t('console.design.approve', { part: name })}
           disabled={busy}
           onPress={() => void approve()}
         />

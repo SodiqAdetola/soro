@@ -11,14 +11,17 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { createClipPlayer, type AudioLike, type PlayerState } from '../../audio/player.ts';
 import { Waveform } from '../../audio/waveform.tsx';
 import { useAuth } from '../../auth/AuthProvider.tsx';
-import type { Issue } from '../../gateway/bridge.ts';
+import type { Issue, Result } from '../../gateway/bridge.ts';
 import type { AudioReviewEntry, Take } from '../../gateway/types.ts';
 import { useConsoleT } from '../../i18n/index.ts';
-import { Action, Chip, fonts } from '../../ui/controls.tsx';
+import { Action, Chip, fonts, TooltipBubble, useTooltip } from '../../ui/controls.tsx';
+import { hover } from '../../ui/hover.ts';
 import { Glyph } from '../../ui/icons.tsx';
 import { useAnnounce } from '../../ui/LiveRegion.tsx';
 import { Empty, ErrorState, Loading, useIssueText } from '../../ui/states.tsx';
 import { useReviewKeys, type ReviewAction } from '../keyboard.ts';
+import { UndoBar } from '../UndoBar.tsx';
+import { UNDO_MS, useUndoableDecision } from '../undo.ts';
 import {
   EntryCard,
   Queue,
@@ -41,10 +44,13 @@ export function AudioReview({
   courseId,
   unitId,
   audio = {},
+  undoMs = UNDO_MS,
 }: {
   courseId: string;
   unitId: string;
   audio?: AudioDeps;
+  /** How long a decision is held for Undo before it is sent (undo.ts). */
+  undoMs?: number;
 }) {
   const t = useConsoleT();
   const auth = useAuth();
@@ -58,6 +64,10 @@ export function AudioReview({
   const [index, setIndex] = useState(0);
   const [takeAt, setTakeAt] = useState(0);
   const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
+  /** The clip whose decision is held for Undo: not sent yet, skipped when moving. */
+  const [heldKey, setHeldKey] = useState<string>();
+  const undoable = useUndoableDecision(undoMs);
+  const playTip = useTooltip();
   const [player, setPlayer] = useState<PlayerState>({ kind: 'idle' });
   const [playingAll, setPlayingAll] = useState<{ n: number; total: number }>();
   const [unplayable, setUnplayable] = useState<ReadonlySet<string>>(new Set());
@@ -132,64 +142,95 @@ export function AudioReview({
     if (!entries?.length) return;
     for (let i = 1; i <= entries.length; i++) {
       const at = (index + step * i + entries.length) % entries.length;
-      if (!decided.has(entries[at]!.ownerId + entries[at]!.text.itemId)) return moveTo(at, play);
+      const k = entries[at]!.ownerId + entries[at]!.text.itemId;
+      if (!decided.has(k) && k !== heldKey) return moveTo(at, play);
     }
   };
   const keyOf = (e: AudioReviewEntry) => e.ownerId + e.text.itemId;
 
-  const afterDecision = (message: string) => {
+  /** A decision on the current clip: held for Undo, then sent (undo.ts). The next undecided
+   * clip is shown at once; if recording fails, the clip comes back with the reason. */
+  const hold = (label: string, send: () => Promise<Result<unknown>>, done: string) => {
     if (!entry || !entries) return;
-    const now = new Set(decided).add(keyOf(entry));
-    setDecided(now);
+    const target = entry;
+    const at = index;
+    const key = keyOf(target);
     clips.stop();
-    announce(message);
-    const next = entries.findIndex((e, i) => i > index && !now.has(keyOf(e)));
-    const wrap = entries.findIndex((e) => !now.has(keyOf(e)));
+    setDialog(false);
+    setNotice(undefined);
+    setHeldKey(key);
+    const skip = (e: AudioReviewEntry) => decided.has(keyOf(e)) || keyOf(e) === key;
+    const next = entries.findIndex((e, i) => i > at && !skip(e));
+    const wrap = entries.findIndex((e) => !skip(e));
     if (next >= 0 || wrap >= 0) {
       setIndex(next >= 0 ? next : wrap);
       setTakeAt(0);
     }
     setFocusTick((n) => n + 1);
-  };
-
-  const approve = async () => {
-    if (!entry || !take || busy || decided.has(keyOf(entry)) || unplayable.has(take.clipUrl))
-      return;
-    setBusy(true);
-    const r =
-      entry.takes.length > 1
-        ? await auth.review.chooseTake(courseId, take.itemId, take.version)
-        : await auth.review.decide({
-            courseId,
-            target: { item: take.itemId },
-            version: take.version,
-            pass: 'audio',
-            decision: 'approve',
-          });
-    setBusy(false);
-    if (r.outcome.ok) return afterDecision(t('console.audio.approved', { ownerId: entry.ownerId }));
-    if (r.status === 401) return;
-    setNotice(issueText(r.outcome.errors[0]));
-    if (r.outcome.errors[0]?.code === 'CONFLICT') await load();
-  };
-
-  const requestTake = async (reason: string) => {
-    if (!entry || !take) return;
-    setBusy(true);
-    const r = await auth.review.decide({
-      courseId,
-      target: { item: take.itemId },
-      version: take.version,
-      pass: 'audio',
-      decision: 'requestChanges',
-      note: reason,
+    undoable.hold({
+      label,
+      send: async () => {
+        setBusy(true);
+        const r = await send();
+        setBusy(false);
+        setHeldKey((h) => (h === key ? undefined : h));
+        if (r.outcome.ok) {
+          setDecided((d) => new Set(d).add(key));
+          announce(done);
+          return;
+        }
+        setIndex(at);
+        setFocusTick((n) => n + 1);
+        if (r.status === 401) return;
+        setNotice(issueText(r.outcome.errors[0]));
+        if (r.outcome.errors[0]?.code === 'CONFLICT') await load();
+      },
+      restore: () => {
+        setHeldKey(undefined);
+        setIndex(at);
+        setFocusTick((n) => n + 1);
+        announce(t('console.undo.undone', { id: target.ownerId }));
+      },
     });
-    setBusy(false);
-    setDialog(false);
-    if (r.outcome.ok)
-      return afterDecision(t('console.audio.requested', { ownerId: entry.ownerId }));
-    if (r.status === 401) return;
-    setNotice(issueText(r.outcome.errors[0]));
+  };
+
+  const approve = () => {
+    if (!entry || !take || busy || decided.has(keyOf(entry)) || keyOf(entry) === heldKey) return;
+    if (unplayable.has(take.clipUrl)) return;
+    const chosen = take;
+    const several = entry.takes.length > 1;
+    hold(
+      t('console.undo.approving', { id: entry.ownerId }),
+      () =>
+        several
+          ? auth.review.chooseTake(courseId, chosen.itemId, chosen.version)
+          : auth.review.decide({
+              courseId,
+              target: { item: chosen.itemId },
+              version: chosen.version,
+              pass: 'audio',
+              decision: 'approve',
+            }),
+      t('console.audio.approved', { ownerId: entry.ownerId }),
+    );
+  };
+
+  const requestTake = (reason: string) => {
+    if (!entry || !take) return;
+    const chosen = take;
+    hold(
+      t('console.undo.requestingTake', { id: entry.ownerId }),
+      () =>
+        auth.review.decide({
+          courseId,
+          target: { item: chosen.itemId },
+          version: chosen.version,
+          pass: 'audio',
+          decision: 'requestChanges',
+          note: reason,
+        }),
+      t('console.audio.requested', { ownerId: entry.ownerId }),
+    );
   };
 
   const playAll = () => {
@@ -237,9 +278,11 @@ export function AudioReview({
         setPlayingAll(undefined);
         return clips.stop();
       case 'approve':
-        return void approve();
+        return approve();
+      case 'undo':
+        return void undoable.undo();
       case 'reject':
-        if (entry && !decided.has(keyOf(entry))) {
+        if (entry && !decided.has(keyOf(entry)) && keyOf(entry) !== heldKey) {
           clips.stop();
           setDialog(true);
         }
@@ -279,7 +322,7 @@ export function AudioReview({
   const cantPlay = !!take && unplayable.has(take.clipUrl);
   const done = entries.filter((e) => decided.has(keyOf(e))).length;
   const left = entries.length - done;
-  const isDecided = !!entry && decided.has(keyOf(entry));
+  const isDecided = !!entry && (decided.has(keyOf(entry)) || keyOf(entry) === heldKey);
   const playingThis = !!take && player.kind === 'playing' && player.url === take.clipUrl;
   const isMaintainer = auth.state.kind === 'signedIn' && auth.state.session.isMaintainer;
 
@@ -328,23 +371,35 @@ export function AudioReview({
               </Text>
             </View>
             <View style={styles.player}>
-              <Pressable
-                role="button"
-                aria-label={t(
-                  playingThis ? 'console.audio.pauseTakeLabel' : 'console.audio.playTakeLabel',
-                  {
-                    take: takeLabel(take),
-                  },
-                )}
-                onPress={() => clips.toggle(take.clipUrl)}
-                style={({ pressed }) => [
-                  styles.playButton,
-                  { boxShadow: pressed ? 'none' : `0 3px 0 ${theme.color.primaryPressed}` },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Glyph name={playingThis ? 'pause' : 'play'} size={26} color="onPrimary" />
-              </Pressable>
+              <View style={styles.tipAnchor}>
+                <Pressable
+                  {...playTip.handlers}
+                  {...hover('primary')}
+                  role="button"
+                  aria-label={t(
+                    playingThis ? 'console.audio.pauseTakeLabel' : 'console.audio.playTakeLabel',
+                    {
+                      take: takeLabel(take),
+                    },
+                  )}
+                  onPress={() => clips.toggle(take.clipUrl)}
+                  style={({ pressed }) => [
+                    styles.playButton,
+                    { boxShadow: pressed ? 'none' : `0 3px 0 ${theme.color.primaryPressed}` },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Glyph name={playingThis ? 'pause' : 'play'} size={26} color="onPrimary" />
+                </Pressable>
+                {playTip.shown ? (
+                  <TooltipBubble
+                    text={t(
+                      playingThis ? 'console.audio.pauseTakeLabel' : 'console.audio.playTakeLabel',
+                      { take: takeLabel(take) },
+                    )}
+                  />
+                ) : null}
+              </View>
               <Waveform
                 take={take}
                 fetchMedia={(u) => auth.review.media(u)}
@@ -384,6 +439,7 @@ export function AudioReview({
                       clips.play(tk.clipUrl);
                     }}
                     style={[styles.take, i === takeAt && styles.takeCurrent]}
+                    {...hover('secondary')}
                   >
                     <Glyph
                       name="play"
@@ -433,7 +489,9 @@ export function AudioReview({
                 }
                 kbd="A"
                 disabled={busy || cantPlay || isDecided}
-                onPress={() => void approve()}
+                busy={busy}
+                busyLabel={t('console.text.recording')}
+                onPress={() => approve()}
               />
               <Action
                 label={t('console.audio.requestTake')}
@@ -489,6 +547,7 @@ export function AudioReview({
           })}
         />
       </ReviewColumns>
+      <UndoBar held={undoable.held} onUndo={() => undoable.undo()} />
       <ShortcutLegend
         items={[
           [['Space'], t('console.audio.legend.play')],
@@ -496,6 +555,7 @@ export function AudioReview({
           [['A'], t('console.audio.legend.approve')],
           [['N'], t('console.audio.legend.newTake')],
           [['J', 'K'], t('console.audio.legend.move')],
+          [['U'], t('console.undo.legend')],
         ]}
       />
       {dialog && entry ? (
@@ -504,7 +564,7 @@ export function AudioReview({
           body={t('console.audio.requestBody')}
           confirmLabel={t('console.audio.requestConfirm')}
           busy={busy}
-          onConfirm={(reason) => void requestTake(reason)}
+          onConfirm={(reason) => requestTake(reason)}
           onCancel={() => setDialog(false)}
         />
       ) : null}
@@ -539,6 +599,7 @@ const makeStyles = (t: Theme) => {
       justifyContent: 'center',
     },
     pressed: { transform: [{ translateY: 3 }] },
+    tipAnchor: { position: 'relative', flexShrink: 0 },
     playback: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18, color: t.color.text },
     takesBlock: { gap: 10 },
     small: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18 },
