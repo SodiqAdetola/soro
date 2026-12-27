@@ -22,6 +22,7 @@ import {
 } from '@soro/content-schema';
 import type { Db } from '../db/index.ts';
 import { getSetting } from '../settings/store.ts';
+import { resolvePackDir } from './locations.ts';
 import { readInstalledPack } from './reader.ts';
 import { recordInstalledPack, type PackStore } from './store.ts';
 
@@ -118,7 +119,17 @@ export async function downloadPack(
     'SELECT pack_version, path FROM packs WHERE pack_id = ?',
     target.packId,
   );
-  if (installed && installed.pack_version >= target.packVersion) return { ok: true };
+  const installedDir = installed && resolvePackDir(store, installed.path);
+  // Installed already, unless its files no longer read and verify: then it is downloaded again
+  // (T302).
+  if (
+    installed &&
+    installedDir &&
+    installed.pack_version >= target.packVersion &&
+    (await verifies(deps, target.packId, installedDir))
+  ) {
+    return { ok: true };
+  }
 
   // Moved into place by an attempt that died before recording it.
   if (await store.dirExists(finalDir)) {
@@ -152,8 +163,8 @@ export async function downloadPack(
     const manifest = await readManifest(store, staging);
     if (!manifest) throw new Failure('VERIFY_FAILED');
 
-    const previous = installed
-      ? await installedHashes(store, installed.path)
+    const previous = installedDir
+      ? await installedHashes(store, installedDir)
       : new Map<string, string>();
     const toFetch: PackManifest['files'] = [];
     for (const f of manifest.files) {
@@ -163,10 +174,14 @@ export async function downloadPack(
         continue;
       }
       if (have !== null && have >= f.bytes) await store.removeFile(staging, f.path);
-      if (installed && previous.get(f.path) === f.sha256 && have === null) {
-        await store.writeFile(staging, f.path, await store.readFile(installed.path, f.path));
-        progress.add(f.bytes);
-        continue;
+      if (installedDir && previous.get(f.path) === f.sha256 && have === null) {
+        // The installed copy may be damaged (T302): a file it cannot give is fetched.
+        const local = await store.readFile(installedDir, f.path).catch(() => undefined);
+        if (local) {
+          await store.writeFile(staging, f.path, local);
+          progress.add(f.bytes);
+          continue;
+        }
       }
       toFetch.push(f);
     }
@@ -221,7 +236,7 @@ export async function deleteDownload(db: Db, store: StagingStore, packId: string
     new Date().toISOString(),
   );
   await db.runAsync('DELETE FROM packs WHERE pack_id = ?', packId);
-  if (row) await store.removeDir(row.path);
+  if (row) await store.removeDir(resolvePackDir(store, row.path));
   for (const name of await store.stagingNames()) {
     if (name.startsWith(`${packId}@`)) await store.removeDir(store.stagingDir(name));
   }

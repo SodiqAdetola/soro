@@ -3,9 +3,11 @@
 // verifyPack accepts it, so the lesson runner never sees a pack that failed verification.
 import type { TrustedKey } from '@soro/content-schema';
 import type { Db } from '../db/index.ts';
+import { resolvePackDir, storedPackPath, type DocumentsFolder } from './locations.ts';
 import { readInstalledPack, type PackFileSource, type ReadPackResult } from './reader.ts';
 
-export interface PackStore extends PackFileSource {
+/** Recorded pack locations are relative to its documents folder (T302). */
+export interface PackStore extends PackFileSource, DocumentsFolder {
   /** The directory URI for an installed pack, e.g. `<document>/packs/<packId>@<version>`. */
   packDir(name: string): string;
   writeFile(dir: string, relativePath: string, bytes: Uint8Array): Promise<void>;
@@ -65,10 +67,11 @@ export async function installPack(
 }
 
 /** Records a verified pack directory as installed, then removes the version it replaces. Used by
- * the dev seed and by the pack manager (T077) once a staging directory is in place. */
+ * the dev seed and by the pack manager (T077) once a staging directory is in place. The location
+ * is recorded relative to the documents folder (T302; locations.ts). */
 export async function recordInstalledPack(
   db: Db,
-  store: Pick<PackStore, 'removeDir'>,
+  store: Pick<PackStore, 'removeDir' | 'documentsUri'>,
   pack: {
     packId: string;
     packVersion: number;
@@ -87,9 +90,12 @@ export async function recordInstalledPack(
       'path = excluded.path, bytes = excluded.bytes, installed_at = excluded.installed_at',
     pack.packId,
     pack.packVersion,
-    pack.dir,
+    storedPackPath(store, pack.dir),
     pack.bytes,
     (pack.now ?? (() => new Date()))().toISOString(),
   );
-  if (old && old.path !== pack.dir) await store.removeDir(old.path);
+  const oldDir = old && resolvePackDir(store, old.path);
+  if (oldDir && oldDir !== resolvePackDir(store, storedPackPath(store, pack.dir))) {
+    await store.removeDir(oldDir);
+  }
 }
