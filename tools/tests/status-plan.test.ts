@@ -2,7 +2,8 @@
 // lists its approved plan's units, so they can be drafted from the dashboard. Each plan unit is in
 // plan order with its can-do as the title, `generated: false` until `soro course generate` puts it
 // in course.json, and its section approved only when approved as it stands with its spine section
-// (the check `soro draft` makes). Units already generated keep their status.
+// (the check `soro draft` makes). Units already generated keep their status. Each unit carries its
+// section's CEFR level: the spine section's for a plan unit, course.json's for a generated one.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -28,6 +29,7 @@ type Unit = {
   title: string;
   sectionId: string;
   sectionApproved: boolean;
+  sectionLevel?: string;
   generated: boolean;
   ready: boolean;
   counts: Record<'items' | 'sentences' | 'clips', Record<string, number>>;
@@ -116,6 +118,23 @@ describe('soro status: a course not generated yet', () => {
     }
   });
 
+  it('gives each plan unit its spine section’s CEFR level', async () => {
+    const c = await planOnlyCourse();
+    const { data } = await status(c);
+    expect(data.units.map((u) => [u.unitId, u.sectionLevel])).toEqual([
+      ['u1', 'A1'],
+      ['u2', 'A1'],
+      ['u3', 'A2'],
+    ]);
+  });
+
+  it('leaves the level out when the spine cannot be read', async () => {
+    const c = await planOnlyCourse();
+    writeFileSync(path.join(c.priv, 'content/spine/spine.json'), '{}');
+    const { data } = await status(c);
+    expect(data.units.every((u) => u.sectionLevel === undefined)).toBe(true);
+  });
+
   it('a section edited since its approval is not approved as it stands', async () => {
     const c = await planOnlyCourse();
     const plan = JSON.parse(readFileSync(c.planFile, 'utf8')) as CoursePlan;
@@ -138,16 +157,19 @@ describe('soro status: a course not generated yet', () => {
       {
         sectionId: 's1',
         order: 1,
+        cefrLevel: 'A1',
         designHash: designHash(s1),
         units: s1.units.map((u, i) => ({ unitId: u.unitId, order: i + 1, lessons: [] })),
       },
     ];
     writeFileSync(c.courseFile, JSON.stringify(course, null, 2));
     const { data } = await status(c);
-    expect(data.units.map((u) => [u.unitId, u.generated, u.sectionApproved])).toEqual([
-      ['u1', true, true],
-      ['u2', true, true],
-      ['u3', false, false],
+    expect(
+      data.units.map((u) => [u.unitId, u.generated, u.sectionApproved, u.sectionLevel]),
+    ).toEqual([
+      ['u1', true, true, 'A1'],
+      ['u2', true, true, 'A1'],
+      ['u3', false, false, 'A2'],
     ]);
   });
 });

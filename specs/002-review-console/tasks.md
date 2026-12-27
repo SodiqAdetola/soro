@@ -335,6 +335,11 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   tokens only; behaviour, the bridge and CLI parity unchanged. Tests: console/tests/progress.test.ts,
   dashboard and navigation tests rewritten; Playwright screenshots at 1440 and 420 px, light and
   dark (console/e2e/screens.spec.ts, baselines for macOS and Linux); axe light, dark and RTL pass
+  **Follow-up (2026-12-27)**: `soro status` gives each unit its section's CEFR level
+  (`sectionLevel`; data-model.md), shown beside each section header; the spine and plan name no
+  sections, so headers stay "Section n". Automatic checks are named in plain words from
+  `console.text.checkLabel.<checkId>`, with the raw ID for a check that has no label
+  (tools/tests/status-plan.test.ts, console/tests/text-review.test.tsx)
 
 ---
 

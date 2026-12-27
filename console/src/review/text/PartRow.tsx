@@ -1,20 +1,34 @@
 // One part of an entry in review (FR-015, FR-019), in the automatic checks panel: its role and
-// direction, its status in words, its item and version, and its check results, each marked passed
-// or failed by an icon and in words. Its text is shown above, exactly as stored (TextReview.tsx).
+// direction, its status in words, its item and version, and its check results, each named in plain
+// words from the locale file (`console.text.checkLabel.<checkId>`, the raw ID for a check with no
+// label) and marked passed or failed by an icon and in words. Its text is shown above, exactly as
+// stored (TextReview.tsx).
 import { Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
+import { useIntl } from 'react-intl';
 import { StyleSheet, View } from 'react-native';
 import type { Part } from '../../gateway/types.ts';
-import { useConsoleT } from '../../i18n/index.ts';
+import { useConsoleT, type ConsoleKey } from '../../i18n/index.ts';
 import { fonts } from '../../ui/controls.tsx';
 import { Glyph } from '../../ui/icons.tsx';
 import { StateChip } from '../StateChip.tsx';
 
 const failed = (verdict: string) => verdict === 'fail' || verdict === 'error';
 
+/** A check's name in plain words, or its ID where the locale file has no label for it. */
+export function useCheckLabel() {
+  const t = useConsoleT();
+  const { messages } = useIntl();
+  return (checkId: string) => {
+    const key = `console.text.checkLabel.${checkId}`;
+    return Object.hasOwn(messages, key) ? t(key as ConsoleKey) : checkId;
+  };
+}
+
 export function PartRow({ part }: { part: Part }) {
   const t = useConsoleT();
   const styles = useStyles(makeStyles);
+  const label = useCheckLabel();
   const v = part.validation;
   return (
     <View style={styles.part} testID={`part-${part.itemId}`}>
@@ -53,11 +67,7 @@ export function PartRow({ part }: { part: Part }) {
                     failed(c.verdict) ? 'incorrect' : c.verdict === 'pass' ? 'text' : 'textMuted'
                   }
                 >
-                  {t('console.text.check', {
-                    checkId: c.checkId,
-                    verdict: c.verdict,
-                    score: c.score,
-                  })}
+                  {t('console.text.checkResult', { label: label(c.checkId), verdict: c.verdict })}
                 </Text>
               </View>
             ))}

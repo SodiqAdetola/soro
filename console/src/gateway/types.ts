@@ -132,6 +132,8 @@ export type UnitStatus = {
   unitId: string;
   title: string;
   sectionId: string;
+  /** The section's CEFR level (course.json, or the spine for a plan unit). */
+  sectionLevel?: string;
   sectionApproved: boolean;
   counts: { items: StateCounts; sentences: StateCounts; clips: StateCounts };
   spotCheck: { at?: string; coversCurrentScope: boolean };

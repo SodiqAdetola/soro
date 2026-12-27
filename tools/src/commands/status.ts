@@ -12,6 +12,8 @@
 //   text-to-speech voice has no clips, so its approved content is voiced as it stands;
 // - `released`: voiced, in a unit that has a released pack (pack-versions.json);
 // - clips: each target text's latest clip, by its own state (approved, then released).
+// `sectionLevel` is the section's CEFR level: course.json's for a generated unit, the spine
+// section's for a plan unit not generated yet (absent when the spine cannot be read).
 // `ready` is what `pack build --env prod` asks of the unit: everything voiced, a spot check that
 // covers its current scope (lib/spot-check.ts, the build's own rule) and, for a designed course,
 // its section's design approved.
@@ -24,6 +26,7 @@ import {
   spineSchema,
   spotCheckCoverage,
   wasSectionApproved,
+  type CefrLevel,
   type CoursePlan,
   type SpotCheck,
 } from '@soro/content-schema';
@@ -143,6 +146,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
         targetLanguage: string;
         sections: {
           sectionId: string;
+          cefrLevel?: CefrLevel;
           designHash?: string;
           units: { unitId: string; canDoItemId?: string }[];
         }[];
@@ -263,6 +267,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
               unitId: u.unitId,
               title: u.planned.title,
               sectionId: u.planned.sectionId,
+              ...(u.planned.level ? { sectionLevel: u.planned.level } : {}),
               sectionApproved: u.planned.approved,
               generated: false,
               counts,
@@ -285,6 +290,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
             unitId: u.unitId,
             title: typeof canDo === 'string' ? canDo : u.unitId,
             sectionId: u.section.sectionId,
+            ...(u.section.cefrLevel ? { sectionLevel: u.section.cefrLevel } : {}),
             sectionApproved,
             generated: true,
             counts,
@@ -310,6 +316,8 @@ type Planned = {
   sectionId: string;
   /** Approved as it stands with its spine section (the check `soro draft` makes). */
   approved: boolean;
+  /** The spine section's CEFR level. */
+  level?: CefrLevel;
 };
 
 /** The course plan's units in plan order, or undefined with no (valid) plan.json. */
@@ -326,11 +334,12 @@ function plannedFrom(
   const spine = found.ok
     ? spineSchema.safeParse(JSON.parse(readFileSync(found.file, 'utf8')))
     : undefined;
+  const spineSectionOf = (section: CoursePlan['sections'][number]) =>
+    spine?.success
+      ? spine.data.sections.find((s) => s.spineSectionId === section.spineSectionId)
+      : undefined;
   const approved = (section: CoursePlan['sections'][number]) => {
-    if (!spine?.success) return false;
-    const spineSection = spine.data.sections.find(
-      (s) => s.spineSectionId === section.spineSectionId,
-    );
+    const spineSection = spineSectionOf(section);
     return (
       !!spineSection && isSectionApproved(spineSection) && isSectionApproved(section, spineSection)
     );
@@ -343,6 +352,7 @@ function plannedFrom(
       title: u.canDo,
       sectionId: u.sectionId,
       approved: approved(section),
+      level: spineSectionOf(section)?.cefrLevel,
     };
   });
 }

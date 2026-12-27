@@ -132,7 +132,6 @@
       },
       "checks": "‮Checks: score ‬{score}‮, ‬{verdict}",
       "noChecks": "‮No check results‬",
-      "check": "{checkId}‮: ‬{verdict}‮ (‬{score}‮)‬",
       "failedChecks": "‮Failed checks: ‬{checks}",
       "approve": "‮Approve‬",
       "edit": "‮Correct‬",
@@ -185,7 +184,20 @@
         "reject": "‮Request changes‬",
         "move": "‮Next / previous‬",
         "help": "‮All shortcuts‬"
-      }
+      },
+      "checkLabel": {
+        "nfc": "‮Marks and spelling are valid‬",
+        "schema": "‮The entry is well formed‬",
+        "marks": "‮Uses only this language’s marks‬",
+        "lexicon": "‮Marked the same as approved words‬",
+        "plan-form": "‮Matches the plan’s form‬",
+        "sentence-words": "‮Uses only taught words‬",
+        "sentence-tiles": "‮The tiles match the sentence‬",
+        "meaning-duplicate": "‮No other item shares this meaning‬",
+        "tone-unavailable": "‮Tone check not available yet: check tones by ear‬"
+      },
+      "checkResult": "{verdict,select,error{‮Couldn’t run: ‬{label}} fail{‮Failed: ‬{label}} flag{‮Flagged: ‬{label}} other{{label}‮: ‬{verdict}} pass{{label}}}",
+      "check": "{checkId}‮: ‬{verdict}‮ (‬{score}‮)‬"
     },
     "dialog": {
       "cancel": "‮Cancel‬"

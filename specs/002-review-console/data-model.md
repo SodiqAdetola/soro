@@ -40,7 +40,7 @@ enforces roles on every call.
 
 ```
 { courseId, languageCode, units: UnitStatus[] }
-UnitStatus { unitId, title, sectionId, sectionApproved: boolean,
+UnitStatus { unitId, title, sectionId, sectionLevel?: CefrLevel, sectionApproved: boolean,
   counts: { items: StateCounts, sentences: StateCounts, clips: StateCounts },
   spotCheck: { at?: date, coversCurrentScope: boolean },
   released: { packVersion?: int } , ready: boolean, generated: boolean }
@@ -52,6 +52,10 @@ StateCounts { drafted, inReview, changesRequested, approved, voiced, released }
   otherwise it counts under the least advanced part's state.
 - `voiced` (items and sentences only): every clip of its target text is approved.
 - `ready`: what the pack build would accept for this unit (research D14).
+- `sectionLevel` (added 2026-12-27, for the dashboard's section headers): the section's CEFR
+  level, from course.json for a generated unit and from its spine section for a plan unit; absent
+  when the spine cannot be read. Neither the spine nor the plan names its sections, so status
+  carries no section name.
 - Units are the course plan's, in plan order, when there is a plan (FR-012; added 2026-12-27): a
   unit not yet in `course.json` (`soro course generate`) has `generated: false`, its plan can-do as
   `title`, `ready: false`, and `sectionApproved` only when its plan section is approved as it

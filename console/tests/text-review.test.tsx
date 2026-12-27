@@ -139,7 +139,8 @@ describe('text review screen', () => {
     expect(form.getAttribute('dir')).toBe('rtl');
     expect(within(region).getByText('test word li.wA').getAttribute('dir')).toBe('ltr');
     expect(within(region).getAllByText('Checks: score 1, approve')).toHaveLength(2);
-    expect(within(region).getAllByText('nfc: pass (1)')).toHaveLength(2);
+    // Checks in plain words, from the locale file.
+    expect(within(region).getAllByText('Marks and spelling are valid')).toHaveLength(2);
   });
 
   it('a sentence shows its translation, accepted answers by direction, tiles and failed checks', async () => {
@@ -153,7 +154,40 @@ describe('text review screen', () => {
     expect(within(region).getByText('Target to base')).toBeTruthy();
     expect(within(region).getByText('Base to target')).toBeTruthy();
     expect(within(region).getByText('Failed checks: spelling')).toBeTruthy();
-    expect(within(region).getByText('spelling: fail (0)')).toBeTruthy();
+    expect(within(region).getByText('Failed: spelling')).toBeTruthy();
+  });
+
+  it('names each check in plain words, and a check with no label by its ID', async () => {
+    setup({
+      [LIST]: ok([
+        entry('li.wA', {
+          parts: [
+            part({
+              itemId: 'zz.li.wA',
+              validation: {
+                score: 0.5,
+                verdict: 'review',
+                checks: [
+                  check('plan-form'),
+                  check('sentence-words', 'fail'),
+                  check('stub-substring', 'flag'),
+                  { checkId: 'new-check', verdict: 'pass', score: 1 },
+                ],
+              },
+            }),
+          ],
+        }),
+      ]),
+    });
+    const region = await screen.findByRole('region', { name: 'Learning item li.wA' });
+    for (const line of [
+      'Matches the plan’s form',
+      'Failed: Uses only taught words',
+      'Flagged: stub-substring',
+      'new-check',
+    ]) {
+      expect(within(region).getByText(line)).toBeTruthy();
+    }
   });
 
   it('j/k move between entries; a approves and focus moves to the next undecided entry', async () => {

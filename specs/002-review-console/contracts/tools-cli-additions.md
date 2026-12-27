@@ -7,7 +7,7 @@ is documented in 001 contracts/tools-cli.md when built. Exit codes as today (0 o
 
 | Command | What it does | Backend | Research |
 |---|---|---|---|
-| `soro status --course <id> [--unit <id>]` | Per unit: counts of items, sentences and clips by state, spot-check coverage, released version, ready flag (`CourseStatus`, data-model.md). Read-only. | `content_items` (read, RLS) | D11 |
+| `soro status --course <id> [--unit <id>]` | Per unit: counts of items, sentences and clips by state, spot-check coverage, released version, ready flag, its section's CEFR level (`CourseStatus`, data-model.md). Read-only. | `content_items` (read, RLS) | D11 |
 | `soro budget status [--month YYYY-MM]` | Each cap in force in the month with spent, cap and left, from `ai/config/budgets.json` and the cost log, using the budget guard's own period rules. Read-only, offline. | – | D11 |
 | `soro draft … --estimate` | Everything `draft` checks before a provider call (approved section, recycled items, …), then the number of calls and the upper-bound cost from the same per-call estimate the guard uses, with the cap and what is left. Makes no provider call and needs no key. | – | D7 |
 | `soro content synthesize … --estimate` | As above for synthesis: what would be voiced, how many clips the generation cache already holds (cost 0), and the upper-bound cost. | – | D7 |

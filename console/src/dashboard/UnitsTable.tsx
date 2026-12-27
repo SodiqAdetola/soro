@@ -8,7 +8,7 @@ import { useStyles, type Theme } from '@soro/frontend/theme';
 import { StyleSheet, View } from 'react-native';
 import type { UnitStatus } from '../gateway/types.ts';
 import { useConsoleT, type ConsoleKey } from '../i18n/index.ts';
-import { Action, card, fonts, Segment } from '../ui/controls.tsx';
+import { Action, card, Chip, fonts, Segment } from '../ui/controls.tsx';
 import { Glyph } from '../ui/icons.tsx';
 import { Menu, type MenuItem } from '../ui/Menu.tsx';
 import { STAGES, type Need, type UnitProgress } from './progress.ts';
@@ -110,6 +110,7 @@ export function UnitsTable({
         <Text role="heading" aria-level={2} style={styles.sectionTitle}>
           {t('console.dashboard.section', { n: sectionIndex })}
         </Text>
+        {units[0]?.unit.sectionLevel ? <Chip label={units[0].unit.sectionLevel} /> : null}
         <Text style={styles.sectionMeta} color="textMuted">
           {t('console.dashboard.sectionMeta', { count: units.length })}
         </Text>
