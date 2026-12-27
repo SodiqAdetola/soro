@@ -7,8 +7,8 @@
 //   Tables    GET /rest/v1/content_reviewers (the caller's own row), GET /rest/v1/content_items
 //             (eq, neq, in and provenance->>key filters)
 //   RPCs      content_review_decision (CONFLICT unless in review), content_assign_review,
-//             content_submit_drafts, content_record_checks, problem_reports_list,
-//             problem_reports_resolve
+//             content_submit_drafts, content_record_checks, content_policy_state,
+//             problem_reports_list, problem_reports_resolve
 //
 // Run directly (`tsx fake-backend.ts`), it builds the fixture set into a temporary directory,
 // starts on a free port and prints one line: `<url> <fixtures base directory>`.
@@ -251,21 +251,25 @@ export function startFakeBackend(fx: ConsoleFixtures, port = 0) {
               });
             }
             return send(res, 200, null);
-          case 'content_record_checks':
+          case 'content_record_checks': {
             if (user.role !== 'admin') return fail(res, 'FORBIDDEN', 403);
-            for (const c of (body.results ?? body.items ?? []) as Record<string, unknown>[]) {
-              const row = rows.find((r) => r.item_id === c.itemId && r.version === c.itemVersion);
-              if (row && row.approval_status === 'drafted') {
-                row.approval_status = 'auto_checked';
-                row.approval = { ...row.approval, status: 'auto_checked', validation: c };
-              }
-            }
+            // As `soro check` calls it: one item version and its validation result.
+            const row = rows.find((r) => r.item_id === body.item_id && r.version === body.version);
+            if (!row) return fail(res, 'NOT_FOUND');
+            if (row.approval_status !== 'drafted') return fail(res, 'CONFLICT', 409);
+            row.approval_status = 'auto_checked';
+            row.approval = { ...row.approval, status: 'auto_checked', validation: body.validation };
             return send(res, 200, null);
+          }
+          case 'content_policy_state':
+            // No automatic approval anywhere: every type is under human review.
+            return send(res, 200, []);
           case 'problem_reports_list': {
+            const q = (body.p ?? {}) as { status?: string; languageCode?: string };
             const open = reports.filter(
               (r) =>
-                r.status === (body.status ?? 'open') &&
-                (!body.languageCode || r.languageCode === body.languageCode) &&
+                r.status === (q.status ?? 'open') &&
+                (!q.languageCode || r.languageCode === q.languageCode) &&
                 (user.role === 'admin' || user.reviewer?.language_codes.includes(r.languageCode)),
             );
             const groups = [...new Set(open.map((r) => r.exerciseId))].sort().map((exerciseId) => {
@@ -293,7 +297,7 @@ export function startFakeBackend(fx: ConsoleFixtures, port = 0) {
             return send(res, 200, groups);
           }
           case 'problem_reports_resolve': {
-            const ids = (body.reportIds ?? []) as string[];
+            const ids = (((body.p ?? {}) as { reportIds?: string[] }).reportIds ?? []) as string[];
             for (const r of reports) if (ids.includes(r.reportId)) r.status = 'resolved';
             return send(res, 200, { resolved: ids.length });
           }

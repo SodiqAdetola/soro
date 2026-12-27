@@ -10,7 +10,9 @@ import type {
   AudioReviewEntry,
   BudgetStatus,
   CourseStatus,
+  AcceptedAnswer,
   PublicConfig,
+  ReportGroup,
   Session,
   SpotCheck,
   SpotCheckStatus,
@@ -50,6 +52,31 @@ export interface ReviewGateway {
     result: 'passed' | 'problemsFixed',
     note?: string,
   ): Promise<Result<SpotCheck>>;
+  /** Open problem reports in the caller's languages, grouped by exercise. */
+  reports(): Promise<Result<ReportGroup[]>>;
+  /** Dismisses reports with a note (`review reports resolve --resolution noAction`). */
+  dismissReports(exerciseId: string, reportIds: string[], note: string): Promise<Result<unknown>>;
+  /** Owner operations offered on the reports screen to the maintainer only; locally they are the
+   * owner-only bridge operations, and a hosted adapter leaves them out (research D3). */
+  acceptAnswer?(
+    courseId: string,
+    exerciseId: string,
+    reportIds: string[],
+    answer: string,
+  ): Promise<Result<AcceptedAnswer>>;
+  correctContent?(
+    itemId: string,
+    text: string,
+    reason: string,
+    exerciseId: string,
+    reportIds: string[],
+  ): Promise<Result<unknown>>;
+  withdrawContent?(
+    itemId: string,
+    reason: string,
+    exerciseId: string,
+    reportIds: string[],
+  ): Promise<Result<unknown>>;
 }
 
 export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
@@ -71,6 +98,15 @@ export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
       bridge.post('/takes/choose', { courseId, itemId, version }),
     status: (courseId) => bridge.get(`/courses/${encodeURIComponent(courseId)}/status`),
     budget: () => bridge.get('/budget'),
+    reports: () => bridge.get('/reports?status=open'),
+    dismissReports: (exerciseId, reportIds, note) =>
+      bridge.post('/reports/resolve', { exerciseId, reportIds, resolution: 'noAction', note }),
+    acceptAnswer: (courseId, exerciseId, reportIds, answer) =>
+      bridge.post('/reports/accept-answer', { courseId, exerciseId, reportIds, answer }),
+    correctContent: (itemId, text, reason, exerciseId, reportIds) =>
+      bridge.post('/content/correct', { itemId, text, reason, exerciseId, reportIds }),
+    withdrawContent: (itemId, reason, exerciseId, reportIds) =>
+      bridge.post('/content/withdraw', { itemId, reason, exerciseId, reportIds }),
     spotCheckStatus: (courseId, unitId) =>
       bridge.get(
         `/courses/${encodeURIComponent(courseId)}/units/${encodeURIComponent(unitId)}/spot-check`,

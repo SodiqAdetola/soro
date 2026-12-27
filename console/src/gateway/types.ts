@@ -217,3 +217,30 @@ export type SpotCheckStatus = {
     clips: { itemId: string; version: number; text: string }[];
   };
 };
+
+/** A group of open reports on one exercise (001 `problem_reports_list`, data-model.md
+ * `ReportGroup`): reasons and typed answers only, nothing about who sent them. */
+export type ReportGroup = {
+  exerciseId: string;
+  languageCode: string;
+  courseId: string;
+  lessonId: string;
+  reportIds: string[];
+  reasons: Record<string, number>;
+  answers: { typedAnswer: string; reason: string }[];
+  itemIds: string[];
+  first?: string;
+  last?: string;
+  exercise?: { type: string; direction?: string; prompt: string[]; expected: string[] };
+  pendingAnswer?: { itemId: string; version: number; status: string };
+};
+
+/** What `review reports accept-answer` returns. */
+export type AcceptedAnswer = {
+  itemId: string;
+  version: number;
+  exerciseId: string;
+  reportIds: string[];
+  status?: string;
+  validation: ValidationResult;
+};

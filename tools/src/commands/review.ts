@@ -20,9 +20,11 @@
 //
 // No real (non-dev) item may be approved before the Yoruba profile review (T159): that is a
 // process gate on the reviewer, not a code path.
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  contentItemSchema,
   contentTypeSchema,
   learningItemSchema,
   provenanceSchema,
@@ -41,7 +43,7 @@ import {
   type Outcome,
   type Values,
 } from '../lib/command.ts';
-import { contentRoot, coursesRoot, findCourseDir } from '../lib/paths.ts';
+import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 
 type ItemRow = {
   item_id: string;
@@ -257,6 +259,28 @@ async function unitParts(fetchFn: FetchFn, ctx: Context, unit: ReviewUnit, pass:
   };
 }
 
+/** The caller's own reviewer ID, from their session (never typed). */
+async function callerReviewerId(
+  fetchFn: FetchFn,
+  ctx: Context,
+): Promise<{ ok: true; reviewerId: string } | { ok: false; outcome: Outcome }> {
+  const user = await get(fetchFn, ctx, '/auth/v1/user');
+  if (!user.ok) return user;
+  const id = (user.data as { id?: unknown } | null)?.id;
+  if (typeof id !== 'string') return { ok: false, outcome: failed('SIGN_IN', 'no user') };
+  const rows = await get(
+    fetchFn,
+    ctx,
+    `/rest/v1/content_reviewers?select=reviewer_id,active&user_id=eq.${encodeURIComponent(id)}`,
+  );
+  if (!rows.ok) return rows;
+  const row = (rows.data as { reviewer_id?: unknown; active?: unknown }[])[0];
+  if (!row || row.active === false || typeof row.reviewer_id !== 'string') {
+    return { ok: false, outcome: failed('NOT_A_REVIEWER', 'this account is not a reviewer') };
+  }
+  return { ok: true, reviewerId: row.reviewer_id };
+}
+
 export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Date()): Command[] {
   const queue: Command = {
     name: 'review queue',
@@ -333,6 +357,28 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
       return { ok: true, data: { assigned: r.data }, errors: [], warnings: [] };
     },
   };
+
+  /** An approved answer accepted from learners' problem reports (spec 002 FR-028a; research
+   * D10) resolves exactly those reports, as corrected. Nothing else resolves them. */
+  async function resolveAcceptedReports(
+    row: ItemRow & { provenance?: unknown },
+    decision: 'approve' | 'requestChanges',
+    ctx: Context,
+  ): Promise<{ ok: true } | { ok: false; outcome: Outcome }> {
+    const pr = (
+      row.provenance as { problemReport?: { exerciseId: string; reportIds: string[] } } | undefined
+    )?.problemReport;
+    if (decision !== 'approve' || !pr) return { ok: true };
+    const r = await post(fetchFn, ctx, '/rest/v1/rpc/problem_reports_resolve', {
+      p: {
+        exerciseId: pr.exerciseId,
+        reportIds: pr.reportIds,
+        resolution: 'corrected',
+        note: 'answer accepted',
+      },
+    });
+    return r.ok ? { ok: true } : r;
+  }
 
   /** Records one decision with the policy in force for the row's language and content type. */
   async function decideRow(
@@ -438,6 +484,16 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
             };
           }
           decided.push(itemId);
+          // The part is decided; an accepted answer's reports are resolved with it.
+          const reports = await resolveAcceptedReports(rows.get(itemId)!, decision, ctx);
+          if (!reports.ok) {
+            return {
+              ok: false,
+              errors: reports.outcome.errors.map((e) => ({ ...e, itemId })),
+              warnings: [],
+              data: { decided, failed: itemId, undone: toDecide.slice(n + 1) },
+            };
+          }
         }
         return {
           ok: true,
@@ -456,7 +512,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
       const found = await get(
         fetchFn,
         ctx,
-        `/rest/v1/content_items?select=${ITEM_COLUMNS}&item_id=eq.${encodeURIComponent(itemId!)}${q}&order=version.desc&limit=1`,
+        `/rest/v1/content_items?select=${ITEM_COLUMNS},provenance&item_id=eq.${encodeURIComponent(itemId!)}${q}&order=version.desc&limit=1`,
       );
       if (!found.ok) return found.outcome;
       const row = (found.data as ItemRow[])[0];
@@ -469,6 +525,8 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
       }
       const d = await decideRow(row, decision, note, values, ctx);
       if (!d.ok) return { ...d.outcome, data: { item: reviewView(row) } };
+      const reports = await resolveAcceptedReports(row, decision, ctx);
+      if (!reports.ok) return { ...reports.outcome, data: { item: reviewView(row), decision } };
       return {
         ok: true,
         data: { item: reviewView(row), decision, policy: d.policy },
@@ -477,27 +535,6 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
       };
     },
   };
-
-  /** The caller's own reviewer ID, from their session (never typed). */
-  async function callerReviewerId(
-    ctx: Context,
-  ): Promise<{ ok: true; reviewerId: string } | { ok: false; outcome: Outcome }> {
-    const user = await get(fetchFn, ctx, '/auth/v1/user');
-    if (!user.ok) return user;
-    const id = (user.data as { id?: unknown } | null)?.id;
-    if (typeof id !== 'string') return { ok: false, outcome: failed('SIGN_IN', 'no user') };
-    const rows = await get(
-      fetchFn,
-      ctx,
-      `/rest/v1/content_reviewers?select=reviewer_id,active&user_id=eq.${encodeURIComponent(id)}`,
-    );
-    if (!rows.ok) return rows;
-    const row = (rows.data as { reviewer_id?: unknown; active?: unknown }[])[0];
-    if (!row || row.active === false || typeof row.reviewer_id !== 'string') {
-      return { ok: false, outcome: failed('NOT_A_REVIEWER', 'this account is not a reviewer') };
-    }
-    return { ok: true, reviewerId: row.reviewer_id };
-  }
 
   const correct: Command = {
     name: 'review correct',
@@ -535,7 +572,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
         };
       }
       if (row.kind !== 'text') return failed('NOT_TEXT', `${row.item_id} is ${row.kind}`);
-      const caller = await callerReviewerId(ctx);
+      const caller = await callerReviewerId(fetchFn, ctx);
       if (!caller.ok) return caller.outcome;
       const version = row.version + 1;
       const provenance = provenanceSchema.parse({
@@ -713,7 +750,10 @@ export function reviewAuditCommands(fetchFn: FetchFn): Command[] {
 /** `soro review reports list|resolve` (T281; contracts/tools-cli.md; FR-098): problem reports
  * grouped by exercise, with their reasons and the typed answers sent. Resolving as corrected or
  * withdrawn is followed by `soro content correct` or `soro content withdraw`, which do the change. */
-export function reviewReportsCommands(fetchFn: FetchFn): Command[] {
+export function reviewReportsCommands(
+  fetchFn: FetchFn,
+  now: () => Date = () => new Date(),
+): Command[] {
   const list: Command = {
     name: 'review reports list',
     summary: 'List open problem reports by exercise: reasons and the typed answers sent.',
@@ -775,5 +815,192 @@ export function reviewReportsCommands(fetchFn: FetchFn): Command[] {
       };
     },
   };
-  return [list, resolve];
+  const acceptAnswer: Command = {
+    name: 'review reports accept-answer',
+    summary:
+      "Accept a learner's answer from problem reports: a new accepted answer of the exercise's sentence or learning item, checked and in your review queue; approving it resolves the reports.",
+    usage:
+      'soro review reports accept-answer --course <id> --exercise <id> --answer <text> [--reports <uuid,…>] [--courses <dir>] [--drafts <dir>] [--content <dir>]',
+    options: {
+      course: { type: 'string' },
+      exercise: { type: 'string' },
+      answer: { type: 'string' },
+      reports: { type: 'string' },
+      courses: { type: 'string' },
+      drafts: { type: 'string' },
+      content: { type: 'string' },
+    },
+    async run(values, ctx): Promise<Outcome> {
+      for (const k of ['course', 'exercise', 'answer'] as const) {
+        if (typeof values[k] !== 'string' || !String(values[k]).trim()) {
+          throw new UsageError(`--${k} is required`);
+        }
+      }
+      // As the reviewer edited it, NFC; never over 200 code points (the answer field's limit).
+      const answer = String(values.answer).trim().normalize('NFC');
+      if ([...answer].length > 200) {
+        return failed('ANSWER_TOO_LONG', 'an accepted answer is at most 200 characters');
+      }
+      const root = contentRoot(values, ctx);
+      const dir = findCourseDir(root, String(values.course), coursesRoot(values, ctx));
+      if (!dir) return failed('COURSE_NOT_FOUND', String(values.course));
+      const read = (f: string) =>
+        existsSync(path.join(dir, f))
+          ? (JSON.parse(readFileSync(path.join(dir, f), 'utf8')) as Record<string, unknown>[])
+          : [];
+      const course = JSON.parse(readFileSync(path.join(dir, 'course.json'), 'utf8')) as {
+        courseId: string;
+        targetLanguage: string;
+        baseLanguage: string;
+      };
+      const exerciseId = String(values.exercise);
+      const exercise = read('exercises.json').find((e) => e.exerciseId === exerciseId);
+      if (!exercise) return failed('EXERCISE_NOT_FOUND', exerciseId);
+      const direction = exercise.direction;
+      if (direction !== 'targetToBase' && direction !== 'baseToTarget') {
+        return failed('NO_DIRECTION', `${exerciseId} has no translation direction`);
+      }
+      // The exercise's source: the sentence whose items it uses, else its one learning item.
+      const uses = new Set((exercise.dependsOnItemIds as string[] | undefined) ?? []);
+      const sentence = read('sentences.json').find(
+        (x) => uses.has(String(x.targetItemId)) || uses.has(String(x.meaningItemId)),
+      );
+      const practises = (exercise.practises as string[] | undefined) ?? [];
+      const source = sentence
+        ? { sentenceId: String(sentence.sentenceId) }
+        : practises.length === 1
+          ? { learningItemId: practises[0]! }
+          : undefined;
+      if (!source)
+        return failed('SOURCE_NOT_FOUND', `${exerciseId} has no single sentence or learning item`);
+      const sourceId = source.sentenceId ?? source.learningItemId!;
+      const language = direction === 'targetToBase' ? course.baseLanguage : course.targetLanguage;
+
+      let reportIds: string[];
+      if (typeof values.reports === 'string') {
+        reportIds = values.reports
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean);
+      } else {
+        const open = await post(fetchFn, ctx, '/rest/v1/rpc/problem_reports_list', {
+          p: { status: 'open' },
+        });
+        if (!open.ok) return open.outcome;
+        reportIds =
+          (open.data as { exerciseId: string; reportIds: string[] }[] | null)?.find(
+            (g) => g.exerciseId === exerciseId,
+          )?.reportIds ?? [];
+      }
+      if (!reportIds.length) return failed('NO_OPEN_REPORTS', exerciseId);
+
+      const caller = await callerReviewerId(fetchFn, ctx);
+      if (!caller.ok) return caller.outcome;
+      const bundle = loadBundle(root, language);
+      const baseline = (bundle.ok && bundle.value.profile?.reviewBaseline) || 'standard';
+      const accepted = (exercise.accepted as { itemId?: string }[] | undefined)?.[0]?.itemId;
+      const local = read('items.json').find((i) => i.itemId === accepted);
+      const contentType =
+        (typeof local?.contentType === 'string' ? local.contentType : undefined) ?? 'text';
+      const itemId = `${course.courseId}.acc.${sourceId}.${direction}.${createHash('sha256').update(answer).digest('hex').slice(0, 8)}`;
+      const createdAt = now()
+        .toISOString()
+        .replace(/\.\d{3}Z$/, 'Z');
+      const provenance = provenanceSchema.parse({
+        origin: 'humanAuthored',
+        author: caller.reviewerId,
+        createdAt,
+        problemReport: { exerciseId, reportIds },
+      });
+      const submit = await post(fetchFn, ctx, '/rest/v1/rpc/content_submit_drafts', {
+        items: [
+          {
+            itemId,
+            version: 1,
+            languageCode: language,
+            kind: 'text',
+            contentType,
+            text: answer,
+            provenance,
+            baseline,
+          },
+        ],
+      });
+      if (!submit.ok) return submit.outcome;
+      // The link to its sentence or learning item, for `content pull` once it is approved (T297).
+      const drafts = draftsRoot(values, ctx);
+      if (drafts.ok) {
+        const out = path.join(drafts.dir, course.courseId);
+        mkdirSync(out, { recursive: true });
+        const item = contentItemSchema.parse({
+          itemId,
+          version: 1,
+          languageCode: language,
+          kind: 'text',
+          ...(contentType !== 'text' ? { contentType } : {}),
+          text: answer,
+          provenance,
+          approval: { status: 'drafted', baseline },
+          withdrawn: false,
+        });
+        writeFileSync(
+          path.join(out, `accept-${itemId}.json`),
+          JSON.stringify(
+            {
+              runId: `accept-${itemId}`,
+              courseId: course.courseId,
+              task: 'accept-answer',
+              createdAt,
+              items: [item],
+              learningItems: [],
+              sentences: [],
+              alternatives: [{ ...source, direction, itemIds: [itemId] }],
+              notes: [],
+            },
+            null,
+            2,
+          ) + '\n',
+        );
+      }
+      const checked = await checkCommand(fetchFn, now).run(
+        {
+          language,
+          items: itemId,
+          ...(typeof values.content === 'string' ? { content: values.content } : {}),
+        },
+        ctx,
+      );
+      if (!checked.ok) return { ...checked, data: { itemId, exerciseId } };
+      const assigned = await post(fetchFn, ctx, '/rest/v1/rpc/content_assign_review', {
+        item_ids: [itemId],
+        reviewer: caller.reviewerId,
+      });
+      if (!assigned.ok) return assigned.outcome;
+      const fresh = await get(
+        fetchFn,
+        ctx,
+        `/rest/v1/content_items?select=${ITEM_COLUMNS}&item_id=eq.${encodeURIComponent(itemId)}&version=eq.1`,
+      );
+      if (!fresh.ok) return fresh.outcome;
+      const row = (fresh.data as ItemRow[])[0];
+      return {
+        ok: true,
+        data: {
+          itemId,
+          version: 1,
+          exerciseId,
+          reportIds,
+          source: { ...source, direction },
+          languageCode: language,
+          text: answer,
+          status: row?.approval_status,
+          validation: row?.approval.validation ?? null,
+        },
+        errors: [],
+        warnings: [],
+      };
+    },
+  };
+
+  return [list, resolve, acceptAnswer];
 }
