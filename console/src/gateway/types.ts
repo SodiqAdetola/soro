@@ -115,3 +115,39 @@ export type AudioReviewEntry = {
   takes: Take[];
   flags: string[];
 };
+
+export type StateCounts = {
+  drafted: number;
+  inReview: number;
+  changesRequested: number;
+  approved: number;
+  voiced: number;
+  released: number;
+};
+
+/** data-model.md `UnitStatus`. */
+export type UnitStatus = {
+  unitId: string;
+  title: string;
+  sectionId: string;
+  sectionApproved: boolean;
+  counts: { items: StateCounts; sentences: StateCounts; clips: StateCounts };
+  spotCheck: { at?: string; coversCurrentScope: boolean };
+  released: { packVersion?: number };
+  ready: boolean;
+};
+
+export type CourseStatus = { courseId: string; languageCode: string; units: UnitStatus[] };
+
+/** data-model.md `BudgetStatus`. */
+export type BudgetStatus = {
+  month: string;
+  caps: {
+    tasks: string[];
+    env?: string;
+    limitUsd: number;
+    spentUsd: number;
+    leftUsd: number;
+    reached: boolean;
+  }[];
+};

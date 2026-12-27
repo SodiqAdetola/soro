@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { a11yContrastCommand } from './commands/a11y-contrast.ts';
 import { checkCommand } from './commands/check.ts';
 import { courseGenerateCommand } from './commands/course-generate.ts';
+import { budgetStatusCommand } from './commands/budget.ts';
 import { consoleCommand, defaultConsoleDeps } from './commands/console.ts';
 import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
 import { contentPullCommand } from './commands/content-pull.ts';
@@ -22,6 +23,7 @@ import { packPublishCommand } from './commands/pack-publish.ts';
 import { policyCommands } from './commands/policy.ts';
 import { reportCommands } from './commands/report.ts';
 import { reviewAuditCommands, reviewCommands, reviewReportsCommands } from './commands/review.ts';
+import { statusCommand } from './commands/status.ts';
 import { spotCheckRecordCommand } from './commands/spot-check.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { defaultSynthesizeDeps, synthesizeCommand } from './commands/synthesize.ts';
@@ -59,6 +61,8 @@ export const COMMANDS: Command[] = [
   packPublishCommand((u, i) => fetch(u, i)),
   contentPullCommand((u, i) => fetch(u, i)),
   ...evalCommands(defaultEvalDeps()),
+  statusCommand((u, i) => fetch(u, i)),
+  budgetStatusCommand(),
   consoleCommand(defaultConsoleDeps(() => COMMANDS)),
 ];
 

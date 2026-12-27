@@ -8,6 +8,8 @@ import type {
   DecisionData,
   DecisionRequest,
   AudioReviewEntry,
+  BudgetStatus,
+  CourseStatus,
   PublicConfig,
   Session,
   TextReviewEntry,
@@ -32,6 +34,11 @@ export interface ReviewGateway {
   chooseTake(courseId: string, itemId: string, version: number): Promise<Result<unknown>>;
   /** A clip's or master's bytes from a bridge media path (`Take.clipUrl`, `Take.masterUrl`). */
   media(url: string): Promise<Blob | undefined>;
+  /** Per-unit review state for the dashboard (`soro status`). */
+  status(courseId: string): Promise<Result<CourseStatus>>;
+  /** This month's spend against each cap (`soro budget status`). Locally an owner operation
+   * (GET /budget), shown to the maintainer only; a hosted adapter leaves it out (research D3). */
+  budget?(): Promise<Result<BudgetStatus>>;
 }
 
 export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
@@ -51,6 +58,8 @@ export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
       ),
     chooseTake: (courseId, itemId, version) =>
       bridge.post('/takes/choose', { courseId, itemId, version }),
+    status: (courseId) => bridge.get(`/courses/${encodeURIComponent(courseId)}/status`),
+    budget: () => bridge.get('/budget'),
     media: async (url) => {
       if (!url.startsWith(`${API_BASE}/media/`)) return undefined;
       const r = await bridge.blob(url.slice(API_BASE.length));

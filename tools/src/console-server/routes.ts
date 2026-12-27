@@ -14,6 +14,7 @@ import type { Issue } from '../lib/issues.ts';
 import { refuse, requireMaintainer } from './auth.ts';
 import type { BridgeConfig, Operation, Roots, RunCommand } from './operation.ts';
 import { audioReviewOperations } from './ops/audio-review.ts';
+import { dashboardOperations } from './ops/dashboard.ts';
 import { decisionOperations } from './ops/decisions.ts';
 import { sessionOperations } from './ops/session.ts';
 import { textReviewOperations } from './ops/text-review.ts';
@@ -153,4 +154,5 @@ export const OPERATIONS: readonly Operation[] = [
   ...decisionOperations,
   ...textReviewOperations,
   ...audioReviewOperations,
+  ...dashboardOperations,
 ];

@@ -1,0 +1,264 @@
+// `soro status --course <id> [--unit <id>]` (spec 002 T059; contracts/tools-cli-additions.md;
+// data-model.md `CourseStatus`; research D11). Per unit: how many learning items, sentences and
+// clips are in each review state, whether its spot check covers what it has now, its released
+// pack version, and whether it is ready for a prod build. Read-only: the course from the private
+// repository, item states from `content_items` (RLS applies, so a reviewer sees their languages).
+//
+// Counting (data-model.md "CourseStatus"):
+// - a learning item or sentence is counted once, under its least advanced part, in the order
+//   changes requested, drafted, in review (auto_checked or in_review), approved; a part with no
+//   record yet counts as drafted;
+// - an approved one is `voiced` when every clip of its target text is approved; a language with no
+//   text-to-speech voice has no clips, so its approved content is voiced as it stands;
+// - `released`: voiced, in a unit that has a released pack (pack-versions.json);
+// - clips: each target text's latest clip, by its own state (approved, then released).
+// `ready` is what `pack build --env prod` asks of the unit: everything voiced, a spot check that
+// covers its current scope (lib/spot-check.ts, the build's own rule) and, for a designed course,
+// its section's design approved.
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { spotCheckCoverage, wasSectionApproved, type SpotCheck } from '@soro/content-schema';
+import { get, type FetchFn } from '../lib/backend.ts';
+import { loadBundle } from '../lib/bundle.ts';
+import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
+import { contentRoot, coursesRoot, findCourseDir } from '../lib/paths.ts';
+import { readCourseForSpotCheck, unitScope } from '../lib/spot-check.ts';
+
+type Raw = Record<string, unknown>;
+type Row = {
+  item_id: string;
+  version: number;
+  approval_status: string;
+  kind: string;
+  provenance: { sourceItemId?: string } | null;
+};
+
+export type StateCounts = {
+  drafted: number;
+  inReview: number;
+  changesRequested: number;
+  approved: number;
+  voiced: number;
+  released: number;
+};
+
+type Bucket = keyof StateCounts;
+const ORDER: Bucket[] = [
+  'changesRequested',
+  'drafted',
+  'inReview',
+  'approved',
+  'voiced',
+  'released',
+];
+
+const bucketOf = (status: string | undefined): Bucket =>
+  status === 'changes_requested'
+    ? 'changesRequested'
+    : status === 'auto_checked' || status === 'in_review'
+      ? 'inReview'
+      : status === 'approved'
+        ? 'approved'
+        : 'drafted';
+
+const zero = (): StateCounts => ({
+  drafted: 0,
+  inReview: 0,
+  changesRequested: 0,
+  approved: 0,
+  voiced: 0,
+  released: 0,
+});
+
+const least = (bs: Bucket[]): Bucket =>
+  bs.reduce((a, b) => (ORDER.indexOf(b) < ORDER.indexOf(a) ? b : a), 'released' as Bucket);
+
+const readList = (dir: string, f: string): Raw[] =>
+  existsSync(path.join(dir, f))
+    ? (JSON.parse(readFileSync(path.join(dir, f), 'utf8')) as Raw[])
+    : [];
+
+const ids = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+
+/** The latest row of each key, read in chunks so the URLs stay short. */
+async function latest(
+  fetchFn: FetchFn,
+  ctx: Parameters<Command['run']>[1],
+  list: string[],
+  clips: boolean,
+): Promise<{ ok: true; rows: Map<string, Row> } | { ok: false; outcome: Outcome }> {
+  const rows = new Map<string, Row>();
+  const unique = [...new Set(list)];
+  for (let i = 0; i < unique.length; i += 100) {
+    const chunk = unique.slice(i, i + 100).join(',');
+    const filter = clips
+      ? `&kind=eq.audio&provenance->>sourceItemId=in.(${chunk})`
+      : `&item_id=in.(${chunk})`;
+    const r = await get(
+      fetchFn,
+      ctx,
+      `/rest/v1/content_items?select=item_id,version,approval_status,kind,provenance${filter}&order=item_id,version.desc`,
+    );
+    if (!r.ok) return r;
+    for (const row of r.data as Row[]) {
+      const key = clips ? (row.provenance?.sourceItemId ?? row.item_id) : row.item_id;
+      const prev = rows.get(key);
+      if (!prev || row.version > prev.version) rows.set(key, row);
+    }
+  }
+  return { ok: true, rows };
+}
+
+export function statusCommand(fetchFn: FetchFn): Command {
+  return {
+    name: 'status',
+    summary:
+      'Per unit: items, sentences and clips by review state, spot-check coverage, released pack version and whether it is ready for a prod build.',
+    usage: 'soro status --course <id> [--unit <id>] [--courses <dir>] [--content <dir>]',
+    options: {
+      course: { type: 'string' },
+      unit: { type: 'string' },
+      courses: { type: 'string' },
+      content: { type: 'string' },
+    },
+    async run(values, ctx): Promise<Outcome> {
+      if (typeof values.course !== 'string') throw new UsageError('--course is required');
+      const root = contentRoot(values, ctx);
+      const dir = findCourseDir(root, values.course, coursesRoot(values, ctx));
+      if (!dir) return failed('COURSE_NOT_FOUND', values.course);
+      const course = JSON.parse(readFileSync(path.join(dir, 'course.json'), 'utf8')) as {
+        courseId: string;
+        targetLanguage: string;
+        sections: {
+          sectionId: string;
+          designHash?: string;
+          units: { unitId: string; canDoItemId?: string }[];
+        }[];
+      };
+      const bundle = loadBundle(root, course.targetLanguage);
+      const hasAudio = bundle.ok && bundle.value.tts.provider !== 'none';
+      const learning = readList(dir, 'learning-items.json');
+      const sentences = readList(dir, 'sentences.json');
+      const localItems = new Map(readList(dir, 'items.json').map((i) => [String(i.itemId), i]));
+      const plan = existsSync(path.join(dir, 'plan.json'))
+        ? (JSON.parse(readFileSync(path.join(dir, 'plan.json'), 'utf8')) as {
+            sections: { sectionId: string; approvals?: unknown[] }[];
+          })
+        : undefined;
+      const packs = existsSync(path.join(dir, 'pack-versions.json'))
+        ? ((
+            JSON.parse(readFileSync(path.join(dir, 'pack-versions.json'), 'utf8')) as {
+              packs: Record<string, { version: number }>;
+            }
+          ).packs ?? {})
+        : {};
+      const spot = readCourseForSpotCheck(dir);
+
+      const partsOf = (o: Raw, kind: 'learningItem' | 's') =>
+        kind === 'learningItem'
+          ? {
+              text: [
+                ...ids(o.formItemIds),
+                String(o.meaningItemId),
+                ...ids(o.acceptedMeaningItemIds),
+              ],
+              target: ids(o.formItemIds),
+            }
+          : {
+              text: [
+                String(o.targetItemId),
+                String(o.meaningItemId),
+                ...ids(o.acceptedTargetItemIds),
+                ...ids(o.acceptedMeaningItemIds),
+                ...ids(o.targetTileItemIds),
+                ...ids(o.baseTileItemIds),
+              ],
+              target: [
+                String(o.targetItemId),
+                ...ids(o.acceptedTargetItemIds),
+                ...ids(o.targetTileItemIds),
+              ],
+            };
+
+      const wanted = (u: string) => values.unit === undefined || values.unit === u;
+      const units = course.sections.flatMap((s) => s.units.map((u) => ({ ...u, section: s })));
+      const owners = [
+        ...learning.map((o) => ({ o, kind: 'learningItem' as const })),
+        ...sentences.map((o) => ({ o, kind: 's' as const })),
+      ].filter(({ o }) => wanted(String(o.unitId)));
+      const textIds = owners.flatMap(({ o, kind }) => partsOf(o, kind).text);
+      const targetIds = owners.flatMap(({ o, kind }) => partsOf(o, kind).target);
+      const text = await latest(fetchFn, ctx, textIds, false);
+      if (!text.ok) return text.outcome;
+      const clips = hasAudio
+        ? await latest(fetchFn, ctx, targetIds, true)
+        : { ok: true as const, rows: new Map<string, Row>() };
+      if (!clips.ok) return clips.outcome;
+
+      const out = units
+        .filter((u) => wanted(u.unitId))
+        .map((u) => {
+          const unitPacks = Object.entries(packs).filter(
+            ([id]) => id.split('.').at(-2) === u.unitId,
+          );
+          const packVersion = unitPacks.length
+            ? Math.max(...unitPacks.map(([, p]) => p.version))
+            : undefined;
+          const counts = { items: zero(), sentences: zero(), clips: zero() };
+          let allVoiced = true;
+          const clipSeen = new Set<string>();
+          for (const { o, kind } of owners.filter(({ o }) => String(o.unitId) === u.unitId)) {
+            const p = partsOf(o, kind);
+            let b = least(p.text.map((id) => bucketOf(text.rows.get(id)?.approval_status)));
+            if (b === 'approved') {
+              const voiced = p.target.every(
+                (id) => clips.rows.get(id)?.approval_status === 'approved',
+              );
+              if (!hasAudio || voiced) b = packVersion !== undefined ? 'released' : 'voiced';
+            }
+            if (b !== 'voiced' && b !== 'released') allVoiced = false;
+            counts[kind === 'learningItem' ? 'items' : 'sentences'][b]++;
+            for (const id of p.target) {
+              const c = clips.rows.get(id);
+              if (!c || clipSeen.has(c.item_id)) continue;
+              clipSeen.add(c.item_id);
+              let cb = bucketOf(c.approval_status);
+              if (cb === 'approved' && packVersion !== undefined) cb = 'released';
+              counts.clips[cb]++;
+            }
+          }
+          const checks = (spot.checks as SpotCheck[]).filter((c) => c.unitId === u.unitId);
+          const last = checks.sort((a, b) => a.at.localeCompare(b.at)).at(-1);
+          const covers =
+            spotCheckCoverage(unitScope(spot, u.unitId), spot.checks as SpotCheck[]).status ===
+            'covered';
+          const ps = plan?.sections.find((s) => s.sectionId === u.section.sectionId);
+          const sectionApproved = !plan
+            ? true
+            : !!ps &&
+              typeof u.section.designHash === 'string' &&
+              wasSectionApproved(
+                ps as Parameters<typeof wasSectionApproved>[0],
+                u.section.designHash,
+              );
+          const canDo = u.canDoItemId ? localItems.get(u.canDoItemId)?.text : undefined;
+          return {
+            unitId: u.unitId,
+            title: typeof canDo === 'string' ? canDo : u.unitId,
+            sectionId: u.section.sectionId,
+            sectionApproved,
+            counts,
+            spotCheck: { ...(last ? { at: last.at } : {}), coversCurrentScope: covers },
+            released: packVersion !== undefined ? { packVersion } : {},
+            ready: allVoiced && covers && sectionApproved,
+          };
+        });
+      return {
+        ok: true,
+        data: { courseId: course.courseId, languageCode: course.targetLanguage, units: out },
+        errors: [],
+        warnings: [],
+      };
+    },
+  };
+}

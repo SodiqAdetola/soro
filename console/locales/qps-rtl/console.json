@@ -188,6 +188,39 @@
       },
       "takeOption": "{take}‮. Press ‬{n}‮ to play it‬",
       "playingAllState": "{all}‮. ‬{state}"
+    },
+    "dashboard": {
+      "title": "‮Dashboard‬",
+      "course": "{courseId}‮ (‬{targetLanguage}‮)‬",
+      "tableLabel": "‮Units of ‬{courseId}",
+      "col": {
+        "unit": "‮Unit‬",
+        "inReview": "‮In review‬",
+        "changes": "‮Changes requested‬",
+        "drafted": "‮Drafted‬",
+        "approved": "‮Approved‬",
+        "voiced": "‮Voiced‬",
+        "released": "‮Released‬",
+        "clips": "‮Clips in review‬",
+        "spotCheck": "‮Spot check‬",
+        "ready": "‮Ready‬",
+        "open": "‮Open‬"
+      },
+      "unit": "{unitId}‮: ‬{title}",
+      "spotCovered": "‮Covers it (checked ‬{at}‮)‬",
+      "spotStale": "‮Out of date‬",
+      "spotNone": "‮Not checked‬",
+      "ready": "‮Ready‬",
+      "notReady": "‮Not ready‬",
+      "sectionNotApproved": "‮Section design not approved‬",
+      "textLink": "‮Text review of ‬{unitId}",
+      "audioLink": "‮Audio review of ‬{unitId}",
+      "text": "‮Text‬",
+      "audio": "‮Audio‬",
+      "budgetTitle": "‮Spend this month (‬{month}‮)‬",
+      "cap": "{tasks}‮: $‬{spent}‮ of $‬{limit}‮ spent, $‬{left}‮ left‬",
+      "capReached": "{tasks}‮: the $‬{limit}‮ cap is reached ($‬{spent}‮ spent)‬",
+      "noCaps": "‮No spending caps are in force this month.‬"
     }
   }
 }
