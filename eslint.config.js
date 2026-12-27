@@ -142,6 +142,56 @@ export default tseslint.config(
     },
   },
 
+  // The lesson runner, exercises and UI components (spec 002 T007; research D2): shared with the
+  // review console, so they must not reach the app's storage, packs, sync, network or settings
+  // store. The app wires those in through the runner's ports (src/lesson/runner/app-adapters.ts,
+  // the one file here that may). The frontend/ rules above are repeated because this entry
+  // replaces them for these files.
+  {
+    files: [
+      'frontend/src/lesson/runner/**/*.{ts,tsx}',
+      'frontend/src/exercises/**/*.{ts,tsx}',
+      'frontend/src/ui/**/*.{ts,tsx}',
+    ],
+    ignores: ['frontend/src/lesson/runner/app-adapters.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@soro/ai/interfaces',
+              allowTypeImports: true,
+              message: 'frontend/ may import only types from @soro/ai/interfaces.',
+            },
+          ],
+          patterns: [
+            {
+              regex: '^@soro/ai(?!/interfaces$)(/|$)',
+              message:
+                'frontend/ must not import @soro/ai runtime code or provider adapters; use `import type` from @soro/ai/interfaces.',
+            },
+            crossPackageRelative,
+            {
+              regex: '^(\\.{1,2}/)+(.*/)?(db|packs|sync|net)(/|$)',
+              message:
+                'The lesson runner, exercises and UI must not import the app’s storage, packs, sync or network; use the runner’s ports (spec 002 research D2).',
+            },
+            {
+              regex: '^(\\.{1,2}/)+(.*/)?settings/store(\\.ts)?$',
+              message:
+                'The lesson runner, exercises and UI must not import the settings store; use the SettingsStore port.',
+            },
+            {
+              regex: '^expo-sqlite(/|$)',
+              message: 'The lesson runner, exercises and UI must not use SQLite.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // CommonJS config and tooling scripts in frontend/ (Metro, Jest transforms).
   {
     files: ['frontend/*.config.js', 'frontend/scripts/**/*.js', 'frontend/tests/helpers/*.js'],

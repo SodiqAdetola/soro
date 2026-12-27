@@ -97,3 +97,54 @@ describe('content-schema boundary', () => {
     expect(await restrictedImportErrors('content-schema/src/item.ts', code)).toBe(0);
   });
 });
+
+describe('lesson runner, exercises and UI boundary (spec 002 T007)', () => {
+  const shared = [
+    'frontend/src/lesson/runner/LessonRunner.tsx',
+    'frontend/src/exercises/Example.tsx',
+    'frontend/src/ui/Example.tsx',
+  ];
+  const fromRunner = (target: string) => `import x from '../../${target}';\nexport {};\n`;
+
+  it.each(
+    shared.flatMap((file) =>
+      [
+        'db/index.ts',
+        'packs/installed.ts',
+        'sync/reports.ts',
+        'net/network.ts',
+        'settings/store.ts',
+      ].map((t) => [file, t]),
+    ),
+  )('%s may not import src/%s', async (file, target) => {
+    expect(await restrictedImportErrors(file, fromRunner(target))).toBeGreaterThan(0);
+  });
+
+  it.each(shared)('%s may not import expo-sqlite', async (file) => {
+    const code = "import * as SQLite from 'expo-sqlite';\nexport {};\n";
+    expect(await restrictedImportErrors(file, code)).toBeGreaterThan(0);
+  });
+
+  it.each(shared)('%s keeps the frontend ai rule', async (file) => {
+    const code = "import { route } from '@soro/ai';\nexport {};\n";
+    expect(await restrictedImportErrors(file, code)).toBeGreaterThan(0);
+  });
+
+  it.each([
+    "import { useT } from '../../i18n/index.ts';",
+    "import { Button } from '../../ui/Button.tsx';",
+    "import { LISTENING_SETTING_KEY } from '../../settings/keys.ts';",
+    "import { speakingGate } from '../../speech/availability.ts';",
+    "import type { SpeechSource } from '@soro/ai/interfaces';",
+  ])('allows %s', async (code) => {
+    expect(await restrictedImportErrors(shared[0]!, `${code}\nexport {};\n`)).toBe(0);
+  });
+
+  it('the app adapters may import storage; app screens are not restricted', async () => {
+    const code = fromRunner('db/index.ts');
+    expect(await restrictedImportErrors('frontend/src/lesson/runner/app-adapters.ts', code)).toBe(
+      0,
+    );
+    expect(await restrictedImportErrors('frontend/src/lesson/Example.tsx', code)).toBe(0);
+  });
+});

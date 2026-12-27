@@ -2,6 +2,29 @@
   "name": "@soro/frontend",
   "version": "0.0.0",
   "main": "expo-router/entry",
+  "exports": {
+    "./exercises": {
+      "types": "./src/exercises/index.tsx",
+      "default": "./src/exercises/index.tsx"
+    },
+    "./ui": {
+      "types": "./src/ui/index.ts",
+      "default": "./src/ui/index.ts"
+    },
+    "./theme": {
+      "types": "./src/ui/theme.tsx",
+      "default": "./src/ui/theme.tsx"
+    },
+    "./i18n": {
+      "types": "./src/i18n/index.ts",
+      "default": "./src/i18n/index.ts"
+    },
+    "./lesson/runner": {
+      "types": "./src/lesson/runner/index.ts",
+      "default": "./src/lesson/runner/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "dependencies": {
     "@expo-google-fonts/instrument-sans": "^0.4.2",
     "@expo-google-fonts/noto-sans": "^0.4.2",

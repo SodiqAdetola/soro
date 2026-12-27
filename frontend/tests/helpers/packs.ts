@@ -76,17 +76,8 @@ export function testKey(keyId = 'test-key') {
 
 export type BuiltPack = { packId: string; packVersion: number; files: Map<string, Uint8Array> };
 
-export function buildLessonPack(
-  fx: Fixture,
-  lessonId: string,
-  key: { keyId: string; secretKey: string },
-  opts: {
-    packVersion?: number;
-    courseVersion?: string;
-    speech?: SpeechRoute;
-    audio?: boolean;
-  } = {},
-): BuiltPack {
+/** A lesson pack's `lesson.json` content for a fixture lesson, as `soro pack build` writes it. */
+export function packLessonContent(fx: Fixture, lessonId: string) {
   const lesson = fx.lessons.find((l) => l.lessonId === lessonId)!;
   const ids = new Set(lesson.exerciseIds);
   for (const e of fx.exercises)
@@ -110,6 +101,23 @@ export function buildLessonPack(
   // Each text item's clip travels with it, as `soro pack build` packs it (FR-082; T236).
   for (const i of fx.items) if (used.has(i.itemId) && i.audioItemId) used.add(i.audioItemId);
   const items = fx.items.filter((i) => used.has(i.itemId));
+  return { lesson, exercises, items, learningItems, tips };
+}
+
+export function buildLessonPack(
+  fx: Fixture,
+  lessonId: string,
+  key: { keyId: string; secretKey: string },
+  opts: {
+    packVersion?: number;
+    courseVersion?: string;
+    speech?: SpeechRoute;
+    audio?: boolean;
+  } = {},
+): BuiltPack {
+  const { lesson, exercises, items, learningItems, tips } = packLessonContent(fx, lessonId);
+  const { course } = fx;
+  const used = new Set(items.map((i) => i.itemId));
   const byId = new Map(fx.items.map((i) => [i.itemId, i]));
   const outline = fixtureOutline(fx, opts.courseVersion);
   const canDoItems = outline.sections
