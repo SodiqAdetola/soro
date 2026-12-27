@@ -327,6 +327,9 @@ importers:
       '@soro/engine':
         specifier: workspace:^
         version: link:../engine
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       tsx:
         specifier: ^4.23.15
