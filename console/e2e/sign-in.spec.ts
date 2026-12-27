@@ -27,8 +27,8 @@ test('a reviewer signs in with an email code and sees their courses', async ({ p
   await expect(page.getByText(/We sent a code to reviewer@example.test/)).toBeVisible();
   await page.getByLabel('Code from the email').fill('123456');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('zz-synthetic-dev (zz-synthetic)')).toBeVisible();
-  await expect(page.getByText('Signed in as rev-zz-01')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'zz-synthetic-dev', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('reviewer-id')).toHaveText('rev-zz-01');
   await axeClean(page);
 });
 

@@ -18,9 +18,19 @@ export default defineConfig({
     trace: 'retain-on-failure',
     viewport: { width: 1280, height: 800 },
   },
+  // Screenshots first, on the fixtures as global-setup.ts makes them: the journeys after them
+  // record decisions that change what the screens show.
+  snapshotPathTemplate: '{testDir}/{testFileName}-snapshots/{arg}-{platform}{ext}',
   projects: [
     {
+      name: 'screens',
+      testMatch: '**/screens.spec.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+    },
+    {
       name: 'chromium',
+      testIgnore: '**/screens.spec.ts',
+      dependencies: ['screens'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
   ],

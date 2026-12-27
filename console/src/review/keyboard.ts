@@ -1,5 +1,6 @@
 // The review screens' keyboard map (spec 002 T045; contracts/console-ui.md "Keyboard map"; FR-018).
-// Shortcuts are off while a text field has focus, except Esc and Mod+Enter.
+// Shortcuts are off while a text field has focus, except Esc and Mod+Enter. `c` (Correct) and `n`
+// (New take) are the redesign's names for `e` and `r`, which still work.
 import { useEffect, useRef } from 'react';
 import { isTyping } from '../ui/typing.ts';
 
@@ -44,7 +45,10 @@ export function actionFor(e: KeyLike, mode: 'text' | 'audio'): ReviewAction | un
     case 'r':
       return { kind: 'reject' };
     case 'e':
+    case 'c':
       return mode === 'text' ? { kind: 'edit' } : undefined;
+    case 'n':
+      return mode === 'audio' ? { kind: 'reject' } : undefined;
   }
   if (mode !== 'audio') return undefined;
   if (e.key === ' ') return { kind: 'playPause' };

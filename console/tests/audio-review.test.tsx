@@ -238,9 +238,9 @@ describe('audio review screen', () => {
     await key('j');
     await key('j');
     expect(await screen.findByText(/Can’t play this clip, so it can’t be approved/)).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Approve this take' }).getAttribute('aria-disabled'),
-    ).toBe('true');
+    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     await key('a');
     expect(posts(bridge.calls, '/decisions')).toEqual([]);
   });

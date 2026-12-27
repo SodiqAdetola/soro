@@ -326,6 +326,15 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   Release beside each course, Draft on each unit row; never for reviewers or in a hosted build
   (`ReviewGateway.ownerScreens`). Tests first in tools/tests/status-plan.test.ts,
   console/tests/dashboard.test.tsx and console/tests/navigation.test.tsx
+- [X] T106 [US1] [US2] [US3] Console redesign (approved 2026-12-27; docs/design/console/ mockups,
+  committed with it): a sidebar with the review screens' counts and targets from the real status
+  (owner items for the maintainer only), a dashboard with the course's progress, a "Next up" card
+  computed from status (console/src/dashboard/progress.ts), spend meters and units by section with
+  the six-step tracker and one action each (other screens in each unit's menu), and the text and
+  audio review screens laid out as the mockups, with `c` and `n` beside `e` and `r`. Design-system
+  tokens only; behaviour, the bridge and CLI parity unchanged. Tests: console/tests/progress.test.ts,
+  dashboard and navigation tests rewritten; Playwright screenshots at 1440 and 420 px, light and
+  dark (console/e2e/screens.spec.ts, baselines for macOS and Linux); axe light, dark and RTL pass
 
 ---
 

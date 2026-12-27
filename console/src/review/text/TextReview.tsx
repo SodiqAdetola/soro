@@ -13,8 +13,8 @@ import { useAuth } from '../../auth/AuthProvider.tsx';
 import type { Issue } from '../../gateway/bridge.ts';
 import type { Part, TextReviewEntry } from '../../gateway/types.ts';
 import { useConsoleT } from '../../i18n/index.ts';
-import { Kbd } from '../../ui/Kbd.tsx';
-import { modKey } from '../../ui/KeyboardHelp.tsx';
+import { useConsoleDataOptional } from '../../data/ConsoleData.tsx';
+import { Action, Chip, fonts } from '../../ui/controls.tsx';
 import { useAnnounce } from '../../ui/LiveRegion.tsx';
 import {
   Empty,
@@ -25,6 +25,14 @@ import {
   type PartResult,
 } from '../../ui/states.tsx';
 import { useReviewKeys, type ReviewAction } from '../keyboard.ts';
+import {
+  EntryCard,
+  Queue,
+  ReviewColumns,
+  ReviewHeader,
+  ReviewState,
+  ShortcutLegend,
+} from '../ReviewLayout.tsx';
 import { ConfirmDialog, ReasonDialog } from './dialogs.tsx';
 import { PartRow } from './PartRow.tsx';
 
@@ -43,6 +51,12 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
   const [loadErrors, setLoadErrors] = useState<Issue[]>();
   const [index, setIndex] = useState(0);
   const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
+  const [outcomes, setOutcomes] = useState<ReadonlyMap<string, 'approve' | 'requestChanges'>>(
+    new Map(),
+  );
+  const data = useConsoleDataOptional();
+  const hasAudio =
+    data?.courses?.outcome.data?.find((c) => c.courseId === courseId)?.hasAudio !== false;
   const [dialog, setDialog] = useState<Dialog>();
   const [editing, setEditing] = useState<Editing>();
   const [editUnavailable, setEditUnavailable] = useState(false);
@@ -110,6 +124,7 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
     if (r.outcome.ok) {
       const now = new Set(decided).add(entry.id);
       setDecided(now);
+      setOutcomes((m) => new Map(m).set(entry.id, decision));
       resetEntryState();
       setNotice(undefined);
       announce(
@@ -207,75 +222,91 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
   };
   useReviewKeys('text', onAction, !!entries?.length);
 
-  if (loadErrors) return <ErrorState errors={loadErrors} onRetry={() => void load()} />;
-  if (!entries) return <Loading />;
-  if (!entries.length) return <Empty />;
+  if (loadErrors)
+    return (
+      <ReviewState>
+        <ErrorState errors={loadErrors} onRetry={() => void load()} />
+      </ReviewState>
+    );
+  if (!entries)
+    return (
+      <ReviewState>
+        <Loading />
+      </ReviewState>
+    );
+  if (!entries.length)
+    return (
+      <ReviewState>
+        <Empty />
+      </ReviewState>
+    );
   const allDone = entries.every((e) => decided.has(e.id));
-  const mod = modKey();
+  const done = entries.filter((e) => decided.has(e.id)).length;
+  const left = entries.length - done;
+  const hero = entry?.parts.find((p) => p.role === 'form' || p.role === 'sentence');
+  const meaning = entry?.parts.find((p) => p.role === 'meaning' || p.role === 'translation');
+  const accepted = entry?.parts.filter((p) => p.role === 'acceptedAnswer') ?? [];
+  const tiles = entry?.parts.filter((p) => p.role === 'tile') ?? [];
+  const isDecided = !!entry && decided.has(entry.id);
 
   return (
-    <View style={styles.split}>
-      <View role="list" aria-label={t('console.text.listLabel')} style={styles.list}>
-        {entries.map((e, i) => (
-          <Pressable
-            role="listitem"
-            key={e.id}
-            onPress={() => {
-              resetEntryState();
-              setIndex(i);
-            }}
-            style={[styles.listRow, i === index && styles.listRowCurrent]}
-            aria-current={i === index ? 'true' : undefined}
-          >
-            <Text variant="bodyS">
-              {t('console.text.entryLabel', { kind: t(`console.text.kind.${e.kind}`), id: e.id })}
-            </Text>
-            <Text variant="label" color="textMuted">
-              {decided.has(e.id)
-                ? t('console.text.status.decided')
-                : t('console.text.status.in_review')}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={styles.detail}>
-        <Text variant="title" role="heading">
-          {t('console.text.title', { unitId })}
-        </Text>
-        {allDone ? (
-          <View role="status">
-            <InfoCard title={t('console.text.allDone')} />
-          </View>
-        ) : null}
-        {notice ? (
-          <View role="status" testID="text-notice">
-            <Text>{notice}</Text>
-          </View>
-        ) : null}
+    <View>
+      <ReviewHeader
+        eyebrow={t(hasAudio ? 'console.text.eyebrow' : 'console.text.eyebrowNoAudio', { unitId })}
+        title={t('console.text.title')}
+        done={done}
+        total={entries.length}
+        rest={t('console.text.progressRest', { left })}
+        label={t('console.text.progressLabel', { done, total: entries.length, left })}
+      />
+      {allDone ? (
+        <View role="status" style={styles.banner}>
+          <InfoCard title={t('console.text.allDone')} />
+        </View>
+      ) : null}
+      <ReviewColumns>
         {entry ? (
-          <View
-            ref={region as never}
-            role="region"
-            aria-label={t('console.text.entryLabel', {
+          <EntryCard
+            regionRef={region}
+            label={t('console.text.entryLabel', {
               kind: t(`console.text.kind.${entry.kind}`),
               id: entry.id,
             })}
-            tabIndex={-1}
-            style={styles.entry}
           >
-            <Text variant="label" color="textMuted">
-              {t('console.text.position', { n: index + 1, total: entries.length })}
-            </Text>
-            {entry.validation.failedChecks.length ? (
-              <Text color="incorrect">
-                {t('console.text.failedChecks', {
-                  checks: entry.validation.failedChecks.join(', '),
-                })}
+            <View style={styles.chips}>
+              <Chip label={t(`console.text.kindChip.${entry.kind}`)} />
+              <Text style={styles.position} color="textMuted">
+                {t('console.text.itemPosition', { n: index + 1, total: entries.length })}
               </Text>
+            </View>
+            {notice ? (
+              <View role="status" testID="text-notice">
+                <Text>{notice}</Text>
+              </View>
             ) : null}
-            {entry.parts.map((p: Part) => (
-              <PartRow key={`${p.itemId}.${p.role}`} part={p} />
-            ))}
+            <View style={styles.heroBlock}>
+              {hero ? <PartText part={hero} style={styles.hero} /> : null}
+              {meaning ? <PartText part={meaning} style={styles.meaning} /> : null}
+            </View>
+            {accepted.length ? (
+              <PartGroup title={t('console.text.alsoAccepted')} parts={accepted} />
+            ) : null}
+            {tiles.length ? <PartGroup title={t('console.text.tiles')} parts={tiles} /> : null}
+            <View style={styles.checks}>
+              <Text style={styles.small} color="textMuted">
+                {t('console.text.autoChecks')}
+              </Text>
+              {entry.validation.failedChecks.length ? (
+                <Text style={styles.checkLine} color="incorrect">
+                  {t('console.text.failedChecks', {
+                    checks: entry.validation.failedChecks.join(', '),
+                  })}
+                </Text>
+              ) : null}
+              {entry.parts.map((p: Part) => (
+                <PartRow key={`${p.itemId}.${p.role}`} part={p} />
+              ))}
+            </View>
             {editUnavailable ? (
               <View role="alert">
                 <Text>{t('console.text.editUnavailable')}</Text>
@@ -293,56 +324,145 @@ export function TextReview({ courseId, unitId }: { courseId: string; unitId: str
             ) : null}
             {partial ? <PartialResult parts={partial} /> : null}
             <View style={styles.actions}>
-              <View style={styles.action}>
-                <Button
-                  label={t('console.text.approve')}
-                  disabled={busy || !!editing || decided.has(entry.id)}
-                  onPress={() => void decide('approve')}
-                />
-                <Kbd keys="a" />
-              </View>
-              <View style={styles.action}>
-                <Button
-                  label={t('console.text.edit')}
-                  variant="secondary"
-                  disabled={busy || decided.has(entry.id)}
-                  onPress={startEdit}
-                />
-                <Kbd keys="e" />
-              </View>
-              <View style={styles.action}>
-                <Button
-                  label={t('console.text.reject')}
-                  variant="secondary"
-                  disabled={busy || !!editing || decided.has(entry.id)}
-                  onPress={() => setDialog({ kind: 'reject' })}
-                />
-                <Kbd keys="r" />
-              </View>
-              <Kbd keys={`j / k · ${mod}+Enter · Esc`} />
+              <Action
+                variant="primary"
+                label={t('console.text.approve')}
+                kbd="A"
+                disabled={busy || !!editing || isDecided}
+                onPress={() => void decide('approve')}
+              />
+              <Action
+                label={t('console.text.edit')}
+                kbd="C"
+                disabled={busy || isDecided}
+                onPress={startEdit}
+              />
+              <Action
+                variant="danger"
+                label={t('console.text.reject')}
+                kbd="R"
+                disabled={busy || !!editing || isDecided}
+                onPress={() => setDialog({ kind: 'reject' })}
+              />
+              <Action
+                variant="link"
+                label={t('console.text.skip')}
+                onPress={() => move(1)}
+                style={styles.skip}
+              />
             </View>
+          </EntryCard>
+        ) : null}
+        <Queue
+          title={t('console.text.queueTitle', { unitId })}
+          label={t('console.text.listLabel')}
+          rows={entries.map((e, i) => {
+            const front = e.parts.find((p) => p.role === 'form' || p.role === 'sentence');
+            const gloss = e.parts.find((p) => p.role === 'meaning' || p.role === 'translation');
+            const kind = outcomes.get(e.id);
+            const state =
+              kind === 'requestChanges'
+                ? 'requested'
+                : kind
+                  ? 'decided'
+                  : i === index
+                    ? 'current'
+                    : 'waiting';
+            return {
+              key: e.id,
+              current: i === index,
+              state,
+              stateLabel: t(
+                state === 'requested'
+                  ? 'console.text.icon.requested'
+                  : state === 'decided'
+                    ? 'console.text.icon.approved'
+                    : state === 'current'
+                      ? 'console.text.icon.current'
+                      : 'console.text.icon.waiting',
+              ),
+              primary: front ? (
+                <PartText part={front} style={styles.queueText} numberOfLines={1} />
+              ) : (
+                <Text style={styles.queueText}>{e.id}</Text>
+              ),
+              secondary: gloss?.text ?? e.id,
+              onPress: () => {
+                resetEntryState();
+                setIndex(i);
+              },
+            };
+          })}
+        />
+      </ReviewColumns>
+      <ShortcutLegend
+        items={[
+          [['A'], t('console.text.legend.approve')],
+          [['C'], t('console.text.legend.edit')],
+          [['R'], t('console.text.legend.reject')],
+          [['J', 'K'], t('console.text.legend.move')],
+          [['?'], t('console.text.legend.help')],
+        ]}
+      />
+      {dialog?.kind === 'reject' && entry ? (
+        <ReasonDialog
+          title={t('console.text.rejectTitle', { id: entry.id })}
+          body={t('console.text.rejectBody')}
+          confirmLabel={t('console.text.rejectConfirm')}
+          busy={busy}
+          onConfirm={(reason) => void decide('requestChanges', reason)}
+          onCancel={() => setDialog(undefined)}
+        />
+      ) : null}
+      {dialog?.kind === 'confirmSave' && editing ? (
+        <ConfirmDialog
+          title={t('console.text.confirmSaveTitle')}
+          body={t('console.text.confirmSaveBody', { itemId: editing.itemId })}
+          confirmLabel={t('console.text.confirmSave')}
+          busy={busy}
+          onConfirm={() => void saveCorrection()}
+          onCancel={() => setDialog(undefined)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** A part's text exactly as stored, with its language's `lang` and writing direction. */
+function PartText({
+  part,
+  style,
+  numberOfLines,
+}: {
+  part: Part;
+  style: object;
+  numberOfLines?: number;
+}) {
+  return (
+    <Text
+      style={style}
+      numberOfLines={numberOfLines}
+      {...({ lang: part.lang, dir: part.writingDirection } as object)}
+    >
+      {part.text}
+    </Text>
+  );
+}
+
+/** Accepted answers or tiles (their roles and directions are in the checks panel). */
+function PartGroup({ title, parts }: { title: string; parts: Part[] }) {
+  const styles = useStyles(makeStyles);
+  return (
+    <View style={styles.group}>
+      <Text style={styles.small} color="textMuted">
+        {title}
+      </Text>
+      <View style={styles.pills}>
+        {parts.map((p) => (
+          <View key={p.itemId} style={styles.pill}>
+            <PartText part={p} style={styles.pillText} />
           </View>
-        ) : null}
-        {dialog?.kind === 'reject' && entry ? (
-          <ReasonDialog
-            title={t('console.text.rejectTitle', { id: entry.id })}
-            body={t('console.text.rejectBody')}
-            confirmLabel={t('console.text.rejectConfirm')}
-            busy={busy}
-            onConfirm={(reason) => void decide('requestChanges', reason)}
-            onCancel={() => setDialog(undefined)}
-          />
-        ) : null}
-        {dialog?.kind === 'confirmSave' && editing ? (
-          <ConfirmDialog
-            title={t('console.text.confirmSaveTitle')}
-            body={t('console.text.confirmSaveBody', { itemId: editing.itemId })}
-            confirmLabel={t('console.text.confirmSave')}
-            busy={busy}
-            onConfirm={() => void saveCorrection()}
-            onCancel={() => setDialog(undefined)}
-          />
-        ) : null}
+        ))}
       </View>
     </View>
   );
@@ -368,7 +488,7 @@ function EditForm({
   const part = entry.parts.find((p) => p.itemId === editing.itemId)!;
   return (
     <View style={styles.edit}>
-      <View role="radiogroup" aria-label={t('console.text.editPart')} style={styles.actions}>
+      <View role="radiogroup" aria-label={t('console.text.editPart')} style={styles.row}>
         {entry.parts
           .filter((p) => p.status === 'in_review')
           .map((p) => (
@@ -399,7 +519,7 @@ function EditForm({
         onChange={(e) => onChange({ itemId: editing.itemId, text: e.target.value })}
         style={styles.textarea as never}
       />
-      <View style={styles.actions}>
+      <View style={styles.row}>
         <Button
           label={busy ? t('console.text.saving') : t('console.text.save')}
           disabled={busy || !editing.text.trim()}
@@ -411,33 +531,54 @@ function EditForm({
   );
 }
 
-const makeStyles = (t: Theme) =>
-  StyleSheet.create({
-    split: { flexDirection: 'row', gap: t.space[5], flex: 1 },
-    list: {
-      minWidth: 320,
-      backgroundColor: t.color.surface,
-      borderEndWidth: 1,
-      borderEndColor: t.color.border,
-    },
-    listRow: {
-      paddingVertical: t.space[2],
+const makeStyles = (t: Theme) => {
+  const f = fonts(t);
+  return StyleSheet.create({
+    banner: { marginTop: t.space[5] },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] },
+    position: { fontFamily: f.regular, fontSize: 14, lineHeight: 20 },
+    heroBlock: { gap: 6 },
+    hero: { fontFamily: f.targetStrong, fontSize: 52, lineHeight: 72 },
+    meaning: { fontFamily: f.regular, fontSize: 20, lineHeight: 28 },
+    group: { gap: t.space[2] },
+    pills: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: t.space[2],
+      paddingVertical: 6,
       paddingHorizontal: t.space[3],
-      minHeight: 24,
-      borderBottomWidth: 1,
-      borderBottomColor: t.color.border,
+      borderRadius: t.radius.s,
+      backgroundColor: t.color.surfaceSunken,
     },
-    listRowCurrent: { backgroundColor: t.color.primarySubtle },
-    detail: { flex: 1, gap: t.space[4] },
-    entry: { gap: t.space[3] },
-    actions: { flexDirection: 'row', gap: t.space[3], alignItems: 'center', flexWrap: 'wrap' },
-    action: { flexDirection: 'row', gap: t.space[1], alignItems: 'center' },
+    pillText: { fontFamily: f.target, fontSize: 17, lineHeight: 24 },
+    small: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18 },
+    checks: {
+      gap: 10,
+      paddingVertical: t.space[4],
+      paddingHorizontal: 18,
+      borderRadius: t.radius.m,
+      backgroundColor: t.color.surfaceSunken,
+    },
+    checkLine: { fontFamily: f.regular, fontSize: 15, lineHeight: 20 },
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: t.space[3],
+      borderTopWidth: 1,
+      borderTopColor: t.color.border,
+      paddingTop: 22,
+    },
+    skip: { marginStart: 'auto' },
+    queueText: { fontFamily: f.target, fontSize: 16, lineHeight: 22 },
     edit: {
       gap: t.space[2],
       padding: t.space[4],
-      backgroundColor: t.color.surface,
+      backgroundColor: t.color.surfaceSunken,
       borderRadius: t.radius.m,
     },
+    row: { flexDirection: 'row', gap: t.space[3], alignItems: 'center', flexWrap: 'wrap' },
     radio: {
       paddingVertical: t.space[1],
       paddingHorizontal: t.space[2],
@@ -452,7 +593,8 @@ const makeStyles = (t: Theme) =>
       borderRadius: t.radius.m,
       borderWidth: 2,
       borderColor: t.color.borderStrong,
-      backgroundColor: t.color.surfaceSunken,
+      backgroundColor: t.color.surface,
       color: t.color.text,
     },
   });
+};

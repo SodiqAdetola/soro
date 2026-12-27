@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review console dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Noto+Sans:wght@400;600&family=Noto+Serif+Display:wght@600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{themeVars}} background: var(--bg); color: var(--text); font-family: 'Instrument Sans', system-ui, sans-serif; display: flex; flex-wrap: wrap; align-items: stretch; min-height: 100%;">
+
+<nav aria-label="Console" style="flex: 1 1 248px; background: var(--surface); border-right: 1px solid var(--border); padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box;">
+<div style="display: flex; align-items: baseline; gap: 10px; padding: 0 10px;">
+<span style="font-family: 'Noto Serif Display', Georgia, serif; font-size: 30px; font-weight: 600; line-height: 36px;">Soro</span>
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: var(--muted);">Review console</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 0 12px;">Review</span>
+<div style="display: flex; flex-wrap: wrap; gap: 4px;">
+<a href="#" aria-current="page" style="flex: 1 1 200px; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 14px; background: var(--psub); color: var(--on-psub); text-decoration: none; font-size: 15px; font-weight: 600;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>Dashboard</a>
+<a href="TextReview.dc.html" style="flex: 1 1 200px; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 14px; color: var(--text); text-decoration: none; font-size: 15px; font-weight: 500;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg>Text review<span style="margin-left: auto; background: var(--asub); color: var(--accent-text); font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 999px;">4</span></a>
+<a href="AudioReview.dc.html" style="flex: 1 1 200px; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 14px; color: var(--text); text-decoration: none; font-size: 15px; font-weight: 500;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"></path></svg>Audio review</a>
+<a href="#" style="flex: 1 1 200px; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 14px; color: var(--text); text-decoration: none; font-size: 15px; font-weight: 500;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>Spot checks</a>
+<a href="#" style="flex: 1 1 200px; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 14px; color: var(--text); text-decoration: none; font-size: 15px; font-weight: 500;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"></path><path d="M5 4h11l-2 4 2 4H5"></path></svg>Problem reports</a>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 0 12px;">Owner</span>
+<div style="display: flex; flex-wrap: wrap; gap: 4px;">
+<a href="#" style="flex: 1 1 200px; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 14px; color: var(--text); text-decoration: none; font-size: 15px; font-weight: 500;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"></path><path d="M14 6l3 3"></path></svg>Design approvals</a>
+<a href="#" style="flex: 1 1 200px; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 14px; color: var(--text); text-decoration: none; font-size: 15px; font-weight: 500;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"></path><path d="M7 9l5-5 5 5"></path><path d="M4 20h16"></path></svg>Release</a>
+</div>
+</div>
+<div style="margin-top: auto; border-top: 1px solid var(--border); padding: 16px 12px 0; display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: center; gap: 10px;">
+<span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 999px; background: var(--psub); color: var(--on-psub); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600;">R1</span>
+<span style="display: flex; flex-direction: column;"><span style="font-size: 15px; font-weight: 600;">rev-yo-01</span><span style="font-size: 13px; color: var(--muted);">Maintainer · Yoruba</span></span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px;"><a href="#" style="color: var(--link); white-space: nowrap;">Keyboard shortcuts</a><a href="#" style="color: var(--link); white-space: nowrap;">Sign out</a></div>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 32px clamp(20px, 4vw, 48px) 64px; box-sizing: border-box;">
+<div style="max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px;">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
+<button type="button" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--strong); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;">Yoruba for English speakers<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a href="#" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--strong); color: var(--text); text-decoration: none; font-size: 15px; font-weight: 600;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l11 7-11 7z"></path></svg>Preview as a learner</a>
+</div>
+
+<header style="display: flex; flex-direction: column; gap: 14px;">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: var(--accent-text);">yo-from-en · Launch: Sections 1–2</span>
+<h1 style="margin: 0; font-family: 'Noto Serif Display', Georgia, serif; font-size: 40px; line-height: 44px; font-weight: 600;">Yoruba for English speakers</h1>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px;">
+<div role="img" aria-label="Launch progress: 0 of 10 units released, 1 in progress" style="flex: 1 1 320px; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px;">
+<sc-for list="{{segments}}" as="seg" hint-placeholder-count="10">
+<sc-if value="{{seg.active}}" hint-placeholder-val="{{ false }}"><span style="height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--primary) 30%, var(--psub) 30%);"></span></sc-if>
+<sc-if value="{{seg.idle}}" hint-placeholder-val="{{ true }}"><span style="height: 10px; border-radius: 999px; background: var(--sunken);"></span></sc-if>
+</sc-for>
+</div>
+<span style="font-size: 15px; color: var(--muted);">0 of 10 units released · 1 in progress</span>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch;">
+<section aria-labelledby="next-up" style="flex: 2 1 420px; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); padding: 28px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box;">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: var(--accent-text);">Next up</span>
+<h2 id="next-up" style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600;">Finish reviewing Unit 1’s words and phrases</h2>
+<p style="margin: 0; font-size: 16px; line-height: 24px; color: var(--muted);">4 of 13 items are waiting for you. Once they’re approved, you can draft Unit 1’s sentences.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px;">
+<a href="TextReview.dc.html" style="display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 14px; background: var(--primary); color: var(--on-primary); box-shadow: 0 3px 0 var(--pedge); text-decoration: none; font-size: 17px; font-weight: 600;">Review 4 items</a>
+<a href="#" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid var(--strong); color: var(--text); text-decoration: none; font-size: 17px; font-weight: 600;">Open Unit 1</a>
+</div>
+</section>
+
+<section aria-labelledby="spend" style="flex: 1 1 280px; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); padding: 28px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;"><h2 id="spend" style="margin: 0; font-size: 18px; font-weight: 600;">Spend this month</h2><span style="font-size: 13px; color: var(--muted);">December 2026</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; justify-content: space-between; font-size: 15px;"><span style="font-weight: 600;">Drafting text</span><span style="color: var(--muted);">$2.05 of $5.00</span></div>
+<div style="height: 8px; border-radius: 999px; background: var(--sunken);"><div style="width: 41%; height: 8px; border-radius: 999px; background: var(--primary);"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<div style="display: flex; justify-content: space-between; font-size: 15px;"><span style="font-weight: 600;">Voice audio</span><span style="color: var(--muted);">$0.20 of $5.00</span></div>
+<div style="height: 8px; border-radius: 999px; background: var(--sunken);"><div style="width: 4%; height: 8px; border-radius: 999px; background: var(--primary);"></div></div>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: var(--muted);">Calls stop when a cap is reached. January’s drafting cap is $15.</p>
+</section>
+</div>
+
+<sc-for list="{{sections}}" as="sec" hint-placeholder-count="2">
+<section style="display: flex; flex-direction: column; gap: 12px;">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600;">{{sec.title}}</h2>
+<span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 8px; background: var(--psub); color: var(--on-psub);">A1</span>
+<span style="font-size: 14px; color: var(--muted);">{{sec.meta}}</span>
+</div>
+<div style="background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden;">
+<sc-for list="{{sec.units}}" as="u" hint-placeholder-count="5">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 16px 20px; border-top: 1px solid var(--border);">
+<div style="flex: 1 1 320px; min-width: 0; display: flex; align-items: center; gap: 14px;">
+<sc-if value="{{u.current}}" hint-placeholder-val="{{ false }}"><span style="flex: none; width: 36px; height: 36px; border-radius: 999px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600;">{{u.n}}</span></sc-if>
+<sc-if value="{{u.notCurrent}}" hint-placeholder-val="{{ true }}"><span style="flex: none; width: 36px; height: 36px; border-radius: 999px; background: var(--sunken); color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600;">{{u.n}}</span></sc-if>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0;"><span style="font-size: 16px; line-height: 22px; font-weight: 600;">{{u.goal}}</span><span style="font-size: 13px; color: var(--muted);">{{u.meta}}</span></span>
+</div>
+<div style="flex: 0 1 240px; display: flex; flex-direction: column; gap: 6px;">
+<div role="img" aria-label="{{u.stageLabel}}" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px;">
+<sc-for list="{{u.stages}}" as="s" hint-placeholder-count="6">
+<sc-if value="{{s.done}}" hint-placeholder-val="{{ false }}"><span style="height: 6px; border-radius: 999px; background: var(--primary);"></span></sc-if>
+<sc-if value="{{s.now}}" hint-placeholder-val="{{ false }}"><span style="height: 6px; border-radius: 999px; background: var(--accent);"></span></sc-if>
+<sc-if value="{{s.todo}}" hint-placeholder-val="{{ true }}"><span style="height: 6px; border-radius: 999px; background: var(--sunken);"></span></sc-if>
+</sc-for>
+</div>
+<span style="font-size: 13px; color: var(--muted);"><span style="color: var(--text); font-weight: 600;">{{u.stage}}</span> {{u.detail}}</span>
+</div>
+<div style="flex: none; display: flex; align-items: center; gap: 8px; margin-left: auto;">
+<sc-if value="{{u.current}}" hint-placeholder-val="{{ false }}"><a href="TextReview.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 14px; background: var(--primary); color: var(--on-primary); box-shadow: 0 3px 0 var(--pedge); text-decoration: none; font-size: 15px; font-weight: 600;">{{u.action}}</a></sc-if>
+<sc-if value="{{u.notCurrent}}" hint-placeholder-val="{{ true }}"><a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--strong); color: var(--text); text-decoration: none; font-size: 15px; font-weight: 600;">{{u.action}}</a></sc-if>
+<button type="button" aria-label="{{u.moreLabel}}" style="width: 44px; height: 44px; border-radius: 14px; border: 1px solid transparent; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer;"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const light = '--bg:#f6f0e6;--surface:#ffffff;--sunken:#ece3d4;--text:#1a1714;--muted:#6b5d4f;--border:#d8ccba;--strong:#857767;--primary:#263b80;--pedge:#1c2c63;--on-primary:#ffffff;--psub:#e6ebfa;--on-psub:#1c2c63;--link:#33509f;--accent:#b84a24;--accent-text:#9e3f1d;--asub:#f8e1d5;--shadow:0 1px 2px rgba(26,23,20,.06),0 6px 16px rgba(26,23,20,.06);';
+    const dark = '--bg:#15171c;--surface:#1e2128;--sunken:#0e1014;--text:#eef0f4;--muted:#a9afbc;--border:#2c3039;--strong:#787f8d;--primary:#9fb1ea;--pedge:#c9d3f4;--on-primary:#0e1014;--psub:#1c2647;--on-psub:#c9d3f4;--link:#9fb1ea;--accent:#cf6237;--accent-text:#eba27f;--asub:#3a1c12;--shadow:none;';
+    const isDark = this.props.dark ?? false;
+    const names = ['Draft', 'Review text', 'Audio', 'Spot check', 'Ready', 'Released'];
+    const unit = (n, goal, meta, stageIdx, current, detail, action) => {
+      const stages = names.map((_, i) => ({
+        done: i < stageIdx,
+        now: current && i === stageIdx,
+        todo: i > stageIdx || (!current && i === stageIdx)
+      }));
+      return {
+        n, goal, meta, current, notCurrent: !current, stages,
+        stage: current ? names[stageIdx] : (detail === 'Up next' ? 'Up next' : 'Not started'),
+        detail: current ? detail : '',
+        stageLabel: 'Unit ' + n + ': ' + (current ? names[stageIdx] + ', ' + detail : 'not started'),
+        action, moreLabel: 'More actions for Unit ' + n
+      };
+    };
+    return {
+      themeVars: isDark ? dark : light,
+      segments: Array.from({ length: 10 }, (_, i) => ({ active: i === 0, idle: i !== 0 })),
+      sections: [
+        { title: 'Section 1 · First conversations', meta: '5 units', units: [
+          unit(1, 'I can greet people at any time of day and say goodbye', 'u01 · 13 words and phrases', 1, true, '· 4 waiting', 'Review'),
+          unit(2, 'I can say my name, ask for someone else’s and respond', 'u02 · 10 words and phrases', 0, false, 'Up next', 'Draft'),
+          unit(3, 'I can ask how someone is and say please, thank you and sorry', 'u03 · 14 words and phrases', 0, false, '', 'Draft'),
+          unit(4, 'I can say where I’m from and ask people to repeat or slow down', 'u04 · 14 words and phrases', 0, false, '', 'Draft'),
+          unit(5, 'I can introduce my family and ask about someone else’s', 'u05 · 15 words and phrases', 0, false, '', 'Draft')
+        ]},
+        { title: 'Section 2 · Everyday needs', meta: '5 units · starts with a jump-ahead test', units: [
+          unit(6, 'I can accept or politely turn down food and drink', 'u06 · 16 words and phrases', 0, false, '', 'Draft'),
+          unit(7, 'I can ask where a place is and understand short answers', 'u07 · 13 words and phrases', 0, false, '', 'Draft'),
+          unit(8, 'I can ask the price, understand small numbers and haggle', 'u08 · 12 words and phrases', 0, false, '', 'Draft'),
+          unit(9, 'I can suggest a day and time to meet', 'u09 · 18 words and phrases', 0, false, '', 'Draft'),
+          unit(10, 'I can say what I like and don’t like', 'u10 · 12 words and phrases', 0, false, '', 'Draft')
+        ]}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

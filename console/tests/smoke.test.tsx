@@ -23,6 +23,11 @@ describe('console root layout', () => {
     const bridge = fakeBridge({
       'GET /config': CONFIG,
       'GET /session': ok(REVIEWER),
+      'GET /courses/zz-synthetic-dev/status': ok({
+        courseId: 'zz-synthetic-dev',
+        languageCode: 'zz-synthetic',
+        units: [],
+      }),
       'GET /courses': ok([
         {
           courseId: 'zz-synthetic-dev',
@@ -34,9 +39,9 @@ describe('console root layout', () => {
     });
     global.fetch = bridge.fetch;
     render(<RootLayout />);
-    expect(await screen.findByRole('heading', { name: 'Soro Review Console' })).toBeTruthy();
-    expect(screen.getByText('Signed in as rev-zz-01')).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
-    expect(await screen.findByText('zz-synthetic-dev (zz-synthetic)')).toBeTruthy();
+    expect(await screen.findByRole('navigation', { name: 'Console' })).toBeTruthy();
+    expect(screen.getByTestId('reviewer-id').textContent).toBe('rev-zz-01');
+    // The dashboard, in the shell's main region, for the reviewer's one course.
+    expect(await screen.findByRole('heading', { name: 'zz-synthetic-dev', level: 1 })).toBeTruthy();
   });
 });

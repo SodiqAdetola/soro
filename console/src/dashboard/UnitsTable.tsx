@@ -1,151 +1,363 @@
-// A course's units on the dashboard (spec 002 T061; US3; docs/design/README.md "Data table"): each
-// unit's review state counts (items and sentences together, clips apart), its spot check and
-// whether it is ready, with links to its text and audio review and, for the maintainer, to draft
-// it. A unit of the plan not generated yet is marked so. j/k move between rows.
+// A course's units on the dashboard (spec 002 T061; US3; docs/design/console/Main.dc.html),
+// grouped by section in plan order. Each unit shows its can-do, what it holds, where it stands on
+// the six-step tracker and the one action it needs next; its other screens (text, audio, spot
+// check and, for the maintainer, Draft) are in its "more actions" menu. A unit of the plan not
+// generated yet is marked so. j/k move between rows (app/index.tsx).
 import { Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
-import { Link } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import type { StateCounts, UnitStatus } from '../gateway/types.ts';
+import type { UnitStatus } from '../gateway/types.ts';
 import { useConsoleT, type ConsoleKey } from '../i18n/index.ts';
+import { Action, card, fonts, Segment } from '../ui/controls.tsx';
+import { Glyph } from '../ui/icons.tsx';
+import { Menu, type MenuItem } from '../ui/Menu.tsx';
+import { STAGES, type Need, type UnitProgress } from './progress.ts';
 
-const sum = (a: StateCounts, b: StateCounts, k: keyof StateCounts) => a[k] + b[k];
+export type UnitView = { unit: UnitStatus; progress: UnitProgress; n: number };
 
-const COLUMNS: [keyof StateCounts, ConsoleKey][] = [
-  ['inReview', 'console.dashboard.col.inReview'],
-  ['changesRequested', 'console.dashboard.col.changes'],
-  ['drafted', 'console.dashboard.col.drafted'],
-  ['approved', 'console.dashboard.col.approved'],
-  ['voiced', 'console.dashboard.col.voiced'],
-  ['released', 'console.dashboard.col.released'],
-];
+const enc = encodeURIComponent;
+
+/** Where a unit's next action leads, and whether only the maintainer has it. */
+export function actionHref(courseId: string, unitId: string, need: Need): string | undefined {
+  const unit = `/c/${enc(courseId)}/u/${enc(unitId)}`;
+  const draft = `/owner/c/${enc(courseId)}/u/${enc(unitId)}/draft`;
+  switch (need) {
+    case 'reviewText':
+      return `${unit}/text`;
+    case 'reviewAudio':
+      return `${unit}/audio`;
+    case 'spotCheck':
+      return `${unit}/spot-check`;
+    case 'draftItems':
+    case 'draftSentences':
+    case 'redoText':
+    case 'voice':
+      return draft;
+    case 'release':
+      return `/owner/c/${enc(courseId)}/release`;
+    case 'released':
+      return `/c/${enc(courseId)}/preview`;
+    case 'notReady':
+      return undefined;
+  }
+}
+
+const OWNER_NEEDS: ReadonlySet<Need> = new Set([
+  'draftItems',
+  'draftSentences',
+  'redoText',
+  'voice',
+  'release',
+]);
+export const ownerOnly = (need: Need) => OWNER_NEEDS.has(need);
+
+/** The step's detail ("4 waiting"), or none. */
+function detailKey(
+  p: UnitProgress,
+  u: UnitStatus,
+): [ConsoleKey, Record<string, unknown>] | undefined {
+  switch (p.need) {
+    case 'reviewText':
+    case 'redoText':
+    case 'voice':
+    case 'reviewAudio':
+      return [`console.stage.detail.${p.need}`, { count: p.count }];
+    case 'draftSentences':
+    case 'notReady':
+      return [`console.stage.detail.${p.need}`, {}];
+    case 'draftItems':
+      return u.sectionApproved ? undefined : ['console.stage.detail.designNotApproved', {}];
+    case 'spotCheck':
+      return u.spotCheck.at ? ['console.stage.detail.spotStale', {}] : undefined;
+    case 'released':
+      return u.released.packVersion !== undefined
+        ? ['console.stage.detail.released', { version: u.released.packVersion }]
+        : undefined;
+    default:
+      return undefined;
+  }
+}
 
 export function UnitsTable({
   courseId,
+  sectionIndex,
   units,
+  nextUp,
+  upNext,
   ownerLinks = false,
+  hasAudio = true,
+  menuFor,
+  onMenu,
 }: {
   courseId: string;
-  units: UnitStatus[];
-  /** The maintainer's Draft link on each row (owner-links.ts). */
+  sectionIndex: number;
+  units: UnitView[];
+  /** The unit number of the course's "Next up", if any. */
+  nextUp?: number;
+  /** The unit number labelled "Up next". */
+  upNext?: number;
   ownerLinks?: boolean;
+  hasAudio?: boolean;
+  /** The unit whose menu is open. */
+  menuFor?: string;
+  onMenu: (unitId: string | undefined) => void;
 }) {
   const t = useConsoleT();
   const styles = useStyles(makeStyles);
-  const header = (key: ConsoleKey, numeric = false) => (
-    <View role="columnheader" style={[styles.cell, styles.head, numeric && styles.num]} key={key}>
-      <Text variant="label" color="textMuted">
-        {t(key)}
-      </Text>
-    </View>
-  );
   return (
-    <View
-      role="table"
-      aria-label={t('console.dashboard.tableLabel', { courseId })}
-      style={styles.table}
-    >
-      <View role="row" style={styles.row}>
-        {header('console.dashboard.col.unit')}
-        {COLUMNS.map(([, key]) => header(key, true))}
-        {header('console.dashboard.col.clips', true)}
-        {header('console.dashboard.col.spotCheck')}
-        {header('console.dashboard.col.ready')}
-        {header('console.dashboard.col.open')}
+    <View style={styles.section}>
+      <View style={styles.head}>
+        <Text role="heading" aria-level={2} style={styles.sectionTitle}>
+          {t('console.dashboard.section', { n: sectionIndex })}
+        </Text>
+        <Text style={styles.sectionMeta} color="textMuted">
+          {t('console.dashboard.sectionMeta', { count: units.length })}
+        </Text>
       </View>
-      {units.map((u) => (
-        <View role="row" key={u.unitId} style={styles.row} testID={`unit-${u.unitId}`}>
-          <View role="rowheader" style={[styles.cell, styles.unit]}>
-            <Text>{t('console.dashboard.unit', { unitId: u.unitId, title: u.title })}</Text>
-            {!u.generated ? (
-              <Text variant="bodyS" color="textMuted">
-                {t('console.dashboard.notGenerated')}
-              </Text>
-            ) : null}
-            {!u.sectionApproved ? (
-              <Text variant="bodyS" color="incorrect">
-                {t('console.dashboard.sectionNotApproved')}
-              </Text>
-            ) : null}
-          </View>
-          {COLUMNS.map(([k]) => (
-            <View role="cell" key={k} style={[styles.cell, styles.num]}>
-              <Text>{String(sum(u.counts.items, u.counts.sentences, k))}</Text>
-            </View>
-          ))}
-          <View role="cell" style={[styles.cell, styles.num]}>
-            <Text>{String(u.counts.clips.inReview)}</Text>
-          </View>
-          <View role="cell" style={styles.cell}>
-            <Text variant="bodyS" color={u.spotCheck.coversCurrentScope ? 'text' : 'textMuted'}>
-              {u.spotCheck.coversCurrentScope
-                ? t('console.dashboard.spotCovered', { at: (u.spotCheck.at ?? '').slice(0, 10) })
-                : u.spotCheck.at
-                  ? t('console.dashboard.spotStale')
-                  : t('console.dashboard.spotNone')}
-            </Text>
-          </View>
-          <View role="cell" style={styles.cell}>
-            <Text variant="label" color={u.ready ? 'correct' : 'textMuted'}>
-              {u.ready ? t('console.dashboard.ready') : t('console.dashboard.notReady')}
-            </Text>
-          </View>
-          <View role="cell" style={[styles.cell, styles.links]}>
-            <Link
-              href={`/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(u.unitId)}/text`}
-              aria-label={t('console.dashboard.textLink', { unitId: u.unitId })}
-              style={styles.link}
-            >
-              <Text color="link">{t('console.dashboard.text')}</Text>
-            </Link>
-            <Link
-              href={`/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(u.unitId)}/audio`}
-              aria-label={t('console.dashboard.audioLink', { unitId: u.unitId })}
-              style={styles.link}
-            >
-              <Text color="link">{t('console.dashboard.audio')}</Text>
-            </Link>
-            <Link
-              href={`/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(u.unitId)}/spot-check`}
-              aria-label={t('console.dashboard.spotLink', { unitId: u.unitId })}
-              style={styles.link}
-            >
-              <Text color="link">{t('console.dashboard.spot')}</Text>
-            </Link>
-            {ownerLinks ? (
-              <Link
-                href={`/owner/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(u.unitId)}/draft`}
-                aria-label={t('console.dashboard.draftLink', { unitId: u.unitId })}
-                style={styles.link}
-              >
-                <Text color="link">{t('console.dashboard.draft')}</Text>
-              </Link>
-            ) : null}
-          </View>
-        </View>
-      ))}
+      <View
+        role="list"
+        aria-label={t('console.dashboard.unitsLabel', { n: sectionIndex })}
+        style={styles.card}
+      >
+        {units.map((v, i) => (
+          <UnitRow
+            key={v.unit.unitId}
+            view={v}
+            first={i === 0}
+            courseId={courseId}
+            current={v.n === nextUp}
+            upNext={v.n === upNext}
+            ownerLinks={ownerLinks}
+            hasAudio={hasAudio}
+            menuOpen={menuFor === v.unit.unitId}
+            onMenu={(open) => onMenu(open ? v.unit.unitId : undefined)}
+          />
+        ))}
+      </View>
     </View>
   );
 }
 
-const makeStyles = (t: Theme) =>
-  StyleSheet.create({
-    table: {
-      backgroundColor: t.color.surface,
-      borderRadius: t.radius.m,
-      borderWidth: 1,
-      borderColor: t.color.border,
-    },
+function UnitRow({
+  view: { unit: u, progress: p, n },
+  first,
+  courseId,
+  current,
+  upNext,
+  ownerLinks,
+  hasAudio,
+  menuOpen,
+  onMenu,
+}: {
+  view: UnitView;
+  first: boolean;
+  courseId: string;
+  current: boolean;
+  upNext: boolean;
+  ownerLinks: boolean;
+  hasAudio: boolean;
+  menuOpen: boolean;
+  onMenu: (open: boolean) => void;
+}) {
+  const t = useConsoleT();
+  const styles = useStyles(makeStyles);
+  const active = p.started || current;
+  const stageName =
+    p.stage >= STAGES.length
+      ? t('console.stage.released')
+      : active
+        ? t(`console.stage.${STAGES[p.stage]!}`)
+        : upNext
+          ? t('console.stage.upNext')
+          : t('console.stage.notStarted');
+  const detail = active || p.need === 'released' ? detailKey(p, u) : undefined;
+  const detailText = detail ? t(detail[0], detail[1] as never) : '';
+  const href = actionHref(courseId, u.unitId, p.need);
+  const showAction = !!href && (!ownerOnly(p.need) || ownerLinks);
+  const actionLabel = t(`console.stage.action.${p.need as Exclude<Need, 'notReady'>}`);
+
+  const enc2 = (s: string) => encodeURIComponent(s);
+  const base = `/c/${enc2(courseId)}/u/${enc2(u.unitId)}`;
+  const menu: MenuItem[] = [
+    ...(u.generated
+      ? [
+          {
+            key: 'text',
+            label: t('console.dashboard.textItem'),
+            accessibilityLabel: t('console.dashboard.textLink', { unitId: u.unitId }),
+            href: `${base}/text`,
+          },
+          ...(hasAudio
+            ? [
+                {
+                  key: 'audio',
+                  label: t('console.dashboard.audioItem'),
+                  accessibilityLabel: t('console.dashboard.audioLink', { unitId: u.unitId }),
+                  href: `${base}/audio`,
+                },
+              ]
+            : []),
+          {
+            key: 'spot',
+            label: t('console.dashboard.spotItem'),
+            accessibilityLabel: t('console.dashboard.spotLink', { unitId: u.unitId }),
+            href: `${base}/spot-check`,
+          },
+        ]
+      : []),
+    ...(ownerLinks
+      ? [
+          {
+            key: 'draft',
+            label: t('console.dashboard.draftItem'),
+            accessibilityLabel: t('console.dashboard.draftLink', { unitId: u.unitId }),
+            href: `/owner/c/${enc2(courseId)}/u/${enc2(u.unitId)}/draft`,
+          },
+        ]
+      : []),
+  ];
+
+  const meta = !u.generated
+    ? t('console.dashboard.unitMetaNotDrafted', { unitId: u.unitId })
+    : p.sentences
+      ? t('console.dashboard.unitMetaSentences', {
+          unitId: u.unitId,
+          items: p.items,
+          sentences: p.sentences,
+        })
+      : t('console.dashboard.unitMeta', { unitId: u.unitId, items: p.items });
+
+  return (
+    <View
+      role="listitem"
+      testID={`unit-${u.unitId}`}
+      style={[styles.row, !first && styles.rowRule, menuOpen && styles.rowRaised]}
+    >
+      <View style={styles.who}>
+        <View style={[styles.num, current ? styles.numCurrent : styles.numIdle]}>
+          <Text style={styles.numText} color={current ? 'onPrimary' : 'textMuted'}>
+            {String(n)}
+          </Text>
+        </View>
+        <View style={styles.whoText}>
+          <Text style={styles.goal}>{u.title}</Text>
+          <Text style={styles.meta} color="textMuted">
+            {meta}
+          </Text>
+          {!u.sectionApproved ? (
+            <Text style={styles.meta} color="incorrect">
+              {t('console.dashboard.sectionNotApproved')}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.track}>
+        <View
+          role="img"
+          aria-label={
+            detailText
+              ? t('console.dashboard.trackerLabelDetail', {
+                  n,
+                  stage: stageName,
+                  detail: detailText,
+                })
+              : t('console.dashboard.trackerLabel', { n, stage: stageName })
+          }
+          style={styles.segments}
+        >
+          {STAGES.map((s, i) => (
+            <Segment
+              key={s}
+              height={6}
+              state={i < p.stage ? 'done' : i === p.stage && active ? 'current' : 'todo'}
+            />
+          ))}
+        </View>
+        <Text style={styles.meta} color="textMuted" aria-hidden>
+          <Text style={styles.stage}>{stageName}</Text>
+          {detailText ? ` · ${detailText}` : ''}
+        </Text>
+      </View>
+      <View style={styles.actions}>
+        {showAction ? (
+          <Action
+            size="m"
+            variant={current ? 'primary' : 'secondary'}
+            label={actionLabel}
+            accessibilityLabel={t('console.stage.actionLabel', { action: actionLabel, n })}
+            href={href}
+          />
+        ) : null}
+        {menu.length ? (
+          <Menu
+            label={t('console.dashboard.more', { n })}
+            items={menu}
+            open={menuOpen}
+            onOpenChange={onMenu}
+            triggerStyle={styles.more}
+            trigger={<Glyph name="more" color="textMuted" />}
+          />
+        ) : (
+          <View style={styles.morePlaceholder} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+const makeStyles = (t: Theme) => {
+  const f = fonts(t);
+  return StyleSheet.create({
+    section: { gap: t.space[3] },
+    head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+    sectionTitle: { fontFamily: f.semibold, fontSize: 20, lineHeight: 26 },
+    sectionMeta: { fontFamily: f.regular, fontSize: 14, lineHeight: 20 },
+    card: card(t),
     row: {
       flexDirection: 'row',
-      borderBottomWidth: 1,
-      borderBottomColor: t.color.border,
+      flexWrap: 'wrap',
       alignItems: 'center',
+      rowGap: t.space[4],
+      columnGap: t.space[6],
+      paddingVertical: t.space[4],
+      paddingHorizontal: t.space[5],
     },
-    head: { backgroundColor: t.color.surfaceSunken },
-    cell: { paddingVertical: t.space[2], paddingHorizontal: t.space[3], flex: 1, minHeight: 24 },
-    unit: { flex: 3 },
-    num: { alignItems: 'flex-end' },
-    links: { flexDirection: 'row', gap: t.space[3] },
-    link: { minHeight: 24, minWidth: 24, justifyContent: 'center' },
+    rowRule: { borderTopWidth: 1, borderTopColor: t.color.border },
+    rowRaised: { zIndex: 10 },
+    who: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 320,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+    },
+    num: {
+      width: 36,
+      height: 36,
+      borderRadius: t.radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    numCurrent: { backgroundColor: t.color.primary },
+    numIdle: { backgroundColor: t.color.surfaceSunken },
+    numText: { fontFamily: f.semibold, fontSize: 15, lineHeight: 20 },
+    whoText: { gap: 2, minWidth: 0, flexShrink: 1 },
+    goal: { fontFamily: f.semibold, fontSize: 16, lineHeight: 22 },
+    meta: { fontFamily: f.regular, fontSize: 13, lineHeight: 18 },
+    stage: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18 },
+    track: { flexGrow: 0, flexShrink: 1, flexBasis: 240, gap: 6 },
+    segments: { flexDirection: 'row', gap: t.space[1] },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], marginStart: 'auto' },
+    more: {
+      width: 44,
+      height: 44,
+      borderRadius: t.radius.m,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    morePlaceholder: { width: 44, height: 44 },
   });
+};

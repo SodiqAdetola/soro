@@ -186,8 +186,8 @@ describe('text review screen', () => {
     const bridge = setup();
     await screen.findByRole('region', { name: 'Learning item li.wA' });
     await key('r');
-    const dialog = screen.getByRole('dialog', { name: 'Reject li.wA' });
-    const confirm = within(dialog).getByRole('button', { name: 'Reject' });
+    const dialog = screen.getByRole('dialog', { name: 'Request changes on li.wA' });
+    const confirm = within(dialog).getByRole('button', { name: 'Request changes' });
     expect(confirm.getAttribute('aria-disabled')).toBe('true');
     const reason = within(dialog).getByLabelText('Reason (required)');
     // Shortcuts are off while typing: `a` here is text, not Approve.
@@ -261,7 +261,7 @@ describe('text review screen', () => {
     await key('e');
     expect(
       screen.getByText(
-        'Only the maintainer can correct text here. Reject it with a reason instead.',
+        'Only the maintainer can correct text here. Request changes with a reason instead.',
       ),
     ).toBeTruthy();
   });

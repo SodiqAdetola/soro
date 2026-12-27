@@ -2,7 +2,9 @@
 
 Screens are a non-binding layout reference (constitution X); the keyboard map and the states
 below are binding, because tests and SC-001 to SC-003 depend on them. All copy comes from
-`console/locales/en.json`. Desktop layout, minimum window 1280 × 800.
+`console/locales/en.json`. The layout is the approved redesign in `docs/design/console/`
+(2026-12-27): a desktop tool that also works in a narrow window (the sidebar moves above the page,
+and the queue below the entry), checked by screenshot tests at 1440 and 420 px wide.
 
 ## Routes
 
@@ -27,7 +29,8 @@ plan unit not generated yet. Reviewers, and a hosted build, get none of these li
 
 ## Keyboard map
 
-Shown in a help overlay (`?`) and as hints beside the buttons. Shortcuts are inactive while a
+Shown in a help overlay (`?`) and as hints on the buttons. `c` and `n` (added 2026-12-27 with the
+redesign, whose buttons read "Correct" and "Make a new take") do the same as `e` and `r`. Shortcuts are inactive while a
 text field has focus, except `Esc` and `Mod+Enter`.
 
 | Key | Text review | Audio review | Elsewhere |
@@ -38,8 +41,9 @@ text field has focus, except `Esc` and `Mod+Enter`.
 | `→` / `←` | – | Next / previous clip | – |
 | `1`…`9` | – | Play take *n* | – |
 | `a` | Approve | Approve current take | – |
-| `e` | Edit (correct) | – | – |
+| `e`, `c` | Edit (correct) | – | – |
 | `r` | Reject (asks for reason) | Request new take (asks for reason) | – |
+| `n` | – | Request new take (asks for reason) | – |
 | `p` | – | Play all / stop | – |
 | `Mod+Enter` | Save and confirm in a dialog | Confirm in a dialog | Confirm |
 | `Esc` | Close dialog, cancel edit | Stop playback, close dialog | Close |

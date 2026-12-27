@@ -20,7 +20,7 @@ test('a reviewer decides a unit’s text with the keyboard only', async ({ page 
   await expect(second).not.toHaveAttribute('aria-label', firstName!);
   await expect(second).toBeFocused();
 
-  // Reject the next with a reason, from the keyboard.
+  // Request changes on the next, with a reason, from the keyboard.
   const secondName = await second.getAttribute('aria-label');
   await page.keyboard.press('r');
   const dialog = page.getByRole('dialog');

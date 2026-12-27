@@ -1,6 +1,7 @@
-// Spec 002 T061 (US3; FR-010, FR-011): the dashboard's units table and, for the maintainer, the
-// budget panel.
-import { screen, within } from '@testing-library/react';
+// Spec 002 T061 (US3; FR-010, FR-011; docs/design/console/Main.dc.html): the dashboard's units by
+// section, each with its step and next action worked out from the real status, the "Next up" card
+// and, for the maintainer, this month's spend.
+import { fireEvent, screen, within } from '@testing-library/react';
 import Dashboard from '../app/index.tsx';
 import { Guard } from '../src/auth/Guard.tsx';
 import type { UnitStatus } from '../src/gateway/types.ts';
@@ -107,37 +108,62 @@ function show(session = REVIEWER, status: typeof STATUS = STATUS) {
 
 beforeEach(() => window.sessionStorage.clear());
 
+const row = (unitId: string) => screen.getByTestId(`unit-${unitId}`);
+async function openMenu(unitId: string, n: number) {
+  fireEvent.click(within(row(unitId)).getByRole('button', { name: `More actions for Unit ${n}` }));
+  return within(row(unitId)).getByRole('menu');
+}
+
 describe('dashboard', () => {
-  it('lists each unit with its counts, spot check and readiness, linking to its review', async () => {
+  it('shows each unit’s step and its one next action, from the real status', async () => {
     show();
-    const table = await screen.findByRole('table', { name: 'Units of zz-synthetic-dev' });
-    const u1 = within(table).getByTestId('unit-u1');
-    const cells = within(u1)
-      .getAllByRole('cell')
-      .map((c) => c.textContent);
-    // In review, changes requested, drafted, approved, voiced, released (items and sentences).
-    expect(cells.slice(0, 6)).toEqual(['5', '1', '2', '0', '0', '0']);
-    expect(within(u1).getByText('Not checked')).toBeTruthy();
-    expect(within(u1).getByText('Not ready')).toBeTruthy();
-    expect(within(u1).getByRole('link', { name: 'Text review of u1' }).getAttribute('href')).toBe(
+    const u1 = await screen.findByTestId('unit-u1');
+    expect(within(u1).getByText('can-do u1')).toBeTruthy();
+    expect(within(u1).getByText('u1 · 6 words and phrases · 2 sentences')).toBeTruthy();
+    // Items and sentences in review together: 3 + 2.
+    expect(within(u1).getByRole('img', { name: 'Unit 1: Review text, 5 waiting' })).toBeTruthy();
+    expect(within(u1).getByRole('link', { name: 'Review: Unit 1' }).getAttribute('href')).toBe(
       '/c/zz-synthetic-dev/u/u1/text',
     );
-    expect(within(u1).getByRole('link', { name: 'Audio review of u1' }).getAttribute('href')).toBe(
-      '/c/zz-synthetic-dev/u/u1/audio',
-    );
-    const u3 = within(table).getByTestId('unit-u3');
-    expect(within(u3).getByText('Covers it (checked 2026-12-21)')).toBeTruthy();
-    expect(within(u3).getByText('Ready')).toBeTruthy();
+    const u3 = row('u3');
+    expect(within(u3).getByRole('img', { name: 'Unit 2: Ready' })).toBeTruthy();
+    // Releasing is the maintainer's: a reviewer has no action on a ready unit.
+    expect(within(u3).queryByRole('link', { name: /^Release/ })).toBeNull();
+  });
+
+  it('keeps every unit’s review screens in its menu', async () => {
+    show();
+    await screen.findByTestId('unit-u1');
+    const menu = await openMenu('u1', 1);
     expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map((h) => h.textContent),
-    ).toContain('Clips in review');
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((l) => [l.getAttribute('aria-label'), l.getAttribute('href')]),
+    ).toEqual([
+      ['Text review of u1', '/c/zz-synthetic-dev/u/u1/text'],
+      ['Audio review of u1', '/c/zz-synthetic-dev/u/u1/audio'],
+      ['Spot check of u1', '/c/zz-synthetic-dev/u/u1/spot-check'],
+    ]);
+  });
+
+  it('says what to do next, with the first unit a reviewer can act on', async () => {
+    show();
+    const next = await screen.findByTestId('next-up');
+    expect(
+      within(next).getByRole('heading', { name: 'Finish reviewing Unit 1’s words and phrases' }),
+    ).toBeTruthy();
+    expect(within(next).getByText('5 of 8 are waiting for you.')).toBeTruthy();
+    expect(within(next).getByRole('link', { name: 'Review 5 items' }).getAttribute('href')).toBe(
+      '/c/zz-synthetic-dev/u/u1/text',
+    );
+    expect(
+      screen.getByRole('img', { name: /^Course progress: 0 of 2 units released/ }),
+    ).toBeTruthy();
   });
 
   it('shows no budget to a reviewer, and does not ask for it', async () => {
     const bridge = show();
-    await screen.findByRole('table');
+    await screen.findByTestId('next-up');
     expect(screen.queryByTestId('budget')).toBeNull();
     expect(bridge.calls.some((c) => c.path === '/budget')).toBe(false);
   });
@@ -145,59 +171,79 @@ describe('dashboard', () => {
   it('shows the maintainer this month’s spend against each cap', async () => {
     show({ ...REVIEWER, isMaintainer: true });
     const budget = await screen.findByTestId('budget');
-    expect(within(budget).getByText('Spend this month (2027-01)')).toBeTruthy();
-    expect(
-      within(budget).getByText('tts.synthesize: the $5.00 cap is reached ($5.00 spent)'),
-    ).toBeTruthy();
-    expect(
-      within(budget).getByText(
-        'draft.item, draft.sentence, draft.alternatives: $3.62 of $15.00 spent, $11.38 left',
-      ),
-    ).toBeTruthy();
+    expect(within(budget).getByRole('heading', { name: 'Spend this month' })).toBeTruthy();
+    expect(within(budget).getByText('January 2027')).toBeTruthy();
+    const caps = within(budget)
+      .getAllByTestId('spend-cap')
+      .map((c) => c.textContent);
+    expect(caps).toEqual([
+      'Voice audioCap reached: $5.00 of $5.00',
+      'Drafting text$3.62 of $15.00',
+    ]);
   });
 
-  it('gives the maintainer a Draft link on each unit row and a Release link for the course', async () => {
+  it('gives the maintainer Draft in each unit’s menu and the owner actions', async () => {
     show({ ...REVIEWER, isMaintainer: true });
-    const table = await screen.findByRole('table', { name: 'Units of zz-synthetic-dev' });
-    for (const id of ['u1', 'u3']) {
-      const row = within(table).getByTestId(`unit-${id}`);
+    await screen.findByTestId('unit-u1');
+    for (const [id, n] of [
+      ['u1', 1],
+      ['u3', 2],
+    ] as const) {
+      const menu = await openMenu(id, n);
       expect(
-        within(row)
-          .getByRole('link', { name: `Draft ${id}` })
+        within(menu)
+          .getByRole('menuitem', { name: `Draft ${id}` })
           .getAttribute('href'),
       ).toBe(`/owner/c/zz-synthetic-dev/u/${id}/draft`);
+      fireEvent.keyDown(menu, { key: 'Escape' });
     }
     expect(
-      screen.getByRole('link', { name: 'Release zz-synthetic-dev' }).getAttribute('href'),
+      within(row('u3')).getByRole('link', { name: 'Release: Unit 2' }).getAttribute('href'),
     ).toBe('/owner/c/zz-synthetic-dev/release');
   });
 
   it('gives a reviewer no Draft or Release link', async () => {
     show();
-    const table = await screen.findByRole('table');
-    expect(within(table).queryByRole('link', { name: /^Draft / })).toBeNull();
-    expect(screen.queryByRole('link', { name: /^Release / })).toBeNull();
+    await screen.findByTestId('unit-u1');
+    const menu = await openMenu('u1', 1);
+    expect(within(menu).queryByRole('menuitem', { name: /^Draft / })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^(Release|Draft)/ })).toBeNull();
   });
 
-  it('lists a unit not generated yet from the plan, marked as such, ready to draft', async () => {
+  it('lists units not generated yet from the plan, marked as such, ready to draft', async () => {
     show(
       { ...REVIEWER, isMaintainer: true },
       {
         ...STATUS,
         units: [
           unit('u01', { title: 'I can greet people.', generated: false }),
-          unit('u05', { title: 'I can order food.', generated: false, sectionApproved: false }),
+          unit('u02', { title: 'I can say my name.', generated: false }),
+          unit('u05', {
+            title: 'I can order food.',
+            generated: false,
+            sectionApproved: false,
+            sectionId: 'a2',
+          }),
         ],
       },
     );
-    const table = await screen.findByRole('table', { name: 'Units of zz-synthetic-dev' });
-    const u01 = within(table).getByTestId('unit-u01');
-    expect(within(u01).getByText('u01: I can greet people.')).toBeTruthy();
-    expect(within(u01).getByText('Not generated yet')).toBeTruthy();
+    const u01 = await screen.findByTestId('unit-u01');
+    expect(within(u01).getByText('I can greet people.')).toBeTruthy();
+    expect(within(u01).getByText('u01 · not drafted yet')).toBeTruthy();
     expect(within(u01).queryByText('Section design not approved')).toBeNull();
-    expect(within(u01).getByRole('link', { name: 'Draft u01' })).toBeTruthy();
-    const u05 = within(table).getByTestId('unit-u05');
-    expect(within(u05).getByText('Section design not approved')).toBeTruthy();
+    expect(within(u01).getByRole('link', { name: 'Draft: Unit 1' }).getAttribute('href')).toBe(
+      '/owner/c/zz-synthetic-dev/u/u01/draft',
+    );
+    expect(within(row('u02')).getByRole('img', { name: 'Unit 2: Up next' })).toBeTruthy();
+    expect(within(row('u05')).getByText('Section design not approved')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Section 2' })).toBeTruthy();
+    const next = screen.getByTestId('next-up');
+    expect(
+      within(next).getByRole('heading', { name: 'Draft Unit 1’s words and phrases' }),
+    ).toBeTruthy();
+    expect(within(next).getByRole('link', { name: 'Draft Unit 1' }).getAttribute('href')).toBe(
+      '/owner/c/zz-synthetic-dev/u/u01/draft',
+    );
   });
 });
 

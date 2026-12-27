@@ -14,7 +14,8 @@ export async function signIn(page: Page, email = 'reviewer@example.test') {
   await page.getByLabel('Code from the email').focus();
   await page.keyboard.type('123456');
   await page.keyboard.press('Enter');
-  await expect(page.getByText(/^Signed in as /)).toBeVisible();
+  // Signed in: the sidebar shows the reviewer.
+  await expect(page.getByTestId('reviewer-id')).toBeVisible();
 }
 
 export async function axeClean(page: Page) {

@@ -2,12 +2,11 @@
 // A unit's clips, each beside its approved text with the voice that made it and any flags.
 // Space plays and pauses, ←/→ move to the next or previous clip and play it, 1–9 play a take,
 // p plays every clip in order and Esc stops. Approving a clip with several takes approves the
-// chosen take and requests changes on the others; r requests a new take with a reason. A clip that
+// chosen take and requests changes on the others; n (or r) requests a new take with a reason. A clip that
 // cannot be played cannot be approved. Playback is said in words, never by sound alone.
-import { Button, InfoCard, Text } from '@soro/frontend/ui';
-import { useStyles, type Theme } from '@soro/frontend/theme';
+import { InfoCard, Text } from '@soro/frontend/ui';
+import { useStyles, useTheme, type Theme } from '@soro/frontend/theme';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { createClipPlayer, type AudioLike, type PlayerState } from '../../audio/player.ts';
 import { Waveform } from '../../audio/waveform.tsx';
@@ -15,10 +14,19 @@ import { useAuth } from '../../auth/AuthProvider.tsx';
 import type { Issue } from '../../gateway/bridge.ts';
 import type { AudioReviewEntry, Take } from '../../gateway/types.ts';
 import { useConsoleT } from '../../i18n/index.ts';
-import { Kbd } from '../../ui/Kbd.tsx';
+import { Action, Chip, fonts } from '../../ui/controls.tsx';
+import { Glyph } from '../../ui/icons.tsx';
 import { useAnnounce } from '../../ui/LiveRegion.tsx';
 import { Empty, ErrorState, Loading, useIssueText } from '../../ui/states.tsx';
 import { useReviewKeys, type ReviewAction } from '../keyboard.ts';
+import {
+  EntryCard,
+  Queue,
+  ReviewColumns,
+  ReviewHeader,
+  ReviewState,
+  ShortcutLegend,
+} from '../ReviewLayout.tsx';
 import { StateChip } from '../StateChip.tsx';
 import { ReasonDialog } from '../text/dialogs.tsx';
 
@@ -43,6 +51,7 @@ export function AudioReview({
   const announce = useAnnounce();
   const issueText = useIssueText();
   const styles = useStyles(makeStyles);
+  const theme = useTheme();
 
   const [entries, setEntries] = useState<AudioReviewEntry[]>();
   const [loadErrors, setLoadErrors] = useState<Issue[]>();
@@ -239,11 +248,17 @@ export function AudioReview({
   };
   useReviewKeys('audio', onAction, !!entries?.length);
 
-  if (loadErrors?.[0]?.code === 'NO_TTS_PROVIDER')
-    return <Empty message={t('console.audio.noAudio')} />;
-  if (loadErrors) return <ErrorState errors={loadErrors} onRetry={() => void load()} />;
-  if (!entries) return <Loading />;
-  if (!entries.length) return <Empty />;
+  const state =
+    loadErrors?.[0]?.code === 'NO_TTS_PROVIDER' ? (
+      <Empty message={t('console.audio.noAudio')} />
+    ) : loadErrors ? (
+      <ErrorState errors={loadErrors} onRetry={() => void load()} />
+    ) : !entries ? (
+      <Loading />
+    ) : !entries.length ? (
+      <Empty />
+    ) : undefined;
+  if (state || !entries) return <ReviewState>{state}</ReviewState>;
   const allDone = entries.every((e) => decided.has(keyOf(e)));
   const takeOf = (url: string) => entries.flatMap((e) => e.takes).find((x) => x.clipUrl === url);
   const playback =
@@ -262,200 +277,314 @@ export function AudioReview({
               },
             );
   const cantPlay = !!take && unplayable.has(take.clipUrl);
+  const done = entries.filter((e) => decided.has(keyOf(e))).length;
+  const left = entries.length - done;
+  const isDecided = !!entry && decided.has(keyOf(entry));
+  const playingThis = !!take && player.kind === 'playing' && player.url === take.clipUrl;
+  const isMaintainer = auth.state.kind === 'signedIn' && auth.state.session.isMaintainer;
 
   return (
-    <View style={styles.split}>
-      <View role="list" aria-label={t('console.audio.listLabel')} style={styles.list}>
-        {entries.map((e, i) => (
-          <Pressable
-            role="listitem"
-            key={keyOf(e)}
-            onPress={() => moveTo(i, false)}
-            style={[styles.listRow, i === index && styles.listRowCurrent]}
-            aria-current={i === index ? 'true' : undefined}
-          >
-            <Text variant="bodyS">{t('console.audio.entryLabel', { ownerId: e.ownerId })}</Text>
-            <Text variant="label" color="textMuted">
-              {decided.has(keyOf(e))
-                ? t('console.text.status.decided')
-                : t('console.text.status.in_review')}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={styles.detail}>
-        <Text variant="title" role="heading">
-          {t('console.audio.title', { unitId })}
-        </Text>
-        {auth.state.kind === 'signedIn' && auth.state.session.isMaintainer ? (
-          <Link
-            href={`/owner/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(unitId)}/draft?run=redo`}
-            style={styles.link}
-          >
-            <Text color="link">{t('console.draft.voiceRequested')}</Text>
-          </Link>
-        ) : null}
-        {allDone ? (
-          <View role="status">
-            <InfoCard title={t('console.audio.allDone')} />
-          </View>
-        ) : null}
-        {notice ? (
-          <View role="status">
-            <Text>{notice}</Text>
-          </View>
-        ) : null}
-        <View role="status" aria-live="polite" testID="playback">
-          <Text variant="bodyStrong">
-            {playingAll
-              ? t('console.audio.playingAllState', {
-                  all: t('console.audio.playingAll', playingAll),
-                  state: playback,
-                })
-              : playback}
-          </Text>
+    <View>
+      <ReviewHeader
+        eyebrow={t('console.audio.eyebrow', { unitId })}
+        title={t('console.audio.title')}
+        done={done}
+        total={entries.length}
+        rest={t('console.audio.progressRest', { left })}
+        label={t('console.audio.progressLabel', { done, total: entries.length, left })}
+      />
+      {allDone ? (
+        <View role="status" style={styles.banner}>
+          <InfoCard title={t('console.audio.allDone')} />
         </View>
+      ) : null}
+      <ReviewColumns>
         {entry && take ? (
-          <View
-            ref={region as never}
-            role="region"
-            aria-label={t('console.audio.entryLabel', { ownerId: entry.ownerId })}
-            tabIndex={-1}
-            style={styles.entry}
+          <EntryCard
+            regionRef={region}
+            label={t('console.audio.entryLabel', { ownerId: entry.ownerId })}
           >
-            <Text variant="label" color="textMuted">
-              {t('console.audio.position', { n: index + 1, total: entries.length })}
-            </Text>
-            <Text variant="label">{t('console.audio.text')}</Text>
-            <Text
-              variant="targetBody"
-              {...({ lang: entry.text.lang, dir: entry.text.writingDirection } as object)}
-            >
-              {entry.text.text}
-            </Text>
-            <Text>{t('console.audio.voice', { voiceName: take.voiceName })}</Text>
-            {entry.flags.length ? (
-              <Text color="incorrect">
-                {t('console.audio.flags', { flags: entry.flags.join(', ') })}
+            <View style={styles.chips}>
+              <Chip label={t(`console.text.kindChip.${entry.ownerKind}`)} />
+              <Chip
+                tone="accent"
+                label={t('console.audio.voiceChip', { voiceName: take.voiceName })}
+              />
+              <Text style={styles.position} color="textMuted">
+                {t('console.audio.clipPosition', { n: index + 1, total: entries.length })}
               </Text>
-            ) : null}
-            <View role="radiogroup" aria-label={t('console.audio.takes')} style={styles.takes}>
-              {entry.takes.map((tk, i) => (
-                <Pressable
-                  key={tk.version}
-                  role="radio"
-                  aria-checked={i === takeAt}
-                  aria-label={t('console.audio.takeOption', { take: takeLabel(tk), n: i + 1 })}
-                  onPress={() => {
-                    setTakeAt(i);
-                    clips.play(tk.clipUrl);
-                  }}
-                  style={[styles.take, i === takeAt && styles.takeCurrent]}
-                >
-                  <Kbd keys={String(i + 1)} />
-                  <Text>{takeLabel(tk)}</Text>
-                  <StateChip status={tk.status} />
-                </Pressable>
-              ))}
             </View>
-            <Waveform
-              take={take}
-              fetchMedia={(u) => auth.review.media(u)}
-              {...(audio.decode ? { decode: audio.decode } : {})}
-            />
+            {notice ? (
+              <View role="status">
+                <Text>{notice}</Text>
+              </View>
+            ) : null}
+            <View style={styles.heroBlock}>
+              <Text
+                style={styles.hero}
+                {...({ lang: entry.text.lang, dir: entry.text.writingDirection } as object)}
+              >
+                {entry.text.text}
+              </Text>
+            </View>
+            <View style={styles.player}>
+              <Pressable
+                role="button"
+                aria-label={t(
+                  playingThis ? 'console.audio.pauseTakeLabel' : 'console.audio.playTakeLabel',
+                  {
+                    take: takeLabel(take),
+                  },
+                )}
+                onPress={() => clips.toggle(take.clipUrl)}
+                style={({ pressed }) => [
+                  styles.playButton,
+                  { boxShadow: pressed ? 'none' : `0 3px 0 ${theme.color.primaryPressed}` },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Glyph name={playingThis ? 'pause' : 'play'} size={26} color="onPrimary" />
+              </Pressable>
+              <Waveform
+                take={take}
+                fetchMedia={(u) => auth.review.media(u)}
+                {...(audio.decode ? { decode: audio.decode } : {})}
+                status={
+                  <View role="status" aria-live="polite" testID="playback">
+                    <Text style={styles.playback}>
+                      {playingAll
+                        ? t('console.audio.playingAllState', {
+                            all: t('console.audio.playingAll', playingAll),
+                            state: playback,
+                          })
+                        : playback}
+                    </Text>
+                  </View>
+                }
+              />
+            </View>
             {cantPlay ? (
               <View role="alert">
                 <Text color="incorrect">{t('console.audio.cantPlay')}</Text>
               </View>
             ) : null}
-            <View style={styles.actions}>
-              <View style={styles.action}>
-                <Button
-                  label={
-                    player.kind === 'playing' ? t('console.audio.pause') : t('console.audio.play')
-                  }
-                  variant="secondary"
-                  onPress={() => clips.toggle(take.clipUrl)}
-                />
-                <Kbd keys="Space" />
-              </View>
-              <View style={styles.action}>
-                <Button
-                  label={playingAll ? t('console.audio.stop') : t('console.audio.playAll')}
-                  variant="secondary"
-                  onPress={playAll}
-                />
-                <Kbd keys="p" />
-              </View>
-              <View style={styles.action}>
-                <Button
-                  label={t('console.audio.approve')}
-                  disabled={busy || cantPlay || decided.has(keyOf(entry))}
-                  onPress={() => void approve()}
-                />
-                <Kbd keys="a" />
-              </View>
-              <View style={styles.action}>
-                <Button
-                  label={t('console.audio.requestTake')}
-                  variant="secondary"
-                  disabled={busy || decided.has(keyOf(entry))}
-                  onPress={() => setDialog(true)}
-                />
-                <Kbd keys="r" />
+            <View style={styles.takesBlock}>
+              <Text style={styles.small} color="textMuted">
+                {t('console.audio.takes')}
+              </Text>
+              <View role="radiogroup" aria-label={t('console.audio.takes')} style={styles.takes}>
+                {entry.takes.map((tk, i) => (
+                  <Pressable
+                    key={tk.version}
+                    role="radio"
+                    aria-checked={i === takeAt}
+                    aria-label={t('console.audio.takeOption', { take: takeLabel(tk), n: i + 1 })}
+                    onPress={() => {
+                      setTakeAt(i);
+                      clips.play(tk.clipUrl);
+                    }}
+                    style={[styles.take, i === takeAt && styles.takeCurrent]}
+                  >
+                    <Glyph
+                      name="play"
+                      size={16}
+                      color={i === takeAt ? 'onPrimarySubtle' : 'text'}
+                    />
+                    <Text style={styles.takeName} color={i === takeAt ? 'onPrimarySubtle' : 'text'}>
+                      {tk.takeIndex
+                        ? t('console.audio.takeShort', { n: tk.takeIndex })
+                        : takeLabel(tk)}
+                    </Text>
+                    <View style={styles.takeEnd}>
+                      {i === takeAt && entry.takes.length > 1 ? (
+                        <Text style={styles.takeChosen} color="onPrimarySubtle">
+                          {t('console.audio.chosen')}
+                        </Text>
+                      ) : (
+                        <StateChip status={tk.status} />
+                      )}
+                    </View>
+                  </Pressable>
+                ))}
               </View>
             </View>
-          </View>
+            <View style={styles.flags}>
+              {entry.flags.length ? (
+                <View style={styles.flag}>
+                  <Glyph name="cross" size={18} color="incorrect" />
+                  <Text style={styles.flagText} color="incorrect">
+                    {t('console.audio.flags', { flags: entry.flags.join(', ') })}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.flag}>
+                  <Glyph name="check" size={18} color="correct" />
+                  <Text style={styles.flagText}>{t('console.audio.noFlags')}</Text>
+                </View>
+              )}
+            </View>
+            <View style={styles.actions}>
+              <Action
+                variant="primary"
+                label={
+                  entry.takes.length > 1
+                    ? t('console.audio.approveTake', { n: takeAt + 1 })
+                    : t('console.audio.approve')
+                }
+                kbd="A"
+                disabled={busy || cantPlay || isDecided}
+                onPress={() => void approve()}
+              />
+              <Action
+                label={t('console.audio.requestTake')}
+                kbd="N"
+                disabled={busy || isDecided}
+                onPress={() => {
+                  clips.stop();
+                  setDialog(true);
+                }}
+              />
+              <View style={styles.links}>
+                {isMaintainer ? (
+                  <Action
+                    variant="link"
+                    label={t('console.draft.voiceRequested')}
+                    href={`/owner/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(unitId)}/draft?run=redo`}
+                  />
+                ) : null}
+                <Action
+                  variant="link"
+                  label={
+                    playingAll ? t('console.audio.stop') : t('console.audio.playAll', { unitId })
+                  }
+                  onPress={playAll}
+                />
+              </View>
+            </View>
+          </EntryCard>
         ) : null}
-        {dialog && entry ? (
-          <ReasonDialog
-            title={t('console.audio.requestTitle', { ownerId: entry.ownerId })}
-            body={t('console.audio.requestBody')}
-            confirmLabel={t('console.audio.requestConfirm')}
-            busy={busy}
-            onConfirm={(reason) => void requestTake(reason)}
-            onCancel={() => setDialog(false)}
-          />
-        ) : null}
-      </View>
+        <Queue
+          title={t('console.audio.queueTitle', { unitId })}
+          label={t('console.audio.listLabel')}
+          rows={entries.map((e, i) => {
+            const isDone = decided.has(keyOf(e));
+            const state = isDone ? 'decided' : i === index ? 'current' : 'waiting';
+            return {
+              key: keyOf(e),
+              current: i === index,
+              state,
+              stateLabel: t(`console.audio.icon.${state === 'decided' ? 'approved' : state}`),
+              primary: (
+                <Text
+                  style={styles.queueText}
+                  numberOfLines={1}
+                  {...({ lang: e.text.lang, dir: e.text.writingDirection } as object)}
+                >
+                  {e.text.text}
+                </Text>
+              ),
+              secondary: e.takes[0]?.voiceName ?? e.ownerId,
+              onPress: () => moveTo(i, false),
+            };
+          })}
+        />
+      </ReviewColumns>
+      <ShortcutLegend
+        items={[
+          [['Space'], t('console.audio.legend.play')],
+          [['1–9'], t('console.audio.legend.take')],
+          [['A'], t('console.audio.legend.approve')],
+          [['N'], t('console.audio.legend.newTake')],
+          [['J', 'K'], t('console.audio.legend.move')],
+        ]}
+      />
+      {dialog && entry ? (
+        <ReasonDialog
+          title={t('console.audio.requestTitle', { ownerId: entry.ownerId })}
+          body={t('console.audio.requestBody')}
+          confirmLabel={t('console.audio.requestConfirm')}
+          busy={busy}
+          onConfirm={(reason) => void requestTake(reason)}
+          onCancel={() => setDialog(false)}
+        />
+      ) : null}
     </View>
   );
 }
 
-const makeStyles = (t: Theme) =>
-  StyleSheet.create({
-    split: { flexDirection: 'row', gap: t.space[5], flex: 1 },
-    list: {
-      minWidth: 320,
-      backgroundColor: t.color.surface,
-      borderEndWidth: 1,
-      borderEndColor: t.color.border,
-    },
-    listRow: {
-      paddingVertical: t.space[2],
-      paddingHorizontal: t.space[3],
-      minHeight: 24,
-      borderBottomWidth: 1,
-      borderBottomColor: t.color.border,
-    },
-    listRowCurrent: { backgroundColor: t.color.primarySubtle },
-    detail: { flex: 1, gap: t.space[4] },
-    entry: { gap: t.space[3] },
-    takes: { flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' },
-    take: {
+const makeStyles = (t: Theme) => {
+  const f = fonts(t);
+  return StyleSheet.create({
+    banner: { marginTop: t.space[5] },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] },
+    position: { fontFamily: f.regular, fontSize: 14, lineHeight: 20 },
+    heroBlock: { gap: 6 },
+    hero: { fontFamily: f.targetStrong, fontSize: 52, lineHeight: 72 },
+    player: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: t.space[2],
-      paddingVertical: t.space[1],
-      paddingHorizontal: t.space[2],
-      minHeight: 24,
-      borderWidth: 2,
-      borderColor: t.color.borderStrong,
+      gap: t.space[5],
+      paddingVertical: 18,
+      paddingHorizontal: t.space[5],
       borderRadius: t.radius.m,
+      backgroundColor: t.color.surfaceSunken,
+    },
+    playButton: {
+      width: 64,
+      height: 64,
+      flexShrink: 0,
+      borderRadius: t.radius.pill,
+      backgroundColor: t.color.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pressed: { transform: [{ translateY: 3 }] },
+    playback: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18, color: t.color.text },
+    takesBlock: { gap: 10 },
+    small: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18 },
+    takes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    take: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 140,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minHeight: 52,
+      paddingHorizontal: 14,
+      borderRadius: t.radius.m,
+      borderWidth: 1,
+      borderColor: t.color.borderStrong,
       backgroundColor: t.color.surface,
     },
-    takeCurrent: { borderColor: t.color.primary, backgroundColor: t.color.primarySubtle },
-    actions: { flexDirection: 'row', gap: t.space[3], alignItems: 'center', flexWrap: 'wrap' },
-    link: { minHeight: 24, justifyContent: 'center' },
-    action: { flexDirection: 'row', gap: t.space[1], alignItems: 'center' },
+    takeCurrent: {
+      borderWidth: 2,
+      paddingHorizontal: 13,
+      borderColor: t.color.primary,
+      backgroundColor: t.color.primarySubtle,
+    },
+    takeName: { fontFamily: f.semibold, fontSize: 15, lineHeight: 20, flexShrink: 0 },
+    takeEnd: { marginStart: 'auto' },
+    takeChosen: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18 },
+    flags: { flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space[2], columnGap: t.space[5] },
+    flag: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+    flagText: { fontFamily: f.regular, fontSize: 15, lineHeight: 20 },
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: t.space[3],
+      borderTopWidth: 1,
+      borderTopColor: t.color.border,
+      paddingTop: 22,
+    },
+    links: {
+      marginStart: 'auto',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: t.space[5],
+    },
+    queueText: { fontFamily: f.target, fontSize: 16, lineHeight: 22 },
   });
+};

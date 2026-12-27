@@ -3,13 +3,20 @@
     "title": "‮Soro Review Console‬",
     "loading": "‮Loading…‬",
     "nav": {
-      "label": "‮Main‬",
+      "label": "‮Console‬",
       "dashboard": "‮Dashboard‬",
       "reports": "‮Problem reports‬",
-      "signedInAs": "‮Signed in as ‬{reviewerId}",
       "signOut": "‮Sign out‬",
       "help": "‮Keyboard shortcuts‬",
-      "design": "‮Design approvals‬"
+      "design": "‮Design approvals‬",
+      "reviewGroup": "‮Review‬",
+      "ownerGroup": "‮Owner‬",
+      "text": "‮Text review‬",
+      "audio": "‮Audio review‬",
+      "spot": "‮Spot checks‬",
+      "release": "‮Release‬",
+      "maintainer": "‮Maintainer · ‬{languages}",
+      "reviewer": "‮Reviewer · ‬{languages}"
     },
     "token": {
       "title": "‮Open the link printed by soro console‬",
@@ -80,13 +87,14 @@
       "nextClip": "‮Next or previous clip‬",
       "take": "‮Play take 1 to 9‬",
       "approve": "‮Approve‬",
-      "edit": "‮Edit (correct)‬",
-      "reject": "‮Reject or request a new take (asks for a reason)‬",
+      "edit": "‮Correct (also e)‬",
+      "reject": "‮Request changes, or a new take (asks for a reason)‬",
       "playAll": "‮Play all, or stop‬",
       "confirm": "‮Save and confirm‬",
       "escape": "‮Close, cancel or stop playback‬",
       "dashboard": "‮Go to the dashboard‬",
-      "help": "‮Show these shortcuts‬"
+      "help": "‮Show these shortcuts‬",
+      "newTake": "‮Make a new take (asks for a reason)‬"
     },
     "courses": {
       "title": "‮Your courses‬",
@@ -94,7 +102,7 @@
       "item": "{courseId}‮ (‬{targetLanguage}‮, from ‬{baseLanguage}‮)‬"
     },
     "text": {
-      "title": "‮Text review: unit ‬{unitId}",
+      "title": "‮Review words and phrases‬",
       "listLabel": "‮Entries in review‬",
       "entryLabel": "{kind} {id}",
       "kind": {
@@ -127,19 +135,19 @@
       "check": "{checkId}‮: ‬{verdict}‮ (‬{score}‮)‬",
       "failedChecks": "‮Failed checks: ‬{checks}",
       "approve": "‮Approve‬",
-      "edit": "‮Edit‬",
-      "reject": "‮Reject‬",
-      "editUnavailable": "‮Only the maintainer can correct text here. Reject it with a reason instead.‬",
+      "edit": "‮Correct‬",
+      "reject": "‮Request changes‬",
+      "editUnavailable": "‮Only the maintainer can correct text here. Request changes with a reason instead.‬",
       "editPart": "‮Part to correct‬",
       "editField": "‮Corrected text‬",
       "save": "‮Save and re-check‬",
       "cancel": "‮Cancel‬",
       "saving": "‮Saving and re-checking…‬",
       "corrected": "‮Saved as version ‬{version}‮ and re-checked. Look at the new checks, then approve.‬",
-      "rejectTitle": "‮Reject ‬{id}",
+      "rejectTitle": "‮Request changes on ‬{id}",
       "rejectBody": "‮Every part still in review gets “changes requested” with your reason.‬",
       "reason": "‮Reason (required)‬",
-      "rejectConfirm": "‮Reject‬",
+      "rejectConfirm": "‮Request changes‬",
       "confirmSaveTitle": "‮Save this correction?‬",
       "confirmSaveBody": "‮It becomes a new version of ‬{itemId}‮. The old version gets “changes requested”, and the checks run on the new one before you can approve.‬",
       "confirmSave": "‮Save‬",
@@ -148,13 +156,42 @@
       "decidedElsewhere": "{id}‮ was decided elsewhere first. Its entry has been refreshed.‬",
       "allDone": "‮Every entry in this unit is decided.‬",
       "position": "{n}‮ of ‬{total}",
-      "partOption": "{role}‮ · ‬{itemId}"
+      "partOption": "{role}‮ · ‬{itemId}",
+      "eyebrow": "{unitId}‮ · Pass 1 of 2: text‬",
+      "eyebrowNoAudio": "{unitId}‮ · Text review‬",
+      "back": "‮Dashboard‬",
+      "progress": "{done}‮ of ‬{total}",
+      "progressRest": "‮reviewed · ‬{left}‮ left‬",
+      "progressLabel": "{done}‮ of ‬{total}‮ reviewed, ‬{left}‮ left‬",
+      "queueTitle": "{unitId}‮ items‬",
+      "skip": "‮Skip for now‬",
+      "itemPosition": "‮Item ‬{n}‮ of ‬{total}",
+      "kindChip": {
+        "learningItem": "‮Word or phrase‬",
+        "sentence": "‮Sentence‬"
+      },
+      "alsoAccepted": "‮Also accepted‬",
+      "tiles": "‮Tiles‬",
+      "autoChecks": "‮Automatic checks‬",
+      "icon": {
+        "approved": "‮Approved‬",
+        "requested": "‮Changes requested‬",
+        "waiting": "‮Waiting‬",
+        "current": "‮Reviewing now‬"
+      },
+      "legend": {
+        "approve": "‮Approve‬",
+        "edit": "‮Correct‬",
+        "reject": "‮Request changes‬",
+        "move": "‮Next / previous‬",
+        "help": "‮All shortcuts‬"
+      }
     },
     "dialog": {
       "cancel": "‮Cancel‬"
     },
     "audio": {
-      "title": "‮Audio review: unit ‬{unitId}",
+      "title": "‮Listen and approve‬",
       "listLabel": "‮Clips in review‬",
       "entryLabel": "‮Clip for ‬{ownerId}",
       "text": "‮Approved text‬",
@@ -165,10 +202,10 @@
       "playTake": "‮Play take ‬{n}",
       "play": "‮Play‬",
       "pause": "‮Pause‬",
-      "playAll": "‮Play all‬",
+      "playAll": "‮Play all in ‬{unitId}",
       "stop": "‮Stop‬",
-      "approve": "‮Approve this take‬",
-      "requestTake": "‮Request a new take‬",
+      "approve": "‮Approve‬",
+      "requestTake": "‮Make a new take‬",
       "requestTitle": "‮Request a new take of ‬{ownerId}",
       "requestBody": "‮This take gets “changes requested” with your reason, and a new take can be voiced.‬",
       "requestConfirm": "‮Request a new take‬",
@@ -189,54 +226,68 @@
       "position": "{n}‮ of ‬{total}",
       "wave": {
         "label": "‮Waveform of the master and the trimmed clip‬",
-        "master": "‮Master‬",
+        "master": "‮Untrimmed recording, with the cut‬",
         "clip": "‮Trimmed clip‬",
         "cut": "‮Cut‬",
         "text": "‮Master ‬{source}‮ s long; pause from ‬{start}‮ s to ‬{end}‮ s; cut at ‬{cut}‮ s.‬"
       },
       "takeOption": "{take}‮. Press ‬{n}‮ to play it‬",
-      "playingAllState": "{all}‮. ‬{state}"
+      "playingAllState": "{all}‮. ‬{state}",
+      "eyebrow": "{unitId}‮ · Pass 2 of 2: audio‬",
+      "progressRest": "‮approved · ‬{left}‮ left‬",
+      "progressLabel": "{done}‮ of ‬{total}‮ approved, ‬{left}‮ left‬",
+      "queueTitle": "{unitId}‮ clips‬",
+      "clipPosition": "‮Clip ‬{n}‮ of ‬{total}",
+      "voiceChip": "‮Voice: ‬{voiceName}",
+      "approveTake": "‮Approve take ‬{n}",
+      "playTakeLabel": "‮Play ‬{take}",
+      "pauseTakeLabel": "‮Pause ‬{take}",
+      "chosen": "‮Chosen‬",
+      "noFlags": "‮No flags from the checks‬",
+      "icon": {
+        "approved": "‮Decided‬",
+        "waiting": "‮Waiting‬",
+        "current": "‮Listening now‬"
+      },
+      "legend": {
+        "play": "‮Play‬",
+        "take": "‮Choose take‬",
+        "approve": "‮Approve‬",
+        "newTake": "‮New take‬",
+        "move": "‮Next / previous‬"
+      },
+      "takeShort": "‮Take ‬{n}"
     },
     "dashboard": {
       "title": "‮Dashboard‬",
-      "course": "{courseId}‮ (‬{targetLanguage}‮)‬",
-      "tableLabel": "‮Units of ‬{courseId}",
-      "col": {
-        "unit": "‮Unit‬",
-        "inReview": "‮In review‬",
-        "changes": "‮Changes requested‬",
-        "drafted": "‮Drafted‬",
-        "approved": "‮Approved‬",
-        "voiced": "‮Voiced‬",
-        "released": "‮Released‬",
-        "clips": "‮Clips in review‬",
-        "spotCheck": "‮Spot check‬",
-        "ready": "‮Ready‬",
-        "open": "‮Open‬"
-      },
       "unit": "{unitId}‮: ‬{title}",
-      "spotCovered": "‮Covers it (checked ‬{at}‮)‬",
-      "spotStale": "‮Out of date‬",
-      "spotNone": "‮Not checked‬",
-      "ready": "‮Ready‬",
-      "notReady": "‮Not ready‬",
       "sectionNotApproved": "‮Section design not approved‬",
       "textLink": "‮Text review of ‬{unitId}",
       "audioLink": "‮Audio review of ‬{unitId}",
-      "text": "‮Text‬",
-      "audio": "‮Audio‬",
-      "budgetTitle": "‮Spend this month (‬{month}‮)‬",
-      "cap": "{tasks}‮: $‬{spent}‮ of $‬{limit}‮ spent, $‬{left}‮ left‬",
-      "capReached": "{tasks}‮: the $‬{limit}‮ cap is reached ($‬{spent}‮ spent)‬",
       "noCaps": "‮No spending caps are in force this month.‬",
       "spotLink": "‮Spot check of ‬{unitId}",
-      "spot": "‮Spot check‬",
-      "previewLink": "‮Preview ‬{courseId}‮ as a learner‬",
-      "notGenerated": "‮Not generated yet‬",
       "draft": "‮Draft‬",
       "draftLink": "‮Draft ‬{unitId}",
-      "release": "‮Release‬",
-      "releaseLink": "‮Release ‬{courseId}"
+      "label": "‮Course ‬{name}",
+      "switchCourse": "‮Course: ‬{name}‮. Choose a course‬",
+      "preview": "‮Preview as a learner‬",
+      "eyebrow": "{courseId}‮ · ‬{count,plural,one{‮Section 1‬} other{‮Sections 1–‬#}}",
+      "progressLine": "{released}‮ of ‬{total}‮ units released · ‬{inProgress}‮ in progress‬",
+      "progressLabel": "‮Course progress: ‬{released}‮ of ‬{total}‮ units released, ‬{inProgress}‮ in progress‬",
+      "section": "‮Section ‬{n}",
+      "sectionMeta": "{count,plural,one{#‮ unit‬} other{#‮ units‬}}",
+      "unitsLabel": "‮Units of section ‬{n}",
+      "unitMeta": "{unitId}‮ · ‬{items,plural,one{#‮ word or phrase‬} other{#‮ words and phrases‬}}",
+      "unitMetaSentences": "{unitId}‮ · ‬{items,plural,one{#‮ word or phrase‬} other{#‮ words and phrases‬}}‮ · ‬{sentences,plural,one{#‮ sentence‬} other{#‮ sentences‬}}",
+      "unitMetaNotDrafted": "{unitId}‮ · not drafted yet‬",
+      "more": "‮More actions for Unit ‬{n}",
+      "previewUnit": "‮Preview the course‬",
+      "textItem": "‮Text review‬",
+      "audioItem": "‮Audio review‬",
+      "spotItem": "‮Spot check‬",
+      "draftItem": "‮Draft and voice‬",
+      "trackerLabel": "‮Unit ‬{n}‮: ‬{stage}",
+      "trackerLabelDetail": "‮Unit ‬{n}‮: ‬{stage}‮, ‬{detail}"
     },
     "draft": {
       "title": "‮Draft and voice: unit ‬{unitId}",
@@ -383,6 +434,106 @@
       "cancel": "‮Cancel‬",
       "published": "‮Published‬",
       "expires": "‮This build is good until ‬{time}‮.‬"
+    },
+    "brand": "‮Soro‬",
+    "product": "‮Review console‬",
+    "course": {
+      "name": "{target}‮ for ‬{base}‮ speakers‬"
+    },
+    "stage": {
+      "draft": "‮Draft‬",
+      "text": "‮Review text‬",
+      "audio": "‮Audio‬",
+      "spot": "‮Spot check‬",
+      "ready": "‮Ready‬",
+      "released": "‮Released‬",
+      "notStarted": "‮Not started‬",
+      "upNext": "‮Up next‬",
+      "detail": {
+        "reviewText": "{count}‮ waiting‬",
+        "redoText": "{count}‮ to redo‬",
+        "voice": "{count}‮ to voice‬",
+        "reviewAudio": "{count}‮ waiting‬",
+        "draftSentences": "‮sentences next‬",
+        "notReady": "‮not ready yet‬",
+        "spotStale": "‮out of date‬",
+        "released": "‮version ‬{version}",
+        "designNotApproved": "‮design not approved‬"
+      },
+      "action": {
+        "reviewText": "‮Review‬",
+        "redoText": "‮Draft‬",
+        "draftItems": "‮Draft‬",
+        "draftSentences": "‮Draft‬",
+        "voice": "‮Voice‬",
+        "reviewAudio": "‮Listen‬",
+        "spotCheck": "‮Spot check‬",
+        "release": "‮Release‬",
+        "released": "‮Preview‬"
+      },
+      "actionLabel": "{action}‮: Unit ‬{n}"
+    },
+    "next": {
+      "eyebrow": "‮Next up‬",
+      "open": "‮Open Unit ‬{n}",
+      "reviewText": {
+        "title": "‮Finish reviewing Unit ‬{n}‮’s words and phrases‬",
+        "titleSentences": "‮Finish reviewing Unit ‬{n}‮’s sentences‬",
+        "body": "{count}‮ of ‬{total}‮ are waiting for you.‬",
+        "bodyThenSentences": "{count}‮ of ‬{total}‮ are waiting for you. Once they’re approved, you can draft Unit ‬{n}‮’s sentences.‬",
+        "action": "‮Review ‬{count,plural,one{#‮ item‬} other{#‮ items‬}}"
+      },
+      "redoText": {
+        "title": "‮Rework what came back in Unit ‬{n}",
+        "body": "{count,plural,one{#‮ entry needs‬} other{#‮ entries need‬}}‮ changes. Correct them in text review, or draft them again.‬",
+        "action": "‮Draft Unit ‬{n}"
+      },
+      "draftItems": {
+        "title": "‮Draft Unit ‬{n}‮’s words and phrases‬",
+        "body": "‮Its plan is approved. You’ll see the cost before anything is spent.‬",
+        "bodyNotApproved": "‮Approve this section’s design first: drafting checks it.‬",
+        "action": "‮Draft Unit ‬{n}",
+        "actionDesign": "‮Open design approvals‬"
+      },
+      "draftSentences": {
+        "title": "‮Draft Unit ‬{n}‮’s sentences‬",
+        "body": "‮Its words and phrases are approved. You’ll see the cost before anything is spent.‬",
+        "action": "‮Draft sentences‬"
+      },
+      "voice": {
+        "title": "‮Voice Unit ‬{n}",
+        "body": "{count,plural,one{#‮ approved text has‬} other{#‮ approved texts have‬}}‮ no clip yet. You’ll see the cost before anything is spent.‬",
+        "action": "‮Voice Unit ‬{n}"
+      },
+      "reviewAudio": {
+        "title": "‮Listen to Unit ‬{n}‮’s clips‬",
+        "body": "{count,plural,one{#‮ clip is‬} other{#‮ clips are‬}}‮ waiting for you.‬",
+        "action": "‮Review ‬{count,plural,one{#‮ clip‬} other{#‮ clips‬}}"
+      },
+      "spotCheck": {
+        "title": "‮Spot-check Unit ‬{n}",
+        "body": "‮Its text and audio are approved. Go through it once, as a learner would meet it.‬",
+        "action": "‮Start the spot check‬"
+      },
+      "release": {
+        "title": "‮Release Unit ‬{n}",
+        "body": "‮It passes every check and is ready for learners.‬",
+        "action": "‮Open release‬"
+      },
+      "none": {
+        "title": "‮Nothing is waiting for you‬",
+        "body": "‮New work shows here when a unit is drafted or voiced.‬",
+        "bodyOwner": "‮Every unit is released.‬"
+      }
+    },
+    "spend": {
+      "title": "‮Spend this month‬",
+      "draft": "‮Drafting text‬",
+      "voice": "‮Voice audio‬",
+      "amount": "‮$‬{spent}‮ of $‬{limit}",
+      "reached": "‮Cap reached: $‬{spent}‮ of $‬{limit}",
+      "none": "‮No spending caps are in force this month.‬",
+      "note": "‮Calls stop when a cap is reached.‬"
     }
   }
 }
