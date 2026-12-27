@@ -10,6 +10,7 @@ import { checkCommand } from './commands/check.ts';
 import { courseGenerateCommand } from './commands/course-generate.ts';
 import { budgetStatusCommand } from './commands/budget.ts';
 import { consoleCommand, defaultConsoleDeps } from './commands/console.ts';
+import { courseInitCommand } from './commands/course-init.ts';
 import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
 import { contentPullCommand } from './commands/content-pull.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
@@ -35,6 +36,7 @@ import type { Issue } from './lib/issues.ts';
 
 export const COMMANDS: Command[] = [
   packBuildCommand,
+  courseInitCommand,
   courseGenerateCommand,
   contentVerifyCommand,
   languageAddCommand,
