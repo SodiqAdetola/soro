@@ -705,7 +705,7 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-09 | OPEN | Crash reporting: Sentry EU region, PII scrubbing, size impact of the RN SDK on the app, and confirmation that it contains no ad or tracking components. GlitchTip as a fallback. | A configuration document and an app-size delta. A DPIA input describing what a crash report contains. | Crash reporting |
 | R-10 | OPEN | E2E and accessibility tooling: Maestro with Expo dev builds in GitHub Actions, airplane-mode toggling on Android emulators, iOS simulator network conditioning; what automated RN accessibility checks can and cannot catch. | A working CI job running one flow, plus a written list of the accessibility checks that stay manual. | CI |
 | R-11 | DONE (2026-11-28, see "R-11 results"; on-device confirmation pending) | i18n library: i18next + ICU plugin vs FormatJS on Hermes. Does Hermes support `Intl.PluralRules`, or is a polyfill needed? What is the bundle cost? | A plural and interpolation demo running in Hermes, and a bundle-size delta. | Frontend copy |
-| R-12 | SPIKE | AI text provider comparison for Yoruba. Candidate providers are evaluated on drafting sentences, distractors and accepted alternatives. The eval set is ~300 items verified by native speakers (Standard Yoruba). | Per provider: tone-mark accuracy, underdot accuracy, grammaticality (rated by native speakers), structured-output validity rate, and cost per 100 items. A recommendation per task (drafting, pre-review checks), with the eval scripts committed in `evals/`. | Content pipeline provider config (the per-language choice goes in the bundle's `ai-routing.json`). Retrieval-augmented drafting (research A19) is evaluated as a variant once R-19 clears a corpus. |
+| R-12 | DECIDED for Yoruba drafting (2026-12-26, see "R-12 results") | AI text provider comparison for Yoruba. Candidate providers are evaluated on drafting sentences, distractors and accepted alternatives. The eval set is ~300 items verified by native speakers (Standard Yoruba). | Per provider: tone-mark accuracy, underdot accuracy, grammaticality (rated by native speakers), structured-output validity rate, and cost per 100 items. A recommendation per task (drafting, pre-review checks), with the eval scripts committed in `evals/`. | Content pipeline provider config (the per-language choice goes in the bundle's `ai-routing.json`). Retrieval-augmented drafting (research A19) is evaluated as a variant once R-19 clears a corpus. |
 | R-13 | SPIKE (informal pass 2026-11-29, see "R-13 results"; formal blind check pending) | Yoruba text-to-speech provider. **Soro does not use native-speaker recordings (decided 2026-11-29): all target-language audio is AI-generated.** R-13 compares AI text-to-speech providers and voices only: for example ElevenLabs, 9jaLingo, and any others that support Yoruba and permit commercial use. Each candidate's licence and commercial terms are cleared by R-19 before its clips are generated for the eval, and a paid provider is flagged to the maintainer, with its cost, before adoption (CLAUDE.md "Budget"). | A short blind check of sampled clips per candidate by the primary reviewer (`rev-yo-01`), plus a second listener when one is available (decided 2026-11-29), provider and voice hidden, scoring **tone accuracy**, **vowel (underdot) accuracy**, **naturalness** and **clarity at slow speed** (0.7×, R-08). The set includes isolated words as well as sentences, since every learning-item form gets its own clip (FR-082), and MUST include tone minimal pairs and underdot pairs: **a voice that fails them fails, regardless of naturalness**. **Pronunciation input (FR-084)**: record which candidates accept phoneme or IPA input (and in which format), and for those, rate the same items generated from the marked text and from the g2p adapter's tone-marked transcription, comparing tone accuracy with and without it (the g2p adapter is used only once R-19 clears it). Also recorded per candidate: cost per 1,000 clips (or per character), licence and output-ownership terms, and whether it can be called from `tools/` only (no runtime calls). **Selection rule**: per language, the cheapest candidate whose ratings pass the bar set in `evals/tts/<code>/` before rating starts. **If none passes**, the language ships with audio-dependent exercises turned off (listening exercises excluded, audio-dependent speaking exercises replaced, by the existing modality and replacement rules; FR-010, FR-028, FR-032) until a provider passes. Every generated clip is then a content item approved under the policy in force (`shadow` at launch), like text; a rejected clip is regenerated with adjusted text, settings or voice, never recorded; and provenance records the provider, voice and settings (data-model.md `ContentItem.provenance`). | Launch content, pack building |
 | R-14 | LEGAL | **Future Nigeria launch only.** Soro is not offered in Nigerian storefronts at launch. Nigeria Data Protection Act (NDPA) 2023 and the GAID 2025: if Soro launches in Nigeria, Nigerian learners' data stored in a UK or EU region is a cross-border transfer. Questions: which lawful basis applies (adequacy, an NDPC-approved transfer instrument, consent, or contract necessity); whether a DPIA must be filed with the NDPC; whether Soro must register as a data controller; and the obligations of the age screen under NDPA child-data rules. Sources suggest the NDPC has not published a formal adequacy list. | Written advice from a Nigerian data-protection practitioner, a DPIA draft, a privacy notice, and any transfer instrument. It also sets the Nigerian age policy (18+, or verified parental consent). **This blocks only a future Nigeria launch.** It does not block the UK, US or Canada launch. | Future Nigeria launch |
 | R-15 | LEGAL | UK Age Appropriate Design Code, plus US COPPA and Canadian PIPEDA, as they apply to a 13+ service with a neutral age screen. Check: the age-screen design; teen defaults; the wording of account invitations for teens; and that using the device region to determine the country is acceptable in the launch markets. **Country determination must be revisited before launching in any market where region spoofing is common.** | A sign-off from the legal check, or a list of changes needed. | Launch |
@@ -713,6 +713,73 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 | R-17 | DECIDED (2026-11-29, see "R-17 results"); page built, not yet deployed | Web deletion page (Google Play requirement): a hosting choice (static page on Supabase Storage or another static host in the UK or EU) and the email-code ownership check. | A deployed page that meets Google Play's account-deletion requirements. | Play Store submission |
 | R-19 | LEGAL / OPEN | **Licence audit, per language, plus language-independent references.** Before integrating any corpus, dictionary, model or tool, confirm its licence and commercial-use terms (and share-alike and attribution duties). For Yoruba this includes: the Yankari corpus; each ÌròyìnSpeech release (the text corpus release is reported as CC BY-NC 4.0, and the audio as distributed by ELRA under its own licence); yotext; yoruba-g2p (reported as MIT); any diacritic-restoration model **and its training data**; and Wiktionary (CC BY-SA). **Language-independent (added 2026-11-29)**: the CEFR Companion Volume's terms of use (whether its level names and can-do descriptors may be quoted or adapted in a commercial app, and the attribution required; research A20); and, before any future spaced-repetition spec, FSRS and its TypeScript implementation, and Duolingo's half-life regression code and data (reported as MIT). These are recorded in `docs/curriculum/licence-audit.md`, not in a language bundle. | `resources.json` in the language's bundle records, for each resource: the licence ID and source, `commercialUse`, `shareAlike`, attribution duties, `audit.status` (`cleared` or `excluded`), the auditor and date, and `allowedUses`. The evidence is in `docs/languages/<code>/licence-audit.md`. **Anything non-commercial or share-alike is excluded from content generation** (no `draftingContext` use). Lookup-only use is allowed only where the terms permit it. | **All integration tasks for that language**: validator adapters, drafting retrieval and the agreement baseline (for Yoruba: T178, T180 on real data, T186) |
 | R-18 | SPIKE | How do VoiceOver (on the developer's iPhone 15) and TalkBack (in the pre-release Android check, T158) read text tagged as Yoruba? Is a Yoruba voice available, and what happens without one: is the text read with an English voice, spelled out, or skipped? Are tone marks and underdots read sensibly? | A behaviour matrix (platform × OS version × voice available or not) covering words, tone-marked words and feedback strings. A chosen fallback for when no Yoruba voice exists, for example a spoken description from locale strings ("ọkọ̀, with a low tone on the last vowel") alongside a button to play the approved audio. **SC-009 depends on this.** | SC-009, the screen-reader release check |
+
+### R-12 results (2026-12-26; T134)
+
+**Decision (2026-12-26, the maintainer as `rev-yo-01`)**: **Google `gemini-4-neon`** drafts
+Yoruba text (`draft.item`, `draft.sentence`, `draft.alternatives`), routed in
+`content/languages/yo/ai-routing.json`, on the soro project's Gemini API key (Keychain
+`soro-gemini-api-key`) and paid tier, through `ai/src/providers/google/text.ts`.
+
+**Scope, changed from the row above (decided 2026-12-26)**: Google only, two candidates
+(`gemini-3.8-flash` and `gemini-4-neon`), and an eval set of **40 items** from units u01–u02 of
+the approved `yo-from-en` plan (revision `rev-yo-01`, verified by `rev-yo-01`), not ~300. The set
+is built from course content, so it lives in the private soro-content repository
+(`evals/text/yo/`), with the run reports. It holds 23 words and phrases (drafted from the English
+alone, scored against the approved forms), 13 sentences written for the eval (other correct answers
+asked for), and 2 free-sentence calls. Both models ran with Google's default settings (thinking
+left at each model's default), `draft.sentence` version 2 and `draft.alternatives` version 2. The
+pre-review check (`check.toneDiacritics`) was not evaluated and stays unrouted (no budget: it
+fails closed).
+
+**Results** (live run 2026-12-26, 80 calls, every output valid on the first try or a retry):
+
+| | `gemini-3.8-flash` | `gemini-4-neon` |
+|---|---|---|
+| Words and phrases: tone and underdot marks right, of words written | 100% (49 of 50 words written) | 100% (49 of 50) |
+| Words and phrases: exactly the approved form | 20 of 23 | 22 of 23 |
+| Missing words; placeholders ("…") left out | 1 (the *o* of *Ǹlẹ́ o*); 2 | 1 (the same); 0 |
+| Other correct answers offered (36 items) | on 1 item | on 8 items |
+| Valid structured output | 100% | 100% |
+| Cost of the run | $0.304034 | $1.749348 |
+| Cost per 100 calls: `draft.item` / `draft.sentence` / `draft.alternatives` | $5.71 / $3.86 / $0.31 | $13.75 / $12.93 / $3.38 |
+| Mean latency: `draft.item` / `draft.sentence` / `draft.alternatives` | 103 s / 69 s / 7 s | 58 s / 49 s / 16 s |
+
+**Total cost of the run: $2.053379** (80 calls, from each response's reported token use, as
+logged by the budget guard). The run's stop was raised to $3 for it (the maintainer, 2026-12-26);
+the $5 monthly drafting cap also applied. Prices, from Google's pricing page read 2026-12-26
+(Standard paid tier, output including thinking tokens): `gemini-3.8-flash` $0.75 input and $3.75
+output per million tokens through 2026-12-31, then $1.50 and $7.50; `gemini-4-neon` $3.00 and
+$15.00 (`ai/config/text-providers.json`).
+
+**Why Neon (`rev-yo-01`'s judgement)**: Flash mixed casual and respectful forms in one sentence
+(*Káàárọ̀* with *yín* and *ẹ̀yin*), mislabelled *ẹ ǹlẹ́ o* as the friendly greeting, and so skipped a
+planned recycled item (the respectful *Ẹ ǹlẹ́*; `soro draft` would refuse that batch,
+`RECYCLE_UNUSED`). Neon kept one register per sentence, used every planned item, and its other
+correct answers were useful (for example *Bísí ni orúkọ mi*, *kí lorúkọ rẹ?*). Both marked every word
+they wrote correctly, so marks did not separate them; register, planned-item use and useful
+alternatives did. Neon costs about 5.8 times as much per run.
+
+**What changed after the run (decided 2026-12-26)**:
+- **Scorer**: missing words, extra words and left-out placeholders are reported apart from wrong
+  marks; a dropped word no longer counts as a tone or underdot error. The first report gave
+  83% / 96% "tone accuracy"; rescored on the same outputs, both are 100%.
+- **`draft.alternatives` 3**: accepted answers may use any correct, natural Yoruba, including words
+  not yet taught and contractions (*Ẹ kú ọ̀sán*, *kí lorúkọ*), because they are what learners may
+  type. Under version 2 neither model could offer the plan's "also accept" forms (0%), since they
+  use untaught words. Anything shown to learners (`draft.item`, `draft.sentence`) still uses taught
+  items only.
+- **Personal names**: sentences may use only the plan's approved names (Adé, Bísí, Túndé, Kẹ́mi,
+  Tọ́lá, Fúnmi; `personalNames`, `draft.sentence` 4). Neon had brought in *Adé*, which the unit did
+  not list.
+- **Budget**: the drafting cap (the three tasks together, evals included) is $5 a month, **$15 in
+  January 2027 only** (the launch drafting month), then $5 a month again from February 2027. It
+  fails closed (`ai/config/budgets.json`).
+
+**Limits of this result**: 40 items from two units, judged by one reviewer, not blind. Rate
+limits: Google's rate-limits page lists no figure for either model, so calls are paced under the
+project's measured 10 a minute. Re-run the suite (`soro eval run yoruba-text-drafting`) if the model,
+its price or the prompts change materially.
 
 ### R-13 results (2026-11-29, informal pass; T135)
 

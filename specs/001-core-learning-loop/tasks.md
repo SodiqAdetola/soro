@@ -1680,7 +1680,7 @@ without recorded evidence.
   `content verify` to pass, uploads to Storage, and updates `packs`. Add tests in
   `tools/tests/pack-publish.test.ts` (it refuses when verify fails, it refuses fixtures with
   `--env prod`, and it uploads and updates `packs` against the local Supabase stack).
-- [ ] T134 **SPIKE R-12**: build the Yoruba text eval in `evals/text/yo/`. The eval set has about
+- [x] T134 **SPIKE R-12**: build the Yoruba text eval in `evals/text/yo/`. The eval set has about
   300 items verified by `rev-yo-01` (decided 2026-11-29), with about 10% spot-checked by a second
   fluent reader when one is available. Score each provider on tone-mark accuracy, underdot
   accuracy, grammaticality, structured-output validity and cost, using `soro eval run
@@ -1690,6 +1690,17 @@ without recorded evidence.
   `ai/src/providers/<name>/text.ts`, with fixture tests.
   - *Progress (2026-11-30)*: harness built and fixture-tested (`tools/src/eval-harness/text.ts`, `soro eval run`, `evals/text/`; synthetic proof suite `synthetic-text-drafting`). Open: the candidate providers (a cost decision), the ~300-item set verified by `rev-yo-01`, the live runs, recording R-12 and the chosen adapter.
   - *Progress (2026-12-26)*: the maintainer chose Google for text drafting (Gemini API key `soro-gemini-api-key`, paid tier); candidates `gemini-3.8-flash` and `gemini-4-neon`. The eval set is reduced to about 40 items from units u01–u02 (rev-yo-01: 23 words and phrases, 13 sentences, 2 free-sentence calls), kept in soro-content `evals/text/yo/` because it is built from course content. Awaiting verification by `rev-yo-01` before any live run.
+  - **Done (2026-12-26)**: live run of `gemini-3.8-flash` and `gemini-4-neon` on the 40-item
+    rev-yo-01 set, **$2.053379** in total (80 calls). **`rev-yo-01` chose `gemini-4-neon`** for
+    Yoruba drafting: Flash mixed registers in one sentence, mislabelled *ẹ ǹlẹ́ o* and skipped a
+    planned recycled item; Neon kept one register, used every planned item, and gave useful
+    alternatives. Routed in `content/languages/yo/ai-routing.json`; adapter
+    `ai/src/providers/google/text.ts` (fixture-tested). Follow-ups done the same day: the scorer
+    reports missing words apart from wrong marks; `draft.alternatives` 3 accepts untaught words and
+    contractions; approved personal names (`personalNames`, `draft.sentence` 4); the drafting cap
+    is $15 for January 2027 only, $5 a month otherwise. The pre-review check
+    (`check.toneDiacritics`) was not evaluated and stays unrouted. Results: research.md
+    "R-12 results".
   - *Deferred until after Phase 8c (decided 2026-11-30)*: the text providers and the drafting
     budget are chosen once the approved Yoruba syllabus gives real items to test with, and the
     eval set is built from that syllabus. **Drafting stays blocked until then**: no provider is
@@ -2049,7 +2060,8 @@ T177, so those finish during 8c. No task here calls a live provider.
     `ContentItem.provenance`), to the private drafts directory (T290), for T258 to use.
   Update the text eval harness (`tools/src/eval-harness/text.ts`, `evals/text/zz-synthetic/`) for the
   new tasks. Tests in `tools/tests/draft.test.ts`, `ai/tests/tasks.test.ts` and `ai/tests/prompts.test.ts`.
-  Drafting stays blocked for real use (no provider or budget; T134). Depends on T252, T262 and T290.
+  Drafting stays blocked for real use (no provider or budget; T134; unblocked for Yoruba 2026-12-26:
+  `gemini-4-neon`, within the drafting cap). Depends on T252, T262 and T290.
   **Done 2026-12-05**: prompts `draft.item/1`, `draft.sentence/2` and `draft.alternatives/2` (locked);
   `draft.distractors` is in `RETIRED_TASKS` and its prompt file stays; `soro draft` refuses the
   per-exercise versions (`PROMPT_RETIRED`). Units are read from `plan.json` and the spine, refused
