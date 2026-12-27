@@ -55,7 +55,8 @@ import { trimCarrier } from '../lib/carrier-trim.ts';
 import { checkClipLength } from '../lib/clip-length.ts';
 import { checkSpeakableText } from '../lib/speakable.ts';
 import { costLogPath, jsonlCostLog, loadBudgetLimits, loadTtsPricing } from '../lib/ai.ts';
-import { post, type FetchFn } from '../lib/backend.ts';
+import { get, post, type FetchFn } from '../lib/backend.ts';
+import { capFor, micro } from './budget.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
@@ -125,13 +126,16 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
     summary:
       'Generate audio clips for approved text items with the language’s tts.json, through the generation cache, and queue them for review.',
     usage:
-      'soro content synthesize --course <id> --items <id,…> [--input text|phonemes] [--env dev|prod] [--local-only] [--cache <dir>] [--content <dir>] [--courses <dir>] [--drafts <dir>]',
+      'soro content synthesize --course <id> (--items <id,…> | --unit <id>) [--redo-requested] [--estimate] [--input text|phonemes] [--env dev|prod] [--local-only] [--cache <dir>] [--content <dir>] [--courses <dir>] [--drafts <dir>]',
     options: {
       course: { type: 'string' },
       items: { type: 'string' },
       input: { type: 'string' },
       env: { type: 'string' },
       'local-only': { type: 'boolean' },
+      unit: { type: 'string' },
+      'redo-requested': { type: 'boolean' },
+      estimate: { type: 'boolean' },
       cache: { type: 'string' },
       content: { type: 'string' },
       courses: { type: 'string' },
@@ -139,8 +143,10 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
     },
     async run(values, ctx): Promise<Outcome> {
       if (typeof values.course !== 'string') throw new UsageError('--course is required');
-      if (typeof values.items !== 'string' || !values.items.trim()) {
-        throw new UsageError('--items is required');
+      const byItems = typeof values.items === 'string' && !!values.items.trim();
+      const unitArg = typeof values.unit === 'string' ? values.unit : undefined;
+      if (byItems === (unitArg !== undefined)) {
+        throw new UsageError('give exactly one of --items or --unit');
       }
       const input = (values.input as string | undefined) ?? 'text';
       if (input !== 'text' && input !== 'phonemes') {
@@ -148,14 +154,16 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       }
       const env = (values.env as string | undefined) ?? 'dev';
       if (env !== 'dev' && env !== 'prod') throw new UsageError('--env must be dev or prod');
-      const ids = [
-        ...new Set(
-          values.items
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-        ),
-      ];
+      let ids = byItems
+        ? [
+            ...new Set(
+              (values.items as string)
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
+            ),
+          ]
+        : [];
 
       // Drafts are private (T290): resolved, and refused inside this repository, before any call.
       const drafts = draftsRoot(values, ctx);
@@ -179,6 +187,79 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       for (const i of items) {
         const prev = latest.get(i.itemId);
         if (!prev || i.version > prev.version) latest.set(i.itemId, i);
+      }
+      // --unit (spec 002 T066; FR-023): the unit's approved target texts (forms and sentences)
+      // that have no current clip.
+      if (unitArg !== undefined) {
+        const unitTexts = [
+          ...readList('learning-items.json')
+            .filter((l) => l.unitId === unitArg)
+            .flatMap((l) => (l.formItemIds as string[]) ?? []),
+          ...readList('sentences.json')
+            .filter((x) => x.unitId === unitArg)
+            .map((x) => x.targetItemId as string),
+        ];
+        ids = [...new Set(unitTexts)].filter((id) => {
+          const i = latest.get(id);
+          return (
+            !!i &&
+            i.approval.status === 'approved' &&
+            !i.withdrawn &&
+            !(i.audioItemId && latest.has(i.audioItemId))
+          );
+        });
+      }
+      // --redo-requested (FR-023): also the clips whose latest version has changes requested,
+      // voiced as a new version after the backend's latest.
+      const backendVersion = new Map<string, number>();
+      const redo = new Set<string>();
+      if (values['redo-requested']) {
+        const sources = unitArg
+          ? [
+              ...readList('learning-items.json')
+                .filter((l) => l.unitId === unitArg)
+                .flatMap((l) => (l.formItemIds as string[]) ?? []),
+              ...readList('sentences.json')
+                .filter((x) => x.unitId === unitArg)
+                .map((x) => x.targetItemId as string),
+            ]
+          : ids;
+        const list = [...new Set(sources)];
+        if (list.length) {
+          const r = await get(
+            deps.fetchFn,
+            ctx,
+            `/rest/v1/content_items?select=item_id,version,approval_status,provenance&kind=eq.audio&provenance->>sourceItemId=in.(${list.join(',')})&order=item_id,version.desc`,
+          );
+          if (!r.ok) return r.outcome;
+          const newest = new Map<string, { status: string; version: number; itemId: string }>();
+          for (const row of r.data as {
+            item_id: string;
+            version: number;
+            approval_status: string;
+            provenance: { sourceItemId?: string } | null;
+          }[]) {
+            backendVersion.set(
+              row.item_id,
+              Math.max(backendVersion.get(row.item_id) ?? 0, row.version),
+            );
+            const key = row.provenance?.sourceItemId ?? row.item_id;
+            const prev = newest.get(key);
+            if (!prev || row.version > prev.version) {
+              newest.set(key, {
+                status: row.approval_status,
+                version: row.version,
+                itemId: row.item_id,
+              });
+            }
+          }
+          for (const [source, n] of newest) {
+            if (n.status === 'changes_requested') {
+              redo.add(source);
+              if (!ids.includes(source)) ids.push(source);
+            }
+          }
+        }
       }
 
       const bundle = loadBundle(root, course.targetLanguage, { requireProfile: true });
@@ -248,6 +329,31 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       const warnings: Issue[] = [];
       let generated = 0;
       let reused = 0;
+      const estimate = { calls: 0, cachedFree: 0, usd: 0 };
+      // Without a key no adapter is registered: an estimate then prices Google from its config.
+      const priced =
+        tts.provider === 'google'
+          ? createGoogleTts({
+              env: {},
+              fetchFn: () => Promise.reject(new Error('an estimate makes no call')),
+              pricing: loadTtsPricing(ctx).google,
+              now: deps.now,
+            })
+          : undefined;
+      const estimateOf = (text: string, render: ClipRender, voice: TtsVoiceConfig): number => {
+        const adapter = Object.hasOwn(providers, tts.provider)
+          ? providers[tts.provider]
+          : undefined;
+        const req = {
+          text: spokenText(text, render),
+          voice,
+          ...(render.lessonStyle ? { lessonStyle: render.lessonStyle } : {}),
+        };
+        // A registered adapter is estimated exactly as the guard does (no estimate counts as 0);
+        // with none registered (no key), Google is priced from its configuration.
+        if (adapter) return adapter.estimateCostUsd?.(req) ?? 0;
+        return priced ? priced.estimateCostUsd(req) : 0;
+      };
       for (const source of sources) {
         const current = source.audioItemId ? latest.get(source.audioItemId) : undefined;
         const currentProvenance =
@@ -258,15 +364,26 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         const isForm = formIds.has(source.itemId) && !sentenceIds.has(source.itemId);
         const carrierPhrase = isForm ? pronunciation.carrierPhrase : undefined;
         const takes = pronunciation.takes;
+        const audioId = source.audioItemId ?? `${source.itemId}.audio`;
+        const baseVersion = Math.max(
+          0,
+          ...items.filter((i) => i.itemId === audioId).map((i) => i.version),
+          backendVersion.get(audioId) ?? 0,
+        );
         const renders: ClipRender[] = Array.from({ length: takes }, (_, i) => ({
           ...(carrierPhrase ? { carrierPhrase } : {}),
           ...(pronunciation.lessonStyle ? { lessonStyle: pronunciation.lessonStyle } : {}),
           ...(takes > 1 ? { take: { index: i + 1, of: takes } } : {}),
+          ...(redo.has(source.itemId) ? { redo: baseVersion + i + 1 } : {}),
         }));
         const fingerprints = renders.map((render) =>
           clipFingerprint({ tts, voiceKey: assigned.key, text: source.text!, speechInput, render }),
         );
-        if (currentProvenance && fingerprints.includes(currentProvenance.fingerprint)) {
+        if (
+          !redo.has(source.itemId) &&
+          currentProvenance &&
+          fingerprints.includes(currentProvenance.fingerprint)
+        ) {
           unchanged.push(source.itemId);
           continue;
         }
@@ -274,8 +391,19 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         let version = Math.max(
           0,
           ...items.filter((i) => i.itemId === itemId).map((i) => i.version),
+          backendVersion.get(itemId) ?? 0,
         );
         for (const [t, render] of renders.entries()) {
+          // --estimate (spec 002 T066; FR-012): a cached take is free; any other costs the same
+          // upper-bound estimate the guard checks before its call. Nothing is called or written.
+          if (values.estimate) {
+            if (store.get(fingerprints[t]!)) estimate.cachedFree++;
+            else {
+              estimate.calls++;
+              estimate.usd += estimateOf(source.text!, render, voice);
+            }
+            continue;
+          }
           if (!store.get(fingerprints[t]!)) {
             // Checked before every provider call with the adapter's upper-bound estimate; fails
             // closed (contracts/ai-interface.md "Cost"). Recorded fixtures have none and cost
@@ -401,6 +529,29 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         }
       }
 
+      if (values.estimate) {
+        const cap = capFor(ctx, TTS_TASK, env, now);
+        const usd = Math.round(estimate.usd * 1e6) / 1e6;
+        return {
+          ok: true,
+          data: {
+            operation: 'synthesize',
+            courseId: course.courseId,
+            ...(unitArg ? { unitId: unitArg } : {}),
+            sources: sources.map((x) => x.itemId).sort(),
+            redo: [...redo].sort(),
+            unchanged,
+            produces: { kinds: ['audio'], count: estimate.calls + estimate.cachedFree },
+            calls: estimate.calls,
+            cachedFree: estimate.cachedFree,
+            estimateUsd: Number.isFinite(usd) ? usd : null,
+            ...(cap ? { cap } : {}),
+            fits: !!cap && Number.isFinite(usd) && micro(usd) <= micro(cap.leftUsd),
+          },
+          errors: [],
+          warnings,
+        };
+      }
       const data = { runId, drafted: drafted.length, generated, reused, unchanged, needsReview };
       if (!drafted.length) return { ok: true, data, errors: [], warnings };
       const run: SynthesisRun = {

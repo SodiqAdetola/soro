@@ -45,15 +45,27 @@ import {
   type Sentence,
 } from '@soro/content-schema';
 import { tokenize } from '@soro/engine';
-import { createFixtureTextProvider, type TextGenerator, type TextRecording } from '@soro/ai';
+import {
+  createFixtureTextProvider,
+  createGoogleText,
+  createRouter,
+  MAX_RETRIES,
+  renderPrompt,
+  type TextGenerator,
+  type TextRecording,
+} from '@soro/ai';
 import {
   fsPromptStore,
   latestPromptVersion,
   liveTextProviders,
+  loadRouting,
+  loadTextPricing,
+  routingOverrides,
   toolsAi,
   type TextProviders,
 } from '../lib/ai.ts';
 import { post, type FetchFn } from '../lib/backend.ts';
+import { capFor, micro } from './budget.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
@@ -239,7 +251,7 @@ export function draftCommand(deps: DraftDeps): Command {
     summary:
       'AI-draft learning items or sentences for a unit of an approved plan section, validate them, write them to the private drafts directory and submit them for review.',
     usage:
-      'soro draft --course <id> (--unit <id> | --sentence <id> | --learning-item <id>) --task <task> [--direction targetToBase|baseToTarget] [--count <n>] [--prompt-version <v>] [--env dev|prod] [--local-only] [--spine <file>] [--content <dir>] [--courses <dir>] [--drafts <dir>] [--corpora <dir>]',
+      'soro draft --course <id> (--unit <id> | --sentence <id> | --learning-item <id>) --task <task> [--direction targetToBase|baseToTarget] [--count <n>] [--prompt-version <v>] [--env dev|prod] [--local-only] [--estimate] [--spine <file>] [--content <dir>] [--courses <dir>] [--drafts <dir>] [--corpora <dir>]',
     options: {
       course: { type: 'string' },
       unit: { type: 'string' },
@@ -251,6 +263,7 @@ export function draftCommand(deps: DraftDeps): Command {
       'prompt-version': { type: 'string' },
       env: { type: 'string' },
       'local-only': { type: 'boolean' },
+      estimate: { type: 'boolean' },
       spine: { type: 'string' },
       corpora: { type: 'string' },
       content: { type: 'string' },
@@ -520,6 +533,27 @@ export function draftCommand(deps: DraftDeps): Command {
           answerLanguageName: to,
           knownItems: known,
         };
+      }
+
+      // --estimate (spec 002 T066; FR-012): every check above has passed; report the call and its
+      // upper-bound cost, from the same per-call estimate the budget guard checks before each
+      // attempt, and stop. No provider is created, so no key is read and nothing is called.
+      if (values.estimate) {
+        return draftEstimate({
+          ctx,
+          root,
+          task,
+          env,
+          now: deps.now(),
+          languageCode: course.targetLanguage,
+          promptRef,
+          input,
+          courseId: course.courseId,
+          unitId,
+          ...(sentenceArg ? { sentenceId: sentenceArg } : {}),
+          ...(itemArg ? { learningItemId: itemArg } : {}),
+          count: task === 'draft.sentence' ? count : undefined,
+        });
       }
 
       let generator: TextGenerator;
@@ -855,3 +889,91 @@ export const defaultDraftDeps = (): DraftDeps => ({
   now: () => new Date(),
   newRunId: defaultRunId,
 });
+
+/** What a draft run would cost (spec 002 T066; data-model.md `Estimate`): the route, the rendered
+ * prompt, the guard's per-call estimate for it, and the upper bound over every attempt the client
+ * may make (a schema failure is retried up to MAX_RETRIES times), with the cap in force. */
+function draftEstimate(a: {
+  ctx: Context;
+  root: string;
+  task: string;
+  env: string;
+  now: Date;
+  languageCode: string;
+  promptRef: { id: string; version: string };
+  input: Record<string, unknown>;
+  courseId: string;
+  unitId: string;
+  sentenceId?: string;
+  learningItemId?: string;
+  count: number | undefined;
+}): Outcome {
+  let route: { provider: string; model: string };
+  try {
+    const routed = createRouter({
+      defaults: loadRouting(a.ctx),
+      overrides: Object.fromEntries(
+        Object.entries(routingOverrides(a.root)).filter(([code]) => code === a.languageCode),
+      ),
+      providers: ['google', 'fixture'],
+    }).resolve(a.task, a.languageCode);
+    if (!routed.ok) return failed('UNSUPPORTED_LANGUAGE', `no provider is routed for ${a.task}`);
+    route = { provider: routed.route.provider, model: routed.route.model };
+  } catch (e) {
+    return failed('ROUTING_INVALID', (e as Error).message);
+  }
+  let prompt: string;
+  try {
+    prompt = renderPrompt(
+      fsPromptStore(a.ctx).load(a.promptRef.id, a.promptRef.version).body,
+      a.input,
+    );
+  } catch (e) {
+    return failed('PROMPT_NOT_FOUND', (e as Error).message);
+  }
+  const perCallUsd =
+    route.provider === 'fixture'
+      ? 0
+      : route.provider === 'google'
+        ? createGoogleText({
+            env: {},
+            fetchFn: () => Promise.reject(new Error('an estimate makes no call')),
+            pricing: loadTextPricing(a.ctx).google,
+            now: () => a.now,
+          }).estimateCostUsd({ model: route.model, prompt })
+        : Number.POSITIVE_INFINITY;
+  const attempts = MAX_RETRIES + 1;
+  const estimateUsd = perCallUsd * attempts;
+  const cap = capFor(a.ctx, a.task, a.env, a.now);
+  const fits = !!cap && Number.isFinite(estimateUsd) && micro(estimateUsd) <= micro(cap.leftUsd);
+  return {
+    ok: true,
+    data: {
+      operation: a.task,
+      courseId: a.courseId,
+      unitId: a.unitId,
+      ...(a.sentenceId ? { sentenceId: a.sentenceId } : {}),
+      ...(a.learningItemId ? { learningItemId: a.learningItemId } : {}),
+      produces: {
+        kinds: [
+          a.task === 'draft.item'
+            ? 'learningItem'
+            : a.task === 'draft.sentence'
+              ? 'sentence'
+              : 'acceptedAnswer',
+        ],
+        ...(a.count !== undefined ? { count: a.count } : {}),
+      },
+      route,
+      prompt,
+      calls: 1,
+      attemptsPerCall: attempts,
+      perCallUsd: Number.isFinite(perCallUsd) ? Math.round(perCallUsd * 1e6) / 1e6 : null,
+      estimateUsd: Number.isFinite(estimateUsd) ? Math.round(estimateUsd * 1e6) / 1e6 : null,
+      ...(cap ? { cap } : {}),
+      fits,
+    },
+    errors: [],
+    warnings: [],
+  };
+}

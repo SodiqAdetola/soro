@@ -61,6 +61,11 @@ export default async function globalSetup() {
         SORO_BACKEND_URL: backendUrl,
         SORO_BACKEND_PUBLISHABLE_KEY: 'e2e-publishable',
         AI_LIVE: '0',
+        // No real key, no live call, no real cost log: fixture providers, a Keychain item that
+        // does not exist, and a cost log in the fixtures' temporary directory.
+        SORO_AI_FIXTURES: '1',
+        SORO_KEYCHAIN_SERVICE: 'soro-console-e2e-no-such-item',
+        SORO_COST_LOG: path.join(base, 'ai-calls.jsonl'),
       },
     },
   );

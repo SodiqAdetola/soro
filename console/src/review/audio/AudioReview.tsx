@@ -7,6 +7,7 @@
 import { Button, InfoCard, Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { createClipPlayer, type AudioLike, type PlayerState } from '../../audio/player.ts';
 import { Waveform } from '../../audio/waveform.tsx';
@@ -286,6 +287,14 @@ export function AudioReview({
         <Text variant="title" role="heading">
           {t('console.audio.title', { unitId })}
         </Text>
+        {auth.state.kind === 'signedIn' && auth.state.session.isMaintainer ? (
+          <Link
+            href={`/owner/c/${encodeURIComponent(courseId)}/u/${encodeURIComponent(unitId)}/draft?run=redo`}
+            style={styles.link}
+          >
+            <Text color="link">{t('console.draft.voiceRequested')}</Text>
+          </Link>
+        ) : null}
         {allDone ? (
           <View role="status">
             <InfoCard title={t('console.audio.allDone')} />
@@ -447,5 +456,6 @@ const makeStyles = (t: Theme) =>
     },
     takeCurrent: { borderColor: t.color.primary, backgroundColor: t.color.primarySubtle },
     actions: { flexDirection: 'row', gap: t.space[3], alignItems: 'center', flexWrap: 'wrap' },
+    link: { minHeight: 24, justifyContent: 'center' },
     action: { flexDirection: 'row', gap: t.space[1], alignItems: 'center' },
   });

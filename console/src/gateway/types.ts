@@ -12,6 +12,8 @@ export type CourseSummary = {
   targetLanguage: string;
   baseLanguage: string;
   version: string;
+  /** Whether the language has a text-to-speech voice (no audio review or synthesis without). */
+  hasAudio?: boolean;
 };
 
 export type PublicConfig = { backendUrl: string; publishableKey: string };
@@ -150,4 +152,40 @@ export type BudgetStatus = {
     leftUsd: number;
     reached: boolean;
   }[];
+};
+
+export type PaidOperation = 'draft.item' | 'draft.sentence' | 'draft.alternatives' | 'synthesize';
+
+export type EstimateRequest = {
+  operation: PaidOperation;
+  courseId: string;
+  unitId?: string;
+  redoRequested?: boolean;
+  count?: number;
+};
+
+/** data-model.md `Estimate`. */
+export type Estimate = {
+  estimateId: string;
+  operation: PaidOperation;
+  courseId: string;
+  unitId?: string;
+  produces: { kinds: string[]; count?: number };
+  calls: number;
+  cachedFree?: number;
+  estimateUsd: number | null;
+  cap?: { tasks: string[]; limitUsd: number; spentUsd: number; leftUsd: number };
+  fits: boolean;
+  expiresAt: string;
+};
+
+/** data-model.md `Job`. */
+export type Job = {
+  jobId: string;
+  operation: PaidOperation;
+  state: 'running' | 'succeeded' | 'failed';
+  startedAt: string;
+  progress?: { done: number; total: number };
+  outcome?: { ok: boolean; data?: unknown; errors: { code: string; message?: string }[] };
+  actualUsd?: number;
 };

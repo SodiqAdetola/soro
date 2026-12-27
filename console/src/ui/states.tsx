@@ -37,6 +37,13 @@ const ERROR_KEYS = new Set([
   'LANGUAGE_NOT_ALLOWED',
   'CONFLICT',
   'VALIDATION',
+  'CONFIRMATION_REQUIRED',
+  'ESTIMATE_STALE',
+  'OVER_CAP',
+  'JOB_RUNNING',
+  'SESSION_EXPIRING',
+  'KEY_UNAVAILABLE',
+  'NO_TTS_PROVIDER',
 ]);
 
 /** Plain words for a refusal: the known codes have their own; any other says what to do. */

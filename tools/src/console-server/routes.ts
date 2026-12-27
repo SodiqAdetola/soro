@@ -12,10 +12,13 @@ import type { z } from 'zod';
 import { UsageError, type Context } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 import { refuse, requireMaintainer } from './auth.ts';
-import type { BridgeConfig, Operation, Roots, RunCommand } from './operation.ts';
+import { createEstimateStore } from './estimates.ts';
+import { createJobRunner } from './jobs.ts';
+import type { BridgeConfig, Operation, PaidState, Roots, RunCommand } from './operation.ts';
 import { audioReviewOperations } from './ops/audio-review.ts';
 import { dashboardOperations } from './ops/dashboard.ts';
 import { decisionOperations } from './ops/decisions.ts';
+import { paidOperations } from './ops/paid.ts';
 import { sessionOperations } from './ops/session.ts';
 import { textReviewOperations } from './ops/text-review.ts';
 import type { ApiHandler, ApiRequest, ApiResult } from './server.ts';
@@ -26,6 +29,7 @@ export {
   type Gateway,
   type OpArgs,
   type Operation,
+  type PaidState,
   type Roots,
   type RunCommand,
 } from './operation.ts';
@@ -95,6 +99,13 @@ const validationIssues = (where: 'body' | 'query', error: z.ZodError): Issue[] =
 
 /** The API handler: the reviewer's session, then the operation (after server.ts's checks). */
 export function createApi(config: BridgeConfig, operations: readonly Operation[]): ApiHandler {
+  const now = config.now ?? (() => Date.now());
+  const paid: PaidState = {
+    estimates: createEstimateStore(now),
+    jobs: createJobRunner({ config, now, runner: (token) => commandRunner(config, token) }),
+    keychain: config.keychain ?? (async () => ({ ok: false, code: 'KEY_UNAVAILABLE' })),
+    now,
+  };
   return async (req: ApiRequest): Promise<ApiResult> => {
     // The one operation before sign-in: the backend's public values, so the console can sign the
     // reviewer in (server.ts has already checked Host, Origin and the console token).
@@ -143,6 +154,7 @@ export function createApi(config: BridgeConfig, operations: readonly Operation[]
       query: query.data,
       run: commandRunner(config, auth.token),
       config,
+      paid,
     });
     return 'status' in result ? result : { status: 200, body: result };
   };
@@ -155,4 +167,5 @@ export const OPERATIONS: readonly Operation[] = [
   ...textReviewOperations,
   ...audioReviewOperations,
   ...dashboardOperations,
+  ...paidOperations,
 ];

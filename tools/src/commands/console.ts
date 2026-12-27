@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { createAuth } from '../console-server/auth.ts';
 import { newConsoleToken } from '../console-server/console-token.ts';
+import { macKeychain, type KeyReader } from '../console-server/keychain.ts';
 import { createApi, OPERATIONS, type Roots } from '../console-server/routes.ts';
 import { startConsoleServer, type ConsoleServer } from '../console-server/server.ts';
 import type { FetchFn } from '../lib/backend.ts';
@@ -25,13 +26,21 @@ export type ConsoleDeps = {
   log: (line: string) => void;
   /** Resolves when the console should stop (Ctrl-C in the terminal). */
   untilStopped: (server: ConsoleServer) => Promise<void>;
+  /** The provider key, for confirmed paid jobs only. */
+  keychain: KeyReader;
 };
 
-export const defaultConsoleDeps = (commands: () => readonly Command[]): ConsoleDeps => ({
+export const defaultConsoleDeps = (
+  commands: () => readonly Command[],
+  env: Record<string, string | undefined> = process.env,
+): ConsoleDeps => ({
   fetch: (u, i) => fetch(u, i),
   commands,
   announce: (line) => process.stdout.write(`${line}\n`),
   log: (line) => process.stderr.write(`${line}\n`),
+  // SORO_KEYCHAIN_SERVICE names another Keychain item (the end-to-end tests name one that does
+  // not exist, so they never read a real key).
+  keychain: macKeychain(env.SORO_KEYCHAIN_SERVICE ? { service: env.SORO_KEYCHAIN_SERVICE } : {}),
   untilStopped: () =>
     new Promise((resolve) => {
       process.once('SIGINT', () => resolve());
@@ -94,6 +103,7 @@ export function consoleCommand(deps: ConsoleDeps): Command {
           roots,
           fetch: deps.fetch,
           publicConfig: { backendUrl: url, publishableKey: key },
+          keychain: deps.keychain,
         },
         OPERATIONS,
       );

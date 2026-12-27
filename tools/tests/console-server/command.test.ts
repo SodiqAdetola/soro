@@ -35,6 +35,7 @@ function deps(during: (server: ConsoleServer, line: string) => Promise<void>) {
     announce: (l) => lines.push(l),
     log: (l) => logs.push(l),
     untilStopped: (server) => during(server, lines[0]!),
+    keychain: async () => ({ ok: false, code: 'KEY_UNAVAILABLE' }),
   };
   return { d, lines, logs };
 }

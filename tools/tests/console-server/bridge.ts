@@ -30,8 +30,14 @@ export function testApi(opts: {
   env?: Record<string, string | undefined>;
   homeDir?: string;
   repoRootOverride?: string;
+  keychain?: import('../../src/console-server/keychain.ts').KeyReader;
+  now?: () => number;
 }) {
-  const auth = createAuth({ ...BACKEND, fetch: opts.fetch });
+  const auth = createAuth({
+    ...BACKEND,
+    fetch: opts.fetch,
+    ...(opts.now ? { now: opts.now } : {}),
+  });
   const api = createApi(
     {
       ctx: {
@@ -44,6 +50,8 @@ export function testApi(opts: {
       roots: opts.roots ?? {},
       fetch: opts.fetch,
       publicConfig: { backendUrl: BACKEND.url, publishableKey: BACKEND.publishableKey },
+      ...(opts.keychain ? { keychain: opts.keychain } : {}),
+      ...(opts.now ? { now: opts.now } : {}),
     },
     opts.operations,
   );

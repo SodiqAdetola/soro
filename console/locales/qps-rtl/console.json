@@ -60,7 +60,14 @@
       "LANGUAGE_NOT_ALLOWED": "‮You don’t review this language.‬",
       "CONFLICT": "‮This was decided elsewhere first (another window, the command line or another reviewer). It has been refreshed.‬",
       "VALIDATION": "‮Something in the request isn’t right. Check the fields and try again.‬",
-      "default": "‮The action wasn’t recorded. Try again; if it keeps happening, run the same step with the soro command to see the full message.‬"
+      "default": "‮The action wasn’t recorded. Try again; if it keeps happening, run the same step with the soro command to see the full message.‬",
+      "CONFIRMATION_REQUIRED": "‮The run needs your confirmation in the dialog. Nothing was started.‬",
+      "ESTIMATE_STALE": "‮That estimate is no longer valid (it was used, it expired, or what the run would do has changed). Estimate again.‬",
+      "OVER_CAP": "‮This run no longer fits under the cap. Nothing was started.‬",
+      "JOB_RUNNING": "‮Another paid run is in progress. Wait for it to finish.‬",
+      "SESSION_EXPIRING": "‮Your session ends in a few minutes. Sign in again, then start the run.‬",
+      "KEY_UNAVAILABLE": "‮No provider key in this Mac’s Keychain (soro-gemini-api-key), so the run can’t start. Review still works.‬",
+      "NO_TTS_PROVIDER": "‮This language has no text-to-speech voice.‬"
     },
     "help": {
       "title": "‮Keyboard shortcuts‬",
@@ -221,6 +228,37 @@
       "cap": "{tasks}‮: $‬{spent}‮ of $‬{limit}‮ spent, $‬{left}‮ left‬",
       "capReached": "{tasks}‮: the $‬{limit}‮ cap is reached ($‬{spent}‮ spent)‬",
       "noCaps": "‮No spending caps are in force this month.‬"
+    },
+    "draft": {
+      "title": "‮Draft and voice: unit ‬{unitId}",
+      "operation": "‮What to run‬",
+      "op": {
+        "draft.item": "‮Draft the unit’s learning items‬",
+        "draft.sentence": "‮Draft sentences for the unit‬",
+        "synthesize": "‮Voice the unit’s approved texts that have no clip‬",
+        "redo": "‮Voice the takes a reviewer asked to redo‬"
+      },
+      "noAudio": "‮This language has no text-to-speech voice, so nothing can be voiced.‬",
+      "estimate": "‮Estimate the cost‬",
+      "estimating": "‮Estimating…‬",
+      "confirmTitle": "‮Start this run?‬",
+      "produces": "‮It will produce: ‬{kinds}",
+      "producesCount": "‮It will produce up to ‬{count}‮: ‬{kinds}",
+      "calls": "‮Provider calls: ‬{calls}",
+      "cached": "‮Already generated, free: ‬{cached}",
+      "cost": "‮Estimated cost, at most: $‬{usd}",
+      "costUnknown": "‮The cost can’t be bounded (no price for this model), so it can’t run.‬",
+      "cap": "‮Cap ‬{tasks}‮: $‬{limit}‮, spent $‬{spent}‮, $‬{left}‮ left‬",
+      "noCap": "‮No spending cap is in force for this, so it can’t run.‬",
+      "doesNotFit": "‮This does not fit under the cap, so it can’t start.‬",
+      "expires": "‮This estimate is good until ‬{time}‮. Each run needs a new estimate and your confirmation.‬",
+      "start": "‮Spend up to $‬{usd}‮ and start‬",
+      "cancel": "‮Cancel‬",
+      "running": "‮Running: step ‬{done}‮ of ‬{total}",
+      "succeeded": "‮Done. Actual cost: $‬{usd}‮. The drafts are checked and in your review queue.‬",
+      "failed": "‮The run stopped: ‬{reason}‮. Actual cost: $‬{usd}‮.‬",
+      "openReview": "‮Open the unit’s text review‬",
+      "voiceRequested": "‮Voice requested takes‬"
     }
   }
 }

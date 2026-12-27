@@ -30,6 +30,10 @@ export type ClipRender = {
   carrierPhrase?: string;
   lessonStyle?: string;
   take?: { index: number; of: number };
+  /** A new take after the reviewer requested changes (spec 002 `--redo-requested`): the version
+   * it will be. Its own fingerprint, so the cache never returns the requested take again; what is
+   * spoken is unchanged. */
+  redo?: number;
 };
 
 /** The render's set fields; undefined when none is set (a plain clip keeps its old fingerprint). */
@@ -39,6 +43,7 @@ function renderOf(r: ClipRender | undefined): ClipRender | undefined {
     ...(r.carrierPhrase ? { carrierPhrase: r.carrierPhrase } : {}),
     ...(r.lessonStyle ? { lessonStyle: r.lessonStyle } : {}),
     ...(r.take && r.take.of > 1 ? { take: r.take } : {}),
+    ...(r.redo ? { redo: r.redo } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }

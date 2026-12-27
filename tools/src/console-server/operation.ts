@@ -4,6 +4,9 @@ import type { z } from 'zod';
 import type { FetchFn } from '../lib/backend.ts';
 import type { Command, Context, Outcome, Values } from '../lib/command.ts';
 import type { Auth, Session } from './auth.ts';
+import type { EstimateStore } from './estimates.ts';
+import type { JobRunner } from './jobs.ts';
+import type { KeyReader } from './keychain.ts';
 import type { ApiResult } from './server.ts';
 
 export type Gateway = 'R' | 'O';
@@ -19,6 +22,18 @@ export type BridgeConfig = {
   fetch: FetchFn;
   /** The backend's public address and publishable key, for the console's sign-in. */
   publicConfig: { backendUrl: string; publishableKey: string };
+  /** The provider key's source, read only for a confirmed paid job (keychain.ts). */
+  keychain?: KeyReader;
+  /** Milliseconds since the epoch (tests set the clock). */
+  now?: () => number;
+};
+
+/** The bridge's in-memory state for paid runs (data-model.md §3). */
+export type PaidState = {
+  estimates: EstimateStore;
+  jobs: JobRunner;
+  keychain: KeyReader;
+  now: () => number;
 };
 
 export type RunCommand = (
@@ -36,6 +51,7 @@ export type OpArgs<B, Q> = {
   query: Q;
   run: RunCommand;
   config: BridgeConfig;
+  paid: PaidState;
 };
 
 export type Operation<B = unknown, Q = unknown> = {
