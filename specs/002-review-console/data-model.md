@@ -125,8 +125,23 @@ everything is new).
 { estimateId, operation: 'draft.item'|'draft.sentence'|'draft.alternatives'|'synthesize',
   courseId, unitId, produces: { count, kinds },
   calls, cachedFree, estimateUsd, cap: { tasks, limitUsd, spentUsd, leftUsd },
-  fits: boolean, expiresAt }
+  fits: boolean, expiresAt, unreviewedDraft?: { runId, createdAt, undecided } }
 ```
+
+- `unreviewedDraft` (added 2026-12-27): for `draft.item` and `draft.sentence`, the unit's newest
+  current draft run of that task with items not decided yet (drafted, auto-checked or in review,
+  or never submitted). A job for it needs `replaceUnreviewed: true` as well as `confirmed: true`,
+  else `409 UNREVIEWED_DRAFT`; the new run then supersedes it.
+
+### Draft runs in review (added 2026-12-27)
+
+Review groups content items by sentence and learning item from the course's `sentences.json` and
+`learning-items.json`, then from the draft runs in `<drafts>/<courseId>/` for those not in the
+course yet: the newest run of each record (by `createdAt`, then run ID). An older run whose records
+newer runs all drafted again is marked in its file `supersededBy: <runId>, supersededAt`; its
+records are never reviewed, counted or pulled. `soro draft` marks them after each run, and
+`soro draft supersede` marks them for runs already written. `soro status` counts the current
+drafted records, so a plan unit not generated yet shows its drafts in review.
 
 ### Job
 

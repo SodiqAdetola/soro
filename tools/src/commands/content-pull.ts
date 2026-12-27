@@ -223,7 +223,14 @@ function pullRecords(args: {
   const runs = readdirSync(args.runsDir)
     .filter((f) => f.endsWith('.json'))
     .sort()
-    .map((f) => JSON.parse(readFileSync(path.join(args.runsDir, f), 'utf8')) as DraftRun);
+    .map(
+      (f) =>
+        JSON.parse(readFileSync(path.join(args.runsDir, f), 'utf8')) as DraftRun & {
+          supersededBy?: string;
+        },
+    )
+    // A superseded run's records are never pulled (lib/draft-records.ts).
+    .filter((run) => !run.supersededBy);
   const planFile = path.join(courseDir, 'plan.json');
   if (!existsSync(planFile)) {
     if (runs.length) warnings.push({ code: 'PLAN_NOT_FOUND', path: planFile });

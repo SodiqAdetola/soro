@@ -8,7 +8,13 @@ export interface OwnerGateway {
   /** What a draft or synthesis run would cost, with no provider call (POST /estimates). */
   estimate(request: EstimateRequest): Promise<Result<Estimate>>;
   /** Starts the run for that estimate: needs the maintainer's confirmation, every time. */
-  startJob(estimateId: string, confirmed: boolean): Promise<Result<Job>>;
+  /** `replaceUnreviewed`: the caller confirmed that this run supersedes the unit's undecided
+   * draft (the estimate's `unreviewedDraft`). */
+  startJob(
+    estimateId: string,
+    confirmed: boolean,
+    replaceUnreviewed?: boolean,
+  ): Promise<Result<Job>>;
   /** The run's progress and outcome (GET /jobs/:jobId). */
   job(jobId: string): Promise<Result<Job>>;
   /** The spine's sections and settings, each approved as it stands or not (US7). */
@@ -30,7 +36,12 @@ export interface OwnerGateway {
 export function localOwnerGateway(bridge: BridgeClient): OwnerGateway {
   return {
     estimate: (request) => bridge.post('/estimates', request),
-    startJob: (estimateId, confirmed) => bridge.post('/jobs', { estimateId, confirmed }),
+    startJob: (estimateId, confirmed, replaceUnreviewed) =>
+      bridge.post('/jobs', {
+        estimateId,
+        confirmed,
+        ...(replaceUnreviewed ? { replaceUnreviewed: true } : {}),
+      }),
     job: (jobId) => bridge.get(`/jobs/${encodeURIComponent(jobId)}`),
     designSpine: () => bridge.get('/design/spine'),
     designPlan: (courseId) => bridge.get(`/design/plans/${encodeURIComponent(courseId)}`),

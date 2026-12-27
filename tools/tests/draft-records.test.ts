@@ -1,0 +1,116 @@
+// Drafted learning items and sentences by run (spec 002, added 2026-12-27; lib/draft-records.ts):
+// the newest run of each record is the one reviewed; an older run whose records newer runs all
+// drafted again is marked superseded, naming the run that replaced it; a unit's newest run with
+// undecided items is reported so the console can ask before drafting it again.
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  currentDraftRecords,
+  readDraftRuns,
+  supersedeDraftRuns,
+  unreviewedDraft,
+} from '../src/lib/draft-records.ts';
+import type { Context } from '../src/lib/command.ts';
+import { backendEnv } from './helpers/fake-backend.ts';
+
+const li = (id: string, runId: string, unitId = 'u01') => ({
+  learningItemId: id,
+  kind: 'phrase',
+  unitId,
+  formItemIds: [`${runId}.${id}.form`],
+  meaningItemId: `${runId}.${id}.meaning`,
+});
+const run = (
+  runId: string,
+  createdAt: string,
+  ids: string[],
+  extra: Record<string, unknown> = {},
+) => ({
+  runId,
+  courseId: 'yo-from-en',
+  task: 'draft.item',
+  unitId: 'u01',
+  createdAt,
+  items: ids.flatMap((id) => [
+    { itemId: `${runId}.${id}.form` },
+    { itemId: `${runId}.${id}.meaning` },
+  ]),
+  learningItems: ids.map((id) => li(id, runId)),
+  sentences: [],
+  ...extra,
+});
+
+function runsDir(runs: Record<string, unknown>[]) {
+  const dir = path.join(mkdtempSync(path.join(tmpdir(), 'soro-drafts-')), 'yo-from-en');
+  mkdirSync(dir, { recursive: true });
+  for (const r of runs) writeFileSync(path.join(dir, `${String(r.runId)}.json`), JSON.stringify(r));
+  return dir;
+}
+const AT = new Date('2026-12-27T21:00:00Z');
+
+describe('draft records', () => {
+  it('the newest run of a learning item is current; superseded runs and synthesis runs are ignored', () => {
+    const dir = runsDir([
+      run('r2', '2026-12-27T20:01:38Z', ['li.a', 'li.b']),
+      run('r1', '2026-12-27T19:59:58Z', ['li.a', 'li.b', 'li.c']),
+      run('r3', '2026-12-27T20:30:00Z', ['li.a'], { supersededBy: 'r9' }),
+      { runId: 'synth', createdAt: '2026-12-27T21:00:00Z', items: [{ itemId: 'x' }] },
+    ]);
+    expect(readDraftRuns(dir).map((r) => r.runId)).toEqual(['r1', 'r2', 'r3']);
+    const current = currentDraftRecords(readDraftRuns(dir));
+    expect(
+      [...current.learningItems.values()].map((d) => [d.record.learningItemId, d.runId]).sort(),
+    ).toEqual([
+      ['li.a', 'r2'],
+      ['li.b', 'r2'],
+      ['li.c', 'r1'],
+    ]);
+  });
+
+  it('marks a run superseded only when newer runs drafted all its records again', () => {
+    const dir = runsDir([
+      run('r1', '2026-12-27T19:59:58Z', ['li.a', 'li.b']),
+      run('r2', '2026-12-27T20:01:38Z', ['li.a', 'li.b', 'li.c']),
+      run('r3', '2026-12-27T20:03:24Z', ['li.a']),
+      run('r4', '2026-12-27T20:04:45Z', ['li.a', 'li.b']),
+      run('other', '2026-12-27T20:05:00Z', ['li.z'], { unitId: 'u02' }),
+    ]);
+    expect(supersedeDraftRuns(dir, AT)).toEqual([
+      { runId: 'r1', supersededBy: 'r4' },
+      { runId: 'r3', supersededBy: 'r4' },
+    ]);
+    const r1 = JSON.parse(readFileSync(path.join(dir, 'r1.json'), 'utf8'));
+    expect(r1).toMatchObject({ supersededBy: 'r4', supersededAt: '2026-12-27T21:00:00.000Z' });
+    // r2 keeps li.c, so it stays; running again changes nothing.
+    expect(supersedeDraftRuns(dir, AT)).toEqual([]);
+  });
+
+  it('reports the unit’s newest current run with items not decided yet', async () => {
+    const dir = runsDir([
+      run('r1', '2026-12-27T19:59:58Z', ['li.a']),
+      run('r2', '2026-12-27T20:04:45Z', ['li.a', 'li.b']),
+    ]);
+    const statuses: Record<string, string> = {
+      'r2.li.a.form': 'approved',
+      'r2.li.a.meaning': 'in_review',
+      'r2.li.b.form': 'changes_requested',
+      // r2.li.b.meaning: never submitted, so undecided
+    };
+    const fetchFn = (async (url: string) => {
+      const ids = /=in\.\(([^)]*)\)/.exec(decodeURIComponent(url))![1]!.split(',');
+      const rows = ids
+        .filter((id) => statuses[id])
+        .map((id) => ({ item_id: id, version: 1, approval_status: statuses[id] }));
+      return new Response(JSON.stringify(rows), { status: 200 });
+    }) as never;
+    const ctx: Context = { repoRoot: '/repo', env: { ...backendEnv }, homeDir: '/home' };
+    const r = await unreviewedDraft(fetchFn, ctx, dir, 'u01', 'draft.item');
+    expect(r).toEqual({
+      ok: true,
+      draft: { runId: 'r2', createdAt: '2026-12-27T20:04:45Z', undecided: 2 },
+    });
+    expect(await unreviewedDraft(fetchFn, ctx, dir, 'u02', 'draft.item')).toEqual({ ok: true });
+  });
+});

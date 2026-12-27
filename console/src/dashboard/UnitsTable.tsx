@@ -180,7 +180,7 @@ function UnitRow({
   const enc2 = (s: string) => encodeURIComponent(s);
   const base = `/c/${enc2(courseId)}/u/${enc2(u.unitId)}`;
   const menu: MenuItem[] = [
-    ...(u.generated
+    ...(u.generated || p.started
       ? [
           {
             key: 'text',

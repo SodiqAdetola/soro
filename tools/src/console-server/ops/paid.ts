@@ -7,8 +7,10 @@
 //                  CONFIRMATION_REQUIRED, JOB_RUNNING, ESTIMATE_STALE (unknown, used, expired or
 //                  another's), SESSION_EXPIRING (the session ends within 5 minutes), then the
 //                  estimate is run again: ESTIMATE_STALE if what the run would do has changed,
-//                  OVER_CAP if it no longer fits. Only then is the key read from the Keychain,
-//                  once, for this job (KEY_UNAVAILABLE without one).
+//                  OVER_CAP if it no longer fits, UNREVIEWED_DRAFT if the unit has an earlier draft
+//                  still undecided and the request does not say `replaceUnreviewed: true`
+//                  (drafting again supersedes it; added 2026-12-27). Only then is the key read
+//                  from the Keychain, once, for this job (KEY_UNAVAILABLE without one).
 // GET /jobs/:jobId the job's state; the poll's token replaces the job's.
 import { z } from 'zod';
 import type { Values } from '../../lib/command.ts';
@@ -101,7 +103,12 @@ export const paidOperations = [
     method: 'POST',
     path: '/jobs',
     gateway: 'O',
-    body: z.strictObject({ estimateId: z.string().max(100), confirmed: z.unknown().optional() }),
+    body: z.strictObject({
+      estimateId: z.string().max(100),
+      confirmed: z.unknown().optional(),
+      /** The caller confirmed that drafting again supersedes the unit's undecided draft. */
+      replaceUnreviewed: z.boolean().optional(),
+    }),
     async handle({ body, session, token, run, paid }) {
       if (body.confirmed !== true) {
         return conflict('CONFIRMATION_REQUIRED', 'Confirm this run in the dialog, every time.');
@@ -123,6 +130,12 @@ export const paidOperations = [
         return conflict('ESTIMATE_STALE', 'What this run would do has changed. Estimate again.');
       }
       if (data.fits !== true) return conflict('OVER_CAP', 'This run no longer fits under the cap.');
+      if (data.unreviewedDraft && body.replaceUnreviewed !== true) {
+        return conflict(
+          'UNREVIEWED_DRAFT',
+          'This unit has an earlier draft that is not reviewed yet. Confirm that this run replaces it.',
+        );
+      }
       const key = await paid.keychain();
       if (!key.ok) {
         return conflict(

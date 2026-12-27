@@ -135,6 +135,37 @@ describe('soro status: a course not generated yet', () => {
     expect(data.units.every((u) => u.sectionLevel === undefined)).toBe(true);
   });
 
+  it('counts a plan unit’s drafted learning items (the newest run), before generation', async () => {
+    const c = await planOnlyCourse();
+    const dir = path.join(path.dirname(c.courses), 'drafts', COURSE);
+    mkdirSync(dir, { recursive: true });
+    const run = (runId: string, createdAt: string, extra: Record<string, unknown> = {}) => ({
+      runId,
+      task: 'draft.item',
+      unitId: 'u1',
+      createdAt,
+      items: [{ itemId: `${runId}.form` }, { itemId: `${runId}.meaning` }],
+      learningItems: [
+        {
+          learningItemId: 'li.x',
+          kind: 'word',
+          unitId: 'u1',
+          formItemIds: [`${runId}.form`],
+          meaningItemId: `${runId}.meaning`,
+        },
+      ],
+      sentences: [],
+      ...extra,
+    });
+    writeFileSync(path.join(dir, 'r1.json'), JSON.stringify(run('r1', '2026-12-27T19:59:58Z')));
+    writeFileSync(path.join(dir, 'r2.json'), JSON.stringify(run('r2', '2026-12-27T20:04:45Z')));
+    const { data } = await status(c);
+    const u1 = data.units.find((u) => u.unitId === 'u1')!;
+    // One learning item (r2 replaces r1), not yet submitted, so counted as drafted.
+    expect(u1.counts.items).toMatchObject({ drafted: 1, inReview: 0 });
+    expect(u1.generated).toBe(false);
+  });
+
   it('a section edited since its approval is not approved as it stands', async () => {
     const c = await planOnlyCourse();
     const plan = JSON.parse(readFileSync(c.planFile, 'utf8')) as CoursePlan;

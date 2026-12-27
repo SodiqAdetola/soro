@@ -67,13 +67,13 @@ export function DraftRun({
     setEstimate(r.outcome.data);
   };
 
-  const start = async () => {
+  const start = async (replaceUnreviewed: boolean) => {
     if (!estimate) return;
     const id = estimate.estimateId;
     // The estimate is used once, whatever happens next.
     setEstimate(undefined);
     setBusy(true);
-    const r = await owner.startJob(id, true);
+    const r = await owner.startJob(id, true, replaceUnreviewed);
     setBusy(false);
     if (!r.outcome.ok || !r.outcome.data) return setError(r.outcome.errors);
     setJob(r.outcome.data);
@@ -123,7 +123,7 @@ export function DraftRun({
       {estimate ? (
         <ConfirmRun
           estimate={estimate}
-          onStart={() => void start()}
+          onStart={(replace) => void start(replace)}
           onCancel={() => setEstimate(undefined)}
         />
       ) : null}
@@ -137,13 +137,15 @@ function ConfirmRun({
   onCancel,
 }: {
   estimate: Estimate;
-  onStart: () => void;
+  onStart: (replaceUnreviewed: boolean) => void;
   onCancel: () => void;
 }) {
   const t = useConsoleT();
   const styles = useStyles(makeStyles);
   const kinds = e.produces.kinds.join(', ');
   const bounded = e.estimateUsd !== null;
+  const earlier = e.unreviewedDraft;
+  const [replace, setReplace] = useState(false);
   return (
     <View style={styles.scrim}>
       <View
@@ -184,6 +186,24 @@ function ConfirmRun({
             <Text color="incorrect">{t('console.draft.doesNotFit')}</Text>
           </View>
         ) : null}
+        {earlier ? (
+          <View role="alert" style={styles.earlier} testID="unreviewed-draft">
+            <Text color="incorrect">
+              {t('console.draft.unreviewed', {
+                time: earlier.createdAt.slice(0, 16).replace('T', ' '),
+                undecided: earlier.undecided,
+              })}
+            </Text>
+            <Pressable
+              role="checkbox"
+              aria-checked={replace}
+              onPress={() => setReplace(!replace)}
+              style={styles.choice}
+            >
+              <Text>{t('console.draft.replaceUnreviewed')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <Text variant="bodyS" color="textMuted">
           {t('console.draft.expires', { time: e.expiresAt.slice(11, 16) })}
         </Text>
@@ -192,7 +212,8 @@ function ConfirmRun({
           {e.fits && bounded ? (
             <Button
               label={t('console.draft.start', { usd: usd(e.estimateUsd!) })}
-              onPress={onStart}
+              disabled={!!earlier && !replace}
+              onPress={() => onStart(!!earlier && replace)}
             />
           ) : null}
         </View>
@@ -240,6 +261,7 @@ function JobStatus({ job, courseId, unitId }: { job: Job; courseId: string; unit
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
+    earlier: { gap: t.space[2] },
     page: { gap: t.space[4] },
     choices: { gap: t.space[2] },
     choice: {

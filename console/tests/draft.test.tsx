@@ -136,6 +136,34 @@ describe('draft and voice', () => {
     expect(status.textContent).not.toMatch(/Done/);
   });
 
+  it('with an earlier draft not reviewed yet, starts only once replacing it is confirmed', async () => {
+    const bridge = show({
+      'POST /estimates': ok({
+        ...ESTIMATE,
+        estimateId: 'est-1',
+        unreviewedDraft: { runId: 'r4', createdAt: '2026-12-27T20:04:45Z', undecided: 74 },
+      }),
+    });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Draft sentences for the unit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate the cost' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('unreviewed-draft').textContent).toMatch(
+      /draft from 2026-12-27 20:04 UTC with 74 items not reviewed yet/,
+    );
+    const startButton = within(dialog).getByRole('button', { name: 'Spend up to $0.12 and start' });
+    expect(startButton.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(startButton);
+    expect(posts(bridge.calls, '/jobs')).toEqual([]);
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', { name: 'Draft again and replace the earlier draft' }),
+    );
+    fireEvent.click(startButton);
+    await screen.findByText(/^Done:/);
+    expect(posts(bridge.calls, '/jobs')).toEqual([
+      { estimateId: 'est-1', confirmed: true, replaceUnreviewed: true },
+    ]);
+  });
+
   it('every run needs a new estimate and confirmation', async () => {
     const bridge = show();
     fireEvent.click(await screen.findByRole('radio', { name: 'Draft sentences for the unit' }));

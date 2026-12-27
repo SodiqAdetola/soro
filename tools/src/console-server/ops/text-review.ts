@@ -19,6 +19,8 @@ type Validation = { score: number; verdict: string; checks: Check[] } | null;
 type QueueUnit = {
   sentenceId?: string;
   learningItemId?: string;
+  /** The unit, as the queue gives it (drafted content is in no course file yet). */
+  unitId?: string;
   pass: string;
   parts: {
     role: string;
@@ -102,7 +104,7 @@ export function toTextReviewEntries(
   const out: TextReviewEntry[] = [];
   for (const u of units) {
     const key = u.sentenceId ? `s:${u.sentenceId}` : `l:${u.learningItemId}`;
-    if (unitOf.get(key) !== opts.unitId) continue;
+    if ((u.unitId ?? unitOf.get(key)) !== opts.unitId) continue;
     const parts: Part[] = u.parts.map((p) => ({
       // A sentence's meaning is its translation; a learning item's is its meaning.
       ...(u.sentenceId && p.role === 'meaning'

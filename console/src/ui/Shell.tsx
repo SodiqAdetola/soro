@@ -36,7 +36,10 @@ const unitHref = (courseId: string, unitId: string, screen: string) =>
 /** Where Text review, Audio review and Spot checks lead, with their counts. */
 function reviewTargets(course: CourseSummary | undefined, status: CourseStatus | undefined) {
   if (!course || !status) return {};
-  const units = status.units.filter((u) => u.generated);
+  // Units with something to open: generated, or drafted and waiting in review.
+  const units = status.units.filter(
+    (u) => u.generated || unitProgress(u, course.hasAudio !== false).started,
+  );
   const sum = (f: (u: (typeof units)[number]) => number) => units.reduce((n, u) => n + f(u), 0);
   const first = (f: (u: (typeof units)[number]) => boolean) => units.find(f) ?? units[0];
   const textWaiting = sum((u) => u.counts.items.inReview + u.counts.sentences.inReview);

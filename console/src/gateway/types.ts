@@ -182,6 +182,8 @@ export type Estimate = {
   cap?: { tasks: string[]; limitUsd: number; spentUsd: number; leftUsd: number };
   fits: boolean;
   expiresAt: string;
+  /** An earlier draft of the unit with items not decided yet: this run would supersede it. */
+  unreviewedDraft?: { runId: string; createdAt: string; undecided: number };
 };
 
 /** data-model.md `Job`. */

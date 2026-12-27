@@ -51,6 +51,10 @@ describe('unit progress', () => {
     expect(unitProgress(unit()).started).toBe(false);
   });
 
+  it('a plan unit not generated yet, with drafts in review, is at Review text', () => {
+    expect(at(unit({ generated: false, items: { inReview: 13 } }))).toEqual([1, 'reviewText', 13]);
+  });
+
   it('text waiting for a reviewer is Review text, counting items and sentences together', () => {
     expect(at(unit({ items: { inReview: 3, approved: 2 }, sentences: { inReview: 1 } }))).toEqual([
       1,

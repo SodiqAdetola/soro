@@ -59,7 +59,8 @@ export function unitProgress(u: UnitStatus, hasAudio = true): UnitProgress {
     items,
     sentences,
   });
-  if (!u.generated || items === 0) return at(0, 'draftItems');
+  // A plan unit not generated yet can have drafts in review (soro status counts them).
+  if (items === 0) return at(0, 'draftItems');
   if (text.inReview > 0) return at(1, 'reviewText', text.inReview);
   if (text.changesRequested + text.drafted > 0)
     return at(1, 'redoText', text.changesRequested + text.drafted);

@@ -385,6 +385,101 @@ describe('review by sentence and learning item, text then audio (T257)', () => {
     expect(decisions(audio)).toEqual(['t.a.audio']);
   });
 
+  /** Draft runs beside the courses root (where `soro draft` writes them), as lib/draft-records.ts
+   * reads them: learning item li.d drafted twice, then once more in a run marked superseded. */
+  function drafts(courses: string, runs: Record<string, unknown>[]) {
+    const dir = path.join(path.dirname(courses), 'drafts', 'c1');
+    mkdirSync(dir, { recursive: true });
+    for (const r of runs)
+      writeFileSync(path.join(dir, `${String(r.runId)}.json`), JSON.stringify(r));
+  }
+  const draftedLi = (runId: string, createdAt: string, extra: Record<string, unknown> = {}) => ({
+    runId,
+    task: 'draft.item',
+    unitId: 'u2',
+    createdAt,
+    items: [{ itemId: `${runId}.d.form` }, { itemId: `${runId}.d.meaning` }],
+    learningItems: [
+      {
+        learningItemId: 'li.d',
+        kind: 'word',
+        unitId: 'u2',
+        formItemIds: [`${runId}.d.form`],
+        meaningItemId: `${runId}.d.meaning`,
+      },
+    ],
+    sentences: [],
+    ...extra,
+  });
+
+  it('queue --by sentence groups a drafted learning item by its newest run, never a superseded one', async () => {
+    const s = setup(backend());
+    const courses = course(s.root);
+    drafts(courses, [
+      draftedLi('r1', '2026-12-27T19:59:58Z'),
+      draftedLi('r2', '2026-12-27T20:04:45Z'),
+      draftedLi('r3', '2026-12-27T20:10:00Z', { supersededBy: 'r9' }),
+    ]);
+    expect(await run(s, courses, ['review', 'queue', '--by', 'sentence', '--pass', 'text'])).toBe(
+      0,
+    );
+    const drafted = (
+      s.last().data as { learningItemId?: string; unitId: string; parts: { itemId: string }[] }[]
+    ).filter((u) => u.learningItemId === 'li.d');
+    expect(drafted).toHaveLength(1);
+    expect(drafted[0]!.unitId).toBe('u2');
+    expect(drafted[0]!.parts.map((p) => p.itemId).sort()).toEqual(['r2.d.form', 'r2.d.meaning']);
+    // Course records keep their unit.
+    const li = (s.last().data as { learningItemId?: string; unitId: string }[]).find(
+      (u) => u.learningItemId === 'li.a',
+    );
+    expect(li?.unitId).toBe('u1');
+  });
+
+  it('decide --learning-item decides a drafted learning item’s newest run', async () => {
+    const s = setup(backend());
+    const courses = course(s.root);
+    drafts(courses, [
+      draftedLi('r1', '2026-12-27T19:59:58Z'),
+      draftedLi('r2', '2026-12-27T20:04:45Z'),
+    ]);
+    expect(
+      await run(s, courses, [
+        'review',
+        'decide',
+        '--learning-item',
+        'li.d',
+        '--pass',
+        'text',
+        '--approve',
+      ]),
+    ).toBe(0);
+    expect(decisions(s).sort()).toEqual(['r2.d.form', 'r2.d.meaning']);
+  });
+
+  it('a course record wins over a draft of the same learning item', async () => {
+    const s = setup(backend());
+    const courses = course(s.root);
+    drafts(courses, [
+      {
+        ...draftedLi('r2', '2026-12-27T20:04:45Z'),
+        learningItems: [
+          { ...learningItem, formItemIds: ['r2.a.form'], meaningItemId: 'r2.a.meaning' },
+        ],
+      },
+    ]);
+    await run(s, courses, [
+      'review',
+      'decide',
+      '--learning-item',
+      'li.a',
+      '--pass',
+      'text',
+      '--approve',
+    ]);
+    expect(decisions(s).sort()).toEqual(['m.a', 't.a']);
+  });
+
   it('an unknown sentence is an error', async () => {
     const s = setup(backend());
     expect(

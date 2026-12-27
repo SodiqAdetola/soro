@@ -43,6 +43,7 @@ import {
   type Outcome,
   type Values,
 } from '../lib/command.ts';
+import { currentDraftRecords, readDraftRuns } from '../lib/draft-records.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 
 type ItemRow = {
@@ -103,7 +104,13 @@ const itemList = (v: unknown): string[] => {
 
 type Pass = 'text' | 'audio';
 type Part = { role: string; itemId: string };
-type ReviewUnit = { sentenceId?: string; learningItemId?: string; text: Part[]; target: string[] };
+type ReviewUnit = {
+  sentenceId?: string;
+  learningItemId?: string;
+  unitId: string;
+  text: Part[];
+  target: string[];
+};
 
 const passOf = (v: unknown): Pass => {
   if (v === undefined || v === 'text' || v === 'audio') return (v ?? 'text') as Pass;
@@ -112,6 +119,7 @@ const passOf = (v: unknown): Pass => {
 
 const sentenceUnit = (s: Sentence): ReviewUnit => ({
   sentenceId: s.sentenceId,
+  unitId: s.unitId,
   text: [
     { role: 'target', itemId: s.targetItemId },
     { role: 'meaning', itemId: s.meaningItemId },
@@ -125,6 +133,7 @@ const sentenceUnit = (s: Sentence): ReviewUnit => ({
 
 const learningItemUnit = (li: LearningItem): ReviewUnit => ({
   learningItemId: li.learningItemId,
+  unitId: li.unitId,
   text: [
     ...li.formItemIds.map((itemId) => ({ role: 'form', itemId })),
     { role: 'meaning', itemId: li.meaningItemId },
@@ -133,7 +142,9 @@ const learningItemUnit = (li: LearningItem): ReviewUnit => ({
   target: [...li.formItemIds],
 });
 
-/** The course's sentences and learning items, from the private course directory. */
+/** The course's sentences and learning items, from the private course directory, then the
+ * drafted ones not in it yet: the newest run of each, superseded runs left out (lib/draft-records.ts;
+ * added 2026-12-27), so a drafted unit's content can be reviewed before it reaches the course. */
 function courseUnits(values: Values, ctx: Context): ReviewUnit[] | Outcome {
   if (typeof values.course !== 'string')
     throw new UsageError('--course is required with --by sentence');
@@ -147,7 +158,22 @@ function courseUnits(values: Values, ctx: Context): ReviewUnit[] | Outcome {
   if (!sentences.success) return failed('SCHEMA_INVALID', 'sentences.json');
   const items = learningItemSchema.array().safeParse(read('learning-items.json'));
   if (!items.success) return failed('SCHEMA_INVALID', 'learning-items.json');
-  return [...sentences.data.map(sentenceUnit), ...items.data.map(learningItemUnit)];
+  const units = [...sentences.data.map(sentenceUnit), ...items.data.map(learningItemUnit)];
+  const drafts = draftsRoot(values, ctx);
+  if (!drafts.ok) return units;
+  const current = currentDraftRecords(readDraftRuns(path.join(drafts.dir, values.course)));
+  const inCourse = new Set(
+    units.map((u) => (u.sentenceId ? `s:${u.sentenceId}` : `l:${u.learningItemId}`)),
+  );
+  return [
+    ...units,
+    ...[...current.sentences.values()]
+      .filter((d) => !inCourse.has(`s:${d.record.sentenceId}`))
+      .map((d) => sentenceUnit(d.record)),
+    ...[...current.learningItems.values()]
+      .filter((d) => !inCourse.has(`l:${d.record.learningItemId}`))
+      .map((d) => learningItemUnit(d.record)),
+  ];
 }
 
 const unique = (ids: string[]) => [...new Set(ids)];
@@ -287,13 +313,14 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
     summary:
       'List what is in review, each with its validation result: by item, or by sentence and learning item in two passes (text, then audio).',
     usage:
-      'soro review queue [--language <code>] [--by item|sentence] [--pass text|audio] [--course <id>] [--courses <dir>] [--content <dir>]',
+      'soro review queue [--language <code>] [--by item|sentence] [--pass text|audio] [--course <id>] [--courses <dir>] [--drafts <dir>] [--content <dir>]',
     options: {
       language: { type: 'string' },
       by: { type: 'string' },
       pass: { type: 'string' },
       course: { type: 'string' },
       courses: { type: 'string' },
+      drafts: { type: 'string' },
       content: { type: 'string' },
     },
     async run(values, ctx): Promise<Outcome> {
@@ -313,6 +340,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
             ...(unit.sentenceId
               ? { sentenceId: unit.sentenceId }
               : { learningItemId: unit.learningItemId }),
+            unitId: unit.unitId,
             pass,
             parts: r.parts.map(({ row, ...p }) => ({
               ...p,
@@ -415,7 +443,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
     summary:
       'Approve or request changes, under the policy in force: one item, or every part of a sentence or learning item in one pass.',
     usage:
-      'soro review decide (--item <id> [--version <n>] | --sentence <id> | --learning-item <id>) [--pass text|audio] (--approve | --request-changes) [--except <id,…>] [--note <text>] [--course <id>] [--courses <dir>] [--content <dir>]',
+      'soro review decide (--item <id> [--version <n>] | --sentence <id> | --learning-item <id>) [--pass text|audio] (--approve | --request-changes) [--except <id,…>] [--note <text>] [--course <id>] [--courses <dir>] [--drafts <dir>] [--content <dir>]',
     options: {
       item: { type: 'string' },
       version: { type: 'string' },
@@ -428,6 +456,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
       note: { type: 'string' },
       course: { type: 'string' },
       courses: { type: 'string' },
+      drafts: { type: 'string' },
       content: { type: 'string' },
     },
     async run(values, ctx): Promise<Outcome> {

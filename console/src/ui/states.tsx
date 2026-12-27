@@ -46,6 +46,7 @@ const ERROR_KEYS = new Set([
   'NO_TTS_PROVIDER',
   'RUN_RECORD_MISSING',
   'NOTHING_PRODUCED',
+  'UNREVIEWED_DRAFT',
 ]);
 
 /** Plain words for a refusal: the known codes have their own; any other says what to do. */

@@ -70,6 +70,7 @@ import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
+import { supersedeDraftRuns, unreviewedDraft } from '../lib/draft-records.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import { corporaRoot, retrieveExamples } from '../lib/retrieval.ts';
 
@@ -539,7 +540,19 @@ export function draftCommand(deps: DraftDeps): Command {
       // upper-bound cost, from the same per-call estimate the budget guard checks before each
       // attempt, and stop. No provider is created, so no key is read and nothing is called.
       if (values.estimate) {
-        return draftEstimate({
+        // An earlier draft of this unit still undecided: drafting again would supersede it.
+        const earlier =
+          drafts.ok && (task === 'draft.item' || task === 'draft.sentence')
+            ? await unreviewedDraft(
+                deps.fetchFn,
+                ctx,
+                path.join(drafts.dir, course.courseId),
+                unitId,
+                task,
+              )
+            : ({ ok: true } as { ok: true; draft?: undefined });
+        if (!earlier.ok) return earlier.outcome;
+        const estimate = draftEstimate({
           ctx,
           root,
           task,
@@ -554,6 +567,12 @@ export function draftCommand(deps: DraftDeps): Command {
           ...(itemArg ? { learningItemId: itemArg } : {}),
           count: task === 'draft.sentence' ? count : undefined,
         });
+        return estimate.ok && earlier.draft
+          ? {
+              ...estimate,
+              data: { ...(estimate.data as object), unreviewedDraft: earlier.draft },
+            }
+          : estimate;
       }
 
       let generator: TextGenerator;
@@ -834,6 +853,8 @@ export function draftCommand(deps: DraftDeps): Command {
       mkdirSync(outDir, { recursive: true });
       const file = path.join(outDir, `${runId}.json`);
       writeFileSync(file, JSON.stringify(run, null, 2) + '\n');
+      // The newest run of a learning item or sentence replaces older ones (lib/draft-records.ts).
+      const superseded = supersedeDraftRuns(outDir, now);
 
       const data = {
         runId,
@@ -842,6 +863,7 @@ export function draftCommand(deps: DraftDeps): Command {
         learningItems: run.learningItems.length,
         sentences: run.sentences.length,
         costUsd: result.provenance.costUsd,
+        superseded,
       };
       if (values['local-only'] || !run.items.length) {
         return { ok: true, data: { ...data, submitted: 0 }, errors: [], warnings };
@@ -869,6 +891,29 @@ export function draftCommand(deps: DraftDeps): Command {
         };
       }
       return { ok: true, data: { ...data, submitted: r.data }, errors: [], warnings };
+    },
+  };
+}
+
+/** `soro draft supersede --course <id> [--drafts <dir>]` (added 2026-12-27): marks every draft run
+ * of the course superseded whose learning items and sentences newer runs have all drafted again
+ * (lib/draft-records.ts), as `soro draft` does after each run. No provider call; local files only. */
+export function draftSupersedeCommand(now: () => Date = () => new Date()): Command {
+  return {
+    name: 'draft supersede',
+    summary: 'Mark older draft runs superseded where newer runs drafted all their records again.',
+    usage: 'soro draft supersede --course <id> [--drafts <dir>] [--courses <dir>]',
+    options: {
+      course: { type: 'string' },
+      drafts: { type: 'string' },
+      courses: { type: 'string' },
+    },
+    async run(values, ctx): Promise<Outcome> {
+      if (typeof values.course !== 'string') throw new UsageError('--course is required');
+      const drafts = draftsRoot(values, ctx);
+      if (!drafts.ok) return failed(drafts.code, drafts.message);
+      const superseded = supersedeDraftRuns(path.join(drafts.dir, values.course), now());
+      return { ok: true, data: { courseId: values.course, superseded }, errors: [], warnings: [] };
     },
   };
 }

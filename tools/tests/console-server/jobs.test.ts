@@ -385,4 +385,33 @@ describe('estimates and paid jobs (written first)', () => {
     const job = await runJob(h);
     expect(job.actualUsd).toBe(0.066393);
   });
+
+  it('an unreviewed earlier draft of the unit → 409 UNREVIEWED_DRAFT, unless the caller confirms replacing it', async () => {
+    const withEarlier = () => ({
+      operation: 'draft.sentence',
+      calls: 1,
+      estimateUsd: 0.12,
+      fits: true,
+      route: { provider: 'google', model: 'gemini-4-neon' },
+      cap: { tasks: ['draft.sentence'], limitUsd: 15, spentUsd: 1, leftUsd: 14 },
+      unreviewedDraft: { runId: 'r4', createdAt: '2026-12-27T20:04:45Z', undecided: 74 },
+    });
+    const refused = harness({ estimate: withEarlier });
+    const r = await refused.call('POST', '/jobs', maintainerToken, {
+      estimateId: refused.idOf(await refused.estimate()),
+      confirmed: true,
+    });
+    expect(r.status).toBe(409);
+    expect(code(r)).toBe('UNREVIEWED_DRAFT');
+    expect(refused.reads()).toBe(0);
+    expect(paid(refused.seen)).toEqual([]);
+
+    const confirmed = harness({ estimate: withEarlier });
+    const ok = await confirmed.call('POST', '/jobs', maintainerToken, {
+      estimateId: confirmed.idOf(await confirmed.estimate()),
+      confirmed: true,
+      replaceUnreviewed: true,
+    });
+    expect(ok.status).toBe(202);
+  });
 });

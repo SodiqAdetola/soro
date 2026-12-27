@@ -34,7 +34,8 @@ import { get, type FetchFn } from '../lib/backend.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
-import { contentRoot, coursesRoot, findCourseDir } from '../lib/paths.ts';
+import { currentDraftRecords, readDraftRuns } from '../lib/draft-records.ts';
+import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import { readCourseForSpotCheck, unitScope } from '../lib/spot-check.ts';
 
 type Raw = Record<string, unknown>;
@@ -128,12 +129,13 @@ export function statusCommand(fetchFn: FetchFn): Command {
     summary:
       'Per unit: items, sentences and clips by review state, spot-check coverage, released pack version and whether it is ready for a prod build.',
     usage:
-      'soro status --course <id> [--unit <id>] [--spine <file>] [--courses <dir>] [--content <dir>]',
+      'soro status --course <id> [--unit <id>] [--spine <file>] [--courses <dir>] [--drafts <dir>] [--content <dir>]',
     options: {
       course: { type: 'string' },
       unit: { type: 'string' },
       spine: { type: 'string' },
       courses: { type: 'string' },
+      drafts: { type: 'string' },
       content: { type: 'string' },
     },
     async run(values, ctx): Promise<Outcome> {
@@ -153,8 +155,27 @@ export function statusCommand(fetchFn: FetchFn): Command {
       };
       const bundle = loadBundle(root, course.targetLanguage);
       const hasAudio = bundle.ok && bundle.value.tts.provider !== 'none';
-      const learning = readList(dir, 'learning-items.json');
-      const sentences = readList(dir, 'sentences.json');
+      // The course's records, then the drafted ones not in it yet (the newest run of each,
+      // superseded runs left out), so a drafted unit's content is counted while in review.
+      const courseLearning = readList(dir, 'learning-items.json');
+      const courseSentences = readList(dir, 'sentences.json');
+      const drafts = draftsRoot(values, ctx);
+      const current = drafts.ok
+        ? currentDraftRecords(readDraftRuns(path.join(drafts.dir, course.courseId)))
+        : { learningItems: new Map(), sentences: new Map() };
+      const known = (list: Raw[], key: string) => new Set(list.map((o) => String(o[key])));
+      const learning = [
+        ...courseLearning,
+        ...[...current.learningItems.values()]
+          .map((d) => d.record as unknown as Raw)
+          .filter((r) => !known(courseLearning, 'learningItemId').has(String(r.learningItemId))),
+      ];
+      const sentences = [
+        ...courseSentences,
+        ...[...current.sentences.values()]
+          .map((d) => d.record as unknown as Raw)
+          .filter((r) => !known(courseSentences, 'sentenceId').has(String(r.sentenceId))),
+      ];
       const localItems = new Map(readList(dir, 'items.json').map((i) => [String(i.itemId), i]));
       const plan = existsSync(path.join(dir, 'plan.json'))
         ? (JSON.parse(readFileSync(path.join(dir, 'plan.json'), 'utf8')) as {

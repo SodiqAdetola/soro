@@ -1,0 +1,171 @@
+// The drafted learning items and sentences of a course, from the run files `soro draft` writes to
+// `<drafts>/<courseId>/<runId>.json` (T259; spec 002, added 2026-12-27). They are what review
+// groups a drafted unit's content items by before the records reach the course (`soro content
+// pull` brings them in once approved): without them a freshly drafted unit has nothing to review.
+//
+// The newest run of a learning item or sentence replaces older ones. A run is ordered by its
+// `createdAt`, then its run ID. An older run every one of whose records a newer run has drafted
+// again is marked superseded in its file (`supersededBy`, `supersededAt`): its records are never
+// offered for review or pulled. A run that drafted no learning items or sentences (accepted
+// answers, synthesis) is never superseded.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type { LearningItem, Sentence } from '@soro/content-schema';
+import { get, type FetchFn } from './backend.ts';
+import type { Context, Outcome } from './command.ts';
+
+export type DraftRunRecords = {
+  runId: string;
+  /** `draft.item` or `draft.sentence`. */
+  task: string;
+  unitId: string;
+  createdAt: string;
+  file: string;
+  supersededBy?: string;
+  learningItems: LearningItem[];
+  sentences: Sentence[];
+  /** Every content item the run drafted. */
+  itemIds: string[];
+};
+
+type RawRun = {
+  runId?: unknown;
+  task?: unknown;
+  unitId?: unknown;
+  createdAt?: unknown;
+  supersededBy?: unknown;
+  learningItems?: unknown;
+  sentences?: unknown;
+  items?: { itemId?: unknown }[];
+};
+
+const order = (a: DraftRunRecords, b: DraftRunRecords) =>
+  a.createdAt.localeCompare(b.createdAt) || a.runId.localeCompare(b.runId);
+
+/** The course's text-drafting runs (those with learning items or sentences), oldest first. */
+export function readDraftRuns(runsDir: string): DraftRunRecords[] {
+  if (!existsSync(runsDir)) return [];
+  const runs: DraftRunRecords[] = [];
+  for (const f of readdirSync(runsDir)) {
+    if (!f.endsWith('.json')) continue;
+    const file = path.join(runsDir, f);
+    let raw: RawRun;
+    try {
+      raw = JSON.parse(readFileSync(file, 'utf8')) as RawRun;
+    } catch {
+      continue;
+    }
+    const learningItems = Array.isArray(raw.learningItems)
+      ? (raw.learningItems as LearningItem[])
+      : [];
+    const sentences = Array.isArray(raw.sentences) ? (raw.sentences as Sentence[]) : [];
+    if (typeof raw.runId !== 'string' || (!learningItems.length && !sentences.length)) continue;
+    runs.push({
+      runId: raw.runId,
+      task: String(raw.task ?? ''),
+      unitId: String(raw.unitId ?? ''),
+      createdAt: String(raw.createdAt ?? ''),
+      file,
+      ...(typeof raw.supersededBy === 'string' ? { supersededBy: raw.supersededBy } : {}),
+      learningItems,
+      sentences,
+      itemIds: (raw.items ?? []).map((i) => String(i.itemId)),
+    });
+  }
+  return runs.sort(order);
+}
+
+export type CurrentDraft<T> = { record: T; runId: string; unitId: string };
+
+/** The newest drafted record of each learning item and sentence, from runs not superseded. */
+export function currentDraftRecords(runs: DraftRunRecords[]) {
+  const learningItems = new Map<string, CurrentDraft<LearningItem>>();
+  const sentences = new Map<string, CurrentDraft<Sentence>>();
+  for (const run of [...runs].sort(order)) {
+    if (run.supersededBy) continue;
+    for (const li of run.learningItems) {
+      learningItems.set(li.learningItemId, { record: li, runId: run.runId, unitId: run.unitId });
+    }
+    for (const s of run.sentences) {
+      sentences.set(s.sentenceId, { record: s, runId: run.runId, unitId: run.unitId });
+    }
+  }
+  return { learningItems, sentences };
+}
+
+/** Marks every run superseded whose records newer runs have all drafted again, naming the newest
+ * of those runs. Returns the runs it marked; a run already marked is left as it is. */
+export function supersedeDraftRuns(
+  runsDir: string,
+  at: Date,
+): { runId: string; supersededBy: string }[] {
+  const runs = readDraftRuns(runsDir);
+  const marked: { runId: string; supersededBy: string }[] = [];
+  runs.forEach((run, i) => {
+    if (run.supersededBy) return;
+    const newer = runs.slice(i + 1);
+    if (!newer.length) return;
+    const ids = (r: DraftRunRecords) => [
+      ...r.learningItems.map((li) => `l:${li.learningItemId}`),
+      ...r.sentences.map((s) => `s:${s.sentenceId}`),
+    ];
+    const newerIds = new Set(newer.flatMap(ids));
+    if (!ids(run).every((id) => newerIds.has(id))) return;
+    const mine = new Set(ids(run));
+    const by = newer.filter((r) => ids(r).some((id) => mine.has(id))).at(-1)!.runId;
+    const raw = JSON.parse(readFileSync(run.file, 'utf8')) as Record<string, unknown>;
+    writeFileSync(
+      run.file,
+      JSON.stringify({ ...raw, supersededBy: by, supersededAt: at.toISOString() }, null, 2) + '\n',
+    );
+    marked.push({ runId: run.runId, supersededBy: by });
+  });
+  return marked;
+}
+
+/** Statuses that mean a drafted item has not been decided yet. */
+const UNDECIDED = new Set(['drafted', 'auto_checked', 'in_review']);
+
+export type UnreviewedDraft = { runId: string; createdAt: string; undecided: number };
+
+/** The newest run of `task` for the unit, not superseded, with items not decided yet (latest
+ * versions in `content_items`; an item never submitted counts as undecided), or none. Drafting
+ * the unit again would supersede it, so the console asks first (spec 002, added 2026-12-27). */
+export async function unreviewedDraft(
+  fetchFn: FetchFn,
+  ctx: Context,
+  runsDir: string,
+  unitId: string,
+  task: string,
+): Promise<{ ok: true; draft?: UnreviewedDraft } | { ok: false; outcome: Outcome }> {
+  const runs = readDraftRuns(runsDir).filter(
+    (r) => !r.supersededBy && r.unitId === unitId && r.task === task,
+  );
+  for (const run of runs.reverse()) {
+    const status = new Map<string, { version: number; status: string }>();
+    for (let i = 0; i < run.itemIds.length; i += 100) {
+      const chunk = run.itemIds
+        .slice(i, i + 100)
+        .map(encodeURIComponent)
+        .join(',');
+      const r = await get(
+        fetchFn,
+        ctx,
+        `/rest/v1/content_items?select=item_id,version,approval_status&item_id=in.(${chunk})`,
+      );
+      if (!r.ok) return r;
+      for (const row of r.data as { item_id: string; version: number; approval_status: string }[]) {
+        const prev = status.get(row.item_id);
+        if (!prev || row.version > prev.version)
+          status.set(row.item_id, { version: row.version, status: row.approval_status });
+      }
+    }
+    const undecided = run.itemIds.filter((id) => {
+      const s = status.get(id);
+      return !s || UNDECIDED.has(s.status);
+    }).length;
+    if (undecided)
+      return { ok: true, draft: { runId: run.runId, createdAt: run.createdAt, undecided } };
+  }
+  return { ok: true };
+}
