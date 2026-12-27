@@ -25,12 +25,14 @@ import path from 'node:path';
 import {
   contentTypeSchema,
   learningItemSchema,
+  provenanceSchema,
   sentencesFileSchema,
   type LearningItem,
   type Sentence,
 } from '@soro/content-schema';
 import { get, post, type FetchFn } from '../lib/backend.ts';
 import { loadBundle } from '../lib/bundle.ts';
+import { checkCommand } from './check.ts';
 import {
   failed,
   UsageError,
@@ -218,7 +220,7 @@ async function unitParts(fetchFn: FetchFn, ctx: Context, unit: ReviewUnit, pass:
   };
 }
 
-export function reviewCommands(fetchFn: FetchFn): Command[] {
+export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Date()): Command[] {
   const queue: Command = {
     name: 'review queue',
     summary:
@@ -439,7 +441,132 @@ export function reviewCommands(fetchFn: FetchFn): Command[] {
     },
   };
 
-  return [queue, assign, decide];
+  /** The caller's own reviewer ID, from their session (never typed). */
+  async function callerReviewerId(
+    ctx: Context,
+  ): Promise<{ ok: true; reviewerId: string } | { ok: false; outcome: Outcome }> {
+    const user = await get(fetchFn, ctx, '/auth/v1/user');
+    if (!user.ok) return user;
+    const id = (user.data as { id?: unknown } | null)?.id;
+    if (typeof id !== 'string') return { ok: false, outcome: failed('SIGN_IN', 'no user') };
+    const rows = await get(
+      fetchFn,
+      ctx,
+      `/rest/v1/content_reviewers?select=reviewer_id,active&user_id=eq.${encodeURIComponent(id)}`,
+    );
+    if (!rows.ok) return rows;
+    const row = (rows.data as { reviewer_id?: unknown; active?: unknown }[])[0];
+    if (!row || row.active === false || typeof row.reviewer_id !== 'string') {
+      return { ok: false, outcome: failed('NOT_A_REVIEWER', 'this account is not a reviewer') };
+    }
+    return { ok: true, reviewerId: row.reviewer_id };
+  }
+
+  const correct: Command = {
+    name: 'review correct',
+    summary:
+      'Correct an item in review: a new version with the edited text, as your edit; the old version gets changes requested, the new one is checked and assigned to you.',
+    usage: 'soro review correct --item <id> --text <text> [--content <dir>]',
+    options: {
+      item: { type: 'string' },
+      text: { type: 'string' },
+      content: { type: 'string' },
+    },
+    async run(values, ctx): Promise<Outcome> {
+      const [itemId] = itemList(values.item);
+      const text = typeof values.text === 'string' ? values.text.trim().normalize('NFC') : '';
+      if (!text) throw new UsageError('--text is required');
+      const found = await get(
+        fetchFn,
+        ctx,
+        `/rest/v1/content_items?select=${ITEM_COLUMNS}&item_id=eq.${encodeURIComponent(itemId!)}&order=version.desc&limit=1`,
+      );
+      if (!found.ok) return found.outcome;
+      const row = (found.data as ItemRow[])[0];
+      if (!row) return failed('NOT_FOUND', itemId!);
+      if (row.approval_status !== 'in_review') {
+        return {
+          ok: false,
+          errors: [
+            {
+              code: 'NOT_IN_REVIEW',
+              itemId: row.item_id,
+              message: `version ${row.version} is ${row.approval_status}; for a released item use soro content correct`,
+            },
+          ],
+          warnings: [],
+        };
+      }
+      if (row.kind !== 'text') return failed('NOT_TEXT', `${row.item_id} is ${row.kind}`);
+      const caller = await callerReviewerId(ctx);
+      if (!caller.ok) return caller.outcome;
+      const version = row.version + 1;
+      const provenance = provenanceSchema.parse({
+        origin: 'humanAuthored',
+        author: caller.reviewerId,
+        createdAt: now()
+          .toISOString()
+          .replace(/\.\d{3}Z$/, 'Z'),
+        editedFrom: { version: row.version },
+      });
+      // 1. The edit, as a new version (admin; refused before anything else changes).
+      const submit = await post(fetchFn, ctx, '/rest/v1/rpc/content_submit_drafts', {
+        items: [
+          {
+            itemId: row.item_id,
+            version,
+            languageCode: row.language_code,
+            kind: row.kind,
+            contentType: row.content_type,
+            text,
+            provenance,
+            baseline: (row.approval as { baseline?: unknown }).baseline,
+          },
+        ],
+      });
+      if (!submit.ok) return submit.outcome;
+      // 2. The edited version leaves review.
+      const old = await decideRow(row, 'requestChanges', 'corrected in review', values, ctx);
+      if (!old.ok) return old.outcome;
+      // 3. The checks on the new version (Principle IV: evidence before any approval).
+      const checked = await checkCommand(fetchFn, now).run(
+        {
+          language: row.language_code,
+          items: row.item_id,
+          ...(typeof values.content === 'string' ? { content: values.content } : {}),
+        },
+        ctx,
+      );
+      if (!checked.ok) return { ...checked, data: { itemId: row.item_id, version } };
+      // 4. Back to the same reviewer.
+      const assigned = await post(fetchFn, ctx, '/rest/v1/rpc/content_assign_review', {
+        item_ids: [row.item_id],
+        reviewer: caller.reviewerId,
+      });
+      if (!assigned.ok) return assigned.outcome;
+      const fresh = await get(
+        fetchFn,
+        ctx,
+        `/rest/v1/content_items?select=${ITEM_COLUMNS}&item_id=eq.${encodeURIComponent(row.item_id)}&version=eq.${version}`,
+      );
+      if (!fresh.ok) return fresh.outcome;
+      const now_ = (fresh.data as ItemRow[])[0];
+      return {
+        ok: true,
+        data: {
+          itemId: row.item_id,
+          version,
+          editedFrom: row.version,
+          status: now_?.approval_status,
+          validation: now_?.approval.validation ?? null,
+        },
+        errors: [],
+        warnings: [],
+      };
+    },
+  };
+
+  return [queue, assign, decide, correct];
 }
 
 /** `soro review audit list|decide` (T184; contracts/tools-cli.md; FR-063): sampled automated

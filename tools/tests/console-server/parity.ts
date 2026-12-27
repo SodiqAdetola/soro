@@ -19,6 +19,16 @@ export type Side = {
 
 const AUTH_PATHS = new Set(['/auth/v1/user', '/rest/v1/content_reviewers']);
 
+/** A check run's ID ends in a random UUID (`check.<item>.v<n>.<uuid>`): the same on both sides
+ * once that part is replaced. */
+const stable = <T>(v: T): T =>
+  JSON.parse(
+    JSON.stringify(v).replace(
+      /("runId":"[^"]*?)[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g,
+      '$1<uuid>',
+    ),
+  ) as T;
+
 function recorder(handler: (call: Call, headers: Headers) => { status?: number; body: unknown }) {
   const backend = fakeSupabase(USERS, (call, headers) => handler(call, headers));
   const calls = () =>
@@ -82,8 +92,12 @@ export async function parity(opts: {
   });
   const r = await api(opts.request.method, opts.request.path, token, opts.request.body);
   return {
-    cli: { outcome: cliOutcome, calls: cliBackend.calls() },
-    bridge: { outcome: outcomeOf(r), calls: bridgeBackend.calls(), status: r.status },
+    cli: { outcome: stable(cliOutcome), calls: stable(cliBackend.calls()) },
+    bridge: {
+      outcome: stable(outcomeOf(r)),
+      calls: stable(bridgeBackend.calls()),
+      status: r.status,
+    },
   };
 }
 

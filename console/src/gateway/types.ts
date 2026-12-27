@@ -37,3 +37,50 @@ export type DecisionPart = {
   result: 'decided' | 'refused' | 'undecided';
   code?: string;
 };
+
+export type CheckResult = {
+  checkId: string;
+  verdict: 'pass' | 'flag' | 'fail' | 'error' | string;
+  score: number;
+  informational?: boolean;
+};
+export type ValidationResult = { score: number; verdict: string; checks: CheckResult[] } | null;
+
+/** data-model.md `Part`, with its language's writing direction and screen-reader language. */
+export type Part = {
+  role: 'form' | 'meaning' | 'sentence' | 'translation' | 'acceptedAnswer' | 'tile';
+  direction?: 'targetToBase' | 'baseToTarget';
+  itemId: string;
+  version: number;
+  text: string;
+  languageCode: string;
+  writingDirection: 'ltr' | 'rtl';
+  lang: string;
+  status: string;
+  validation: ValidationResult;
+};
+
+/** data-model.md `TextReviewEntry`. */
+export type TextReviewEntry = {
+  kind: 'learningItem' | 'sentence';
+  id: string;
+  unitId: string;
+  languageCode: string;
+  parts: Part[];
+  validation: { score: number; verdict: string; failedChecks: string[] };
+  allPartsInReview: boolean;
+};
+
+/** What `review decide` returns for a sentence or learning item. */
+export type DecisionData =
+  | { pass: string; decision: string; decided: string[]; undecided: string[] }
+  | { decided: string[]; failed: string; undone: string[] };
+
+/** What `review correct` returns. */
+export type CorrectionData = {
+  itemId: string;
+  version: number;
+  editedFrom: number;
+  status?: string;
+  validation: ValidationResult;
+};

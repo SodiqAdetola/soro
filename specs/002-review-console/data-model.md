@@ -66,6 +66,7 @@ Amounts in US dollars to 6 decimal places, as the cost log records them.
   parts: Part[], validation: ValidationSummary, allPartsInReview: boolean }
 Part { role: 'form'|'meaning'|'sentence'|'translation'|'acceptedAnswer'|'tile',
   direction?: 'targetToBase'|'baseToTarget', itemId, version, text, languageCode,
+  writingDirection: 'ltr'|'rtl', lang,   // from the language's profile (added in T043)
   status, validation: ValidationResult }
 ValidationSummary { score, verdict, failedChecks: string[] }
 ```

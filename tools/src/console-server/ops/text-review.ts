@@ -1,0 +1,191 @@
+// The text review list (spec 002 T043; contracts/local-api.md "Text review"; data-model.md
+// `TextReviewEntry`) and corrections in review. The list is `soro review queue --by sentence
+// --pass text` for the course, kept to the unit and given in data-model.md's shape: each part's
+// role and, for accepted answers and tiles, the translation direction it serves; its language's
+// writing direction and screen-reader language (from the language bundle), so target text is shown
+// exactly as stored (FR-019) with the right `lang` and direction; and a validation summary.
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { z } from 'zod';
+import { loadBundle } from '../../lib/bundle.ts';
+import { operation } from '../operation.ts';
+import { courseFor } from './common.ts';
+
+type Check = { checkId: string; verdict: string; score: number; informational?: boolean };
+type Validation = { score: number; verdict: string; checks: Check[] } | null;
+
+/** One unit of `review queue --by sentence` output. */
+type QueueUnit = {
+  sentenceId?: string;
+  learningItemId?: string;
+  pass: string;
+  parts: {
+    role: string;
+    itemId: string;
+    version: number;
+    languageCode: string;
+    text?: string;
+    status: string;
+    validation: Validation;
+  }[];
+};
+
+export type Role = 'form' | 'meaning' | 'sentence' | 'translation' | 'acceptedAnswer' | 'tile';
+export type Direction = 'targetToBase' | 'baseToTarget';
+
+export type Part = {
+  role: Role;
+  direction?: Direction;
+  itemId: string;
+  version: number;
+  text: string;
+  languageCode: string;
+  /** The language's writing direction and screen-reader language (its profile). */
+  writingDirection: 'ltr' | 'rtl';
+  lang: string;
+  status: string;
+  validation: Validation;
+};
+
+export type TextReviewEntry = {
+  kind: 'learningItem' | 'sentence';
+  id: string;
+  unitId: string;
+  languageCode: string;
+  parts: Part[];
+  validation: { score: number; verdict: string; failedChecks: string[] };
+  allPartsInReview: boolean;
+};
+
+/** The command's part roles as data-model.md names them. */
+const ROLES: Record<string, { role: Role; direction?: Direction }> = {
+  form: { role: 'form' },
+  meaning: { role: 'meaning' },
+  target: { role: 'sentence' },
+  acceptedTarget: { role: 'acceptedAnswer', direction: 'baseToTarget' },
+  acceptedMeaning: { role: 'acceptedAnswer', direction: 'targetToBase' },
+  targetTile: { role: 'tile', direction: 'baseToTarget' },
+  baseTile: { role: 'tile', direction: 'targetToBase' },
+};
+
+const VERDICT_ORDER = ['approve', 'review'];
+
+function readList(dir: string, file: string): Record<string, unknown>[] {
+  const f = path.join(dir, file);
+  return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Record<string, unknown>[]) : [];
+}
+
+export function toTextReviewEntries(
+  units: QueueUnit[],
+  opts: { courseDir: string; unitId: string; repoRoot: string },
+): TextReviewEntry[] {
+  const unitOf = new Map<string, string>();
+  for (const s of readList(opts.courseDir, 'sentences.json')) {
+    unitOf.set(`s:${String(s.sentenceId)}`, String(s.unitId));
+  }
+  for (const l of readList(opts.courseDir, 'learning-items.json')) {
+    unitOf.set(`l:${String(l.learningItemId)}`, String(l.unitId));
+  }
+  const display = new Map<string, { writingDirection: 'ltr' | 'rtl'; lang: string }>();
+  const displayOf = (code: string) => {
+    if (!display.has(code)) {
+      const b = loadBundle(path.join(opts.repoRoot, 'content'), code);
+      const p = b.ok ? b.value.profile : undefined;
+      display.set(code, {
+        writingDirection: p?.direction === 'rtl' ? 'rtl' : 'ltr',
+        lang: p?.screenReaderLang ?? code,
+      });
+    }
+    return display.get(code)!;
+  };
+  const out: TextReviewEntry[] = [];
+  for (const u of units) {
+    const key = u.sentenceId ? `s:${u.sentenceId}` : `l:${u.learningItemId}`;
+    if (unitOf.get(key) !== opts.unitId) continue;
+    const parts: Part[] = u.parts.map((p) => ({
+      // A sentence's meaning is its translation; a learning item's is its meaning.
+      ...(u.sentenceId && p.role === 'meaning'
+        ? { role: 'translation' as const }
+        : (ROLES[p.role] ?? { role: 'tile' as const })),
+      itemId: p.itemId,
+      version: p.version,
+      text: p.text ?? '',
+      languageCode: p.languageCode,
+      ...displayOf(p.languageCode),
+      status: p.status,
+      validation: p.validation,
+    }));
+    const vs = parts.map((p) => p.validation);
+    const failed = new Set<string>();
+    for (const v of vs) {
+      for (const c of v?.checks ?? []) {
+        if (!c.informational && (c.verdict === 'fail' || c.verdict === 'error'))
+          failed.add(c.checkId);
+      }
+    }
+    out.push({
+      kind: u.sentenceId ? 'sentence' : 'learningItem',
+      id: (u.sentenceId ?? u.learningItemId)!,
+      unitId: opts.unitId,
+      languageCode:
+        parts.find((p) => p.role === 'sentence' || p.role === 'form')?.languageCode ??
+        parts[0]?.languageCode ??
+        '',
+      parts,
+      validation: {
+        score: vs.length ? Math.min(...vs.map((v) => v?.score ?? 0)) : 0,
+        verdict: vs.some((v) => !v)
+          ? 'review'
+          : (vs
+              .map((v) => v!.verdict)
+              .sort((a, b) => VERDICT_ORDER.indexOf(b) - VERDICT_ORDER.indexOf(a))[0] ?? 'review'),
+        failedChecks: [...failed].sort(),
+      },
+      allPartsInReview: parts.every((p) => p.status === 'in_review'),
+    });
+  }
+  return out;
+}
+
+const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
+
+export const textReviewOperations = [
+  operation({
+    method: 'GET',
+    path: '/courses/:courseId/units/:unitId/review',
+    gateway: 'R',
+    query: z.strictObject({ pass: z.enum(['text']) }),
+    async handle({ params, session, config, run }) {
+      const course = courseFor(config, session, params.courseId!);
+      if (!course.ok) return course.result;
+      if (!id.safeParse(params.unitId).success) {
+        return { ok: false, errors: [{ code: 'VALIDATION', path: 'unitId' }], warnings: [] };
+      }
+      const r = await run('review queue', {
+        by: 'sentence',
+        pass: 'text',
+        course: params.courseId,
+      });
+      if (!r.ok) return r;
+      return {
+        ...r,
+        data: toTextReviewEntries(r.data as QueueUnit[], {
+          courseDir: course.dir,
+          unitId: params.unitId!,
+          repoRoot: config.ctx.repoRoot,
+        }),
+      };
+    },
+  }),
+  operation({
+    method: 'POST',
+    path: '/corrections',
+    gateway: 'O',
+    body: z.strictObject({ courseId: id, itemId: id, text: z.string().min(1).max(2000) }),
+    async handle({ body, session, config, run }) {
+      const course = courseFor(config, session, body.courseId);
+      if (!course.ok) return course.result;
+      return run('review correct', { item: body.itemId, text: body.text });
+    },
+  }),
+];

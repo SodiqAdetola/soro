@@ -84,6 +84,66 @@
       "title": "‮Your courses‬",
       "empty": "‮No courses in your languages on this computer. Check the --courses folder soro console was started with.‬",
       "item": "{courseId}‮ (‬{targetLanguage}‮, from ‬{baseLanguage}‮)‬"
+    },
+    "text": {
+      "title": "‮Text review: unit ‬{unitId}",
+      "listLabel": "‮Entries in review‬",
+      "entryLabel": "{kind} {id}",
+      "kind": {
+        "sentence": "‮Sentence‬",
+        "learningItem": "‮Learning item‬"
+      },
+      "role": {
+        "form": "‮Form‬",
+        "meaning": "‮Meaning‬",
+        "sentence": "‮Sentence‬",
+        "translation": "‮Translation‬",
+        "acceptedAnswer": "‮Accepted answer‬",
+        "tile": "‮Tile‬"
+      },
+      "direction": {
+        "targetToBase": "‮Target to base‬",
+        "baseToTarget": "‮Base to target‬"
+      },
+      "status": {
+        "drafted": "‮Drafted‬",
+        "auto_checked": "‮Checked‬",
+        "in_review": "‮In review‬",
+        "changes_requested": "‮Changes requested‬",
+        "approved": "‮Approved‬",
+        "withdrawn": "‮Withdrawn‬",
+        "decided": "‮Decided‬"
+      },
+      "checks": "‮Checks: score ‬{score}‮, ‬{verdict}",
+      "noChecks": "‮No check results‬",
+      "check": "{checkId}‮: ‬{verdict}‮ (‬{score}‮)‬",
+      "failedChecks": "‮Failed checks: ‬{checks}",
+      "approve": "‮Approve‬",
+      "edit": "‮Edit‬",
+      "reject": "‮Reject‬",
+      "editUnavailable": "‮Only the maintainer can correct text here. Reject it with a reason instead.‬",
+      "editPart": "‮Part to correct‬",
+      "editField": "‮Corrected text‬",
+      "save": "‮Save and re-check‬",
+      "cancel": "‮Cancel‬",
+      "saving": "‮Saving and re-checking…‬",
+      "corrected": "‮Saved as version ‬{version}‮ and re-checked. Look at the new checks, then approve.‬",
+      "rejectTitle": "‮Reject ‬{id}",
+      "rejectBody": "‮Every part still in review gets “changes requested” with your reason.‬",
+      "reason": "‮Reason (required)‬",
+      "rejectConfirm": "‮Reject‬",
+      "confirmSaveTitle": "‮Save this correction?‬",
+      "confirmSaveBody": "‮It becomes a new version of ‬{itemId}‮. The old version gets “changes requested”, and the checks run on the new one before you can approve.‬",
+      "confirmSave": "‮Save‬",
+      "approved": "‮Approved ‬{id}",
+      "rejected": "‮Changes requested on ‬{id}",
+      "decidedElsewhere": "{id}‮ was decided elsewhere first. Its entry has been refreshed.‬",
+      "allDone": "‮Every entry in this unit is decided.‬",
+      "position": "{n}‮ of ‬{total}",
+      "partOption": "{role}‮ · ‬{itemId}"
+    },
+    "dialog": {
+      "cancel": "‮Cancel‬"
     }
   }
 }
