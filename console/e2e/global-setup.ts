@@ -1,9 +1,11 @@
 // Starts the fake backend and `soro console` on the e2e fixtures (spec 002 T015, T030), reads the
 // one startup line `soro console` prints (the console's address with its per-session token) and
-// hands it to the tests through the environment. Stops both when the run ends.
-import { spawn, type ChildProcess } from 'node:child_process';
+// hands it to the tests through the environment. Stops both when the run ends, each as a whole
+// process group, and fails if any of their processes is still running (processes.ts).
+import type { ChildProcess } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { spawnGroup, stopGroups } from './processes.ts';
 
 // Playwright loads this file as CommonJS.
 const repoRoot = path.resolve(__dirname, '../..');
@@ -30,15 +32,32 @@ function firstLine(child: ChildProcess, pattern: RegExp, what: string): Promise<
 export default async function globalSetup() {
   // Nothing to start before the first journey exists.
   if (!readdirSync(__dirname).some((f) => f.endsWith('.spec.ts'))) return;
-  const backend = spawn('pnpm', ['-s', 'exec', 'tsx', fakeBackend], {
+  const started: { name: string; child: ChildProcess }[] = [];
+  // Stopped however the run ends, even if starting the console fails.
+  const stop = () => stopGroups(started);
+  const backend = spawnGroup('pnpm', ['-s', 'exec', 'tsx', fakeBackend], {
     cwd: path.join(repoRoot, 'tools'),
     stdio: ['ignore', 'pipe', 'inherit'],
   });
+  started.push({ name: 'fake backend', child: backend });
+  try {
+    return await startConsole(backend, started, stop);
+  } catch (e) {
+    await stop().catch(() => {});
+    throw e;
+  }
+}
+
+async function startConsole(
+  backend: ChildProcess,
+  started: { name: string; child: ChildProcess }[],
+  stop: () => Promise<void>,
+) {
   // One line: `<backend url> <fixtures base directory>`.
   const [backendUrl, base] = (
     await firstLine(backend, /^http:\/\/127\.0\.0\.1:\d+ /, 'fake backend')
   ).split(' ') as [string, string];
-  const consoleServer = spawn(
+  const consoleServer = spawnGroup(
     'pnpm',
     [
       '-s',
@@ -69,6 +88,7 @@ export default async function globalSetup() {
       },
     },
   );
+  started.push({ name: 'soro console', child: consoleServer });
   const startUrl = (
     await firstLine(consoleServer, /http:\/\/127\.0\.0\.1:\d+\//, 'soro console')
   ).match(/http:\/\/127\.0\.0\.1:\d+\/\S*/)![0];
@@ -78,13 +98,6 @@ export default async function globalSetup() {
   process.env.SORO_CONSOLE_E2E_URL = startUrl;
   process.env.SORO_CONSOLE_E2E_ORIGIN = new URL(startUrl).origin;
   process.env.SORO_CONSOLE_E2E_BACKEND = backendUrl;
-  const exited = (child: ChildProcess) =>
-    new Promise<void>((resolve) =>
-      child.exitCode !== null ? resolve() : child.once('exit', () => resolve()),
-    );
-  return async () => {
-    consoleServer.kill('SIGTERM');
-    backend.kill('SIGTERM');
-    await Promise.all([exited(consoleServer), exited(backend)]);
-  };
+  // The teardown: both groups stopped, and a check that nothing of them is left running.
+  return stop;
 }

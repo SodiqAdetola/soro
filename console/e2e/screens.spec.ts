@@ -1,8 +1,9 @@
 // Screenshot tests for the redesigned console (docs/design/console mockups): the dashboard, the
 // two review screens, the draft page's steps and a finished step's completion state (added
 // 2026-12-27), wide (1440 px) and narrow (420 px), light and dark, on the e2e fixtures.
-// Baselines live in screens.spec.ts-snapshots/ per platform; refresh them with
-// `pnpm --filter @soro/console e2e screens --update-snapshots` after an intended change.
+// Baselines live in screens.spec.ts-snapshots/ per platform: refresh the macOS ones locally with
+// `--update-snapshots`, and the Linux ones with the "Update Linux screenshots" workflow
+// (docs/dev/review-console.md "Screenshots").
 // SORO_SCREENSHOT_DIR also saves each full page there, for comparing by eye with the mockups.
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';

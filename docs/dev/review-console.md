@@ -125,3 +125,30 @@ review still works.
   against a fake backend and the `zz-synthetic` fixture course; no account, no key).
 - A hosted, review-only build (`SORO_CONSOLE_MODE=hosted pnpm --filter @soro/console build`)
   leaves out every owner screen and module. Hosting it is not built yet (research D3).
+
+### Screenshots
+
+The console's screenshot tests (`console/e2e/screens.spec.ts`) compare each screen against a
+baseline per platform: `*-darwin.png` for your Mac, `*-linux.png` for CI. When a UI change alters
+what a screen looks like:
+
+1. Update the macOS baselines locally, look at them, and commit them:
+
+   ```sh
+   pnpm --filter @soro/console build
+   pnpm --filter @soro/console exec playwright test -c e2e/playwright.config.ts --project=screens --update-snapshots=all
+   ```
+
+2. Push the branch, then run the **Update Linux screenshots** workflow on it (GitHub → Actions →
+   Update Linux screenshots → Run workflow, or `gh workflow run linux-screenshots.yml --ref
+<branch>`). It runs the same tests on Linux exactly as CI's `console` job does, commits any
+   changed `*-linux.png` to the branch, and uploads them as the `linux-screenshots` artifact. Pull
+   afterwards. Its commit is pushed with the workflow's token, so it does not start CI by itself:
+   push again or re-run CI to check it.
+
+Don't make Linux baselines in Docker on the Mac: the Playwright image runs under emulation on
+Apple silicon and takes 20 to 40 minutes.
+
+The e2e setup starts the fake backend and `soro console` each in its own process group and stops
+both groups when the run ends; the run fails if any of their processes is still alive
+(`console/e2e/processes.ts`).

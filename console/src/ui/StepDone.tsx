@@ -20,7 +20,9 @@ import { useAnnounce } from './LiveRegion.tsx';
 import { useOwnerLinks } from './owner-links.ts';
 
 type Next =
-  { kind: 'link'; label: string; href: string } | { kind: 'owner'; text: string } | { kind: 'none' };
+  | { kind: 'link'; label: string; href: string }
+  | { kind: 'owner'; text: string }
+  | { kind: 'none' };
 
 export function StepDone({
   courseId,
