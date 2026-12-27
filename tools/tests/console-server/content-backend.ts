@@ -75,9 +75,18 @@ export function contentHandler(rows: Row[], opts: ContentBackendOptions = {}) {
       return { body: null };
     }
     if (p === '/rest/v1/rpc/content_assign_review') {
+      // As 0013_assign_takes.sql: the latest version, and every take waiting for review.
       let n = 0;
-      for (const r of rows) {
-        if ((b.item_ids as string[]).includes(r.item_id) && r.approval_status === 'auto_checked') {
+      for (const id of b.item_ids as string[]) {
+        const versions = rows.filter((r) => r.item_id === id).sort((x, y) => y.version - x.version);
+        const latest = versions[0];
+        if (!latest) return { status: 400, body: { message: 'NOT_FOUND' } };
+        if (!['auto_checked', 'in_review'].includes(latest.approval_status)) {
+          return { status: 409, body: { message: 'CONFLICT' } };
+        }
+        for (const r of versions) {
+          const waiting = ['auto_checked', 'in_review'].includes(r.approval_status);
+          if (r !== latest && !(latest.provenance.take && r.provenance.take && waiting)) continue;
           r.approval_status = 'in_review';
           r.approval = { ...r.approval, status: 'in_review' };
           n++;

@@ -201,19 +201,32 @@ export function startFakeBackend(fx: ConsoleFixtures, port = 0) {
             row.approval = { ...row.approval, status: row.approval_status };
             return send(res, 200, null);
           }
-          case 'content_assign_review':
+          case 'content_assign_review': {
             if (user.role !== 'admin') return fail(res, 'FORBIDDEN', 403);
-            for (const r of rows) {
-              if (
-                (body.items as { itemId: string; version: number }[] | undefined)?.some(
-                  (i) => i.itemId === r.item_id && i.version === r.version,
-                ) &&
-                r.approval_status === 'auto_checked'
-              ) {
+            // As 0013_assign_takes.sql: the latest version, and every take waiting for review.
+            let n = 0;
+            for (const id of (body.item_ids ?? []) as string[]) {
+              const versions = rows
+                .filter((r) => r.item_id === id)
+                .sort((a, b) => b.version - a.version);
+              const latest = versions[0];
+              if (!latest) return fail(res, 'NOT_FOUND');
+              if (!['auto_checked', 'in_review'].includes(latest.approval_status))
+                return fail(res, 'CONFLICT', 409);
+              for (const r of versions) {
+                const take =
+                  r === latest ||
+                  (latest.provenance.take &&
+                    r.provenance.take &&
+                    ['auto_checked', 'in_review'].includes(r.approval_status));
+                if (!take) continue;
                 r.approval_status = 'in_review';
+                r.approval = { ...r.approval, status: 'in_review' };
+                n++;
               }
             }
-            return send(res, 200, null);
+            return send(res, 200, n);
+          }
           case 'content_submit_drafts':
             if (user.role !== 'admin') return fail(res, 'FORBIDDEN', 403);
             for (const i of (body.items ?? []) as Record<string, unknown>[]) {

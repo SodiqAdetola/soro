@@ -158,7 +158,7 @@ between takes; records match `soro review decide --pass audio` (spec US2).
 
 ### Tests for User Story 2
 
-- [ ] T048 [US2] (TDD) Resolve research O1 first: a pgTAP test in backend/tests/ that `content_review_decision` approves version 1 of an audio item while versions 2 and 3 are in review; if it fails, add the smallest migration that allows it (next free number in backend/supabase/migrations/) and record the outcome in research.md O1
+- [X] T048 [US2] (TDD) Resolve research O1 first: a pgTAP test in backend/tests/ that `content_review_decision` approves version 1 of an audio item while versions 2 and 3 are in review; if it fails, add the smallest migration that allows it (next free number in backend/supabase/migrations/) and record the outcome in research.md O1
 - [ ] T049 [P] [US2] (TDD) Tests for `POST /takes/choose` in tools/tests/console-server/takes.test.ts: approves the chosen version and requests changes on every other take still in review with "another take chosen", one `review decide --item` call per version, matching the CLI calls exactly
 - [ ] T050 [P] [US2] Parity tests for `GET …/review?pass=audio` against `soro review queue --pass audio` in tools/tests/console-server/audio-review.test.ts (data-model.md `AudioReviewEntry`, `Take.trim` from `provenance.trim`, flags); clips of an item whose text is not fully approved are not offered (FR-020)
 - [ ] T051 [P] [US2] Screen tests in console/tests/audio-review.test.tsx with a fake audio element: `Space` plays and pauses, `←`/`→` move, `1`–`9` play takes, `p` plays all in order and `Esc` stops, an unplayable clip disables Approve, playback state is shown as text

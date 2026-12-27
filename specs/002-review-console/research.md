@@ -329,8 +329,14 @@ under the existing caps (D7). CI time grows by one Playwright job on the existin
 
 ## Open items for tasks (not blockers)
 
-- **O1**: confirm the backend accepts `content_review_decision` on a non-latest version still in
-  review (needed for picking take 1 of 3). If not, a small migration lets it; test first.
+- **O1** (resolved 2026-12-27, T048): `content_review_decision` itself decides any version that
+  is in review and assigned to the caller, but `content_assign_review` (0007) assigned only each
+  item's **latest** version, so takes 1 and 2 of 3 never reached the reviewer and could not be
+  chosen. Migration `0013_assign_takes.sql` makes assignment also take every other version of
+  the item that is a take (`provenance.take`) and waiting for review (auto_checked or in review);
+  items without takes are unchanged. Covered by `backend/tests/pgtap/takes.test.sql` (approve
+  version 1 while 2 and 3 are in review, then "another take chosen" on the others; an item
+  without takes still assigns only its latest version), run by the CI backend job.
 - **O2**: confirm `react-native-web` renders every exercise component used by the preview
   (speaking exercises are previewed with speaking off, as a learner with speaking turned off would
   see them; the mic is not used on a desktop preview).
