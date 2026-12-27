@@ -3,6 +3,7 @@
 // review; for the maintainer, this month's spend against each cap. j/k move between units.
 import { Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
+import { Link } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../src/auth/AuthProvider.tsx';
@@ -84,6 +85,11 @@ export default function Dashboard() {
                   targetLanguage: c.targetLanguage,
                 })}
               </Text>
+              <Link href={`/c/${encodeURIComponent(c.courseId)}/preview`} style={styles.link}>
+                <Text color="link">
+                  {t('console.dashboard.previewLink', { courseId: c.courseId })}
+                </Text>
+              </Link>
               {!s ? (
                 <Loading />
               ) : !s.outcome.ok || !s.outcome.data ? (
@@ -100,4 +106,8 @@ export default function Dashboard() {
 }
 
 const makeStyles = (t: Theme) =>
-  StyleSheet.create({ page: { gap: t.space[4] }, course: { gap: t.space[2] } });
+  StyleSheet.create({
+    page: { gap: t.space[4] },
+    course: { gap: t.space[2] },
+    link: { minHeight: 24, justifyContent: 'center' },
+  });

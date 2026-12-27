@@ -20,6 +20,7 @@ import { dashboardOperations } from './ops/dashboard.ts';
 import { decisionOperations } from './ops/decisions.ts';
 import { designOperations } from './ops/design.ts';
 import { paidOperations } from './ops/paid.ts';
+import { previewOperations } from './ops/preview.ts';
 import { reportOperations } from './ops/reports.ts';
 import { sessionOperations } from './ops/session.ts';
 import { spotCheckOperations } from './ops/spot-check.ts';
@@ -174,4 +175,5 @@ export const OPERATIONS: readonly Operation[] = [
   ...spotCheckOperations,
   ...reportOperations,
   ...designOperations,
+  ...previewOperations,
 ];

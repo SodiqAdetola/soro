@@ -229,7 +229,8 @@
       "capReached": "{tasks}: the ${limit} cap is reached (${spent} spent)",
       "noCaps": "No spending caps are in force this month.",
       "spotLink": "Spot check of {unitId}",
-      "spot": "Spot check"
+      "spot": "Spot check",
+      "previewLink": "Preview {courseId} as a learner"
     },
     "draft": {
       "title": "Draft and voice: unit {unitId}",
@@ -347,6 +348,15 @@
       "refused": "Not approved: {codes}",
       "issues": "The check found problems: {codes}",
       "content": "Show the content of {part}"
+    },
+    "preview": {
+      "title": "Preview: {courseId}",
+      "intro": "Play any lesson exactly as a learner would. Nothing is recorded: no progress, no events, no reports. Speaking is off.",
+      "unit": "Unit {unitId}",
+      "lesson": "Lesson {lessonId}",
+      "finished": "Lesson finished: {answered} answered. Nothing was recorded.",
+      "jumpFinished": "Jump-ahead test finished: {result}. Nothing was recorded.",
+      "back": "Back to the lessons"
     }
   }
 }

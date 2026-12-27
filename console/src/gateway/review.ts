@@ -11,6 +11,7 @@ import type {
   BudgetStatus,
   CourseStatus,
   AcceptedAnswer,
+  PreviewOutline,
   PublicConfig,
   ReportGroup,
   Session,
@@ -56,6 +57,10 @@ export interface ReviewGateway {
   reports(): Promise<Result<ReportGroup[]>>;
   /** Dismisses reports with a note (`review reports resolve --resolution noAction`). */
   dismissReports(exerciseId: string, reportIds: string[], note: string): Promise<Result<unknown>>;
+  /** The course outline and language profiles, for the preview (read-only). */
+  previewOutline(courseId: string): Promise<Result<PreviewOutline>>;
+  /** One lesson as its pack carries it, for the preview (read-only). */
+  previewLesson(courseId: string, lessonId: string): Promise<Result<unknown>>;
   /** Owner operations offered on the reports screen to the maintainer only; locally they are the
    * owner-only bridge operations, and a hosted adapter leaves them out (research D3). */
   acceptAnswer?(
@@ -99,6 +104,12 @@ export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
     status: (courseId) => bridge.get(`/courses/${encodeURIComponent(courseId)}/status`),
     budget: () => bridge.get('/budget'),
     reports: () => bridge.get('/reports?status=open'),
+    previewOutline: (courseId) =>
+      bridge.get(`/courses/${encodeURIComponent(courseId)}/preview/outline`),
+    previewLesson: (courseId, lessonId) =>
+      bridge.get(
+        `/courses/${encodeURIComponent(courseId)}/preview/lessons/${encodeURIComponent(lessonId)}`,
+      ),
     dismissReports: (exerciseId, reportIds, note) =>
       bridge.post('/reports/resolve', { exerciseId, reportIds, resolution: 'noAction', note }),
     acceptAnswer: (courseId, exerciseId, reportIds, answer) =>

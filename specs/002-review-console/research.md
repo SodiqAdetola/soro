@@ -337,8 +337,12 @@ under the existing caps (D7). CI time grows by one Playwright job on the existin
   items without takes are unchanged. Covered by `backend/tests/pgtap/takes.test.sql` (approve
   version 1 while 2 and 3 are in review, then "another take chosen" on the others; an item
   without takes still assigns only its latest version), run by the CI backend job.
-- **O2**: confirm `react-native-web` renders every exercise component used by the preview
-  (speaking exercises are previewed with speaking off, as a learner with speaking turned off would
-  see them; the mic is not used on a desktop preview).
+- **O2** (resolved 2026-12-27, T089): `react-native-web` renders every exercise type the fixture
+  course uses (wordBankBuild, typeTranslation, typeMissingWord, selectMissingWord,
+  chooseTranslation, matchPicture, matchPairs, chooseWhatYouHear, typeWhatYouHear,
+  buildWhatYouHear, listenRepeat) on the learner app's own runner in the console
+  (`console/tests/preview-exercises.test.tsx`): none is skipped as unrenderable. Speaking exercises
+  are previewed with speaking off, as a learner with speaking turned off meets them (replaced or
+  left out without penalty); the microphone is never used. No component needed a fix.
 - ~~O3~~: resolved. `content_provenance_ok` (0007) checks only `author` and `createdAt` for
   `humanAuthored`, so `editedFrom` and `problemReport` need content-schema changes only.

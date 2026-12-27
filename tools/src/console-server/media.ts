@@ -166,3 +166,44 @@ export async function readMaster(
   }
   return missing();
 }
+
+const IMAGE_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+};
+
+/** A course's own media item (a clip or a picture), by its items.json record, for the preview
+ * (spec 002 T087). Only inside that course's directory, only for the caller's languages. */
+export async function readCourseMedia(
+  roots: Roots,
+  session: Session,
+  itemId: string,
+  version: number,
+): Promise<ApiResult> {
+  if (!validRequest(itemId, version) || !roots.courses) return missing();
+  for (const courseId of subdirs(roots.courses)) {
+    const dir = path.join(roots.courses, courseId);
+    const itemsFile = confined(roots.courses, path.join(dir, 'items.json'));
+    if (!itemsFile) continue;
+    let items: { itemId?: unknown; version?: unknown; mediaPath?: unknown }[];
+    try {
+      items = JSON.parse(readFileSync(itemsFile, 'utf8')) as typeof items;
+    } catch {
+      continue;
+    }
+    const item = items.find((i) => i.itemId === itemId && i.version === version);
+    if (!item || !isText(item.mediaPath)) continue;
+    const type =
+      AUDIO_TYPES[path.extname(item.mediaPath)] ?? IMAGE_TYPES[path.extname(item.mediaPath)];
+    const file = type ? confined(dir, path.join(dir, item.mediaPath)) : undefined;
+    if (!file) return missing();
+    const language = courseLanguage(roots, courseId);
+    if (!language) return missing();
+    const refused = requireLanguage(session, language);
+    if (refused) return asResult(refused);
+    return { status: 200, bytes: new Uint8Array(readFileSync(file)), contentType: type! };
+  }
+  return missing();
+}

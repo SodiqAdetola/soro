@@ -2,3 +2,5 @@
 // its ports, for the review console's preview. The app's own adapters are not exported.
 export { LessonRunner } from './LessonRunner.tsx';
 export type * from './ports.ts';
+// A jump-ahead test's result, without the device's storage (for an in-memory AttemptStore).
+export { jumpAheadOutcome, type JumpAheadOutcome } from '../jump-ahead-rules.ts';

@@ -255,3 +255,16 @@ export type DesignView = {
   changedSince?: { path: string; before?: unknown; after?: unknown }[];
   content: Record<string, unknown>;
 };
+
+/** The course preview's outline response (GET …/preview/outline). */
+export type PreviewOutline = {
+  outline: {
+    sections: {
+      sectionId: string;
+      order: number;
+      units: { unitId: string; order: number; lessons: string[] }[];
+    }[];
+  } & Record<string, unknown>;
+  profiles: { target: unknown; base: unknown };
+  audio: boolean;
+};

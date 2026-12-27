@@ -271,11 +271,11 @@ approval, correct, withdraw or dismiss.
 **Independent Test**: Same exercises, order and verdicts as the app; no progress, events or
 reports recorded (spec US8).
 
-- [ ] T086 [P] [US8] Tests in tools/tests/console-server/preview.test.ts for `GET …/preview/outline` and `GET …/preview/lessons/:lessonId`: the lesson, exercises and approved items equal what the pack for that lesson carries; language-scoped
-- [ ] T087 [US8] Implement the preview read operations in tools/src/console-server/routes.ts
-- [ ] T088 [US8] Implement the preview ports in console/src/preview/ports.ts: a `LessonContentSource` over `ReviewGateway`, in-memory `AttemptStore` and `SettingsStore` that start empty, as a new learner with no history, so review nodes use their no-history fallback (FR-031; speaking off; research O2), a `ReportSink` and `NetworkPort` that send nothing
-- [ ] T089 [US8] Resolve research O2: render every exercise type through `react-native-web` in console/tests/preview-exercises.test.tsx; fix or record any component that does not render, and update research.md O2
-- [ ] T090 [US8] Implement the preview screens in console/app/c/[course]/preview/ using `LessonRunner` from `@soro/frontend/lesson/runner`, with a test in console/tests/preview.test.tsx that the same answers get the same verdicts as the app's runner tests, and an e2e check in console/e2e/preview.spec.ts that no write request is made during a preview
+- [X] T086 [P] [US8] Tests in tools/tests/console-server/preview.test.ts for `GET …/preview/outline` and `GET …/preview/lessons/:lessonId`: the lesson, exercises and approved items equal what the pack for that lesson carries; language-scoped
+- [X] T087 [US8] Implement the preview read operations in tools/src/console-server/routes.ts (lessons assembled by tools/src/lib/preview.ts with pack build's rules, checked against a real dev pack build; pictures and clips through a new token-gated `GET /media/item/:itemId/:version`, the course's own media only)
+- [X] T088 [US8] Implement the preview ports in console/src/preview/ports.ts: a `LessonContentSource` over `ReviewGateway`, in-memory `AttemptStore` and `SettingsStore` that start empty, as a new learner with no history, so review nodes use their no-history fallback (FR-031; speaking off; research O2), a `ReportSink` and `NetworkPort` that send nothing
+- [X] T089 [US8] Resolve research O2: render every exercise type through `react-native-web` in console/tests/preview-exercises.test.tsx; fix or record any component that does not render, and update research.md O2
+- [X] T090 [US8] Implement the preview screens in console/app/c/[course]/preview/ using `LessonRunner` from `@soro/frontend/lesson/runner`, with a test in console/tests/preview.test.tsx that the same answers get the same verdicts as the app's runner tests, and an e2e check in console/e2e/preview.spec.ts that no write request is made during a preview
 
 ---
 
