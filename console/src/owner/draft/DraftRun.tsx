@@ -608,11 +608,9 @@ function Check({
       style={[styles.check, checked && styles.checked]}
     >
       <View style={[styles.box, checked && styles.boxOn]} aria-hidden>
-        {checked ? (
-          <Text style={styles.tick} color="onPrimary">
-            ✓
-          </Text>
-        ) : null}
+        <Text style={styles.tick} color="onPrimary">
+          {checked ? '✓' : ''}
+        </Text>
       </View>
       <Text style={styles.checkLabel}>{label}</Text>
     </Pressable>

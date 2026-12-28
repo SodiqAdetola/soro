@@ -388,6 +388,13 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   run without a provider call; the console says `RUN_NOT_SUBMITTED`. The fake backends refuse
   duplicates as the real one does. Tests: tools/tests/console-server/replace-draft.test.ts,
   draft-records.test.ts
+- [X] T111 Redrafting approved work by mistake (2026-12-28, the second time): the warning showed, but
+  both text steps offered the same "Draft again" link, the warning was a mild box in the page and
+  Start said nothing of approved work. Each link now names its step; a dialog over the page says what
+  is replaced, keeping it is the main button, and approved work needs a tick; the estimate and Start
+  repeat it; confirming a draft in review does not cover approved work. A run marked superseded no
+  longer supersedes others, so an approved run restored over a mistaken redraft stays current
+  (console/tests/draft.test.tsx, tools/tests/draft-records.test.ts)
 ---
 
 ## Dependencies & Execution Order
