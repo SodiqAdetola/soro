@@ -3,7 +3,7 @@
 // disk in the courses root whose target language is one of the caller's (FR-002).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { loadBundle } from '../../lib/bundle.ts';
+import { languageHasVoices } from '../../lib/voices.ts';
 import { operation } from '../operation.ts';
 
 const isText = (v: unknown): v is string => typeof v === 'string';
@@ -13,8 +13,8 @@ export type CourseSummary = {
   targetLanguage: string;
   baseLanguage: string;
   version: string;
-  /** Whether the target language has a text-to-speech voice (its tts.json provider is not
-   * "none"): without one there is no audio review and no synthesis (T055, T070). */
+  /** Whether the target language's tts.json lists a voice: without one there is no audio review
+   * and no synthesis (T055, T070). */
   hasAudio: boolean;
 };
 
@@ -29,15 +29,13 @@ export function coursesOnDisk(courses: string | undefined, repoRoot?: string): C
     try {
       const c = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
       if (isText(c.courseId) && isText(c.targetLanguage) && isText(c.baseLanguage)) {
-        const bundle = repoRoot
-          ? loadBundle(path.join(repoRoot, 'content'), c.targetLanguage)
-          : undefined;
         out.push({
           courseId: c.courseId,
           targetLanguage: c.targetLanguage,
           baseLanguage: c.baseLanguage,
           version: isText(c.version) ? c.version : '',
-          hasAudio: !!bundle?.ok && bundle.value.tts.provider !== 'none',
+          hasAudio:
+            !!repoRoot && languageHasVoices(path.join(repoRoot, 'content'), c.targetLanguage),
         });
       }
     } catch {

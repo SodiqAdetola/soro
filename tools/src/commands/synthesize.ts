@@ -59,7 +59,7 @@ import { checkSpeakableText } from '../lib/speakable.ts';
 import { costLogPath, jsonlCostLog, loadBudgetLimits, loadTtsPricing } from '../lib/ai.ts';
 import { get, post, type FetchFn } from '../lib/backend.ts';
 import { capFor, micro } from './budget.ts';
-import { loadBundle } from '../lib/bundle.ts';
+import { bundleInvalid, loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
@@ -265,7 +265,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       }
 
       const bundle = loadBundle(root, course.targetLanguage, { requireProfile: true });
-      if (!bundle.ok) return failed('BUNDLE_INVALID', course.targetLanguage);
+      if (!bundle.ok) return bundleInvalid(bundle);
       const tts = bundle.value.tts;
       if (tts.provider === TTS_NO_PROVIDER) {
         return failed('NO_TTS_PROVIDER', `${course.targetLanguage} has tts.json provider "none"`);

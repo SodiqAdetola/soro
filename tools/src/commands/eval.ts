@@ -33,7 +33,7 @@ import {
   liveTextProviders,
   loadBudgetLimits,
 } from '../lib/ai.ts';
-import { loadBundle } from '../lib/bundle.ts';
+import { bundleInvalid, loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { contentRoot, coursesRoot, isInside } from '../lib/paths.ts';
 import { describeConversation, describeProfile } from './draft.ts';
@@ -167,7 +167,7 @@ async function runText(
     );
   }
   const bundle = loadBundle(contentRoot(values, ctx), suite.languageCode, { requireProfile: true });
-  if (!bundle.ok) return failed('BUNDLE_INVALID', suite.languageCode);
+  if (!bundle.ok) return bundleInvalid(bundle);
   const profile = bundle.value.profile!;
   const baseLanguage = suite.baseLanguage;
 

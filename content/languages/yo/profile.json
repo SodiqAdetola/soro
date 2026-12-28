@@ -1,6 +1,6 @@
 {
   "languageCode": "yo",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "script": "Latn",
   "direction": "ltr",
   "segmentation": "space",
@@ -152,6 +152,11 @@
         "description": "friends of a similar age return the same greeting: \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Bisi.\" is answered \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Kemi.\"",
         "to": "familiar",
         "with": "familiar"
+      },
+      {
+        "description": "an older person who greets first is answered respectfully by the younger one, and still never says the respectful form to them: \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Kemi.\" is answered \"\u1eb8 k\u00e1\u00e0\u00e1r\u1ecd\u0300 m\u00e0.\"",
+        "to": "familiar",
+        "with": "respectful"
       },
       {
         "description": "an older person greeted respectfully answers the younger one casually, often by name, and never gives the respectful form back: \"\u1eb8 k\u00e1\u00e0\u00e1r\u1ecd\u0300 m\u00e0.\" is answered \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Kemi.\" or \"K\u00e1\u00e0\u00e1r\u1ecd\u0300 o.\"",

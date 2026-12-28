@@ -45,7 +45,7 @@ import {
   type PlanUnitRef,
   type SentenceCoverage,
 } from '@soro/engine';
-import { loadBundle } from '../lib/bundle.ts';
+import { bundleInvalid, loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
@@ -409,7 +409,7 @@ export function loadGenerationInput(
   if (!templates.success) return failed('TEMPLATES_INVALID', 'templates.json');
   const target = loadBundle(root, String(course.targetLanguage), { requireProfile: true });
   const baseB = loadBundle(root, String(course.baseLanguage), { requireProfile: true });
-  if (!target.ok || !baseB.ok) return failed('BUNDLE_INVALID', 'target or base language');
+  if (!target.ok || !baseB.ok) return bundleInvalid(target, baseB);
   return {
     courseDir,
     plan: plan.data,

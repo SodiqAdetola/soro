@@ -31,11 +31,21 @@ describe('screen states', () => {
     expect(retry).toHaveBeenCalled();
   });
 
-  it('an unknown code still says what to do next', () => {
-    show(<ErrorState errors={[{ code: 'SOMETHING_NEW' }]} />);
-    expect(screen.getByRole('alert').textContent).toMatch(
-      /run the same step with the soro command/,
-    );
+  it('a code without words of its own gives the command’s reason, not a general sentence', () => {
+    show(<ErrorState errors={[{ code: 'SOMETHING_NEW', message: 'the file is locked' }]} />);
+    expect(screen.getByRole('alert').textContent).toMatch(/The step stopped: the file is locked/);
+    expect(screen.getByText('Reason code: SOMETHING_NEW')).toBeTruthy();
+  });
+
+  it('a language file that cannot be read says which file and what is wrong', () => {
+    const message = 'yo/profile.json: conversation: Unrecognized key: "x" {y}';
+    show(<ErrorState errors={[{ code: 'BUNDLE_INVALID', message }]} />);
+    expect(screen.getByRole('alert').textContent).toContain(message);
+  });
+
+  it('no reason at all still says what to do next', () => {
+    show(<ErrorState errors={[]} />);
+    expect(screen.getByRole('alert').textContent).toMatch(/run it with the soro command/);
   });
 
   it('a partial result lists recorded and not-recorded parts', () => {

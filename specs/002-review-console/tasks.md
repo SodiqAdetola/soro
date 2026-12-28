@@ -407,6 +407,13 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
 - [X] T113 Replies depend on who is speaking (2026-12-28): the profile's `replyRegisters` says which
   register answers which, and `byName: false` who is never called by name; `draft.sentence` version 7
   and `respectProblem` follow them (engine/tests/unit/sentence-coverage.test.ts)
+- [X] T115 Elders may greet first, and two console failures (2026-12-28). Yoruba's `replyRegisters` also
+  lists familiar, answered respectful. A console left open while Soro was updated refused the updated
+  profile, so it said Yoruba had no voice and that "the action wasn't recorded": whether a language has
+  audio now comes from tts.json's voices alone (`languageHasVoices`, also in `soro status`);
+  `BUNDLE_INVALID` names the file and the problem; the bridge answers `CONSOLE_OUTDATED` when its code
+  changed since it started; and the console shows a step's own reason
+  (tools/tests/console-server/language-files.test.ts, console/tests/states.test.tsx)
 - [ ] T114 Later: voice each line of a two-line exchange in the voice of the character who says it.
   Today one voice speaks both lines. Needs the speaker of each line recorded when it is drafted, a
   voice for elders, and one clip made from two takes (or a two-speaker request)

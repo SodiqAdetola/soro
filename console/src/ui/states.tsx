@@ -50,15 +50,28 @@ const ERROR_KEYS = new Set([
   'UNREVIEWED_DRAFT',
   'APPROVED_DRAFT',
   'POLICY_MISMATCH',
+  'CONSOLE_OUTDATED',
+  'BUNDLE_INVALID',
+  'COURSE_NOT_FOUND',
+  'UNIT_NOT_FOUND',
+  'PLAN_NOT_FOUND',
+  'DESIGN_NOT_APPROVED',
+  'NAMES_NOT_APPROVED',
+  'SENTENCE_TARGET_MET',
+  'NO_APPROVED_ITEMS',
 ]);
 
-/** Plain words for a refusal: the known codes have their own; any other says what to do. */
+/** Plain words for a refusal: the known codes have their own; any other gives the command's own
+ * reason (2026-12-28: a general sentence used to stand in for it and hid the cause). */
 export function useIssueText() {
   const t = useConsoleT();
-  return (issue: Issue | undefined) =>
-    issue && ERROR_KEYS.has(issue.code)
-      ? t(`console.errors.${issue.code}` as ConsoleKey)
-      : t('console.errors.default');
+  return (issue: Issue | undefined) => {
+    if (!issue) return t('console.errors.default');
+    const reason = issue.message || issue.code;
+    return ERROR_KEYS.has(issue.code)
+      ? t(`console.errors.${issue.code}` as ConsoleKey, { reason })
+      : t('console.errors.reason', { reason });
+  };
 }
 
 export function ErrorState({ errors, onRetry }: { errors: Issue[]; onRetry?: () => void }) {

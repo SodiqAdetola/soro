@@ -43,13 +43,16 @@ describe('replies depend on who is speaking', () => {
     expect(problem('Káàárọ̀, Bisi.\nKáàárọ̀, Kemi.')).toBeUndefined();
     expect(problem('Ẹ káàárọ̀ mà.\nKáàárọ̀, Kemi.')).toBeUndefined();
     expect(problem('Ẹ káàárọ̀ mà.\nKáàárọ̀ o.')).toBeUndefined();
+    // An elder may greet first; the younger one answers respectfully.
+    expect(problem('Káàárọ̀, Kemi.\nẸ káàárọ̀ mà.')).toBeUndefined();
+    // The respectful form never goes to someone called by name.
+    expect(problem('Káàárọ̀, Kemi.\nẸ káàárọ̀, Bisi.')).toBe('name');
     expect(problem('Ó dàbọ̀ sà.\nÓ dàbọ̀, Tola.')).toBeUndefined();
   });
 
   it('the respectful form is never given back', () => {
     expect(problem('Ẹ káàárọ̀ mà.\nẸ káàárọ̀.')).toBe('reply');
     expect(problem('Ó dàbọ̀ mà.\nÓ dàbọ̀ mà.')).toBe('reply');
-    expect(problem('Káàárọ̀, Bisi.\nẸ káàárọ̀.')).toBe('reply');
   });
 
   it('an elder is never called by first name, but may be told one', () => {

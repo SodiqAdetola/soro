@@ -24,6 +24,7 @@ import {
 } from '@soro/content-schema';
 import { TTS_PROVIDERS } from '@soro/ai';
 import { defaultRegistry, type AdapterRegistry } from '../validators/registry.ts';
+import { failed, type Outcome } from './command.ts';
 
 export type BundleErrorCode =
   | 'BUNDLE_NOT_FOUND'
@@ -209,3 +210,17 @@ export function loadBundle(
 /** One line per error, for command output. */
 export const formatBundleError = (e: BundleError) =>
   [e.code, e.languageCode, e.part, e.message].filter(Boolean).join('  ');
+
+/** The refusal when a command needs languages whose files cannot be read: which file, and why, so
+ * the reason can be shown as it is (the console shows this message). */
+export function bundleInvalid(...results: LoadResult[]): Outcome {
+  const errors = results.flatMap((r) => (r.ok ? [] : r.error));
+  return failed(
+    'BUNDLE_INVALID',
+    errors
+      .map((e) =>
+        [[e.languageCode, e.part].filter(Boolean).join('/'), e.message ?? e.code].join(': '),
+      )
+      .join('; '),
+  );
+}

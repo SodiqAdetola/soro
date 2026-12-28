@@ -7,6 +7,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { createAuth } from '../console-server/auth.ts';
+import { codeAge } from '../console-server/code-age.ts';
 import { newConsoleToken } from '../console-server/console-token.ts';
 import { macKeychain, type KeyReader } from '../console-server/keychain.ts';
 import { createApi, OPERATIONS, type Roots } from '../console-server/routes.ts';
@@ -119,6 +120,7 @@ export function consoleCommand(deps: ConsoleDeps): Command {
           fetch: deps.fetch,
           publicConfig: { backendUrl: url, publishableKey: key },
           keychain: deps.keychain,
+          outdated: codeAge(ctx.repoRoot),
         },
         OPERATIONS,
       );

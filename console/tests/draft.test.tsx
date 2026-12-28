@@ -455,6 +455,18 @@ describe('draft and voice: the unit’s steps', () => {
     expect(screen.getByRole('button', { name: 'Estimate again' })).toBeTruthy();
   });
 
+  it('a failure before the estimate (bringing approved work in) gives the actual reason', async () => {
+    const bridge = show({
+      routes: {
+        'POST /content/pull': refused(200, 'CONSOLE_OUTDATED'),
+      },
+    });
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /Soro was updated after this console started.*start it again with pnpm soro console/,
+    );
+    expect(posts(bridge.calls, '/estimates')).toEqual([]);
+  });
+
   it('voicing is not offered for a language with no text-to-speech voice', async () => {
     show({ hasAudio: false });
     await radio(/^2\./);

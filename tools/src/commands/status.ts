@@ -35,11 +35,11 @@ import {
   type SpotCheck,
 } from '@soro/content-schema';
 import { get, type FetchFn } from '../lib/backend.ts';
-import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
 import { currentDraftRecords, readDraftRuns } from '../lib/draft-records.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
+import { languageHasVoices } from '../lib/voices.ts';
 import { readCourseForSpotCheck, unitScope } from '../lib/spot-check.ts';
 
 type Raw = Record<string, unknown>;
@@ -157,8 +157,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
           units: { unitId: string; canDoItemId?: string }[];
         }[];
       };
-      const bundle = loadBundle(root, course.targetLanguage);
-      const hasAudio = bundle.ok && bundle.value.tts.provider !== 'none';
+      const hasAudio = languageHasVoices(root, course.targetLanguage);
       // The course's records, then the drafted ones not in it yet (the newest run of each,
       // superseded runs left out), so a drafted unit's content is counted while in review.
       const courseLearning = readList(dir, 'learning-items.json');

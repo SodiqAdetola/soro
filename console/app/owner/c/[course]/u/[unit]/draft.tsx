@@ -2,10 +2,11 @@
 // cost shown first (US4), as the unit's ordered steps. `?step=items|sentences|voice|redo` opens on
 // that step when it can start (else the unit's next step); `?run=redo` is the older link for redo.
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../../../../../src/auth/AuthProvider.tsx';
+import type { Issue } from '../../../../../../src/gateway/bridge.ts';
 import { DraftRun } from '../../../../../../src/owner/draft/DraftRun.tsx';
-import { Loading } from '../../../../../../src/ui/states.tsx';
+import { ErrorState, Loading } from '../../../../../../src/ui/states.tsx';
 
 export default function DraftRoute() {
   const { course, unit, run, step } = useLocalSearchParams<{
@@ -16,11 +17,18 @@ export default function DraftRoute() {
   }>();
   const { review } = useAuth();
   const [hasAudio, setHasAudio] = useState<boolean>();
-  useEffect(() => {
-    void review
-      .courses()
-      .then((r) => setHasAudio(!!r.outcome.data?.find((c) => c.courseId === course)?.hasAudio));
+  const [errors, setErrors] = useState<Issue[]>();
+  // Courses that could not be read are an error, never "this language has no voice".
+  const load = useCallback(async () => {
+    setErrors(undefined);
+    const { outcome } = await review.courses();
+    if (!outcome.ok || !outcome.data) return setErrors(outcome.errors);
+    const found = outcome.data.find((c) => c.courseId === course);
+    if (!found) return setErrors([{ code: 'COURSE_NOT_FOUND', message: String(course) }]);
+    setHasAudio(found.hasAudio !== false);
   }, [review, course]);
+  useEffect(() => void load(), [load]);
+  if (errors) return <ErrorState errors={errors} onRetry={() => void load()} />;
   if (hasAudio === undefined) return <Loading />;
   return (
     <DraftRun

@@ -82,7 +82,7 @@ import {
 } from '../lib/ai.ts';
 import { type FetchFn } from '../lib/backend.ts';
 import { capFor, micro } from './budget.ts';
-import { loadBundle } from '../lib/bundle.ts';
+import { bundleInvalid, loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
@@ -399,7 +399,7 @@ export function draftCommand(deps: DraftDeps): Command {
       const target = loadBundle(root, course.targetLanguage, { requireProfile: true });
       const base = loadBundle(root, course.baseLanguage, { requireProfile: true });
       if (!target.ok || !base.ok) {
-        return failed('BUNDLE_INVALID', `${course.targetLanguage} or ${course.baseLanguage}`);
+        return bundleInvalid(target, base);
       }
       const targetProfile = target.value.profile!;
       const baseProfile = base.value.profile!;

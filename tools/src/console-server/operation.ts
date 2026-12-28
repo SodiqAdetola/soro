@@ -24,6 +24,8 @@ export type BridgeConfig = {
   publicConfig: { backendUrl: string; publishableKey: string };
   /** The provider key's source, read only for a confirmed paid job (keychain.ts). */
   keychain?: KeyReader;
+  /** Whether Soro's own code changed since the console started (code-age.ts). */
+  outdated?: () => boolean;
   /** Milliseconds since the epoch (tests set the clock). */
   now?: () => number;
 };

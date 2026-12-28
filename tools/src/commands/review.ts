@@ -33,7 +33,7 @@ import {
   type Sentence,
 } from '@soro/content-schema';
 import { get, post, type FetchFn } from '../lib/backend.ts';
-import { loadBundle } from '../lib/bundle.ts';
+import { bundleInvalid, loadBundle } from '../lib/bundle.ts';
 import { checkCommand } from './check.ts';
 import {
   failed,
@@ -428,7 +428,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
     ctx: Context,
   ): Promise<{ ok: true; policy: unknown } | { ok: false; outcome: Outcome }> {
     const bundle = loadBundle(contentRoot(values, ctx), row.language_code);
-    if (!bundle.ok) return { ok: false, outcome: failed('BUNDLE_INVALID', row.language_code) };
+    if (!bundle.ok) return { ok: false, outcome: bundleInvalid(bundle) };
     const policy = bundle.value.approvalPolicy;
     const type = contentTypeSchema.parse(row.content_type);
     const entry = Object.hasOwn(policy.contentTypes, type) ? policy.contentTypes[type] : undefined;

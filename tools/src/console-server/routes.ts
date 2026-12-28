@@ -9,7 +9,7 @@
 // environment never holds an access token, a provider key or AI_LIVE: a confirmed paid job adds
 // those to its own context only (jobs.ts).
 import type { z } from 'zod';
-import { UsageError, type Context } from '../lib/command.ts';
+import { UsageError, type Context, type Outcome } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 import { refuse, requireMaintainer } from './auth.ts';
 import { createEstimateStore } from './estimates.ts';
@@ -54,6 +54,18 @@ export function bridgeEnv(
   return out;
 }
 
+/** Failures that code older than the files it reads can cause. */
+const FILE_FAILURES = /^(CRASH|PROMPT_NOT_FOUND|[A-Z_]+_(INVALID|SCHEMA))$/;
+
+/** The console keeps the code it started with, so once Soro is updated under it, it can refuse
+ * files that are fine. Then that is said first, and the command's own errors follow. */
+function explainOutdated(outcome: Outcome, config: BridgeConfig): Outcome {
+  if (outcome.ok || !outcome.errors.some((e) => FILE_FAILURES.test(e.code))) return outcome;
+  if (!config.outdated?.()) return outcome;
+  const message = 'Soro was updated after this console started. Stop it and start it again.';
+  return { ...outcome, errors: [{ code: 'CONSOLE_OUTDATED', message }, ...outcome.errors] };
+}
+
 /** Runs a command as `main` would, mapping a usage error or a crash to the same codes. */
 export function commandRunner(config: BridgeConfig, token: string): RunCommand {
   const base = bridgeEnv(config.ctx.env, config.roots);
@@ -65,14 +77,17 @@ export function commandRunner(config: BridgeConfig, token: string): RunCommand {
       env: { ...base, SORO_ADMIN_ACCESS_TOKEN: token, ...extraEnv },
     };
     try {
-      return await command.run(values, ctx);
+      return explainOutdated(await command.run(values, ctx), config);
     } catch (e) {
       const usage = e instanceof UsageError;
-      return {
-        ok: false,
-        errors: [{ code: usage ? 'USAGE' : 'CRASH', message: (e as Error).message }],
-        warnings: [],
-      };
+      return explainOutdated(
+        {
+          ok: false,
+          errors: [{ code: usage ? 'USAGE' : 'CRASH', message: (e as Error).message }],
+          warnings: [],
+        },
+        config,
+      );
     }
   };
 }

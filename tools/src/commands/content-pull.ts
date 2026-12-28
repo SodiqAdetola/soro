@@ -26,7 +26,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { contentItemSchema, isApprovalValid, type ContentItem } from '@soro/content-schema';
 import { get, type FetchFn } from '../lib/backend.ts';
-import { loadBundle, type LoadedBundle } from '../lib/bundle.ts';
+import { bundleInvalid, loadBundle, type LoadedBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
 import { supersededItemIds } from '../lib/draft-records.ts';
 import type { Issue } from '../lib/issues.ts';
@@ -105,7 +105,7 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
       const bundles = new Map<string, LoadedBundle>();
       for (const code of languages) {
         const b = loadBundle(root, code);
-        if (!b.ok) return failed('BUNDLE_INVALID', code);
+        if (!b.ok) return bundleInvalid(b);
         bundles.set(code, b.value);
       }
 
