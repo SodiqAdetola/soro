@@ -66,13 +66,14 @@ import {
   toolsAi,
   type TextProviders,
 } from '../lib/ai.ts';
-import { post, type FetchFn } from '../lib/backend.ts';
+import { type FetchFn } from '../lib/backend.ts';
 import { capFor, micro } from './budget.ts';
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
 import { earlierDrafts, supersedeDraftRuns } from '../lib/draft-records.ts';
+import { submitDraftFile } from '../lib/submit-draft.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import { corporaRoot, retrieveExamples } from '../lib/retrieval.ts';
 
@@ -878,9 +879,6 @@ export function draftCommand(deps: DraftDeps): Command {
       mkdirSync(outDir, { recursive: true });
       const file = path.join(outDir, `${runId}.json`);
       writeFileSync(file, JSON.stringify(run, null, 2) + '\n');
-      // The newest run of a learning item or sentence replaces older ones (lib/draft-records.ts).
-      const superseded = supersedeDraftRuns(outDir, now);
-
       const data = {
         runId,
         file,
@@ -888,34 +886,97 @@ export function draftCommand(deps: DraftDeps): Command {
         learningItems: run.learningItems.length,
         sentences: run.sentences.length,
         costUsd: result.provenance.costUsd,
-        superseded,
       };
+      // The newest run of a learning item, or of a unit's sentences, replaces older ones
+      // (lib/draft-records.ts), once it is submitted: a refused run replaces nothing.
+      const supersede = () => supersedeDraftRuns(outDir, now);
       if (values['local-only'] || !run.items.length) {
-        return { ok: true, data: { ...data, submitted: 0 }, errors: [], warnings };
+        return {
+          ok: true,
+          data: { ...data, superseded: supersede(), submitted: 0 },
+          errors: [],
+          warnings,
+        };
       }
-      const r = await post(deps.fetchFn, ctx, '/rest/v1/rpc/content_submit_drafts', {
-        items: run.items.map((i) => ({
-          itemId: i.itemId,
-          version: i.version,
-          languageCode: i.languageCode,
-          kind: i.kind,
-          contentType: i.contentType ?? i.kind,
-          text: i.text,
-          provenance: i.provenance,
-          baseline: i.approval.baseline,
-        })),
-      });
+      const r = await submitDraftFile(deps.fetchFn, ctx, file);
       if (!r.ok) {
         return {
           ...r.outcome,
-          data: { ...data, submitted: 0 },
+          data: { ...data, superseded: [], submitted: 0 },
           warnings: [
             ...warnings,
-            { code: 'DRAFT_WRITTEN', path: file, message: 'submit again with the file' },
+            {
+              code: 'DRAFT_WRITTEN',
+              path: file,
+              message: `submit it without another provider call: soro draft submit --course ${course.courseId} --run ${runId}`,
+            },
           ],
         };
       }
-      return { ok: true, data: { ...data, submitted: r.data }, errors: [], warnings };
+      return {
+        ok: true,
+        data: { ...data, superseded: supersede(), ...r.value },
+        errors: [],
+        warnings,
+      };
+    },
+  };
+}
+
+/** `soro draft submit --course <id> --run <runId> [--drafts <dir>]` (added 2026-12-28): submits a
+ * run that was written but not submitted, with no provider call, then marks the runs it replaces.
+ * `toReview` lists the items still to be checked and put in review. */
+export function draftSubmitCommand(fetchFn: FetchFn, now: () => Date = () => new Date()): Command {
+  return {
+    name: 'draft submit',
+    summary: 'Submit a draft run that was written but not submitted. No provider call.',
+    usage: 'soro draft submit --course <id> --run <runId> [--drafts <dir>] [--courses <dir>]',
+    options: {
+      course: { type: 'string' },
+      run: { type: 'string' },
+      drafts: { type: 'string' },
+      courses: { type: 'string' },
+    },
+    async run(values, ctx): Promise<Outcome> {
+      if (typeof values.course !== 'string') throw new UsageError('--course is required');
+      if (typeof values.run !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(values.run)) {
+        throw new UsageError('--run must be a run ID');
+      }
+      const drafts = draftsRoot(values, ctx);
+      if (!drafts.ok) return failed(drafts.code, drafts.message);
+      const dir = path.join(drafts.dir, values.course);
+      const file = path.join(dir, `${values.run}.json`);
+      if (!existsSync(file)) return failed('RUN_RECORD_MISSING', file);
+      let raw: { runId?: unknown; items?: unknown; supersededBy?: unknown };
+      try {
+        raw = JSON.parse(readFileSync(file, 'utf8')) as typeof raw;
+      } catch {
+        return failed('RUN_RECORD_INVALID', file);
+      }
+      const items = contentItemSchema.array().min(1).safeParse(raw.items);
+      if (raw.runId !== values.run || !items.success) return failed('RUN_RECORD_INVALID', file);
+      if (items.data.some((i) => i.kind !== 'text')) {
+        return failed('RUN_NOT_TEXT', 'only a text-drafting run can be submitted this way');
+      }
+      if (typeof raw.supersededBy === 'string') {
+        return failed('RUN_SUPERSEDED', `replaced by ${raw.supersededBy}`);
+      }
+      const r = await submitDraftFile(fetchFn, ctx, file);
+      if (!r.ok) return r.outcome;
+      const approved = new Set(
+        r.value.reused.filter((i) => i.status === 'approved').map((i) => i.itemId),
+      );
+      return {
+        ok: true,
+        data: {
+          runId: values.run,
+          ...r.value,
+          superseded: supersedeDraftRuns(dir, now()),
+          toReview: items.data.map((i) => i.itemId).filter((id) => !approved.has(id)),
+        },
+        errors: [],
+        warnings: [],
+      };
     },
   };
 }

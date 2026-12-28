@@ -88,6 +88,30 @@ describe('draft records', () => {
     expect(supersedeDraftRuns(dir, AT)).toEqual([]);
   });
 
+  it('a newer sentence run of the unit supersedes older ones, though sentence IDs differ by run', () => {
+    const sentences = (runId: string, createdAt: string, unitId = 'u01') => ({
+      ...run(runId, createdAt, []),
+      task: 'draft.sentence',
+      unitId,
+      sentences: [{ sentenceId: `s.${unitId}.${runId}.1`, unitId }],
+    });
+    const dir = runsDir([
+      run('items', '2026-12-27T19:00:00Z', ['li.a']),
+      sentences('s1', '2026-12-27T20:00:00Z'),
+      sentences('s2', '2026-12-27T21:00:00Z'),
+      sentences('s3', '2026-12-27T22:00:00Z'),
+      sentences('other', '2026-12-27T23:00:00Z', 'u02'),
+    ]);
+    expect(supersedeDraftRuns(dir, AT)).toEqual([
+      { runId: 's1', supersededBy: 's3' },
+      { runId: 's2', supersededBy: 's3' },
+    ]);
+    expect([...currentDraftRecords(readDraftRuns(dir)).sentences.keys()]).toEqual([
+      's.u01.s3.1',
+      's.u02.other.1',
+    ]);
+  });
+
   it('reports the unit’s newest current run with items not decided yet', async () => {
     const dir = runsDir([
       run('r1', '2026-12-27T19:59:58Z', ['li.a']),

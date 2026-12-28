@@ -144,13 +144,19 @@ everything is new).
 Review groups content items by sentence and learning item from the course's `sentences.json` and
 `learning-items.json`, then from the draft runs in `<drafts>/<courseId>/` for those not in the
 course yet: the newest run of each record (by `createdAt`, then run ID). An older run whose records
-newer runs all drafted again is marked in its file `supersededBy: <runId>, supersededAt`; its
+newer runs all drafted again, or a sentence run when its unit has a newer one (sentence IDs name
+their run; added 2026-12-28), is marked in its file `supersededBy: <runId>, supersededAt`; its
 records are never reviewed, counted or pulled, and neither are its content items, even approved
 ones (`content pull` leaves out items only superseded runs list, and reports how many as
 `superseded`; added 2026-12-27), so a unit drafted again after approval is never in the course
-twice. `soro draft` marks them after each run, and
+twice. `soro draft` marks them after each run is submitted (a refused run replaces nothing), and
 `soro draft supersede` marks them for runs already written. `soro status` counts the current
 drafted records, so a plan unit not generated yet shows its drafts in review.
+
+**Shared tiles** (added 2026-12-28): word and name tiles have IDs from their text, so runs share
+them. A run submits only the items the backend does not have; one it has, waiting or approved, is
+reused as it stands, and one whose latest version was rejected or withdrawn is submitted as a new
+version.
 
 ### Job
 

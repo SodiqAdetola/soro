@@ -15,7 +15,12 @@ import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
 import { contentPullCommand } from './commands/content-pull.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
 import { designCommands } from './commands/design.ts';
-import { defaultDraftDeps, draftCommand, draftSupersedeCommand } from './commands/draft.ts';
+import {
+  defaultDraftDeps,
+  draftCommand,
+  draftSubmitCommand,
+  draftSupersedeCommand,
+} from './commands/draft.ts';
 import { defaultEvalDeps, evalCommands } from './commands/eval.ts';
 import { languageAddCommand, languageExportCommand } from './commands/language-add.ts';
 import { localesLintCommand, localesPseudoCommand } from './commands/locales-lint.ts';
@@ -50,6 +55,7 @@ export const COMMANDS: Command[] = [
   ...policyCommands(),
   ...designCommands(),
   draftCommand(defaultDraftDeps()),
+  draftSubmitCommand((u, i) => fetch(u, i)),
   draftSupersedeCommand(),
   synthesizeCommand(defaultSynthesizeDeps()),
   ttsSmokeCommand(defaultTtsSmokeDeps()),

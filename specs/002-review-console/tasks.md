@@ -379,6 +379,15 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   marked name back in its plain form. Voice characters renamed Kemi and Bisi in tts.json and docs.
   docs/curriculum/authoring.md "Proper names", content/languages/yo/README.md. The yo-from-en names
   list (soro-content) is edited to Tola, Kemi, Bisi and needs the maintainer's re-approval
+- [X] T110 Replacing a unit's sentence draft (2026-12-28, after a paid run ended "decided elsewhere
+  first"): runs share word and name tiles, whose IDs come from their text, and the backend refuses a
+  submission with an item version it has, so a second sentence run was refused whole; and sentence IDs
+  name their run, so an old sentence run was never superseded. A run now submits only what the backend
+  lacks (tools/src/lib/submit-draft.ts), a newer sentence run supersedes the unit's older ones once
+  submitted, and approved shared tiles are not assigned again. `soro draft submit` recovers a saved
+  run without a provider call; the console says `RUN_NOT_SUBMITTED`. The fake backends refuse
+  duplicates as the real one does. Tests: tools/tests/console-server/replace-draft.test.ts,
+  draft-records.test.ts
 ---
 
 ## Dependencies & Execution Order

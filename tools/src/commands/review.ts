@@ -21,7 +21,7 @@
 // No real (non-dev) item may be approved before the Yoruba profile review (T159): that is a
 // process gate on the reviewer, not a code path.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   contentItemSchema,
@@ -43,7 +43,7 @@ import {
   type Outcome,
   type Values,
 } from '../lib/command.ts';
-import { currentDraftRecords, readDraftRuns } from '../lib/draft-records.ts';
+import { currentDraftRecords, readDraftRuns, supersededItemIds } from '../lib/draft-records.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 
 type ItemRow = {
@@ -363,7 +363,18 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
         `/rest/v1/content_items?select=${ITEM_COLUMNS}&approval_status=eq.in_review${lang}${kind}&order=item_id,version`,
       );
       if (!r.ok) return r.outcome;
-      return { ok: true, data: (r.data as ItemRow[]).map(reviewView), errors: [], warnings: [] };
+      // A superseded draft run's items are not reviewed (lib/draft-records.ts), when a drafts
+      // directory is known: every course's runs, since this list is by language.
+      const drafts = draftsRoot(values, ctx);
+      const replaced = new Set<string>();
+      if (drafts.ok && existsSync(drafts.dir)) {
+        for (const d of readdirSync(drafts.dir, { withFileTypes: true })) {
+          if (!d.isDirectory()) continue;
+          for (const id of supersededItemIds(path.join(drafts.dir, d.name))) replaced.add(id);
+        }
+      }
+      const rows = (r.data as ItemRow[]).filter((x) => !replaced.has(x.item_id));
+      return { ok: true, data: rows.map(reviewView), errors: [], warnings: [] };
     },
   };
 

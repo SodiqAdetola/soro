@@ -49,7 +49,13 @@ export function contentHandler(rows: Row[], opts: ContentBackendOptions = {}) {
     }
     if (p === '/rest/v1/rpc/content_submit_drafts') {
       if (who && !who.admin) return { status: 403, body: { message: 'FORBIDDEN' } };
-      for (const i of b.items as Record<string, unknown>[]) {
+      // As the real function: one item version that exists refuses the whole submission.
+      const items = b.items as Record<string, unknown>[];
+      if (!items.length) return { status: 400, body: { message: 'VALIDATION' } };
+      if (items.some((i) => rows.some((r) => r.item_id === i.itemId && r.version === i.version))) {
+        return { status: 409, body: { message: 'CONFLICT' } };
+      }
+      for (const i of items) {
         rows.push({
           item_id: String(i.itemId),
           version: Number(i.version),
@@ -70,6 +76,7 @@ export function contentHandler(rows: Row[], opts: ContentBackendOptions = {}) {
     if (p === '/rest/v1/rpc/content_record_checks') {
       const row = rows.find((r) => r.item_id === b.item_id && r.version === b.version);
       if (!row) return { status: 400, body: { message: 'NOT_FOUND' } };
+      if (row.approval_status !== 'drafted') return { status: 409, body: { message: 'CONFLICT' } };
       row.approval_status = 'auto_checked';
       row.approval = { ...row.approval, status: 'auto_checked', validation: b.validation };
       return { body: null };

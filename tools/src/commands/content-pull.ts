@@ -28,6 +28,7 @@ import { contentItemSchema, isApprovalValid, type ContentItem } from '@soro/cont
 import { get, type FetchFn } from '../lib/backend.ts';
 import { loadBundle, type LoadedBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
+import { supersededItemIds } from '../lib/draft-records.ts';
 import type { Issue } from '../lib/issues.ts';
 import {
   contentRoot,
@@ -220,34 +221,6 @@ const writeIfChanged = (f: string, list: unknown[]) => {
   if (existsSync(f) && JSON.stringify(JSON.parse(readFileSync(f, 'utf8'))) === now) return;
   writeFileSync(f, JSON.stringify(list, null, 2) + '\n');
 };
-
-/** The content items only superseded draft runs list (none when the folder is missing). */
-function supersededItemIds(runsDir: string): Set<string> {
-  if (!existsSync(runsDir)) return new Set();
-  const runs = readdirSync(runsDir)
-    .filter((f) => f.endsWith('.json'))
-    .flatMap((f) => {
-      try {
-        return [
-          JSON.parse(readFileSync(path.join(runsDir, f), 'utf8')) as {
-            supersededBy?: unknown;
-            items?: { itemId?: unknown }[];
-          },
-        ];
-      } catch {
-        return [];
-      }
-    });
-  const idsOf = (run: (typeof runs)[number]) =>
-    Array.isArray(run.items) ? run.items.map((i) => String(i.itemId)) : [];
-  const live = new Set(runs.filter((run) => typeof run.supersededBy !== 'string').flatMap(idsOf));
-  return new Set(
-    runs
-      .filter((run) => typeof run.supersededBy === 'string')
-      .flatMap(idsOf)
-      .filter((id) => !live.has(id)),
-  );
-}
 
 /** Brings the drafted records of every run file into the course files (T297). */
 function pullRecords(args: {

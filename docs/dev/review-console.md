@@ -109,6 +109,18 @@ that one run, and never sends it to the browser. An estimate never reads it.
 Without a key in the Keychain, starting a run says "No provider key in this Mac's Keychain". All
 review still works.
 
+### If a run is saved but not in review
+
+"The run is saved, but it couldn't be put in review" means the paid call worked and its result is in
+the drafts folder. Don't run it again. The newest file in `<drafts>/<course>/` names the run; submit,
+check and assign it with your own session, with no provider call:
+
+```sh
+pnpm soro draft submit --course <course> --run <runId>
+pnpm soro check --language <code> --items <ids from toReview>      # once per language
+pnpm soro review assign --reviewer <your reviewer ID> --items <ids from toReview>
+```
+
 ## Safety, in short
 
 - The server listens on `127.0.0.1` only. It refuses any other Host (stops DNS rebinding) and any

@@ -8,7 +8,10 @@
 //
 // A job succeeds only when the run produced items and they were checked and put in the caller's
 // review queue; `result` says how many at each step. A run whose record cannot be read, or that
-// produced nothing, fails (RUN_RECORD_MISSING, NOTHING_PRODUCED), saying what it cost.
+// produced nothing, fails (RUN_RECORD_MISSING, NOTHING_PRODUCED), saying what it cost. A run that
+// was written but refused by the backend, or whose items could not all be checked and put in
+// review, fails with RUN_NOT_SUBMITTED, naming the refusal: it is saved, so it is not paid for
+// again (`soro draft submit`; 2026-12-28).
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -75,11 +78,21 @@ export function createJobRunner(deps: {
         errors: [{ code, message }],
         warnings: [],
       });
+    const notSubmitted = (o: Outcome, data?: unknown) =>
+      fail(
+        'RUN_NOT_SUBMITTED',
+        `The run is saved but not in review: ${o.errors.map((e) => [e.code, e.itemId, e.message].filter(Boolean).join(' ')).join('; ')}`,
+        data,
+      );
     try {
       // 1. The paid step: the only one with the key and AI_LIVE.
       const paid = await step(p.command, p.values, { GEMINI_API_KEY: p.key, AI_LIVE: '1' });
       job.progress = { done: 1, total: 3 };
-      if (!paid.ok) return finish('failed', paid);
+      if (!paid.ok) {
+        return paid.warnings.some((w) => w.code === 'DRAFT_WRITTEN')
+          ? notSubmitted(paid, paid.data)
+          : finish('failed', paid);
+      }
       // The run's record: the file the command says it wrote (else the drafts root's).
       const data = (paid.data ?? {}) as { runId?: unknown; file?: unknown };
       const file =
@@ -111,17 +124,19 @@ export function createJobRunner(deps: {
           ...new Set(items.filter((i) => i.languageCode === language).map((i) => i.itemId)),
         ];
         const checked = await step('check', { language, items: ids.join(',') });
-        if (!checked.ok) return finish('failed', checked);
+        if (!checked.ok) return notSubmitted(checked, paid.data);
         result.checked += ids.length;
       }
       job.progress = { done: 2, total: 3 };
-      // 3. Into the caller's review queue.
-      const ids = [...new Set(items.map((i) => i.itemId))];
+      // 3. Into the caller's review queue, except shared tiles that are already approved.
+      const reused = (data as { reused?: { itemId: string; status: string }[] }).reused ?? [];
+      const approved = new Set(reused.filter((i) => i.status === 'approved').map((i) => i.itemId));
+      const ids = [...new Set(items.map((i) => i.itemId))].filter((id) => !approved.has(id));
       const assigned = await step('review assign', {
         items: ids.join(','),
         reviewer: p.reviewerId,
       });
-      if (!assigned.ok) return finish('failed', assigned);
+      if (!assigned.ok) return notSubmitted(assigned, paid.data);
       result.assigned = ids.length;
       job.progress = { done: 3, total: 3 };
       finish('succeeded', paid);

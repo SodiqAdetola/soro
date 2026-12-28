@@ -236,6 +236,11 @@ export function startFakeBackend(fx: ConsoleFixtures, port = 0) {
           case 'content_submit_drafts':
             if (user.role !== 'admin') return fail(res, 'FORBIDDEN', 403);
             for (const i of (body.items ?? []) as Record<string, unknown>[]) {
+              // One item version that exists refuses the whole submission.
+              if (rows.some((r) => r.item_id === i.itemId && r.version === i.version))
+                return fail(res, 'CONFLICT', 409);
+            }
+            for (const i of (body.items ?? []) as Record<string, unknown>[]) {
               rows.push({
                 item_id: String(i.itemId),
                 version: Number(i.version),

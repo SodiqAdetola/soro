@@ -78,6 +78,7 @@
       "KEY_UNAVAILABLE": "No provider key in this Mac’s Keychain (soro-gemini-api-key), so the run can’t start. Review still works.",
       "NO_TTS_PROVIDER": "This language has no text-to-speech voice.",
       "RUN_RECORD_MISSING": "The run finished, but its record wasn’t found, so nothing was checked or put in review. Don’t run it again until this is fixed: another run costs again.",
+      "RUN_NOT_SUBMITTED": "The run is saved, but it couldn’t be put in review. Don’t run it again: another run costs again. The saved run can be submitted without paying (see “If a run is saved but not in review” in the console guide).",
       "NOTHING_PRODUCED": "The run produced nothing, so there is nothing to review.",
       "UNREVIEWED_DRAFT": "This unit has an earlier draft that isn’t reviewed yet. Nothing was started. Review it first, or confirm that the new run replaces it.",
       "APPROVED_DRAFT": "This step is already drafted and approved. Nothing was started. Use “Draft again” on the step and confirm, if you really want replacements.",
