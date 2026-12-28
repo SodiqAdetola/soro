@@ -351,9 +351,24 @@
         "waitingSentences": "‮Waiting for: approve the sentences first‬",
         "nothing": "‮Nothing to do‬"
       },
-      "again": "‮Draft again‬",
-      "againWarning": "‮These ‬{count} {count,plural,one{‮item is‬} other{‮items are‬}}‮ already approved; drafting again creates replacements for review.‬",
-      "againWarningReview": "‮These ‬{count} {count,plural,one{‮item is‬} other{‮items are‬}}‮ waiting for review; drafting again replaces them.‬",
+      "againStep": {
+        "items": "‮Draft words and phrases again‬",
+        "sentences": "‮Draft sentences again‬"
+      },
+      "againTitleApproved": {
+        "items": "‮Replace ‬{count,plural,one{#‮ approved word or phrase‬} other{#‮ approved words and phrases‬}}‮?‬",
+        "sentences": "‮Replace ‬{count,plural,one{#‮ approved sentence‬} other{#‮ approved sentences‬}}‮?‬"
+      },
+      "againTitleReview": {
+        "items": "‮Replace the words and phrases waiting for review?‬",
+        "sentences": "‮Replace the sentences waiting for review?‬"
+      },
+      "againApprovedLead": "‮You have already approved this step. It is finished, and nothing needs drafting.‬",
+      "againApprovedEffect": "‮Drafting again pays for a new set, sets your approved draft aside, and puts every new item back in review.‬",
+      "againReviewEffect": "‮Drafting again pays for a new set. The ‬{count}‮ waiting now will be set aside and never reviewed.‬",
+      "againUnderstand": "‮I want to replace approved work and review it all again‬",
+      "replacesApproved": "‮This run replaces approved work. Your approved draft of this step will be set aside.‬",
+      "startReplacing": "‮Spend up to $‬{usd}‮ and replace approved work‬",
       "againConfirm": "‮Yes, draft again‬",
       "againCancel": "‮Keep what’s there‬",
       "reviewThem": "‮Review them‬",

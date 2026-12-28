@@ -119,7 +119,9 @@ A decision already recorded is changed only the usual way (a correction, or chan
   closes every dialog.
 - **Safety**: every paid run needs its own estimate and its own Start, which names the amount,
   every time (on the draft page, directly under the step); every publish asks for confirmation in
-  a dialog, every time. Drafting a finished step again needs "Draft again" and its confirmation.
+  a dialog, every time. Drafting a step again opens a dialog that names the step and what is
+  replaced, with keeping it as the main button; replacing approved work also needs a tick, and the
+  estimate and its Start say so again (changed 2026-12-28).
 
 ## Required states on every data screen
 

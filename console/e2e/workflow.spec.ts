@@ -31,13 +31,15 @@ test('the draft page lists the unit’s steps; a finished one opens only behind 
     /^1\. Draft words and phrases: Done · \d+ approved$/,
   );
   await axeClean(page);
-  await page.getByRole('button', { name: 'Draft again: Draft words and phrases' }).click();
-  await expect(page.getByTestId('again-items')).toContainText(
-    'already approved; drafting again creates replacements for review',
-  );
+  await page.getByRole('button', { name: 'Draft words and phrases again' }).click();
+  const dialog = page.getByRole('dialog', {
+    name: /^Replace \d+ approved words? (and|or) phrases?\?$/,
+  });
+  await expect(dialog).toContainText('sets your approved draft aside');
+  await expect(dialog.getByRole('button', { name: 'Yes, draft again' })).toBeDisabled();
   await axeClean(page);
   await page.getByRole('button', { name: 'Keep what’s there' }).click();
-  await expect(page.getByTestId('again-items')).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
 });
 
 test('a finished review queue shows its completion state and the next step', async ({ page }) => {

@@ -138,6 +138,8 @@ function show({
 }
 const posts = (calls: BridgeCall[], p: string) =>
   calls.filter((x) => x.method === 'POST' && x.path === p).map((x) => x.body);
+const UNDERSTAND = 'I want to replace approved work and review it all again';
+const START_REPLACING = 'Spend up to $0.12 and replace approved work';
 const radio = (name: RegExp) => screen.findByRole('radio', { name });
 
 beforeEach(() => window.sessionStorage.clear());
@@ -199,23 +201,29 @@ describe('draft and voice: the unit’s steps', () => {
     // Clicking the finished step does nothing.
     fireEvent.click(await radio(/^1\./));
     expect(posts(bridge.calls, '/estimates')).toHaveLength(1);
-    const items = screen.getByTestId('step-items');
-    fireEvent.click(
-      within(items).getByRole('button', { name: 'Draft again: Draft words and phrases' }),
-    );
-    const warning = within(items).getByTestId('again-items');
-    expect(warning.textContent).toMatch(
-      'These 13 items are already approved; drafting again creates replacements for review.',
-    );
-    // Keeping what's there sends nothing.
-    fireEvent.click(within(warning).getByRole('button', { name: 'Keep what’s there' }));
-    expect(within(items).queryByTestId('again-items')).toBeNull();
+    // Each step's link names the step, so the two are not mistaken for each other.
+    const again = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Draft words and phrases again' }));
+    again();
+    const dialog = screen.getByRole('dialog', {
+      name: 'Replace 13 approved words and phrases?',
+    });
+    expect(dialog.textContent).toMatch(/already approved this step/);
+    expect(dialog.textContent).toMatch(/pays for a new set, sets your approved draft aside/);
+    // It cannot go on until the tick; keeping what's there sends nothing.
+    const yes = () => screen.getByRole('button', { name: 'Yes, draft again' });
+    expect(yes().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(yes());
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep what’s there' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(posts(bridge.calls, '/estimates')).toHaveLength(1);
 
-    fireEvent.click(
-      within(items).getByRole('button', { name: 'Draft again: Draft words and phrases' }),
-    );
-    fireEvent.click(within(items).getByRole('button', { name: 'Yes, draft again' }));
+    // The tick is asked for again each time.
+    again();
+    expect(yes().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('checkbox', { name: UNDERSTAND }));
+    fireEvent.click(yes());
     await waitFor(() => expect(posts(bridge.calls, '/estimates')).toHaveLength(2));
     expect(posts(bridge.calls, '/estimates')[1]).toEqual({
       operation: 'draft.item',
@@ -224,7 +232,7 @@ describe('draft and voice: the unit’s steps', () => {
     });
   });
 
-  it('drafting an approved step again sends the confirmation the bridge asks for', async () => {
+  it('drafting an approved step again says so beside Start, and sends the confirmation the bridge asks for', async () => {
     const bridge = show({
       routes: {
         'POST /estimates': ok({
@@ -235,16 +243,48 @@ describe('draft and voice: the unit’s steps', () => {
       },
     });
     const items = await screen.findByTestId('step-items');
-    fireEvent.click(
-      within(items).getByRole('button', { name: 'Draft again: Draft words and phrases' }),
+    fireEvent.click(within(items).getByRole('button', { name: 'Draft words and phrases again' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: UNDERSTAND }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, draft again' }));
+    const start = await within(items).findByRole('button', { name: START_REPLACING });
+    expect(within(items).getByTestId('replaces-approved').textContent).toMatch(
+      /replaces approved work/,
     );
-    fireEvent.click(within(items).getByRole('button', { name: 'Yes, draft again' }));
-    fireEvent.click(
-      await within(items).findByRole('button', { name: 'Spend up to $0.12 and start' }),
-    );
+    fireEvent.click(start);
     await screen.findByTestId('job-status');
     expect(posts(bridge.calls, '/jobs')).toEqual([
       { estimateId: 'est-1', confirmed: true, replaceApproved: true },
+    ]);
+  });
+
+  it('confirming a draft in review does not cover approved work found later: that needs its own tick', async () => {
+    const bridge = show({
+      units: [unit({ items: { approved: 13 }, sentences: { approved: 3, inReview: 2 } })],
+      routes: {
+        'POST /estimates': ok({
+          ...ESTIMATE,
+          unreviewedDraft: { runId: 'r4', createdAt: '2026-12-27T20:04:45Z', undecided: 9 },
+          approvedDraft: { runId: 'r4', createdAt: '2026-12-27T20:04:45Z', approved: 14 },
+        }),
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft sentences again' }));
+    const dialog = screen.getByRole('dialog', {
+      name: 'Replace the sentences waiting for review?',
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, draft again' }));
+    const step = screen.getByTestId('step-sentences');
+    const start = await within(step).findByRole('button', { name: START_REPLACING });
+    expect(start.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(
+      within(step).getByRole('checkbox', {
+        name: 'Draft again and create replacements for the approved items',
+      }),
+    );
+    fireEvent.click(start);
+    await screen.findByTestId('job-status');
+    expect(posts(bridge.calls, '/jobs')).toEqual([
+      { estimateId: 'est-1', confirmed: true, replaceUnreviewed: true, replaceApproved: true },
     ]);
   });
 
@@ -263,7 +303,7 @@ describe('draft and voice: the unit’s steps', () => {
     expect(
       within(items).getByText('3 sent back for changes · draft again to replace'),
     ).toBeTruthy();
-    const start = await within(items).findByRole('button', { name: 'Spend up to $0.12 and start' });
+    const start = await within(items).findByRole('button', { name: START_REPLACING });
     expect(within(items).getByTestId('approved-draft').textContent).toMatch(
       /draft from 2026-12-27 21:10 UTC is already approved \(60 items\)/,
     );

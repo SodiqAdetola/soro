@@ -24,6 +24,7 @@ import type { Estimate, Job, UnitStatus } from '../../gateway/types.ts';
 import { preselect, unitSteps, type StepId, type UnitStep } from '../../dashboard/steps.ts';
 import { useConsoleT, type ConsoleKey } from '../../i18n/index.ts';
 import { Action, card, fonts } from '../../ui/controls.tsx';
+import { Modal } from '../../ui/Modal.tsx';
 import { ErrorState, Loading, useIssueText } from '../../ui/states.tsx';
 import { StepDone } from '../../ui/StepDone.tsx';
 import { useOwner } from '../context.tsx';
@@ -32,7 +33,10 @@ const usd = (n: number) => n.toFixed(2);
 const enc = encodeURIComponent;
 
 /** Steps that draft text: they can be drafted again behind a confirmation. */
-const TEXT_STEPS: ReadonlySet<StepId> = new Set(['items', 'sentences']);
+type TextStepId = Extract<StepId, 'items' | 'sentences'>;
+const isTextStep = (id: StepId): id is TextStepId => id === 'items' || id === 'sentences';
+/** What drafting a step again replaces: approved work, or a draft waiting for review. */
+type Replaces = 'approved' | 'review';
 /** Steps whose run reads approved records from the course files. */
 const PULL_FIRST: ReadonlySet<StepId> = new Set(['sentences', 'voice', 'redo']);
 
@@ -59,9 +63,9 @@ export function DraftRun({
   const [unit, setUnit] = useState<{ status: UnitStatus; n: number }>();
   const [loadErrors, setLoadErrors] = useState<Issue[]>();
   const [selected, setSelected] = useState<StepId>();
-  /** Finished steps the maintainer confirmed drafting again. */
-  const [again, setAgain] = useState<ReadonlySet<StepId>>(new Set());
-  /** The finished step whose "Draft again" warning is open. */
+  /** Steps the maintainer confirmed drafting again, with what the dialog said it replaces. */
+  const [again, setAgain] = useState<ReadonlyMap<StepId, Replaces>>(new Map());
+  /** The step whose "Draft … again" dialog is open. */
   const [asking, setAsking] = useState<StepId>();
   const [estimate, setEstimate] = useState<Estimate>();
   const [pulled, setPulled] = useState<number>();
@@ -128,6 +132,7 @@ export function DraftRun({
 
   // The selected step's estimate, as soon as it is chosen (free: no provider call).
   const selectedStep = steps.find((s) => s.id === selected);
+  const askingStep = steps.find((s) => s.id === asking);
   const canStart = !!selectedStep && startable(selectedStep);
   useEffect(() => {
     if (selected && canStart && !job) void ask(selected);
@@ -159,7 +164,7 @@ export function DraftRun({
   const jobDone = job?.state === 'succeeded' ? job.jobId : undefined;
   useEffect(() => {
     if (!jobDone) return;
-    setAgain(new Set());
+    setAgain(new Map());
     void load();
   }, [jobDone, load]);
 
@@ -247,43 +252,12 @@ export function DraftRun({
                 step={s}
                 unitBase={unitBase}
                 canAgain={
-                  TEXT_STEPS.has(s.id) &&
+                  isTextStep(s.id) &&
                   !again.has(s.id) &&
                   (s.state === 'done' || s.state === 'review')
                 }
                 onAgain={() => setAsking(s.id)}
               />
-              {asking === s.id ? (
-                <View role="alert" style={styles.warning} testID={`again-${s.id}`}>
-                  <Text>
-                    {t(
-                      s.state === 'review'
-                        ? 'console.draft.againWarningReview'
-                        : 'console.draft.againWarning',
-                      { count: s.count },
-                    )}
-                  </Text>
-                  <View style={styles.row}>
-                    <Action
-                      size="m"
-                      variant="danger"
-                      label={t('console.draft.againConfirm')}
-                      onPress={() => {
-                        setAgain((a) => new Set(a).add(s.id));
-                        setAsking(undefined);
-                        setJob(undefined);
-                        setSelected(s.id);
-                      }}
-                    />
-                    <Action
-                      size="m"
-                      variant="link"
-                      label={t('console.draft.againCancel')}
-                      onPress={() => setAsking(undefined)}
-                    />
-                  </View>
-                </View>
-              ) : null}
               {isSelected && !(job?.state === 'running' && jobStep === s.id) ? (
                 <View style={styles.run}>
                   {busy === 'estimate' ? (
@@ -313,7 +287,7 @@ export function DraftRun({
                   {estimate ? (
                     <EstimatePanel
                       estimate={estimate}
-                      confirmedAgain={again.has(s.id)}
+                      confirmed={again.get(s.id)}
                       busy={busy === 'start'}
                       onStart={(ru, ra) => void start(ru, ra)}
                     />
@@ -325,6 +299,20 @@ export function DraftRun({
           );
         })}
       </View>
+      {askingStep && isTextStep(askingStep.id) ? (
+        <AgainDialog
+          step={askingStep.id}
+          replaces={askingStep.state === 'review' ? 'review' : 'approved'}
+          count={askingStep.count}
+          onCancel={() => setAsking(undefined)}
+          onConfirm={(replaces) => {
+            setAgain((m) => new Map(m).set(askingStep.id, replaces));
+            setAsking(undefined);
+            setJob(undefined);
+            setSelected(askingStep.id);
+          }}
+        />
+      ) : null}
       <View style={styles.row}>
         <Action variant="link" label={t('console.flow.dashboard')} href="/" />
       </View>
@@ -403,8 +391,7 @@ function StepLinks({
         <Action
           size="m"
           variant="link"
-          label={t('console.draft.again')}
-          accessibilityLabel={`${t('console.draft.again')}: ${t(`console.draft.step.${s.id}` as ConsoleKey)}`}
+          label={t(`console.draft.againStep.${s.id}` as ConsoleKey)}
           onPress={onAgain}
         />
       ) : null}
@@ -412,16 +399,85 @@ function StepLinks({
   );
 }
 
+/** Before a finished or waiting text step is drafted again: a dialog over the page (2026-12-28,
+ * after approved words were redrafted by mistake twice). It names the step and what is lost, the
+ * way out is the main button, and approved work needs its own tick before it can go on. */
+function AgainDialog({
+  step,
+  replaces,
+  count,
+  onCancel,
+  onConfirm,
+}: {
+  step: TextStepId;
+  replaces: Replaces;
+  count: number;
+  onCancel: () => void;
+  onConfirm: (replaces: Replaces) => void;
+}) {
+  const t = useConsoleT();
+  const styles = useStyles(makeStyles);
+  const [understood, setUnderstood] = useState(false);
+  const approved = replaces === 'approved';
+  return (
+    <Modal
+      title={t(
+        approved
+          ? `console.draft.againTitleApproved.${step}`
+          : `console.draft.againTitleReview.${step}`,
+        { count },
+      )}
+      onClose={onCancel}
+      testID={`again-${step}`}
+    >
+      <View style={styles.warning}>
+        {approved ? (
+          <Text variant="bodyStrong" color="incorrect">
+            {t('console.draft.againApprovedLead')}
+          </Text>
+        ) : null}
+        <Text>
+          {approved
+            ? t('console.draft.againApprovedEffect')
+            : t('console.draft.againReviewEffect', { count })}
+        </Text>
+      </View>
+      {approved ? (
+        <Check
+          checked={understood}
+          onPress={() => setUnderstood(!understood)}
+          label={t('console.draft.againUnderstand')}
+        />
+      ) : null}
+      <View style={styles.row}>
+        <Action
+          size="m"
+          variant="primary"
+          label={t('console.draft.againCancel')}
+          onPress={onCancel}
+        />
+        <Action
+          size="m"
+          variant="danger"
+          label={t('console.draft.againConfirm')}
+          disabled={approved && !understood}
+          onPress={() => onConfirm(replaces)}
+        />
+      </View>
+    </Modal>
+  );
+}
+
 /** The estimate, directly under its step, and the Start that names the amount. */
 function EstimatePanel({
   estimate: e,
-  confirmedAgain,
+  confirmed,
   busy,
   onStart,
 }: {
   estimate: Estimate;
-  /** The maintainer already confirmed drafting this step again ("Draft again"). */
-  confirmedAgain: boolean;
+  /** What the maintainer already confirmed replacing, in the "Draft … again" dialog. */
+  confirmed: Replaces | undefined;
   busy: boolean;
   onStart: (replaceUnreviewed: boolean, replaceApproved: boolean) => void;
 }) {
@@ -429,8 +485,9 @@ function EstimatePanel({
   const styles = useStyles(makeStyles);
   const kinds = e.produces.kinds.join(', ');
   const bounded = e.estimateUsd !== null;
-  const earlier = confirmedAgain ? undefined : e.unreviewedDraft;
-  const approved = confirmedAgain ? undefined : e.approvedDraft;
+  // The dialog covers only what it named: approved work it did not mention is asked about here.
+  const earlier = confirmed ? undefined : e.unreviewedDraft;
+  const approved = confirmed === 'approved' ? undefined : e.approvedDraft;
   const [replace, setReplace] = useState(false);
   const [replaceApproved, setReplaceApproved] = useState(false);
   const blocked = (!!earlier && !replace) || (!!approved && !replaceApproved);
@@ -485,6 +542,13 @@ function EstimatePanel({
           />
         </View>
       ) : null}
+      {e.approvedDraft ? (
+        <View role="alert" style={styles.warning} testID="replaces-approved">
+          <Text variant="bodyStrong" color="incorrect">
+            {t('console.draft.replacesApproved')}
+          </Text>
+        </View>
+      ) : null}
       {approved ? (
         <View role="alert" style={styles.gap} testID="approved-draft">
           <Text color="incorrect">
@@ -506,14 +570,16 @@ function EstimatePanel({
       {e.fits && bounded ? (
         <View style={styles.row}>
           <Action
-            variant="primary"
-            label={t('console.draft.start', { usd: usd(e.estimateUsd!) })}
+            variant={e.approvedDraft ? 'danger' : 'primary'}
+            label={t(e.approvedDraft ? 'console.draft.startReplacing' : 'console.draft.start', {
+              usd: usd(e.estimateUsd!),
+            })}
             disabled={blocked || busy}
             busy={busy}
             onPress={() =>
               onStart(
-                confirmedAgain ? !!e.unreviewedDraft : !!earlier && replace,
-                confirmedAgain ? !!e.approvedDraft : !!approved && replaceApproved,
+                !!e.unreviewedDraft && (!earlier || replace),
+                !!e.approvedDraft && (!approved || replaceApproved),
               )
             }
             testID="start-run"
@@ -541,7 +607,14 @@ function Check({
       onPress={onPress}
       style={[styles.check, checked && styles.checked]}
     >
-      <Text>{label}</Text>
+      <View style={[styles.box, checked && styles.boxOn]} aria-hidden>
+        {checked ? (
+          <Text style={styles.tick} color="onPrimary">
+            ✓
+          </Text>
+        ) : null}
+      </View>
+      <Text style={styles.checkLabel}>{label}</Text>
     </Pressable>
   );
 }
@@ -611,7 +684,7 @@ const makeStyles = (t: Theme) => {
       gap: t.space[3],
       padding: t.space[3],
       borderRadius: t.radius.m,
-      borderWidth: 1,
+      borderWidth: 2,
       borderColor: t.color.incorrect,
     },
     run: { gap: t.space[3], paddingTop: t.space[1] },
@@ -619,6 +692,9 @@ const makeStyles = (t: Theme) => {
     gap: { gap: t.space[2] },
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[3] },
     check: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: t.space[3],
       padding: t.space[3],
       minHeight: 24,
       borderWidth: 2,
@@ -626,6 +702,19 @@ const makeStyles = (t: Theme) => {
       borderRadius: t.radius.m,
       backgroundColor: t.color.surface,
     },
+    box: {
+      width: 24,
+      height: 24,
+      flexShrink: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: t.color.borderStrong,
+      borderRadius: t.radius.s,
+    },
+    boxOn: { backgroundColor: t.color.primary, borderColor: t.color.primary },
+    tick: { fontFamily: f.semibold, fontSize: 15, lineHeight: 18 },
+    checkLabel: { flexShrink: 1 },
     checked: { borderColor: t.color.primary, backgroundColor: t.color.primarySubtle },
   });
 };

@@ -4,7 +4,7 @@
 # tests on Linux exactly as the `console` job in ci.yml does, with --update-snapshots, commits any
 # changed Linux baselines back to the branch, and uploads them as an artifact as well.
 # docs/dev/review-console.md "Screenshots". (The manual run is available once this file is on
-# the default branch.)
+# the default branch; until then, a push that changes this file runs it. Last: T111, 2026-12-28.)
 name: Update Linux screenshots
 
 on:

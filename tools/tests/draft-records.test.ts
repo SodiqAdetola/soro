@@ -88,6 +88,17 @@ describe('draft records', () => {
     expect(supersedeDraftRuns(dir, AT)).toEqual([]);
   });
 
+  it('a run marked superseded replaces nothing: an older run restored over it stays current', () => {
+    const dir = runsDir([
+      run('approved', '2026-12-27T21:10:30Z', ['li.a', 'li.b']),
+      run('mistake', '2026-12-28T00:06:11Z', ['li.a', 'li.b'], { supersededBy: 'approved' }),
+      run('other', '2026-12-28T01:00:00Z', ['li.z'], { unitId: 'u02' }),
+    ]);
+    expect(supersedeDraftRuns(dir, AT)).toEqual([]);
+    const current = currentDraftRecords(readDraftRuns(dir)).learningItems;
+    expect(current.get('li.a')!.runId).toBe('approved');
+  });
+
   it('a newer sentence run of the unit supersedes older ones, though sentence IDs differ by run', () => {
     const sentences = (runId: string, createdAt: string, unitId = 'u01') => ({
       ...run(runId, createdAt, []),

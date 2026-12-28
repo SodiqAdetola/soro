@@ -104,7 +104,9 @@ export function supersedeDraftRuns(
   const marked: { runId: string; supersededBy: string }[] = [];
   runs.forEach((run, i) => {
     if (run.supersededBy) return;
-    const newer = runs.slice(i + 1);
+    // A run that was itself replaced replaces nothing: an approved run restored over a mistaken
+    // redraft stays current (2026-12-28).
+    const newer = runs.slice(i + 1).filter((r) => !r.supersededBy);
     if (!newer.length) return;
     const mark = (by: string) => {
       const raw = JSON.parse(readFileSync(run.file, 'utf8')) as Record<string, unknown>;
