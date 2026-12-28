@@ -1,19 +1,13 @@
 // Sentence coverage on a made-up language (constitution Principle I): unlike Yoruba it has no
 // spaces, three registers, a day of two parts and a reply that is not an echo. All of it is data.
-import { readFileSync } from 'node:fs';
 import { languageProfileSchema, SENTENCE_RULE_DEFAULTS } from '@soro/content-schema';
 import { describe, expect, it } from 'vitest';
 import { registersConsistent, sentenceCoverage } from '../../src/index.ts';
+import { zzProfileJson as base } from '../helpers/profiles.ts';
 
-const base = JSON.parse(
-  readFileSync(
-    new URL('../../../content/languages/zz-synthetic/profile.json', import.meta.url),
-    'utf8',
-  ),
-);
 const group = (id: string, ...forms: string[]) => ({ id, description: id, forms });
 const profile = languageProfileSchema.parse({
-  ...base,
+  ...(base as object),
   conversation: {
     people: [group('keeper', 'ק'), group('crowd', 'ר')],
     timesOfDay: [group('light', 'א'), group('dark', 'ב')],

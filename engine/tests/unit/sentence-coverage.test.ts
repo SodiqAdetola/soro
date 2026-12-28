@@ -1,6 +1,5 @@
 // Sentence coverage (2026-12-28) on the Yoruba profile's own data: respect forms, times of day,
 // people and replies. The synthetic-language run is in tests/synthetic/sentence-coverage.test.ts.
-import { readFileSync } from 'node:fs';
 import { languageProfileSchema, SENTENCE_RULE_DEFAULTS } from '@soro/content-schema';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,12 +9,9 @@ import {
   sentenceCoverage,
   sentenceKey,
 } from '../../src/index.ts';
+import { yoProfileJson as raw } from '../helpers/profiles.ts';
 
-const profile = languageProfileSchema.parse(
-  JSON.parse(
-    readFileSync(new URL('../../../content/languages/yo/profile.json', import.meta.url), 'utf8'),
-  ),
-);
+const profile = languageProfileSchema.parse(raw);
 const items = [
   { learningItemId: 'polite', forms: ['Ẹ káàárọ̀'] },
   { learningItemId: 'familiar', forms: ['Káàárọ̀'] },
