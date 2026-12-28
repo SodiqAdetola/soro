@@ -36,9 +36,10 @@ function course(recordings: TextRecording[], rules: Json = { target: 4 }) {
       ],
       timesOfDay: [{ id: 'dusk', description: 'the hour of A', forms: [nfc(wA)] }],
       registers: [
-        { id: 'formal', description: 'to the lamp keeper', forms: [nfc(wD)] },
+        { id: 'formal', description: 'to the lamp keeper', forms: [nfc(wD)], byName: false },
         { id: 'plain', description: 'to a friend', forms: [nfc(wA)] },
       ],
+      replyRegisters: [{ description: 'the keeper answers plainly', to: 'formal', with: 'plain' }],
       replies: [{ description: 'A is answered with D', to: [nfc(wA)], with: [nfc(wD)] }],
     },
   });
@@ -70,13 +71,14 @@ describe('soro draft --task draft.sentence: adding up to the target', () => {
     // u2 has two sentences (G A and G D); the target is 4.
     const s = course([recording([{ text: wG + wG }, { text: wG + NAME }])]);
     expect(await s.run(add)).toBe(0);
-    expect(s.runFile()).toMatchObject({ adds: true, promptRef: { version: '6' } });
+    expect(s.runFile()).toMatchObject({ adds: true, promptRef: { version: '7' } });
     expect(texts(s)).toEqual([nfc(wG + wG), nfc(wG + NAME)]);
     const prompt = s.provider.calls[0]!.prompt;
     expect(prompt).toContain('Write 2 new short');
     expect(prompt).toContain(JSON.stringify([nfc(wG + wD), nfc(wG + wA)].sort()));
     expect(prompt).toContain('the lamp keeper, addressed with D');
     expect(prompt).toContain('A is answered with D');
+    expect(prompt).toContain('the keeper answers plainly (formal, answered plain)');
     expect(prompt).toContain('li.wG: at least 1 more sentence(s)');
     // Only the unit's own and recycled items: other known items are not offered.
     expect(prompt).not.toContain('li.wB');
@@ -93,21 +95,23 @@ describe('soro draft --task draft.sentence: adding up to the target', () => {
           {
             text: wA,
             meaning: 'Dusk.',
-            reply: { text: wD + NAME, meaning: 'Dusk, Dan.' },
+            reply: { text: wD, meaning: 'Night.' },
           },
+          { text: wG + wD, reply: { text: wG + wD, meaning: 'test' } }, // the keeper answers formally
+          { text: wG + wD + NAME }, // the keeper called by name
         ]),
       ],
       { target: 6 },
     );
     expect(await s.run(add)).toBe(0);
-    expect(texts(s)).toEqual([nfc(wG + NAME), nfc(`${wA}\n${wD}${NAME}`)]);
+    expect(texts(s)).toEqual([nfc(wG + NAME), nfc(`${wA}\n${wD}`)]);
     expect(codes(s).filter((c) => c === 'SENTENCE_DUPLICATE')).toHaveLength(2);
     expect(codes(s)).toContain('SENTENCE_REGISTER_MIXED');
+    expect(codes(s)).toContain('SENTENCE_REPLY_REGISTER');
+    expect(codes(s)).toContain('SENTENCE_NAME_NOT_RESPECTFUL');
     const run = s.runFile();
     const exchange = run.sentences[1]!;
-    expect(run.items.find((i) => i.itemId === exchange.meaningItemId)!.text).toBe(
-      'Dusk.\nDusk, Dan.',
-    );
+    expect(run.items.find((i) => i.itemId === exchange.meaningItemId)!.text).toBe('Dusk.\nNight.');
     expect(exchange.learningItemIds).toEqual(['li.wA', 'li.wD']);
     // Fewer than the target: said, not hidden.
     expect(s.result().warnings).toContainEqual(
@@ -199,7 +203,7 @@ describe('no language is built in', () => {
       'tools/src/commands/draft.ts',
       'tools/src/commands/course-generate.ts',
       'content-schema/src/plan.ts',
-      'ai/prompts/draft.sentence/6.md',
+      'ai/prompts/draft.sentence/7.md',
     ].map((f) => nfc(readFileSync(path.join(repoRoot, f), 'utf8')).toLowerCase());
     const dir = path.join(repoRoot, 'content/languages');
     let words = 0;

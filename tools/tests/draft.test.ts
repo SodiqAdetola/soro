@@ -40,7 +40,7 @@ describe('soro draft --task draft.sentence', () => {
       courseId: 'zz-synthetic-dev',
       unitId: 'u2',
       task: 'draft.sentence',
-      promptRef: { id: 'draft.sentence', version: '6' },
+      promptRef: { id: 'draft.sentence', version: '7' },
     });
     for (const item of run.items) {
       expect(contentItemSchema.safeParse(item).success).toBe(true);
@@ -50,7 +50,7 @@ describe('soro draft --task draft.sentence', () => {
         provider: 'fixture',
         model: 'fixture-1',
         promptId: 'draft.sentence',
-        promptVersion: '6',
+        promptVersion: '7',
         createdAt: '2026-11-30T12:00:00Z',
       });
     }

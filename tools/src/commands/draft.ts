@@ -14,8 +14,8 @@
 //   unit's `recycledItems` and fails unless every one is used in a sentence (FR-104).
 // - From `draft.sentence` version 6 (2026-12-28) a run adds to the unit's sentences up to the plan's
 //   target (`sentenceRulesFor`), in batches, each told what the unit has and still lacks
-//   (lib/sentence-coverage.ts). Near-duplicates and lines that mix levels of respect are left
-//   out. `--replace` drafts the whole set again and supersedes the earlier ones instead. A batch
+//   (lib/sentence-coverage.ts). Near-duplicates and sentences that break the profile's rules of
+//   respect are left out. `--replace` drafts the whole set again and supersedes the earlier ones instead. A batch
 //   that fails after the first keeps what was already drafted, since it was paid for.
 // - Base-language tile items are minted from the drafted translations with the base profile's
 //   tokenizer, one per distinct token in the course (a stable ID from the token).
@@ -54,11 +54,12 @@ import {
   type Sentence,
 } from '@soro/content-schema';
 import {
-  registersConsistent,
+  respectProblem,
   sentenceKey,
   sentenceLines,
   tokenize,
   type CoverageSentence,
+  type RespectProblem,
 } from '@soro/engine';
 import {
   createFixtureTextProvider,
@@ -123,6 +124,17 @@ export const PLAIN_NAMES_FROM_VERSION = 5;
 /** From this `draft.sentence` version a run adds to the unit's sentences up to the plan's target, in
  * batches, from the unit's own and recycled items only (decided 2026-12-28). */
 export const ADDS_FROM_VERSION = 6;
+const RESPECT_WARNINGS: Readonly<Record<RespectProblem, { code: string; says: string }>> = {
+  mixed: { code: 'SENTENCE_REGISTER_MIXED', says: 'mixes levels of respect in one line' },
+  name: {
+    code: 'SENTENCE_NAME_NOT_RESPECTFUL',
+    says: 'calls by name someone who is never called by name',
+  },
+  reply: {
+    code: 'SENTENCE_REPLY_REGISTER',
+    says: 'has a reply at a level of respect its first line does not allow',
+  },
+};
 /** Sentences asked for in one call: few enough for one response, thinking included. */
 export const SENTENCE_BATCH = 10;
 /** The most a drafted sentence is taken to add to a later batch's prompt, for the estimate. */
@@ -227,12 +239,21 @@ export function describeConversation(p: LanguageProfile): string {
   const c = p.conversation;
   if (!c) return '(no rules given)';
   const forms = (fs: readonly string[]) => fs.map((f) => `"${f}"`).join(', ');
-  const group = (title: string, gs: readonly { description: string; forms: string[] }[]) =>
-    gs.length ? [title, ...gs.map((g) => `- ${g.description} (${forms(g.forms)})`)] : [];
+  const group = (
+    title: string,
+    gs: readonly { id: string; description: string; forms: string[] }[],
+  ) =>
+    gs.length ? [title, ...gs.map((g) => `- ${g.id}: ${g.description} (${forms(g.forms)})`)] : [];
   return [
     ...group('People who may be addressed, besides the named characters:', c.people),
     ...group('Times of day:', c.timesOfDay),
     ...group('Levels of respect, never mixed in one line:', c.registers),
+    ...(c.replyRegisters.length
+      ? [
+          'Who answers whom, and how:',
+          ...c.replyRegisters.map((r) => `- ${r.description} (${r.to}, answered ${r.with})`),
+        ]
+      : []),
     ...(c.replies.length
       ? [
           'What counts as a reply:',
@@ -1005,11 +1026,10 @@ export function draftCommand(deps: DraftDeps): Command {
             return;
           }
           if (adding) {
-            if (!registersConsistent(o.text, targetProfile)) {
-              warnings.push({
-                code: 'SENTENCE_REGISTER_MIXED',
-                message: `sentence ${n} mixes levels of respect in one line; left out`,
-              });
+            const problem = respectProblem(o.text, targetProfile);
+            if (problem) {
+              const { code, says } = RESPECT_WARNINGS[problem];
+              warnings.push({ code, message: `sentence ${n} ${says}; left out` });
               return;
             }
             const key = sentenceKey(o.text, targetProfile);

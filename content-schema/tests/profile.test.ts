@@ -181,6 +181,7 @@ describe('languageProfileSchema', () => {
         people: [],
         timesOfDay: [],
         registers: [],
+        replyRegisters: [],
         replies: [],
       });
     });
@@ -192,6 +193,14 @@ describe('languageProfileSchema', () => {
       expect(
         messages(withConversation({ registers: [group('a', 'x'), group('b', 'X')] })),
       ).toContain('formInTwoRegisters');
+      expect(
+        messages(
+          withConversation({
+            registers: [group('a', 'x')],
+            replyRegisters: [{ description: 'r', to: 'a', with: 'b' }],
+          }),
+        ),
+      ).toContain('unknownRegister');
       expect(
         withConversation({ replies: [{ description: 'r', to: ['x'], with: [] }] }).success,
       ).toBe(false);

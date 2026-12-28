@@ -58,6 +58,42 @@ export const lineRegisters = (line: string, profile: LanguageProfile): string[] 
 export const registersConsistent = (text: string, profile: LanguageProfile): boolean =>
   sentenceLines(text).every((l) => lineRegisters(l, profile).length <= 1);
 
+/** What is wrong with how a sentence's speakers address each other, by the profile's rules:
+ * `mixed`, a line of two registers; `name`, someone called by name in a register that never does
+ * so; `reply`, an answer in a register the first line's does not allow. */
+export type RespectProblem = 'mixed' | 'name' | 'reply';
+
+export function respectProblem(text: string, profile: LanguageProfile): RespectProblem | undefined {
+  if (!registersConsistent(text, profile)) return 'mixed';
+  const c = profile.conversation;
+  if (!c) return undefined;
+  const lines = sentenceLines(text);
+  const names = properNamesOf(profile).flatMap((n) => [
+    words(n.display, profile),
+    words(n.spoken, profile),
+  ]);
+  const unnamed = c.registers
+    .filter((r) => r.byName === false)
+    .flatMap((r) => r.forms.map((f) => words(f, profile)));
+  // Called by name: the name closes the line right after such a form, or opens it right before
+  // one. A name elsewhere is spoken about, or is the speaker's own.
+  const calls = (line: string) => {
+    const w = words(line, profile);
+    return names.some((n) =>
+      unnamed.some(
+        (f) =>
+          (startsAt(w, n, w.length - n.length) && startsAt(w, f, w.length - n.length - f.length)) ||
+          (startsAt(w, n, 0) && startsAt(w, f, n.length)),
+      ),
+    );
+  };
+  if (lines.some(calls)) return 'name';
+  const [first, second] = lines.map((l) => lineRegisters(l, profile)[0]);
+  const allowed = c.replyRegisters.filter((r) => r.to === first).map((r) => r.with);
+  if (second && allowed.length && !allowed.includes(second)) return 'reply';
+  return undefined;
+}
+
 /** The items a text uses: those whose form is in one of its lines, also inside a longer item's
  * form. A form that shows a register counts only in a line of that register, so a familiar
  * greeting inside its polite form is not a use of the familiar one. */
@@ -118,8 +154,8 @@ export type SentenceCoverage = {
   people: CoverageCount;
   timesOfDay: CoverageCount;
   exchanges: { count: number; min: number };
-  /** Sentences with a line that mixes registers. */
-  mixedRegisters: string[];
+  /** Sentences whose speakers address each other wrongly (`respectProblem`). */
+  respectProblems: string[];
   /** What falls short; none when the unit has enough. */
   gaps: CoverageGap[];
 };
@@ -140,6 +176,7 @@ export function sentenceCoverage(args: {
     people: [],
     timesOfDay: [],
     registers: [],
+    replyRegisters: [],
     replies: [],
   };
   const recycled = args.recycled ?? [];
@@ -178,7 +215,7 @@ export function sentenceCoverage(args: {
   const timesOfDay = count(c.timesOfDay, rules.minTimesOfDay);
   const isExchange = (text: string) => {
     const [first, second, ...more] = sentenceLines(text).map((l) => words(l, profile));
-    if (!first || !second || more.length) return false;
+    if (!first || !second || more.length || respectProblem(text, profile)) return false;
     return c.replies.some(
       (r) =>
         r.to.some((f) => contains(first, words(f, profile))) &&
@@ -200,9 +237,7 @@ export function sentenceCoverage(args: {
       count: distinct.filter((s) => isExchange(s.text)).length,
       min: canReply ? rules.minExchanges : 0,
     },
-    mixedRegisters: distinct
-      .filter((s) => !registersConsistent(s.text, profile))
-      .map((s) => s.text),
+    respectProblems: distinct.filter((s) => respectProblem(s.text, profile)).map((s) => s.text),
   };
   const gaps: CoverageGap[] = [];
   if (out.sentences < out.enough) gaps.push('sentences');
@@ -210,6 +245,6 @@ export function sentenceCoverage(args: {
   if (out.people.found.length < out.people.min) gaps.push('people');
   if (timesOfDay.found.length < timesOfDay.min) gaps.push('timesOfDay');
   if (out.exchanges.count < out.exchanges.min) gaps.push('exchanges');
-  if (out.mixedRegisters.length) gaps.push('registers');
+  if (out.respectProblems.length) gaps.push('registers');
   return { ...out, gaps };
 }

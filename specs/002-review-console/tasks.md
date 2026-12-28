@@ -404,6 +404,12 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   form no longer fails `ITEM_WITHOUT_SENTENCE` (tools/tests/draft-add.test.ts,
   engine/tests/unit/sentence-coverage.test.ts, engine/tests/synthetic/sentence-coverage.test.ts,
   console/tests/draft.test.tsx)
+- [X] T113 Replies depend on who is speaking (2026-12-28): the profile's `replyRegisters` says which
+  register answers which, and `byName: false` who is never called by name; `draft.sentence` version 7
+  and `respectProblem` follow them (engine/tests/unit/sentence-coverage.test.ts)
+- [ ] T114 Later: voice each line of a two-line exchange in the voice of the character who says it.
+  Today one voice speaks both lines. Needs the speaker of each line recorded when it is drafted, a
+  voice for elders, and one clip made from two takes (or a two-speaker request)
 ---
 
 ## Dependencies & Execution Order

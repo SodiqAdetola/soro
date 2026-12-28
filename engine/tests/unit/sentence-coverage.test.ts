@@ -6,6 +6,7 @@ import {
   itemsInText,
   lineRegisters,
   registersConsistent,
+  respectProblem,
   sentenceCoverage,
   sentenceKey,
 } from '../../src/index.ts';
@@ -32,6 +33,30 @@ describe('levels of respect', () => {
   it('refuses a mixed line, and lets two speakers differ', () => {
     expect(registersConsistent('Káàárọ̀ mà.', profile)).toBe(false);
     expect(registersConsistent('Ẹ káàárọ̀ mà.\nKáàárọ̀, Tola.', profile)).toBe(true);
+  });
+});
+
+describe('replies depend on who is speaking', () => {
+  const problem = (s: string) => respectProblem(s, profile);
+
+  it('equals return the greeting; an elder answers a respectful one casually', () => {
+    expect(problem('Káàárọ̀, Bisi.\nKáàárọ̀, Kemi.')).toBeUndefined();
+    expect(problem('Ẹ káàárọ̀ mà.\nKáàárọ̀, Kemi.')).toBeUndefined();
+    expect(problem('Ẹ káàárọ̀ mà.\nKáàárọ̀ o.')).toBeUndefined();
+    expect(problem('Ó dàbọ̀ sà.\nÓ dàbọ̀, Tola.')).toBeUndefined();
+  });
+
+  it('the respectful form is never given back', () => {
+    expect(problem('Ẹ káàárọ̀ mà.\nẸ káàárọ̀.')).toBe('reply');
+    expect(problem('Ó dàbọ̀ mà.\nÓ dàbọ̀ mà.')).toBe('reply');
+    expect(problem('Káàárọ̀, Bisi.\nẸ káàárọ̀.')).toBe('reply');
+  });
+
+  it('an elder is never called by first name, but may be told one', () => {
+    expect(problem('Ẹ káàárọ̀, Bisi.')).toBe('name');
+    expect(problem('Ẹ káàárọ̀ mà, Bisi.')).toBe('name');
+    expect(problem('Bisi, ẹ káàárọ̀.')).toBe('name');
+    expect(problem('Ẹ káàárọ̀ mà. Orúkọ mi ni Bisi.')).toBeUndefined();
   });
 });
 

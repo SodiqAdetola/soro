@@ -60,14 +60,16 @@ rules are the same for every language (`SENTENCE_RULE_DEFAULTS` in `content-sche
   own items can say: a unit that teaches no greeting is not asked for times of day.
 - **An item appears** in a sentence when its form is there, also inside a longer item (`ẹ` in
   `Ẹ káàárọ̀ mà`), but a familiar form inside a polite one does not count as the familiar one.
-- **Each line keeps one level of respect.** The two speakers of an exchange may differ.
+- **Each line keeps one level of respect.** In an exchange, the profile says which level
+  answers which (`replyRegisters`): it depends on who the speakers are to each other.
 - **Only the unit's own and recycled items** are used, with the characters' names.
 
 `soro draft --task draft.sentence` (prompt version 6 on) **adds** what is missing up to the target,
 10 sentences a call, telling the model what the unit has and still lacks. It keeps approved and
 waiting sentences, takes the place only of those sent back in review, and leaves out
 near-duplicates (the same but for the name, punctuation or capitals: `SENTENCE_DUPLICATE`) and lines
-that mix levels of respect (`SENTENCE_REGISTER_MIXED`). `--count` asks for a number; `--replace`
+that mix levels of respect (`SENTENCE_REGISTER_MIXED`), reply at the wrong level
+(`SENTENCE_REPLY_REGISTER`) or call by name someone who never is (`SENTENCE_NAME_NOT_RESPECTFUL`). `--count` asks for a number; `--replace`
 drafts the whole set again. If a later call fails, what the earlier ones drafted is kept
 (`BATCH_FAILED`).
 

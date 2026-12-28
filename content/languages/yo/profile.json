@@ -1,6 +1,6 @@
 {
   "languageCode": "yo",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "script": "Latn",
   "direction": "ltr",
   "segmentation": "space",
@@ -122,7 +122,7 @@
     "registers": [
       {
         "id": "respectful",
-        "description": "to an older person or to more than one person: greetings take \u1eb9, and m\u00e0 or s\u00e0 may follow; never to one friend by name",
+        "description": "to an older person or to more than one person: greetings take \u1eb9, and m\u00e0 or s\u00e0 may follow; an older person is never called by first name",
         "forms": [
           "\u1eb9",
           "m\u00e0",
@@ -132,11 +132,12 @@
           "\u1eb9 k\u00e1al\u1eb9\u0301",
           "\u1eb9 k\u00faul\u00e9",
           "\u1eb9 \u01f9l\u1eb9\u0301"
-        ]
+        ],
+        "byName": false
       },
       {
         "id": "familiar",
-        "description": "to one friend or someone younger: greetings without \u1eb9, and no m\u00e0 or s\u00e0; characters are friends and are greeted this way by name",
+        "description": "to a friend of a similar age or someone younger: greetings without \u1eb9, and no m\u00e0 or s\u00e0, often with the name; the characters are friends of a similar age",
         "forms": [
           "k\u00e1\u00e0\u00e1r\u1ecd\u0300",
           "k\u00e1\u00e0s\u00e1n",
@@ -144,6 +145,18 @@
           "k\u00faul\u00e9",
           "\u01f9l\u1eb9\u0301"
         ]
+      }
+    ],
+    "replyRegisters": [
+      {
+        "description": "friends of a similar age return the same greeting: \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Bisi.\" is answered \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Kemi.\"",
+        "to": "familiar",
+        "with": "familiar"
+      },
+      {
+        "description": "an older person greeted respectfully answers the younger one casually, often by name, and never gives the respectful form back: \"\u1eb8 k\u00e1\u00e0\u00e1r\u1ecd\u0300 m\u00e0.\" is answered \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Kemi.\" or \"K\u00e1\u00e0\u00e1r\u1ecd\u0300 o.\"",
+        "to": "respectful",
+        "with": "familiar"
       }
     ],
     "replies": [

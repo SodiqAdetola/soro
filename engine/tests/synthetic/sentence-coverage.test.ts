@@ -2,7 +2,7 @@
 // spaces, three registers, a day of two parts and a reply that is not an echo. All of it is data.
 import { languageProfileSchema, SENTENCE_RULE_DEFAULTS } from '@soro/content-schema';
 import { describe, expect, it } from 'vitest';
-import { registersConsistent, sentenceCoverage } from '../../src/index.ts';
+import { registersConsistent, respectProblem, sentenceCoverage } from '../../src/index.ts';
 import { zzProfileJson as base } from '../helpers/profiles.ts';
 
 const group = (id: string, ...forms: string[]) => ({ id, description: id, forms });
@@ -12,6 +12,7 @@ const profile = languageProfileSchema.parse({
     people: [group('keeper', 'ק'), group('crowd', 'ר')],
     timesOfDay: [group('light', 'א'), group('dark', 'ב')],
     registers: [group('high', 'ק', 'אק'), group('middle', 'ר'), group('low', 'א')],
+    replyRegisters: [{ description: 'low is answered high', to: 'low', with: 'high' }],
     replies: [{ description: 'light is answered with dark', to: ['א'], with: ['ב'] }],
   },
 });
@@ -36,6 +37,14 @@ describe('sentence coverage on a synthetic language', () => {
     expect(c.gaps).toEqual([]);
     // The reply rule runs one way.
     expect(cover(['ב\nא']).exchanges.count).toBe(0);
+  });
+
+  it('takes who answers whom from the profile: here the other way round from Yoruba', () => {
+    expect(respectProblem('א\nבק', profile)).toBeUndefined();
+    expect(respectProblem('א\nבא', profile)).toBe('reply');
+    // No rule for this register, and none against names.
+    expect(respectProblem('ק\nק', profile)).toBeUndefined();
+    expect(respectProblem('קדן', profile)).toBeUndefined();
   });
 
   it('a language with no conversation data is held to its items, names and target only', () => {

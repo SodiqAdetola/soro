@@ -39,7 +39,8 @@ Work through the steps in order. Keep each box ticked in the pull request that a
       | --- | --- | --- |
       | `people` | Ways to address someone other than by name | an older woman (`mà`), an older man (`sà`); the names Tola, Kemi and Bisi come from `properNames` |
       | `timesOfDay` | The words that show the time of day | morning `káàárọ̀`, afternoon `káàsán`, evening `káalẹ́`, night `ó dàárọ̀` |
-      | `registers` | Levels of respect. One speaker's line may use one only | respectful: `ẹ`, `mà`, `sà`, `ẹ káàárọ̀`…; familiar: `káàárọ̀`, `ǹlẹ́`… |
+      | `registers` | Levels of respect. One speaker's line may use one only. Set `byName: false` where the person is never called by name | respectful (`byName: false`, since elders are never called by first name): `ẹ`, `mà`, `sà`, `ẹ káàárọ̀`…; familiar: `káàárọ̀`, `ǹlẹ́`… |
+      | `replyRegisters` | Who answers whom, and how: a line in register `to` may be answered only in a `with` listed for it | friends return the same greeting (familiar, answered familiar); an elder greeted respectfully answers casually, never respectfully (respectful, answered familiar) |
       | `replies` | What counts as a reply: a line with a form of `to`, answered by one with a form of `with` | `káàárọ̀` is answered with `káàárọ̀`; `ó dàbọ̀` with `ó dàbọ̀` or `ó dàárọ̀` |
 
       Forms are matched word by word, longest first. So where a polite form contains a familiar one

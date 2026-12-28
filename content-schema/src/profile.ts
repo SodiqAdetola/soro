@@ -121,7 +121,26 @@ export const conversationSchema = z
     people: z.array(conversationGroupSchema).default([]),
     timesOfDay: z.array(conversationGroupSchema).default([]),
     /** Levels of respect. One speaker's line may hold forms of one register only. */
-    registers: z.array(conversationGroupSchema).default([]),
+    registers: z
+      .array(
+        conversationGroupSchema.extend({
+          /** False when someone spoken to in this register is never called by a character's name. */
+          byName: z.boolean().optional(),
+        }),
+      )
+      .default([]),
+    /** Which register answers which, by who the speakers are to each other: a line in `to` may be
+     * answered only in a `with` listed for it. A line that shows no register is free, and so is
+     * the answer to a register not listed. */
+    replyRegisters: z
+      .array(
+        z.strictObject({
+          description: z.string().trim().min(1).max(400),
+          to: z.string(),
+          with: z.string(),
+        }),
+      )
+      .default([]),
     /** What counts as a reply: a line with a form of `to`, answered by one with a form of `with`. */
     replies: z
       .array(
@@ -143,6 +162,18 @@ export const conversationSchema = z
         seen.add(g.id);
       });
     }
+    const known = new Set(c.registers.map((r) => r.id));
+    c.replyRegisters.forEach((r, i) => {
+      for (const side of ['to', 'with'] as const) {
+        if (!known.has(r[side])) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'unknownRegister',
+            path: ['replyRegisters', i, side],
+          });
+        }
+      }
+    });
     const owner = new Map<string, number>();
     c.registers.forEach((r, i) =>
       r.forms.forEach((f, j) => {

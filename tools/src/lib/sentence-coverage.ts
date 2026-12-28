@@ -59,8 +59,8 @@ export function coverageShortfalls(c: SentenceCoverage): string[] {
     ...(c.exchanges.count < c.exchanges.min
       ? [`${c.exchanges.count} of at least ${c.exchanges.min} two-line exchanges`]
       : []),
-    ...(c.mixedRegisters.length
-      ? [`${c.mixedRegisters.length} with mixed levels of respect in one line`]
+    ...(c.respectProblems.length
+      ? [`${c.respectProblems.length} that break the rules of respect`]
       : []),
   ];
 }

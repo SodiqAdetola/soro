@@ -85,12 +85,14 @@ export {
   itemsInText,
   lineRegisters,
   registersConsistent,
+  respectProblem,
   sentenceCoverage,
   sentenceKey,
   sentenceLines,
   type CoverageGap,
   type CoverageItem,
   type CoverageSentence,
+  type RespectProblem,
   type SentenceCoverage,
 } from './generate/coverage.ts';
 export {
