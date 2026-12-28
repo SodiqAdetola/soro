@@ -64,6 +64,7 @@ import { spineFile } from '../lib/content-roots.ts';
 import { spotCheckRules } from '../lib/spot-check.ts';
 import { generateCourse, loadGenerationInput } from './course-generate.ts';
 import type { Issue, Where } from '../lib/issues.ts';
+import { usesInsideForms } from '../lib/sentence-coverage.ts';
 import { formatBundleError, loadBundle, type LoadedBundle } from '../lib/bundle.ts';
 import { defaultRegistry, type AdapterRegistry } from '../validators/registry.ts';
 import {
@@ -439,6 +440,10 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     const r = lessonSchema.safeParse(l);
     return r.success ? [r.data] : [];
   });
+  const textOf = (id: string) => {
+    const t = items.get(id)?.text;
+    return typeof t === 'string' ? t : undefined;
+  };
   // The build always passes sentences and the spine, so the build-only codes run (T263).
   for (const v of checkCurriculum(
     course.data,
@@ -449,6 +454,9 @@ export async function buildPacks(opts: BuildOptions): Promise<BuildResult> {
     {
       sentences: sentences.success ? sentences.data : [],
       ...(spine ? { spine } : {}),
+      ...(targetProfile && sentences.success
+        ? { alsoUses: usesInsideForms(sentences.data, learningItems, textOf, targetProfile) }
+        : {}),
     },
   )) {
     // A lesson under the recycling share warns; everything else fails the build (FR-104).

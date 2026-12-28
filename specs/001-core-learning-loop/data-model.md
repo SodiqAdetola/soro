@@ -44,6 +44,7 @@ setting, as data; decided 2026-11-29) and `ai-routing.json`. The layout, default
 | `reviewBaseline` | string | e.g. `"Standard Yoruba"` (Principle IV). |
 | `screenReaderLang` | BCP 47 | The language tag applied to target-language text for screen readers (FR-030). |
 | `properNames[]` | `{ display, spoken, voiceKey? }` (optional; added 2026-12-27) | The language's characters' names, the only personal names content may use. `display` (one word, no dimension mark) is what content, tiles and answers carry; `spoken` (the same word fully marked) is what text-to-speech is given, recorded as the clip's `speechInput.text`; `voiceKey` is the character's `tts.json` voice. A typed answer may use either form. Yoruba: Tola/Tọ́lá, Kemi/Kẹ́mi, Bisi/Bísí. |
+| `conversation` | `{ people[], timesOfDay[], registers[], replies[] }` (optional; added 2026-12-28) | How people talk to each other, for varied, polite sentences. Each of the first three lists `{ id, description, forms[] }`; a reply is `{ description, to[], with[] }`. Forms are matched word by word, longest first; a form belongs to one register, and a speaker's line keeps to one. Data for drafting and coverage only. |
 
 The profile is validated by a zod schema, which is also exported as JSON Schema. The engine
 refuses a profile that fails validation.
@@ -108,6 +109,7 @@ designs. It is authoring data: never packed and never shown to learners.
 | `keyPhraseIds[]` | Up to 8 of the unit's `targetItems`, for the guidebook. |
 | `tips[]` | `{tipId, topic}`. May be empty. |
 | `lessonCount` | 4–6 (3 or 7 only with a `note`); the review node is extra. |
+| `sentenceRules?` | Only what differs for this unit (see below; added 2026-12-28). |
 
 **`personalNames`** (optional; added 2026-12-26): `{names[], note?, approvals: DesignApproval[]}`,
 the only personal names drafted sentences may use. Names are unique and in NFC, and each is the
@@ -119,6 +121,14 @@ list is approved on its own, like a section (the hash of the list without its `a
 edit unapproves it. `soro draft` offers the names to `draft.sentence` from version 4 as tiles (not
 learning items), refuses an unapproved list (`NAMES_NOT_APPROVED`), and leaves out any sentence
 with another name (`SENTENCE_UNTILED`).
+
+**`sentenceRules`** (optional, on the plan and on a unit; added 2026-12-28): `{target?, minPerItem?,
+minPeople?, minTimesOfDay?, minExchanges?}`. `sentenceRulesFor(plan, unit)` takes the unit's value,
+else the plan's, else the shared default (24, 3, 5, 3, 4). Defaults are applied when read and never
+written, so a plan without them keeps its section hashes and approvals. **Sentence coverage** (the
+engine's `sentenceCoverage`) compares a unit's sentences with them; the words come from the
+profile's `conversation` and `properNames`, and a minimum is never more than the unit's items can
+express. A sentence whose text has two lines, separated by a newline, is an exchange.
 
 `targetItems`, `recycledItems` and `keyPhraseIds` may be empty in a draft (the structure, T268, comes
 before the syllabus, T269). **Approving a section** needs at least one target item and one key phrase
@@ -327,7 +337,7 @@ lessonId?, exerciseId?, learningItemId?, tipId?}` (course-wide codes such as `CE
 | `PHRASES_FIRST` | The first item introduced in the course is not a phrase, or fewer than half of the first unit's introduced items are (FR-089). |
 | `GRAMMAR_FIRST_UNIT` | The first unit introduces a grammar point (FR-089). |
 | `GRAMMAR_ONLY` | A unit introduces only grammar points, or an exercise practises a grammar point and no word or phrase (FR-089). |
-| `ITEM_WITHOUT_SENTENCE` | A word is used in no sentence of the unit that introduces it (FR-089). |
+| `ITEM_WITHOUT_SENTENCE` | A word is used in no sentence of the unit that introduces it (FR-089), neither as a tile nor inside a longer item's form (amended 2026-12-28). |
 | `SENTENCE_ITEM_LATER` | A sentence uses an item introduced after its unit, or an exercise uses a sentence before all of its items are introduced (FR-091). |
 | `REVIEW_NODE_INVALID` | A unit has no review node, it is not last, or its pool introduces an item, practises another unit's items, leaves one of the unit's items out, or holds more than 60 exercises (FR-093, FR-095). The earlier-units part is chosen on the device and never packed, so it is not checked here. |
 | `SECTION_REVIEW_INVALID` | A section has no section review node, or its pool introduces an item, practises an item from outside the section, leaves out an item the section introduces, or holds more than 120 exercises (FR-093, FR-103; added 2026-12-04). |

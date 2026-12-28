@@ -34,6 +34,23 @@ export const draftSentenceOutputV2Schema = z.strictObject({
     .max(20),
 });
 
+/** `draft.sentence` version 6 onward (2026-12-28): a sentence may be a two-line exchange, its second
+ * speaker's line in `reply`. */
+export const draftSentenceOutputV3Schema = z.strictObject({
+  sentences: z
+    .array(
+      z.strictObject({
+        text,
+        meaning: text,
+        reply: z.strictObject({ text, meaning: text }).nullish(),
+        learningItemIds: z.array(z.string().min(1)).min(1),
+        notes: z.string().nullish(),
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+
 /** `draft.item` (T259; FR-090): for each target item of a plan unit, its form (unless the plan fixes
  * it), meaning and other accepted meanings. */
 export const draftItemOutputSchema = z.strictObject({
@@ -83,6 +100,7 @@ export const checkToneDiacriticsOutputSchema = z.strictObject({
 export const AI_OUTPUT_SCHEMAS = {
   draftSentenceOutput: draftSentenceOutputSchema,
   draftSentenceOutputV2: draftSentenceOutputV2Schema,
+  draftSentenceOutputV3: draftSentenceOutputV3Schema,
   draftItemOutput: draftItemOutputSchema,
   draftDistractorsOutput: draftDistractorsOutputSchema,
   draftAlternativesOutput: draftAlternativesOutputSchema,

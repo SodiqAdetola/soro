@@ -102,6 +102,63 @@ export const properNameSchema = z.strictObject({
     .optional(),
 });
 
+const spokenForms = z.array(nfcStringSchema.trim().min(1).max(80)).min(1);
+const conversationGroupSchema = z.strictObject({
+  id: z.string().regex(/^[a-z][A-Za-z0-9]*$/),
+  /** What the group is, in plain words: given to drafting. */
+  description: z.string().trim().min(1).max(400),
+  /** The words or phrases that show it in a sentence. */
+  forms: spokenForms,
+});
+
+/** How people talk to each other in the language (added 2026-12-28): what drafting and the
+ * sentence coverage check need to vary sentences and keep them polite. Data only; a language
+ * without it is drafted and checked on its sentence target and items alone. Forms are matched
+ * word by word, the longest first, whatever their case and punctuation. */
+export const conversationSchema = z
+  .strictObject({
+    /** Ways of addressing someone other than by name. The characters' names count as well. */
+    people: z.array(conversationGroupSchema).default([]),
+    timesOfDay: z.array(conversationGroupSchema).default([]),
+    /** Levels of respect. One speaker's line may hold forms of one register only. */
+    registers: z.array(conversationGroupSchema).default([]),
+    /** What counts as a reply: a line with a form of `to`, answered by one with a form of `with`. */
+    replies: z
+      .array(
+        z.strictObject({
+          description: z.string().trim().min(1).max(400),
+          to: spokenForms,
+          with: spokenForms,
+        }),
+      )
+      .default([]),
+  })
+  .superRefine((c, ctx) => {
+    for (const field of ['people', 'timesOfDay', 'registers'] as const) {
+      const seen = new Set<string>();
+      c[field].forEach((g, i) => {
+        if (seen.has(g.id)) {
+          ctx.addIssue({ code: 'custom', message: 'duplicateId', path: [field, i, 'id'] });
+        }
+        seen.add(g.id);
+      });
+    }
+    const owner = new Map<string, number>();
+    c.registers.forEach((r, i) =>
+      r.forms.forEach((f, j) => {
+        const key = f.toLowerCase();
+        if (owner.has(key)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'formInTwoRegisters',
+            path: ['registers', i, 'forms', j],
+          });
+        }
+        owner.set(key, i);
+      }),
+    );
+  });
+
 export const languageProfileSchema = z
   .strictObject({
     languageCode: languageCodeSchema,
@@ -120,6 +177,8 @@ export const languageProfileSchema = z
     typoTolerance: typoToleranceSchema.optional(),
     /** The characters' names: the only personal names content may use (proper-names.ts). */
     properNames: z.array(properNameSchema).optional(),
+    /** Who is addressed and how, times of day and replies, for varied sentences. */
+    conversation: conversationSchema.optional(),
   })
   .superRefine((p, ctx) => {
     const ids = new Set<string>();
@@ -242,6 +301,7 @@ export const languageProfileSchema = z
     }
   });
 
+export type Conversation = z.infer<typeof conversationSchema>;
 export type LanguageProfile = z.infer<typeof languageProfileSchema>;
 export type Dimension = z.infer<typeof dimensionSchema>;
 export type DimensionKind = z.infer<typeof dimensionKindSchema>;

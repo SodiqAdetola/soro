@@ -74,6 +74,7 @@ const unit = (
     items?: Partial<StateCounts>;
     sentences?: Partial<StateCounts>;
     clips?: Partial<StateCounts>;
+    sentencePlan?: UnitStatus['sentencePlan'];
   } = {},
 ): UnitStatus => ({
   unitId: 'u2',
@@ -81,6 +82,7 @@ const unit = (
   sectionId: 's1',
   sectionApproved: true,
   counts: { items: c(o.items), sentences: c(o.sentences), clips: c(o.clips) },
+  ...(o.sentencePlan ? { sentencePlan: o.sentencePlan } : {}),
   spotCheck: { coversCurrentScope: false },
   released: {},
   ready: false,
@@ -268,7 +270,7 @@ describe('draft and voice: the unit’s steps', () => {
         }),
       },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft sentences again' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace all sentences' }));
     const dialog = screen.getByRole('dialog', {
       name: 'Replace the sentences waiting for review?',
     });
@@ -503,5 +505,70 @@ describe('draft and voice: the unit’s steps', () => {
     ).toBe(`/c/${COURSE}/u/u2/text`);
     expect(screen.getByTestId('draft-nothing')).toBeTruthy();
     expect(posts(bridge.calls, '/estimates')).toEqual([]);
+  });
+
+  describe('adding to a unit’s sentences (2026-12-28)', () => {
+    const PLAN = { target: 24, enough: 22 };
+    const ADDS = { ...ESTIMATE, produces: { kinds: ['sentence'], count: 19 }, calls: 2 };
+    const ADD = /^2\. Draft sentences/;
+
+    it.each([
+      [{ approved: 5 }, '5 of about 24 sentences · add more'],
+      [{ inReview: 5 }, 'In review · 5 waiting · 5 of about 24 sentences, you can add more now'],
+    ])(
+      'offers the rest, already selected, and says nothing is replaced (%o)',
+      async (have, words) => {
+        const bridge = show({
+          units: [unit({ items: { approved: 13 }, sentences: have, sentencePlan: PLAN })],
+          routes: {
+            'POST /estimates': ok({ ...ADDS, adds: { have: 5, target: 24, sentBack: 0 } }),
+          },
+        });
+        expect((await radio(ADD)).getAttribute('aria-label')).toBe(`2. Draft sentences: ${words}`);
+        const step = screen.getByTestId('step-sentences');
+        expect((await within(step).findByTestId('adds')).textContent).toBe(
+          'These are added to the 5 sentences you have, towards about 24. Nothing is replaced.',
+        );
+        expect(posts(bridge.calls, '/estimates')).toEqual([
+          { operation: 'draft.sentence', courseId: COURSE, unitId: 'u2' },
+        ]);
+        // Nothing is spent until Start.
+        expect(posts(bridge.calls, '/jobs')).toEqual([]);
+        fireEvent.click(within(step).getByRole('button', { name: 'Spend up to $0.12 and start' }));
+        await screen.findByTestId('job-status');
+        expect(posts(bridge.calls, '/jobs')).toEqual([{ estimateId: 'est-1', confirmed: true }]);
+      },
+    );
+
+    it('replacing them all is a separate choice, with its own warning and a new estimate', async () => {
+      const bridge = show({
+        units: [unit({ items: { approved: 13 }, sentences: { approved: 5 }, sentencePlan: PLAN })],
+      });
+      await screen.findByTestId('estimate');
+      fireEvent.click(screen.getByRole('button', { name: 'Replace all sentences' }));
+      const dialog = screen.getByRole('dialog', { name: 'Replace 5 approved sentences?' });
+      fireEvent.click(within(dialog).getByRole('checkbox', { name: UNDERSTAND }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, draft again' }));
+      await waitFor(() => expect(posts(bridge.calls, '/estimates')).toHaveLength(2));
+      expect(posts(bridge.calls, '/estimates')[1]).toMatchObject({ replace: true });
+    });
+
+    it('names the sentences sent back as the only ones replaced', async () => {
+      show({
+        units: [
+          unit({
+            items: { approved: 13 },
+            sentences: { approved: 4, changesRequested: 1 },
+            sentencePlan: PLAN,
+          }),
+        ],
+        routes: {
+          'POST /estimates': ok({ ...ADDS, adds: { have: 4, target: 24, sentBack: 1 } }),
+        },
+      });
+      expect((await screen.findByTestId('adds')).textContent).toContain(
+        'Only the 1 sentence sent back in review will be replaced.',
+      );
+    });
   });
 });

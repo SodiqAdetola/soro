@@ -28,7 +28,7 @@ units' items it reuses, in the order wanted; empty in the first unit), up to 8 *
 the guidebook, its Tips and its lesson count (4–6; the review node is extra). Approving a section
 needs a target item and a key phrase in each unit, and a recycled item in each unit after the
 first (`SYLLABUS_INCOMPLETE`). Drafting uses every recycled item in at least one of the unit's
-sentences; generation places those sentences so each core lesson has at least 30% of its exercises
+sentences (`RECYCLE_UNUSED` warns while one is missing); generation places those sentences so each core lesson has at least 30% of its exercises
 on earlier units' items (`NOT_ENOUGH_RECYCLING` when the unit cannot).
 
 ## Sentences
@@ -37,6 +37,43 @@ Sentences (`sentences.json`) hold references only: the target text and its meani
 answers in each direction, the learning items used (in order), and the tiles of each side. Every
 word must fall inside a form of one of its learning items (`SENTENCE_UNKNOWN_WORD`), the tiles must
 join to the text, and no item may be introduced after the sentence's unit.
+
+### How many, and what they cover (decided 2026-12-28)
+
+A unit of four lessons needs 40 to 60 exercises, so it needs enough different sentences. These
+rules are the same for every language (`SENTENCE_RULE_DEFAULTS` in `content-schema/src/plan.ts`):
+
+| Rule            | Default | Meaning                                                                         |
+| --------------- | ------- | ------------------------------------------------------------------------------- |
+| `target`        | 24      | Sentences per unit. "About": within a tenth (22 of 24) is enough.               |
+| `minPerItem`    | 3       | Different sentences each target item appears in. A recycled item needs one.     |
+| `minPeople`     | 5       | Different people addressed: the characters by name, and the profile's `people`. |
+| `minTimesOfDay` | 3       | Different times of day.                                                         |
+| `minExchanges`  | 4       | Two-line exchanges: a line and its reply (stored as one sentence of two lines). |
+
+- **To change a rule**, add `sentenceRules` with only what differs, for example
+  `{"target": 30}`: at the top of `plan.json` for the whole course, or in one unit. A unit's rules
+  are part of its section's design, so changing them needs the section approved again; the
+  course's are not.
+- **What the words are** comes from the language's profile (`conversation` and `properNames`; see
+  [adding a language](../languages/adding-a-language.md)). A minimum is never more than the unit's
+  own items can say: a unit that teaches no greeting is not asked for times of day.
+- **An item appears** in a sentence when its form is there, also inside a longer item (`ẹ` in
+  `Ẹ káàárọ̀ mà`), but a familiar form inside a polite one does not count as the familiar one.
+- **Each line keeps one level of respect.** The two speakers of an exchange may differ.
+- **Only the unit's own and recycled items** are used, with the characters' names.
+
+`soro draft --task draft.sentence` (prompt version 6 on) **adds** what is missing up to the target,
+10 sentences a call, telling the model what the unit has and still lacks. It keeps approved and
+waiting sentences, takes the place only of those sent back in review, and leaves out
+near-duplicates (the same but for the name, punctuation or capitals: `SENTENCE_DUPLICATE`) and lines
+that mix levels of respect (`SENTENCE_REGISTER_MIXED`). `--count` asks for a number; `--replace`
+drafts the whole set again. If a later call fails, what the earlier ones drafted is kept
+(`BATCH_FAILED`).
+
+**Before generating**, run the dry run: `soro course generate --course <id> --check`. It reports
+each unit's coverage item by item and flags one that falls short (`UNIT_TOO_THIN`, a warning that
+says what is missing).
 
 ### Proper names (decided 2026-12-27)
 
@@ -202,4 +239,4 @@ Principle III, decided 2026-12-04). So:
 `CAN_DO_INVALID`, `SCENARIO_INVALID`, `DEPENDS_ON_INCOMPLETE`, `POOL_INVALID`, `GENERATED_STALE`,
 `TEMPLATE_NOT_APPROVED`, `ANSWER_TOO_LONG`, `UNIT_HELD`, `DESIGN_NOT_APPROVED`,
 `SPOT_CHECK_MISSING`, `SPOT_CHECK_STALE`, `SPOT_CHECK_SAME_APPROVER` (a warning) and `STAGE_MIX`
-(a warning). Each names the section, unit, lesson, exercise and learning item (or Tip) involved.
+(a warning); and from `soro course generate`, `UNIT_TOO_THIN` (a warning). Each names the section, unit, lesson, exercise and learning item (or Tip) involved.

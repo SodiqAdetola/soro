@@ -395,6 +395,15 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   repeat it; confirming a draft in review does not cover approved work. A run marked superseded no
   longer supersedes others, so an approved run restored over a mistaken redraft stays current
   (console/tests/draft.test.tsx, tools/tests/draft-records.test.ts)
+- [X] T112 Enough sentences per unit, for any language (2026-12-28): five for four lessons was far too
+  few. The plan has sentence rules with shared defaults (about 24 a unit, each item in 3, people,
+  times of day, two-line exchanges); the language's part is the profile's `conversation` data.
+  `draft.sentence` version 6 adds to the unit's sentences in batches, skipping near-duplicates and
+  mixed registers; `--replace` is explicit. `course generate --check` reports coverage and flags a
+  thin unit; the console offers "add more" apart from replacing. A word heard only inside a longer
+  form no longer fails `ITEM_WITHOUT_SENTENCE` (tools/tests/draft-add.test.ts,
+  engine/tests/unit/sentence-coverage.test.ts, engine/tests/synthetic/sentence-coverage.test.ts,
+  console/tests/draft.test.tsx)
 ---
 
 ## Dependencies & Execution Order

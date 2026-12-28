@@ -43,7 +43,8 @@ enforces roles on every call.
 UnitStatus { unitId, title, sectionId, sectionLevel?: CefrLevel, sectionApproved: boolean,
   counts: { items: StateCounts, sentences: StateCounts, clips: StateCounts },
   spotCheck: { at?: date, coversCurrentScope: boolean },
-  released: { packVersion?: int } , ready: boolean, generated: boolean }
+  released: { packVersion?: int } , ready: boolean, generated: boolean,
+  sentencePlan?: { target, enough } }
 StateCounts { drafted, inReview, changesRequested, approved, voiced, released }
 ```
 
@@ -51,6 +52,9 @@ StateCounts { drafted, inReview, changesRequested, approved, voiced, released }
 - A learning item or sentence is counted in a state only when **every** part is in it;
   otherwise it counts under the least advanced part's state.
 - `voiced` (items and sentences only): every clip of its target text is approved.
+- `sentencePlan` (added 2026-12-28): how many sentences the course plan wants for the unit, and how
+  many are enough (001 data-model.md "sentenceRules"). With fewer, the unit's next step is to draft
+  more.
 - `ready`: what the pack build would accept for this unit (research D14).
 - `sectionLevel` (added 2026-12-27, for the dashboard's section headers): the section's CEFR
   level, from course.json for a generated unit and from its spine section for a plan unit; absent
@@ -126,7 +130,8 @@ everything is new).
   courseId, unitId, produces: { count, kinds },
   calls, cachedFree, estimateUsd, cap: { tasks, limitUsd, spentUsd, leftUsd },
   fits: boolean, expiresAt, unreviewedDraft?: { runId, createdAt, undecided },
-  approvedDraft?: { runId, createdAt, approved } }
+  approvedDraft?: { runId, createdAt, approved },
+  adds?: { have, target, sentBack } }
 ```
 
 - `unreviewedDraft` (added 2026-12-27): for `draft.item` and `draft.sentence`, the unit's newest
@@ -139,13 +144,19 @@ everything is new).
   them, so a job for it needs `replaceApproved: true` as well, else `409 APPROVED_DRAFT`. The
   console asks for it through the step's "Draft again" confirmation.
 
+- `adds` (added 2026-12-28): for `draft.sentence` without `replace`, the run adds to the `have`
+  sentences the unit has, towards `target`, and takes the place only of the `sentBack` ones. It
+  supersedes no run, so `unreviewedDraft` and `approvedDraft` are absent. `calls` counts its
+  batches, and `estimateUsd` covers every attempt of each.
+
 ### Draft runs in review (added 2026-12-27)
 
 Review groups content items by sentence and learning item from the course's `sentences.json` and
 `learning-items.json`, then from the draft runs in `<drafts>/<courseId>/` for those not in the
 course yet: the newest run of each record (by `createdAt`, then run ID). An older run whose records
-newer runs all drafted again, or a sentence run when its unit has a newer one (sentence IDs name
-their run; added 2026-12-28), is marked in its file `supersededBy: <runId>, supersededAt`; its
+newer runs all drafted again, or a sentence run when its unit has a newer one that replaces rather
+than adds (`adds: true` in its file, with the sent-back sentences it takes the place of in
+`replacesSentenceIds`; added 2026-12-28), is marked in its file `supersededBy: <runId>, supersededAt`; its
 records are never reviewed, counted or pulled, and neither are its content items, even approved
 ones (`content pull` leaves out items only superseded runs list, and reports how many as
 `superseded`; added 2026-12-27), so a unit drafted again after approval is never in the course

@@ -50,6 +50,11 @@ idle or silent.
   creates replacements for review") and needs "Yes, draft again"; the bridge refuses such a run
   without that confirmation (`APPROVED_DRAFT`, `UNREVIEWED_DRAFT`). Drafting sentences and voicing
   first bring approved records into the course (`POST /content/pull`).
+- **Adding sentences** (added 2026-12-28): while a unit has fewer sentences than its plan wants, the
+  sentence step says "5 of about 24 sentences · add more" and can start, also while others are in
+  review; its estimate says the new ones are added and nothing is replaced. "Replace all sentences
+  instead" is a separate link, behind the "Draft again" dialog. Voicing what is approved stays
+  possible.
 - **Completion state**: when a step finishes (a review queue emptied, also when opened empty; a
   draft or voicing run done; a spot check recorded; a release published) the screen shows a
   completion card with what was finished in plain words ("All 13 words and phrases approved",

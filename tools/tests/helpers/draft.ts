@@ -176,4 +176,6 @@ export const args = (task: string, ...more: string[]) => [
   task,
   ...more,
 ];
-export const sentenceArgs = args('draft.sentence', '--unit', 'u2', '--count', '2');
+/** Drafts u2's two sentences again; the course already has the same two, so adding them would be
+ * adding duplicates (draft-add.test.ts tests adding). */
+export const sentenceArgs = args('draft.sentence', '--unit', 'u2', '--count', '2', '--replace');

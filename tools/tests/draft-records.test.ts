@@ -10,6 +10,7 @@ import {
   currentDraftRecords,
   readDraftRuns,
   supersedeDraftRuns,
+  supersededItemIds,
   earlierDrafts,
   unreviewedDraft,
 } from '../src/lib/draft-records.ts';
@@ -120,6 +121,39 @@ describe('draft records', () => {
     expect([...currentDraftRecords(readDraftRuns(dir)).sentences.keys()]).toEqual([
       's.u01.s3.1',
       's.u02.other.1',
+    ]);
+  });
+
+  it('a run that adds supersedes nothing, is replaced with the rest, and takes the place of what it names', () => {
+    const sentences = (runId: string, at: string, extra: Record<string, unknown> = {}) => ({
+      ...run(runId, at, []),
+      task: 'draft.sentence',
+      items: [{ itemId: `${runId}.1`, text: `text ${runId}` }, { itemId: `${runId}.1.meaning` }],
+      sentences: [
+        {
+          sentenceId: `s.${runId}`,
+          unitId: 'u01',
+          targetItemId: `${runId}.1`,
+          meaningItemId: `${runId}.1.meaning`,
+        },
+      ],
+      ...extra,
+    });
+    const first = sentences('s1', '2026-12-27T20:00:00Z');
+    const second = sentences('s2', '2026-12-27T21:00:00Z', { adds: true });
+    const third = sentences('s3', '2026-12-27T22:00:00Z', {
+      adds: true,
+      replacesSentenceIds: ['s.s2'],
+    });
+    const dir = runsDir([first, second, third]);
+    expect(supersedeDraftRuns(dir, AT)).toEqual([]);
+    expect([...currentDraftRecords(readDraftRuns(dir)).sentences.keys()]).toEqual(['s.s1', 's.s3']);
+    expect([...supersededItemIds(dir)]).toEqual(['s2.1', 's2.1.meaning']);
+    const all = runsDir([first, second, third, sentences('s4', '2026-12-27T23:00:00Z')]);
+    expect(supersedeDraftRuns(all, AT).map((m) => [m.runId, m.supersededBy])).toEqual([
+      ['s1', 's4'],
+      ['s2', 's4'],
+      ['s3', 's4'],
     ]);
   });
 

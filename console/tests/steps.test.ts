@@ -256,3 +256,28 @@ describe('what a finished screen says', () => {
     });
   });
 });
+
+describe('a unit with fewer sentences than its plan wants (2026-12-28)', () => {
+  const sentencePlan = { target: 24, enough: 22 };
+  const at = (sentences: Partial<StateCounts>) =>
+    unit({ items: { approved: 13 }, sentences, sentencePlan });
+
+  it('adding more is next once they are approved, and possible while they are in review', () => {
+    const approved = unitSteps(at({ approved: 5 }));
+    expect(brief(approved).slice(1, 3)).toEqual(['sentences:todo*:5', 'voice:todo:18']);
+    expect(approved[1]!.add).toEqual({ have: 5, target: 24 });
+    const inReview = unitSteps(at({ inReview: 5 }));
+    expect(brief(inReview)[1]).toBe('sentences:review:5');
+    expect(preselect(inReview)).toBe('sentences');
+    expect(unitWhere(at({ approved: 5 }))).toEqual({
+      where: 'sentencesShort',
+      whereValues: { count: 5, target: 24 },
+      next: 'draftSentences',
+    });
+  });
+
+  it('about the target is enough', () => {
+    expect(unitSteps(at({ approved: 22 }))[1]).toMatchObject({ state: 'done' });
+    expect(unitWhere(at({ approved: 22 })).where).toBe('textApproved');
+  });
+});

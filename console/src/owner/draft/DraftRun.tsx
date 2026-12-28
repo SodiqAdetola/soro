@@ -88,7 +88,8 @@ export function DraftRun({
   }, [load]);
 
   const steps = unit ? unitSteps(unit.status, hasAudio) : [];
-  const startable = (s: UnitStep) => s.state === 'todo' || s.state === 'changes' || again.has(s.id);
+  const startable = (s: UnitStep) =>
+    s.state === 'todo' || s.state === 'changes' || !!s.add || again.has(s.id);
 
   // Pre-select once the status is read: the step the link asked for, else the next one.
   useEffect(() => {
@@ -98,7 +99,7 @@ export function DraftRun({
   }, [unit, hasAudio, initialStep]);
 
   const ask = useCallback(
-    async (s: StepId) => {
+    async (s: StepId, replace: boolean) => {
       setBusy('estimate');
       setError(undefined);
       setEstimate(undefined);
@@ -121,7 +122,13 @@ export function DraftRun({
               unitId,
               ...(s === 'redo' ? { redoRequested: true } : {}),
             }
-          : { operation: s === 'items' ? 'draft.item' : 'draft.sentence', courseId, unitId },
+          : {
+              operation: s === 'items' ? 'draft.item' : 'draft.sentence',
+              courseId,
+              unitId,
+              // Sentences are added to unless replacing them was confirmed.
+              ...(s === 'sentences' && replace ? { replace: true } : {}),
+            },
       );
       setBusy(undefined);
       if (!r.outcome.ok || !r.outcome.data) return setError(r.outcome.errors);
@@ -134,9 +141,10 @@ export function DraftRun({
   const selectedStep = steps.find((s) => s.id === selected);
   const askingStep = steps.find((s) => s.id === asking);
   const canStart = !!selectedStep && startable(selectedStep);
+  const replacing = !!selected && again.has(selected);
   useEffect(() => {
-    if (selected && canStart && !job) void ask(selected);
-  }, [selected, canStart]);
+    if (selected && canStart && !job) void ask(selected, replacing);
+  }, [selected, canStart, replacing]);
 
   const start = async (replaceUnreviewed: boolean, replaceApproved: boolean) => {
     if (!estimate || !selected) return;
@@ -178,7 +186,7 @@ export function DraftRun({
     if (!startable(s)) return;
     setJob(undefined);
     setError(undefined);
-    if (selected === s.id) return void ask(s.id);
+    if (selected === s.id) return void ask(s.id, again.has(s.id));
     setSelected(s.id);
   };
 
@@ -196,7 +204,7 @@ export function DraftRun({
           finished={{ screen: 'draft', step: jobStep }}
         />
       ) : null}
-      {!steps.some((s) => s.next || s.state === 'changes') && !job ? (
+      {!steps.some((s) => s.next || s.state === 'changes' || s.add) && !job ? (
         <Text color="textMuted" testID="draft-nothing">
           {t('console.draft.nextElsewhere')}
         </Text>
@@ -254,7 +262,7 @@ export function DraftRun({
                 canAgain={
                   isTextStep(s.id) &&
                   !again.has(s.id) &&
-                  (s.state === 'done' || s.state === 'review')
+                  (s.state === 'done' || s.state === 'review' || !!s.add)
                 }
                 onAgain={() => setAsking(s.id)}
               />
@@ -280,7 +288,7 @@ export function DraftRun({
                       <Action
                         size="m"
                         label={t('console.draft.estimateAgain')}
-                        onPress={() => void ask(s.id)}
+                        onPress={() => void ask(s.id, again.has(s.id))}
                       />
                     </View>
                   ) : null}
@@ -321,6 +329,11 @@ export function DraftRun({
 }
 
 function stateText(t: ReturnType<typeof useConsoleT>, s: UnitStep): string {
+  if (s.add && s.state !== 'changes')
+    return t(s.state === 'review' ? 'console.draft.state.addReview' : 'console.draft.state.add', {
+      ...s.add,
+      count: s.count,
+    });
   switch (s.state) {
     case 'done':
       return t(s.id === 'voice' ? 'console.draft.state.doneVoice' : 'console.draft.state.done', {
@@ -503,6 +516,11 @@ function EstimatePanel({
           ? t('console.draft.producesCount', { count: e.produces.count, kinds })
           : t('console.draft.produces', { kinds })}
       </Text>
+      {e.adds && e.adds.have + e.adds.sentBack > 0 ? (
+        <Text testID="adds">
+          {t(e.adds.sentBack ? 'console.draft.addsSentBack' : 'console.draft.adds', e.adds)}
+        </Text>
+      ) : null}
       <Text>{t('console.draft.calls', { calls: e.calls })}</Text>
       {e.cachedFree !== undefined ? (
         <Text>{t('console.draft.cached', { cached: e.cachedFree })}</Text>

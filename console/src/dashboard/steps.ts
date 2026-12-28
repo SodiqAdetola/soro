@@ -4,7 +4,7 @@
 // each screen's completion state. Worked out from the bridge's real status only (data-model.md
 // `UnitStatus`), like progress.ts, so the rules are tested on their own (tests/steps.test.ts).
 import type { StateCounts, UnitStatus } from '../gateway/types.ts';
-import { unitProgress, type Need } from './progress.ts';
+import { needsSentences, unitProgress, type Need } from './progress.ts';
 
 /** The draft page's steps, in order. Accepted answers are drafted with each word and sentence
  * (`draft.alternatives` drafts one more for a single reported exercise), so they are no step. */
@@ -32,6 +32,8 @@ export type UnitStep = {
   next: boolean;
   /** How many: approved (done), waiting (review), sent back (changes), to voice or redo (todo). */
   count: number;
+  /** Fewer sentences than the plan wants: more can be added, whatever the ones there wait for. */
+  add?: { have: number; target: number };
   /** What it waits for. */
   waitingFor?: 'design' | 'items' | 'sentences';
 };
@@ -69,10 +71,16 @@ export function unitSteps(u: UnitStatus, hasAudio = true): UnitStep[] {
   );
   const itemsDone = first.state === 'done';
   const second = textStep('sentences', sentences);
+  const add =
+    itemsDone && total(sentences) > 0 && needsSentences(u)
+      ? { have: total(sentences) - sentences.changesRequested, target: u.sentencePlan!.target }
+      : undefined;
   steps.push(
-    itemsDone || second.state !== 'todo'
-      ? second
-      : { id: 'sentences', state: 'waiting', count: 0, waitingFor: 'items' },
+    add
+      ? { ...second, state: second.state === 'done' ? 'todo' : second.state, add }
+      : itemsDone || second.state !== 'todo'
+        ? second
+        : { id: 'sentences', state: 'waiting', count: 0, waitingFor: 'items' },
   );
   const textDone = itemsDone && second.state === 'done';
 
@@ -107,8 +115,12 @@ export function unitSteps(u: UnitStatus, hasAudio = true): UnitStep[] {
 /** The step a draft-page link pre-selects (`?step=`), or the unit's next step. */
 export function preselect(steps: UnitStep[], wanted?: string): StepId | undefined {
   const asked = steps.find((s) => s.id === wanted);
-  if (asked && (asked.state === 'todo' || asked.state === 'changes')) return asked.id;
-  return steps.find((s) => s.next)?.id ?? steps.find((s) => s.state === 'changes')?.id;
+  if (asked && (asked.state === 'todo' || asked.state === 'changes' || asked.add)) return asked.id;
+  return (
+    steps.find((s) => s.next) ??
+    steps.find((s) => s.state === 'changes') ??
+    steps.find((s) => s.add)
+  )?.id;
 }
 
 /** The draft page's step for a dashboard need, for its `?step=` link. */
@@ -157,6 +169,12 @@ export function unitWhere(u: UnitStatus, hasAudio = true): Where {
         ? { where: 'notStarted', whereValues: {}, next: 'draftItems' }
         : { where: 'designNotApproved', whereValues: {} };
     case 'draftSentences':
+      if (p.sentences && u.sentencePlan)
+        return {
+          where: 'sentencesShort',
+          whereValues: { count: p.sentences, target: u.sentencePlan.target },
+          next: 'draftSentences',
+        };
       return { where: 'itemsApproved', whereValues: { count: p.items }, next: 'draftSentences' };
     case 'reviewText':
       return {

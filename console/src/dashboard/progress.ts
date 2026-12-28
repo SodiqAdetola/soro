@@ -46,6 +46,10 @@ const total = (c: StateCounts) => KEYS.reduce((n, k) => n + c[k], 0);
 const add = (a: StateCounts, b: StateCounts) =>
   Object.fromEntries(KEYS.map((k) => [k, a[k] + b[k]])) as StateCounts;
 
+/** Whether the unit has fewer sentences than its plan wants. */
+export const needsSentences = (u: UnitStatus) =>
+  !!u.sentencePlan && total(u.counts.sentences) < u.sentencePlan.enough;
+
 export function unitProgress(u: UnitStatus, hasAudio = true): UnitProgress {
   const items = total(u.counts.items);
   const sentences = total(u.counts.sentences);
@@ -66,6 +70,7 @@ export function unitProgress(u: UnitStatus, hasAudio = true): UnitProgress {
     return at(1, 'redoText', text.changesRequested + text.drafted);
   if (sentences === 0) return at(0, 'draftSentences');
   if (text.released === all) return at(6, 'released');
+  if (needsSentences(u)) return at(0, 'draftSentences');
   if (hasAudio) {
     if (u.counts.clips.inReview > 0) return at(2, 'reviewAudio', u.counts.clips.inReview);
     const unvoiced = all - text.voiced - text.released;

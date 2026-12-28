@@ -349,11 +349,13 @@
         "waitingDesign": "Waiting for: approve this section’s design first",
         "waitingItems": "Waiting for: approve the words and phrases first",
         "waitingSentences": "Waiting for: approve the sentences first",
-        "nothing": "Nothing to do"
+        "nothing": "Nothing to do",
+        "add": "{have} of about {target} sentences · add more",
+        "addReview": "In review · {count} waiting · {have} of about {target} sentences, you can add more now"
       },
       "againStep": {
         "items": "Draft words and phrases again",
-        "sentences": "Draft sentences again"
+        "sentences": "Replace all sentences"
       },
       "againTitleApproved": {
         "items": "Replace {count, plural, one {# approved word or phrase} other {# approved words and phrases}}?",
@@ -378,7 +380,9 @@
       "estimateAgain": "Estimate again",
       "replaceApproved": "Draft again and create replacements for the approved items",
       "approvedEarlier": "This step’s draft from {time} UTC is already approved ({approved} items). Drafting again creates replacements for review.",
-      "nextElsewhere": "Nothing to draft or voice right now."
+      "nextElsewhere": "Nothing to draft or voice right now.",
+      "adds": "These are added to the {have, plural, one {# sentence} other {# sentences}} you have, towards about {target}. Nothing is replaced.",
+      "addsSentBack": "These are added to the {have, plural, one {# sentence} other {# sentences}} you have, towards about {target}. Only the {sentBack, plural, one {# sentence} other {# sentences}} sent back in review will be replaced."
     },
     "spot": {
       "title": "Spot check: unit {unitId}",
@@ -638,7 +642,8 @@
       "ready": "Ready for release",
       "notReady": "Not ready yet",
       "released": "Released",
-      "releasedVersion": "Released · version {version}"
+      "releasedVersion": "Released · version {version}",
+      "sentencesShort": "{count} of about {target} sentences"
     },
     "whereNext": {
       "draftItems": "Next: draft words and phrases",

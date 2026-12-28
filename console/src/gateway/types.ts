@@ -136,6 +136,8 @@ export type UnitStatus = {
   sectionLevel?: string;
   sectionApproved: boolean;
   counts: { items: StateCounts; sentences: StateCounts; clips: StateCounts };
+  /** How many sentences the course plan wants for the unit, and how many are enough. */
+  sentencePlan?: { target: number; enough: number };
   spotCheck: { at?: string; coversCurrentScope: boolean };
   released: { packVersion?: number };
   ready: boolean;
@@ -167,6 +169,8 @@ export type EstimateRequest = {
   unitId?: string;
   redoRequested?: boolean;
   count?: number;
+  /** Draft the unit's sentences again instead of adding to them. */
+  replace?: boolean;
 };
 
 /** data-model.md `Estimate`. */
@@ -186,6 +190,8 @@ export type Estimate = {
   unreviewedDraft?: { runId: string; createdAt: string; undecided: number };
   /** The step's newest draft already has approved items: drafting again replaces them. */
   approvedDraft?: { runId: string; createdAt: string; approved: number };
+  /** The run adds to the sentences the unit has, replacing only those sent back. */
+  adds?: { have: number; target: number; sentBack: number };
 };
 
 /** What `content pull` returns (only the parts the console reads). */

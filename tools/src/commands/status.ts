@@ -14,6 +14,8 @@
 // - clips: each target text's latest clip, by its own state (approved, then released).
 // `sectionLevel` is the section's CEFR level: course.json's for a generated unit, the spine
 // section's for a plan unit not generated yet (absent when the spine cannot be read).
+// `sentencePlan` (2026-12-28), for a unit in the plan: how many sentences it should have, and how
+// many are enough, by the plan's sentence rules.
 // `ready` is what `pack build --env prod` asks of the unit: everything voiced, a spot check that
 // covers its current scope (lib/spot-check.ts, the build's own rule) and, for a designed course,
 // its section's design approved.
@@ -21,8 +23,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   coursePlanSchema,
+  enoughSentences,
   isSectionApproved,
   planUnitsInOrder,
+  sentenceRulesFor,
   spineSchema,
   spotCheckCoverage,
   wasSectionApproved,
@@ -255,6 +259,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
           const packVersion = unitPacks.length
             ? Math.max(...unitPacks.map(([, p]) => p.version))
             : undefined;
+          const sentencePlan = plannedUnits?.find((p) => p.unitId === u.unitId)?.sentencePlan;
           const counts = { items: zero(), sentences: zero(), clips: zero() };
           let allVoiced = true;
           const clipSeen = new Set<string>();
@@ -292,6 +297,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
               sectionApproved: u.planned.approved,
               generated: false,
               counts,
+              ...(sentencePlan ? { sentencePlan } : {}),
               spotCheck: { ...(last ? { at: last.at } : {}), coversCurrentScope: covers },
               released: packVersion !== undefined ? { packVersion } : {},
               ready: false,
@@ -315,6 +321,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
             sectionApproved,
             generated: true,
             counts,
+            ...(sentencePlan ? { sentencePlan } : {}),
             spotCheck: { ...(last ? { at: last.at } : {}), coversCurrentScope: covers },
             released: packVersion !== undefined ? { packVersion } : {},
             ready: allVoiced && covers && sectionApproved,
@@ -339,6 +346,8 @@ type Planned = {
   approved: boolean;
   /** The spine section's CEFR level. */
   level?: CefrLevel;
+  /** The sentences the plan wants for the unit, and how many are enough. */
+  sentencePlan: { target: number; enough: number };
 };
 
 /** The course plan's units in plan order, or undefined with no (valid) plan.json. */
@@ -367,6 +376,7 @@ function plannedFrom(
   };
   return planUnitsInOrder(plan.data).map((u) => {
     const section = plan.data.sections.find((s) => s.sectionId === u.sectionId)!;
+    const { target } = sentenceRulesFor(plan.data, u);
     return {
       unitId: u.unitId,
       unit: { unitId: u.unitId },
@@ -374,6 +384,7 @@ function plannedFrom(
       sectionId: u.sectionId,
       approved: approved(section),
       level: spineSectionOf(section)?.cefrLevel,
+      sentencePlan: { target, enough: enoughSentences(target) },
     };
   });
 }

@@ -28,6 +28,26 @@ Work through the steps in order. Keep each box ticked in the pull request that a
 - [ ] Add a review row to `docs/launch/reviewers.md`. A native speaker reviews the profile before
       any content item in the language is approved or any non-dev pack is built. Prepare that
       review research-first, following [profile-research.md](profile-research.md).
+- [ ] List the characters' names in `properNames`: the only personal names sentences may use, each
+      with its plain `display` form and fully marked `spoken` form.
+- [ ] Fill in `conversation`, how people talk to each other in the language, so drafted sentences
+      are varied and polite. Nothing about it is in the code or the prompt. Each entry has a
+      plain-words `description` (given to the drafting model) and the `forms` that show it in a
+      sentence. The native speaker reviews this too:
+
+      | Field | What to put | Yoruba's values, as an example |
+      | --- | --- | --- |
+      | `people` | Ways to address someone other than by name | an older woman (`mà`), an older man (`sà`); the names Tola, Kemi and Bisi come from `properNames` |
+      | `timesOfDay` | The words that show the time of day | morning `káàárọ̀`, afternoon `káàsán`, evening `káalẹ́`, night `ó dàárọ̀` |
+      | `registers` | Levels of respect. One speaker's line may use one only | respectful: `ẹ`, `mà`, `sà`, `ẹ káàárọ̀`…; familiar: `káàárọ̀`, `ǹlẹ́`… |
+      | `replies` | What counts as a reply: a line with a form of `to`, answered by one with a form of `with` | `káàárọ̀` is answered with `káàárọ̀`; `ó dàbọ̀` with `ó dàbọ̀` or `ó dàárọ̀` |
+
+      Forms are matched word by word, longest first. So where a polite form contains a familiar one
+      (`ẹ káàárọ̀`, `káàárọ̀`), list both, each under its own register. Leave out a list the language
+      has no use for: a language with no `replies` is not asked for exchanges, and one with no
+      `conversation` is held only to its sentence target, items and names. Add forms as later units
+      teach them.
+
 - [ ] Check that the target typefaces cover every character the profile uses (the font coverage
       test fails otherwise).
 
@@ -96,7 +116,8 @@ A new language teaches the same spine as every other course, so it needs no new 
 of its own, but it does need its own **course plan** (`courses/<courseId>/plan.json`, in the private
 content repository): one plan unit per spine unit, each with its stage, can-do goal and scenario in
 the base language, its **syllabus** (`targetItems`, in teaching order), its `recycledItems` from
-earlier units, up to 8 `keyPhraseIds` and its lesson count. The maintainer approves it section by
+earlier units, up to 8 `keyPhraseIds` and its lesson count. The sentence target and coverage
+rules are shared defaults (about 24 sentences a unit); set `sentenceRules` only to differ. The maintainer approves it section by
 section (`soro plan approve`); only then can `soro draft` and `soro course generate` use it. See
 [authoring.md](../curriculum/authoring.md).
 

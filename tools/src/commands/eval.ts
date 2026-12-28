@@ -36,7 +36,7 @@ import {
 import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { contentRoot, coursesRoot, isInside } from '../lib/paths.ts';
-import { describeProfile } from './draft.ts';
+import { describeConversation, describeProfile } from './draft.ts';
 import {
   comparisonSheet,
   ratingSheet,
@@ -266,6 +266,10 @@ async function runText(
           languageName: languageName(suite.languageCode, baseLanguage),
           baseLanguageName: languageName(baseLanguage, baseLanguage),
           profileRules: describeProfile(profile),
+          // What `soro draft` adds from draft.sentence 6; an item's own input takes precedence.
+          conversation: describeConversation(profile),
+          existingSentences: '(none)',
+          stillNeeded: '(nothing more: keep them varied)',
         },
         ratings: Object.fromEntries(
           ratings.filter((r) => r.candidate === candidate.id).map((r) => [r.evalId, r.rating]),

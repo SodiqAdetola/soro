@@ -29,6 +29,49 @@ export const planTargetItemSchema = z.strictObject({
 
 export const planTipSchema = z.strictObject({ tipId: idSchema, topic: authoringText });
 
+/** What a unit's sentences should amount to (decided 2026-12-28), for any language. A plan may
+ * change any of these for the course (`sentenceRules`) or one unit (its own `sentenceRules`). They
+ * are applied by `sentenceRulesFor`, never written into the plan, so a plan that says nothing
+ * keeps its hash and its approval. What each language offers (people, times of day, replies) comes
+ * from its profile: a minimum is never more than the unit's items can express. */
+export const SENTENCE_RULE_DEFAULTS = {
+  /** Sentences per unit: enough for four lessons of 10 to 15 exercises. */
+  target: 24,
+  /** Different sentences each target item appears in. */
+  minPerItem: 3,
+  /** Different people addressed: characters by name, and the profile's `people`. */
+  minPeople: 5,
+  /** Different times of day (the profile's `timesOfDay`). */
+  minTimesOfDay: 3,
+  /** Two-line exchanges: a line and its reply. */
+  minExchanges: 4,
+} as const;
+export const SENTENCE_TARGET_MAX = 60;
+
+export const planSentenceRulesSchema = z.strictObject({
+  target: z.int().min(1).max(SENTENCE_TARGET_MAX).optional(),
+  minPerItem: z.int().min(1).max(10).optional(),
+  minPeople: z.int().min(0).max(20).optional(),
+  minTimesOfDay: z.int().min(0).max(20).optional(),
+  minExchanges: z.int().min(0).max(SENTENCE_TARGET_MAX).optional(),
+});
+export type SentenceRules = { -readonly [K in keyof typeof SENTENCE_RULE_DEFAULTS]: number };
+
+/** The rules for one unit: its own, else the course's, else the defaults. */
+export function sentenceRulesFor(
+  plan: { sentenceRules?: z.infer<typeof planSentenceRulesSchema> | undefined },
+  unit: { sentenceRules?: z.infer<typeof planSentenceRulesSchema> | undefined },
+): SentenceRules {
+  const out: SentenceRules = { ...SENTENCE_RULE_DEFAULTS };
+  for (const rules of [plan.sentenceRules, unit.sentenceRules]) {
+    for (const k of Object.keys(out) as (keyof SentenceRules)[]) out[k] = rules?.[k] ?? out[k];
+  }
+  return out;
+}
+
+/** The target is "about" that many: a unit within a tenth of it has enough. */
+export const enoughSentences = (target: number) => Math.ceil((target * 9) / 10);
+
 export const planUnitSchema = z
   .strictObject({
     unitId: idSchema,
@@ -45,6 +88,8 @@ export const planUnitSchema = z
     tips: z.array(planTipSchema).default([]),
     /** 4–6 core lessons; 3 or 7 only with a `note`. The review node is extra. */
     lessonCount: z.int().min(3).max(7),
+    /** Only what differs from the course's sentence rules; changing it needs a new approval. */
+    sentenceRules: planSentenceRulesSchema.optional(),
     note: authoringText.optional(),
   })
   .refine((u) => (u.lessonCount >= 4 && u.lessonCount <= 6) || u.note !== undefined, {
@@ -87,6 +132,8 @@ export const coursePlanSchema = z
     spineId: idSchema,
     version: semverSchema,
     personalNames: planPersonalNamesSchema.optional(),
+    /** Only what differs from SENTENCE_RULE_DEFAULTS, for every unit. */
+    sentenceRules: planSentenceRulesSchema.optional(),
     sections: z.array(planSectionSchema).min(1),
   })
   .superRefine((p, ctx) => {

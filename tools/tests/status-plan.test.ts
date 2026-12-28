@@ -32,6 +32,7 @@ type Unit = {
   sectionLevel?: string;
   generated: boolean;
   ready: boolean;
+  sentencePlan?: { target: number; enough: number };
   counts: Record<'items' | 'sentences' | 'clips', Record<string, number>>;
 };
 
@@ -77,6 +78,10 @@ describe('soro status: a course not generated yet', () => {
     const { code, data } = await status(c);
     expect(code).toBe(0);
     expect(data.courseId).toBe(COURSE);
+    // How many sentences each plan unit should have: the shared default (2026-12-28).
+    expect(data.units.map((u) => u.sentencePlan)).toEqual(
+      data.units.map(() => ({ target: 24, enough: 22 })),
+    );
     expect(
       data.units.map(({ unitId, title, sectionId, sectionApproved, generated, ready }) => ({
         unitId,

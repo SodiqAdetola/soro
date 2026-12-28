@@ -170,4 +170,31 @@ describe('languageProfileSchema', () => {
       expect(messages(parse(p))).toContain('unmarkedLabelWithoutValue');
     });
   });
+
+  describe('conversation (2026-12-28)', () => {
+    const group = (id: string, ...forms: string[]) => ({ id, description: id, forms });
+    const withConversation = (conversation: unknown) => parse({ ...validProfile(), conversation });
+
+    it('is optional, and each list defaults to none', () => {
+      expect(parse(validProfile()).data?.conversation).toBeUndefined();
+      expect(withConversation({}).data?.conversation).toEqual({
+        people: [],
+        timesOfDay: [],
+        registers: [],
+        replies: [],
+      });
+    });
+
+    it('refuses a repeated ID, a form in two registers, and a reply with no forms', () => {
+      expect(messages(withConversation({ people: [group('a', 'x'), group('a', 'y')] }))).toContain(
+        'duplicateId',
+      );
+      expect(
+        messages(withConversation({ registers: [group('a', 'x'), group('b', 'X')] })),
+      ).toContain('formInTwoRegisters');
+      expect(
+        withConversation({ replies: [{ description: 'r', to: ['x'], with: [] }] }).success,
+      ).toBe(false);
+    });
+  });
 });

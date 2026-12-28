@@ -15,6 +15,7 @@
 //                  Only then is the key read
 //                  from the Keychain, once, for this job (KEY_UNAVAILABLE without one).
 // GET /jobs/:jobId the job's state; the poll's token replaces the job's.
+import { SENTENCE_TARGET_MAX } from '@soro/content-schema';
 import { z } from 'zod';
 import type { Values } from '../../lib/command.ts';
 import { refuse } from '../auth.ts';
@@ -38,7 +39,9 @@ export const estimateBody = z.strictObject({
   sentenceId: id.optional(),
   learningItemId: id.optional(),
   direction: z.enum(['targetToBase', 'baseToTarget']).optional(),
-  count: z.int().min(1).max(20).optional(),
+  count: z.int().min(1).max(SENTENCE_TARGET_MAX).optional(),
+  /** `draft.sentence`: draft the unit's sentences again instead of adding to them. */
+  replace: z.boolean().optional(),
   redoRequested: z.boolean().optional(),
 });
 
@@ -66,6 +69,7 @@ function commandFor(b: EstimateRequest): { command: string; values: Values } {
       ...(b.learningItemId ? { 'learning-item': b.learningItemId } : {}),
       ...(b.direction ? { direction: b.direction } : {}),
       ...(b.count !== undefined ? { count: String(b.count) } : {}),
+      ...(b.replace ? { replace: true } : {}),
     },
   };
 }

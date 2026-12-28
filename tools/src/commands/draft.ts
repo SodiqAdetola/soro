@@ -5,13 +5,18 @@
 // for review with `content_submit_drafts`.
 //
 //   soro draft --course <id> --unit <id> --task draft.item
-//   soro draft --course <id> --unit <id> --task draft.sentence [--count 5]
+//   soro draft --course <id> --unit <id> --task draft.sentence [--count <n>] [--replace]
 //   soro draft --course <id> (--sentence <id> | --learning-item <id>) --direction <d> --task draft.alternatives
 //
 // - The plan chooses the items and their order: drafts never add, drop or reorder target items,
 //   and a plan's fixed `form` is used as given.
 // - The model is offered only approved, non-withdrawn items. `draft.sentence` is given the plan
 //   unit's `recycledItems` and fails unless every one is used in a sentence (FR-104).
+// - From `draft.sentence` version 6 (2026-12-28) a run adds to the unit's sentences up to the plan's
+//   target (`sentenceRulesFor`), in batches, each told what the unit has and still lacks
+//   (lib/sentence-coverage.ts). Near-duplicates and lines that mix levels of respect are left
+//   out. `--replace` drafts the whole set again and supersedes the earlier ones instead. A batch
+//   that fails after the first keeps what was already drafted, since it was paid for.
 // - Base-language tile items are minted from the drafted translations with the base profile's
 //   tokenizer, one per distinct token in the course (a stable ID from the token).
 // - From `draft.sentence` version 3, example sentences from corpora cleared for drafting context
@@ -36,7 +41,9 @@ import {
   isSectionApproved,
   learningItemSchema,
   planUnitsInOrder,
+  sentenceRulesFor,
   sentenceSchema,
+  SENTENCE_TARGET_MAX,
   spineSchema,
   type AiOutputSchemaName,
   type ContentItem,
@@ -46,7 +53,13 @@ import {
   type Provenance,
   type Sentence,
 } from '@soro/content-schema';
-import { tokenize } from '@soro/engine';
+import {
+  registersConsistent,
+  sentenceKey,
+  sentenceLines,
+  tokenize,
+  type CoverageSentence,
+} from '@soro/engine';
 import {
   createFixtureTextProvider,
   createGoogleText,
@@ -72,7 +85,14 @@ import { loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
-import { earlierDrafts, supersedeDraftRuns } from '../lib/draft-records.ts';
+import {
+  currentDraftRecords,
+  earlierDrafts,
+  latestItems,
+  readDraftRuns,
+  supersedeDraftRuns,
+} from '../lib/draft-records.ts';
+import { coverageShortfalls, unitCoverage } from '../lib/sentence-coverage.ts';
 import { submitDraftFile } from '../lib/submit-draft.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import { corporaRoot, retrieveExamples } from '../lib/retrieval.ts';
@@ -100,6 +120,14 @@ export const NAMES_FROM_VERSION = 4;
  * put back in its display form (decided 2026-12-27). */
 export const PLAIN_NAMES_FROM_VERSION = 5;
 
+/** From this `draft.sentence` version a run adds to the unit's sentences up to the plan's target, in
+ * batches, from the unit's own and recycled items only (decided 2026-12-28). */
+export const ADDS_FROM_VERSION = 6;
+/** Sentences asked for in one call: few enough for one response, thinking included. */
+export const SENTENCE_BATCH = 10;
+/** The most a drafted sentence is taken to add to a later batch's prompt, for the estimate. */
+const PROMPT_BYTES_PER_SENTENCE = 400;
+
 export const DIRECTIONS = ['targetToBase', 'baseToTarget'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
@@ -114,6 +142,10 @@ export type DraftRun = {
   direction?: Direction;
   promptRef: { id: string; version: string };
   createdAt: string;
+  /** `draft.sentence` from version 6: it added to the unit's sentences, replacing none but the
+   * sent-back ones it names. */
+  adds?: true;
+  replacesSentenceIds?: string[];
   /** Every drafted content item, all `drafted`: forms, meanings, sentences, tiles, answers. */
   items: ContentItem[];
   /** `draft.item`: the learning items, in the plan's order. */
@@ -189,6 +221,27 @@ export function describeProfile(p: LanguageProfile): string {
   return lines.join('\n');
 }
 
+/** How people are addressed, times of day, levels of respect and replies, for prompts: all from
+ * the profile's `conversation` data. */
+export function describeConversation(p: LanguageProfile): string {
+  const c = p.conversation;
+  if (!c) return '(no rules given)';
+  const forms = (fs: readonly string[]) => fs.map((f) => `"${f}"`).join(', ');
+  const group = (title: string, gs: readonly { description: string; forms: string[] }[]) =>
+    gs.length ? [title, ...gs.map((g) => `- ${g.description} (${forms(g.forms)})`)] : [];
+  return [
+    ...group('People who may be addressed, besides the named characters:', c.people),
+    ...group('Times of day:', c.timesOfDay),
+    ...group('Levels of respect, never mixed in one line:', c.registers),
+    ...(c.replies.length
+      ? [
+          'What counts as a reply:',
+          ...c.replies.map((r) => `- ${r.description} (${forms(r.to)}: ${forms(r.with)})`),
+        ]
+      : []),
+  ].join('\n');
+}
+
 /** Text as tiles and answers are compared: NFC, lower case, no punctuation, spaces collapsed. */
 const comparable = (s: string) =>
   s.normalize('NFC').toLowerCase().replace(/\p{P}/gu, '').replace(/\s+/gu, ' ').trim();
@@ -260,7 +313,7 @@ export function draftCommand(deps: DraftDeps): Command {
     summary:
       'AI-draft learning items or sentences for a unit of an approved plan section, validate them, write them to the private drafts directory and submit them for review.',
     usage:
-      'soro draft --course <id> (--unit <id> | --sentence <id> | --learning-item <id>) --task <task> [--direction targetToBase|baseToTarget] [--count <n>] [--prompt-version <v>] [--env dev|prod] [--local-only] [--estimate] [--spine <file>] [--content <dir>] [--courses <dir>] [--drafts <dir>] [--corpora <dir>]',
+      'soro draft --course <id> (--unit <id> | --sentence <id> | --learning-item <id>) --task <task> [--direction targetToBase|baseToTarget] [--count <n>] [--replace] [--prompt-version <v>] [--env dev|prod] [--local-only] [--estimate] [--spine <file>] [--content <dir>] [--courses <dir>] [--drafts <dir>] [--corpora <dir>]',
     options: {
       course: { type: 'string' },
       unit: { type: 'string' },
@@ -269,6 +322,7 @@ export function draftCommand(deps: DraftDeps): Command {
       direction: { type: 'string' },
       task: { type: 'string' },
       count: { type: 'string' },
+      replace: { type: 'boolean' },
       'prompt-version': { type: 'string' },
       env: { type: 'string' },
       'local-only': { type: 'boolean' },
@@ -287,9 +341,12 @@ export function draftCommand(deps: DraftDeps): Command {
       if (typeof values.course !== 'string') throw new UsageError('--course is required');
       const env = (values.env as string | undefined) ?? 'dev';
       if (env !== 'dev' && env !== 'prod') throw new UsageError('--env must be dev or prod');
-      const count = values.count === undefined ? 5 : Number(values.count);
-      if (!Number.isInteger(count) || count < 1 || count > 20) {
-        throw new UsageError('--count must be 1 to 20');
+      const asked = values.count === undefined ? undefined : Number(values.count);
+      if (
+        asked !== undefined &&
+        (!Number.isInteger(asked) || asked < 1 || asked > SENTENCE_TARGET_MAX)
+      ) {
+        throw new UsageError(`--count must be 1 to ${SENTENCE_TARGET_MAX}`);
       }
       const sentenceArg = typeof values.sentence === 'string' ? values.sentence : undefined;
       const itemArg =
@@ -398,6 +455,12 @@ export function draftCommand(deps: DraftDeps): Command {
           `${task}/${version} drafts per exercise; use version ${MIN_PROMPT_VERSION[task]} or later`,
         );
       }
+      const adding = task === 'draft.sentence' && Number(version) >= ADDS_FROM_VERSION;
+      // Before version 6: one call, five sentences unless asked otherwise.
+      let count = asked ?? 5;
+      if (task === 'draft.sentence' && !adding && count > 20) {
+        throw new UsageError(`--count must be 1 to 20 with ${task}/${version}`);
+      }
       const promptRef = { id: task, version };
       let schemaName: AiOutputSchemaName;
       try {
@@ -426,6 +489,21 @@ export function draftCommand(deps: DraftDeps): Command {
       // draft.sentence from version 4: the approved personal names, as tiles.
       let offeredNames: { itemId: string; text: string }[] = [];
       const recycled: LearningItem[] = [];
+      // draft.sentence from version 6: the unit's sentences this run adds to (none when it
+      // replaces them), the sent-back ones it takes the place of, and the input of a batch.
+      let existing: CoverageSentence[] = [];
+      let sentBack: { sentenceId: string; text: string }[] = [];
+      let batchInput = (_n: number, _kept: readonly CoverageSentence[]) => input;
+      let calls = 1;
+      const coverageOf = (list: readonly CoverageSentence[]) =>
+        unitCoverage({
+          plan: plan.data,
+          unit: pu,
+          profile: targetProfile,
+          learningItems: approvedLi,
+          text: (id) => approvedText.get(id),
+          sentences: list,
+        });
       // draft.alternatives: the reference answer.
       let answer = '';
       // draft.sentence from version 3: the corpus examples given as context (T180).
@@ -469,7 +547,10 @@ export function draftCommand(deps: DraftDeps): Command {
           recycled.push(li);
         }
         const recycledIds = new Set(recycled.map((r) => r.learningItemId));
-        const known = earlierApproved.filter((li) => !recycledIds.has(li.learningItemId));
+        // From version 6, only the unit's own and recycled items.
+        const known = adding
+          ? []
+          : earlierApproved.filter((li) => !recycledIds.has(li.learningItemId));
         offered = [...own, ...recycled, ...known];
         input = {
           ...common,
@@ -513,6 +594,96 @@ export function draftCommand(deps: DraftDeps): Command {
           input.examples = r.examples.length
             ? r.examples.map((e) => ({ exampleId: e.exampleId, text: e.text }))
             : '(none)';
+        }
+        if (adding) {
+          if (!values.replace) {
+            const inCourse = new Set(sentences.map((s) => s.sentenceId));
+            for (const s of sentences) {
+              const text = approvedText.get(s.targetItemId);
+              if (s.unitId === unitId && text !== undefined) {
+                existing.push({ text, learningItemIds: s.learningItemIds });
+              }
+            }
+            // Drafted ones not in the course yet, approved or still in review.
+            const runs = readDraftRuns(path.join(drafts.dir, course.courseId));
+            const drafted = [...currentDraftRecords(runs).sentences.values()].filter(
+              (d) => d.record.unitId === unitId && !inCourse.has(d.record.sentenceId),
+            );
+            // Sent back when any part is, as `soro status` counts it.
+            const partsOf = (r: Sentence) => [
+              r.targetItemId,
+              r.meaningItemId,
+              ...r.targetTileItemIds,
+              ...r.baseTileItemIds,
+            ];
+            const own = [...new Set(drafted.flatMap((d) => partsOf(d.record)))];
+            const states =
+              own.length && !values['local-only']
+                ? await latestItems(deps.fetchFn, ctx, own)
+                : undefined;
+            if (states && !states.ok) return states.outcome;
+            for (const d of drafted) {
+              const text = runs.find((r) => r.runId === d.runId)?.texts.get(d.record.targetItemId);
+              if (text === undefined) continue;
+              const back = partsOf(d.record).some(
+                (id) => states?.items.get(id)?.status === 'changes_requested',
+              );
+              if (back) sentBack.push({ sentenceId: d.record.sentenceId, text });
+              else existing.push({ text, learningItemIds: d.record.learningItemIds });
+            }
+            const byText = (a: { text: string }, b: { text: string }) =>
+              a.text < b.text ? -1 : a.text > b.text ? 1 : 0;
+            existing = existing.sort(byText);
+            sentBack = sentBack.sort(byText);
+          }
+          const { target } = sentenceRulesFor(plan.data, pu);
+          count = asked ?? Math.max(target - existing.length, sentBack.length);
+          if (count < 1) {
+            return failed(
+              'SENTENCE_TARGET_MET',
+              `unit ${unitId} has ${existing.length} of ${target} sentences; use --count to add more or --replace to draft them again`,
+            );
+          }
+          calls = Math.ceil(count / SENTENCE_BATCH);
+          const { knownItems: _known, ...unitInput } = input;
+          batchInput = (n, kept) => {
+            const have = [...existing, ...kept];
+            const c = coverageOf(have);
+            const unused = <T extends { id: string; description: string }>(
+              groups: readonly T[],
+              found: readonly string[],
+            ) => groups.filter((g) => !found.includes(g.id)).map((g) => g.description);
+            const people = [
+              ...offeredNames.map((x) => x.text).filter((x) => !c.people.found.includes(x)),
+              ...unused(targetProfile.conversation?.people ?? [], c.people.found),
+            ];
+            const times = unused(targetProfile.conversation?.timesOfDay ?? [], c.timesOfDay.found);
+            const needs = [
+              ...c.items
+                .filter((i) => i.sentences < i.min)
+                .map(
+                  (i) => `- ${i.learningItemId}: at least ${i.min - i.sentences} more sentence(s)`,
+                ),
+              ...(c.people.found.length < c.people.min
+                ? [`- someone not spoken to yet: ${people.join('; ')}`]
+                : []),
+              ...(c.timesOfDay.found.length < c.timesOfDay.min
+                ? [`- a time of day not used yet: ${times.join('; ')}`]
+                : []),
+              ...(c.exchanges.count < c.exchanges.min
+                ? [`- at least ${c.exchanges.min - c.exchanges.count} more two-line exchange(s)`]
+                : []),
+            ];
+            const avoid = [...have, ...sentBack].map((s) => s.text);
+            return {
+              ...unitInput,
+              count: String(n),
+              conversation: describeConversation(targetProfile),
+              existingSentences: avoid.length ? avoid : '(none)',
+              stillNeeded: needs.length ? needs.join('\n') : '(nothing more: keep them varied)',
+            };
+          };
+          input = batchInput(Math.ceil(count / calls), []);
         }
       } else {
         const known = [...approvedLi.values()]
@@ -558,8 +729,11 @@ export function draftCommand(deps: DraftDeps): Command {
       // attempt, and stop. No provider is created, so no key is read and nothing is called.
       if (values.estimate) {
         // An earlier draft of this unit, undecided or approved: drafting again would supersede it.
+        // A run that only adds supersedes nothing.
         const earlier =
-          drafts.ok && (task === 'draft.item' || task === 'draft.sentence')
+          drafts.ok &&
+          !(adding && !values.replace) &&
+          (task === 'draft.item' || task === 'draft.sentence')
             ? await earlierDrafts(
                 deps.fetchFn,
                 ctx,
@@ -583,7 +757,21 @@ export function draftCommand(deps: DraftDeps): Command {
           ...(sentenceArg ? { sentenceId: sentenceArg } : {}),
           ...(itemArg ? { learningItemId: itemArg } : {}),
           count: task === 'draft.sentence' ? count : undefined,
+          calls,
         });
+        if (estimate.ok && adding && !values.replace) {
+          return {
+            ...estimate,
+            data: {
+              ...(estimate.data as object),
+              adds: {
+                have: existing.length,
+                target: sentenceRulesFor(plan.data, pu).target,
+                sentBack: sentBack.length,
+              },
+            },
+          };
+        }
         return estimate.ok && (earlier.unreviewed || earlier.approved)
           ? {
               ...estimate,
@@ -611,13 +799,15 @@ export function draftCommand(deps: DraftDeps): Command {
       } catch (e) {
         return failed('ROUTING_INVALID', (e as Error).message);
       }
-      const result = await generator.generate({
-        task,
-        promptRef,
-        input,
-        schema: AI_OUTPUT_SCHEMAS[schemaName] as never,
-        languageCode: course.targetLanguage,
-      });
+      const generate = (given: Record<string, unknown>) =>
+        generator.generate({
+          task,
+          promptRef,
+          input: given,
+          schema: AI_OUTPUT_SCHEMAS[schemaName] as never,
+          languageCode: course.targetLanguage,
+        });
+      const result = await generate(input);
       if (!result.ok) {
         const hint =
           result.error === 'UNSUPPORTED_LANGUAGE'
@@ -625,6 +815,7 @@ export function draftCommand(deps: DraftDeps): Command {
             : result.error;
         return failed(result.error, hint);
       }
+      let costUsd = result.provenance.costUsd;
 
       const now = deps.now();
       const runId = deps.newRunId(now);
@@ -670,6 +861,8 @@ export function draftCommand(deps: DraftDeps): Command {
         ...(direction ? { direction } : {}),
         promptRef,
         createdAt: iso(now),
+        ...(adding && !values.replace ? { adds: true as const } : {}),
+        ...(sentBack.length ? { replacesSentenceIds: sentBack.map((s) => s.sentenceId) } : {}),
         items: [],
         learningItems: [],
         sentences: [],
@@ -750,13 +943,35 @@ export function draftCommand(deps: DraftDeps): Command {
           if (o.notes) run.notes.push({ learningItemId: t.learningItemId, note: o.notes });
         }
       } else if (task === 'draft.sentence') {
-        type Out = { text: string; meaning: string; learningItemIds: string[]; notes?: string };
-        const out = (result.value as { sentences: Out[] }).sentences.map((o) =>
-          // A character's name written with its marks is put back in its plain display form.
-          Number(version) >= PLAIN_NAMES_FROM_VERSION
-            ? { ...o, text: displayForm(o.text, properNamesOf(targetProfile)) }
-            : o,
+        type Line = { text: string; meaning: string };
+        type Out = Line & {
+          reply?: Line | null;
+          learningItemIds: string[];
+          notes?: string | null;
+        };
+        const one = (s: string) => s.replace(/\s+/gu, ' ').trim();
+        const outputOf = (value: unknown) =>
+          (value as { sentences: Out[] }).sentences.map((o) => {
+            // An exchange is one sentence of two lines, separated by a newline.
+            const lines = [o, ...(o.reply ? [o.reply] : [])];
+            const join = (side: keyof Line) =>
+              adding ? lines.map((l) => one(l[side])).join('\n') : o[side];
+            const text = join('text');
+            return {
+              ...o,
+              meaning: join('meaning'),
+              // A character's name written with its marks is put back in its plain display form.
+              text:
+                Number(version) >= PLAIN_NAMES_FROM_VERSION
+                  ? displayForm(text, properNamesOf(targetProfile))
+                  : text,
+            };
+          });
+        const have = new Set(
+          [...existing, ...sentBack].map((s) => sentenceKey(s.text, targetProfile)),
         );
+        const kept: CoverageSentence[] = [];
+        let n = 0;
         const formText = (id: string) => approvedText.get(id);
         const offeredById = new Map(offered.map((li) => [li.learningItemId, li]));
         // Existing base tiles in the course, by token, so a token keeps one tile item.
@@ -769,15 +984,43 @@ export function draftCommand(deps: DraftDeps): Command {
             }
           }
         }
-        out.forEach((o, i) => {
-          const n = i + 1;
-          const tiled = tileSentence(o.text, offered, formText, targetProfile, offeredNames);
+        const accept = (o: ReturnType<typeof outputOf>[number]) => {
+          if (adding && kept.length >= count) return;
+          n++;
+          // Line by line, so no form runs across two speakers.
+          const parts = (adding ? sentenceLines(o.text) : [o.text]).map((l) =>
+            tileSentence(l, offered, formText, targetProfile, offeredNames),
+          );
+          const tiled = parts.every((p) => p !== undefined)
+            ? {
+                tiles: parts.flatMap((p) => p.tiles),
+                learningItemIds: [...new Set(parts.flatMap((p) => p.learningItemIds))],
+              }
+            : undefined;
           if (!tiled) {
             warnings.push({
               code: 'SENTENCE_UNTILED',
               message: `sentence ${n} uses a word that is not a form of an offered item or an approved name; left out`,
             });
             return;
+          }
+          if (adding) {
+            if (!registersConsistent(o.text, targetProfile)) {
+              warnings.push({
+                code: 'SENTENCE_REGISTER_MIXED',
+                message: `sentence ${n} mixes levels of respect in one line; left out`,
+              });
+              return;
+            }
+            const key = sentenceKey(o.text, targetProfile);
+            if (have.has(key)) {
+              warnings.push({
+                code: 'SENTENCE_DUPLICATE',
+                message: `sentence ${n} is nearly the same as one the unit has; left out`,
+              });
+              return;
+            }
+            have.add(key);
           }
           for (const t of tiled.tiles) {
             const name = offeredNames.find((x) => x.itemId === t);
@@ -820,12 +1063,44 @@ export function draftCommand(deps: DraftDeps): Command {
             baseTileItemIds: baseTiles,
           });
           if (o.notes) run.notes.push({ itemId: sid, note: o.notes });
-        });
+          kept.push({ text: o.text, learningItemIds: run.sentences.at(-1)!.learningItemIds });
+        };
+        outputOf(result.value).forEach(accept);
+        // The other batches, each asked for its share of what is still missing.
+        for (let left = calls - 1; left > 0 && kept.length < count; left--) {
+          const share = Math.min(20, Math.ceil((count - kept.length) / left));
+          const next = await generate(batchInput(share, kept));
+          costUsd += next.provenance?.costUsd ?? 0;
+          if (!next.ok) {
+            // What the earlier batches drafted was paid for: keep it.
+            warnings.push({
+              code: 'BATCH_FAILED',
+              message: `${next.error}: kept the ${kept.length} sentences drafted before it; draft again to add the rest`,
+            });
+            break;
+          }
+          outputOf(next.value).forEach(accept);
+        }
         if (!run.sentences.length) return fail('NO_SENTENCES', { unitId });
         // Planned recycling (FR-104): every recycled item in at least one sentence.
-        const used = new Set(run.sentences.flatMap((s) => s.learningItemIds));
+        const used = new Set(
+          [...existing, ...run.sentences].flatMap((s) => [...(s.learningItemIds ?? [])]),
+        );
         const unused = recycled.filter((r) => !used.has(r.learningItemId));
-        if (unused.length) {
+        if (adding) {
+          // A later run can add what is missing, so a paid run is kept: say what it lacks.
+          warnings.push(
+            ...unused.map((r) => ({
+              code: 'RECYCLE_UNUSED',
+              learningItemId: r.learningItemId,
+              message: 'no sentence uses this recycled item yet',
+            })),
+          );
+          const short = coverageShortfalls(coverageOf([...existing, ...kept]));
+          if (short.length) {
+            warnings.push({ code: 'UNIT_TOO_THIN', unitId, message: short.join('; ') });
+          }
+        } else if (unused.length) {
           return {
             ok: false,
             errors: unused.map((r) => ({
@@ -885,7 +1160,7 @@ export function draftCommand(deps: DraftDeps): Command {
         items: run.items.length,
         learningItems: run.learningItems.length,
         sentences: run.sentences.length,
-        costUsd: result.provenance.costUsd,
+        costUsd: Math.round(costUsd * 1e6) / 1e6,
       };
       // The newest run of a learning item, or of a unit's sentences, replaces older ones
       // (lib/draft-records.ts), once it is submitted: a refused run replaces nothing.
@@ -1038,6 +1313,8 @@ function draftEstimate(a: {
   sentenceId?: string;
   learningItemId?: string;
   count: number | undefined;
+  /** Provider calls: one for each batch of sentences. */
+  calls: number;
 }): Outcome {
   let route: { provider: string; model: string };
   try {
@@ -1062,19 +1339,26 @@ function draftEstimate(a: {
   } catch (e) {
     return failed('PROMPT_NOT_FOUND', (e as Error).message);
   }
-  const perCallUsd =
+  const google = createGoogleText({
+    env: {},
+    fetchFn: () => Promise.reject(new Error('an estimate makes no call')),
+    pricing: loadTextPricing(a.ctx).google,
+    now: () => a.now,
+  });
+  const costOf = (text: string) =>
     route.provider === 'fixture'
       ? 0
       : route.provider === 'google'
-        ? createGoogleText({
-            env: {},
-            fetchFn: () => Promise.reject(new Error('an estimate makes no call')),
-            pricing: loadTextPricing(a.ctx).google,
-            now: () => a.now,
-          }).estimateCostUsd({ model: route.model, prompt })
+        ? google.estimateCostUsd({ model: route.model, prompt: text })
         : Number.POSITIVE_INFINITY;
+  const perCallUsd = costOf(prompt);
   const attempts = MAX_RETRIES + 1;
-  const estimateUsd = perCallUsd * attempts;
+  // A later batch's prompt also lists the sentences the earlier ones drafted.
+  let estimateUsd = 0;
+  for (let i = 0; i < a.calls; i++) {
+    const grown = prompt + ' '.repeat(i * SENTENCE_BATCH * PROMPT_BYTES_PER_SENTENCE);
+    estimateUsd += costOf(grown) * attempts;
+  }
   const cap = capFor(a.ctx, a.task, a.env, a.now);
   const fits = !!cap && Number.isFinite(estimateUsd) && micro(estimateUsd) <= micro(cap.leftUsd);
   return {
@@ -1097,7 +1381,7 @@ function draftEstimate(a: {
       },
       route,
       prompt,
-      calls: 1,
+      calls: a.calls,
       attemptsPerCall: attempts,
       perCallUsd: Number.isFinite(perCallUsd) ? Math.round(perCallUsd * 1e6) / 1e6 : null,
       estimateUsd: Number.isFinite(estimateUsd) ? Math.round(estimateUsd * 1e6) / 1e6 : null,

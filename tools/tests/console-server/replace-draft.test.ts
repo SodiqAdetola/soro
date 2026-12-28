@@ -28,6 +28,7 @@ function bridge() {
   const rows: Row[] = [];
   const content = contentHandler(rows);
   let refuseSubmit = false;
+  const extra: { text: string; meaning: string; learningItemIds: string[] }[] = [];
   const backend = fakeSupabase(USERS, (call: Call) =>
     refuseSubmit && call.url.endsWith('/content_submit_drafts')
       ? { status: 409, body: { message: 'CONFLICT' } }
@@ -52,6 +53,7 @@ function bridge() {
                 sentences: [
                   { text: wG + wA, meaning: `test again GA`, learningItemIds: ['li.wG', 'li.wA'] },
                   { text: wG + wD, meaning: `fresh${n} GD`, learningItemIds: ['li.wG', 'li.wD'] },
+                  ...extra,
                 ],
               }),
             },
@@ -73,8 +75,8 @@ function bridge() {
     now: () => T0,
   });
   const call = (method: string, p: string, body?: unknown) => api(method, p, maintainerToken, body);
-  /** Estimate, confirm (replacing any earlier draft), and wait for the job. */
-  async function draft() {
+  /** Estimate, confirm (replacing any earlier draft, or adding to it), and wait for the job. */
+  async function draft(replace = true) {
     n++;
     const est = outcomeOf(
       await call('POST', '/estimates', {
@@ -82,6 +84,7 @@ function bridge() {
         courseId: COURSE,
         unitId: 'u2',
         count: 2,
+        ...(replace ? { replace: true } : {}),
       }),
     );
     expect(est.errors).toEqual([]);
@@ -116,6 +119,8 @@ function bridge() {
   return {
     ...{ rows, draft, queued, record, row, file, commands, s },
     providerCalls: () => calls,
+    /** Another sentence for the next run's response. */
+    next: (s: (typeof extra)[number]) => extra.push(s),
     refuse: (v: boolean) => (refuseSubmit = v),
     ctx: { ...s.ctx, env: { ...s.ctx.env, SORO_ADMIN_ACCESS_TOKEN: maintainerToken } },
   };
@@ -143,6 +148,31 @@ describe('replacing a sentence draft through the console', () => {
     expect(b.rows.filter((r) => r.item_id === again).map((r) => r.approval_status)).toEqual([
       'in_review',
     ]);
+  });
+
+  it('adds to a draft in review, or approved, without replacing any of it', async () => {
+    const b = bridge();
+    await b.draft();
+    b.row('draft.u2.run1.1')!.approval_status = 'approved';
+    // The second run's sentences are near-duplicates of the first's: only a new one is added.
+    b.next({ text: wA + wD, meaning: 'fresh AD', learningItemIds: ['li.wA', 'li.wD'] });
+    const job = await b.draft(false);
+    expect(job.outcome?.errors).toEqual([]);
+    expect(b.record('run1').supersededBy).toBeUndefined();
+    expect(b.record('run2')).toMatchObject({ adds: true });
+    expect(b.record('run2').sentences).toHaveLength(1);
+    expect(b.row('draft.u2.run1.1')!.approval_status).toBe('approved');
+    expect(await b.queued()).toEqual(expect.arrayContaining(['s.u2.run1.2', 's.u2.run2.3']));
+  });
+
+  it('adding takes the place of a sentence sent back, and of no other', async () => {
+    const b = bridge();
+    await b.draft();
+    b.row('draft.u2.run1.1')!.approval_status = 'changes_requested';
+    b.next({ text: wA + wD, meaning: 'fresh AD', learningItemIds: ['li.wA', 'li.wD'] });
+    expect((await b.draft(false)).state).toBe('succeeded');
+    expect(b.record('run2').replacesSentenceIds).toEqual(['s.u2.run1.1']);
+    expect(await b.queued()).toEqual(['s.u2.run1.2', 's.u2.run2.3']);
   });
 
   it('keeps an approved shared tile approved, and asks again about a rejected one', async () => {

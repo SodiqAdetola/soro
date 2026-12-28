@@ -6,9 +6,12 @@
 // The newest run of a learning item or sentence replaces older ones. A run is ordered by its
 // `createdAt`, then its run ID. An older run every one of whose records a newer run has drafted
 // again is marked superseded in its file (`supersededBy`, `supersededAt`): its records are never
-// offered for review or pulled. Sentence IDs name their run, so a sentence run is superseded by any
-// newer sentence run of its unit (2026-12-28): drafting a unit's sentences replaces them. A run that drafted no learning items or sentences (accepted
-// answers, synthesis) is never superseded.
+// offered for review or pulled. Sentence IDs name their run, so a sentence run that replaces the
+// unit's sentences supersedes every older one of the unit. A run with `adds: true` (2026-12-28, the
+// way sentences are drafted unless replacing was asked for) adds to them and supersedes none; it
+// only takes the place of the single sentences it names in `replacesSentenceIds`, which review had
+// sent back. A run that drafted no learning items or sentences (accepted answers, synthesis) is
+// never superseded.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { LearningItem, Sentence } from '@soro/content-schema';
@@ -25,8 +28,14 @@ export type DraftRunRecords = {
   supersededBy?: string;
   learningItems: LearningItem[];
   sentences: Sentence[];
+  /** The run added to the unit's sentences: it supersedes no run. */
+  adds: boolean;
+  /** Sentences sent back in review that this run takes the place of. */
+  replacesSentenceIds: string[];
   /** Every content item the run drafted. */
   itemIds: string[];
+  /** Its text items' texts, by ID. */
+  texts: Map<string, string>;
 };
 
 type RawRun = {
@@ -37,8 +46,12 @@ type RawRun = {
   supersededBy?: unknown;
   learningItems?: unknown;
   sentences?: unknown;
-  items?: { itemId?: unknown }[];
+  adds?: unknown;
+  replacesSentenceIds?: unknown;
+  items?: { itemId?: unknown; text?: unknown }[];
 };
+
+const strings = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
 
 const order = (a: DraftRunRecords, b: DraftRunRecords) =>
   a.createdAt.localeCompare(b.createdAt) || a.runId.localeCompare(b.runId);
@@ -70,7 +83,14 @@ export function readDraftRuns(runsDir: string): DraftRunRecords[] {
       ...(typeof raw.supersededBy === 'string' ? { supersededBy: raw.supersededBy } : {}),
       learningItems,
       sentences,
+      adds: raw.adds === true,
+      replacesSentenceIds: strings(raw.replacesSentenceIds),
       itemIds: (raw.items ?? []).map((i) => String(i.itemId)),
+      texts: new Map(
+        (raw.items ?? []).flatMap((i) =>
+          typeof i.text === 'string' ? [[String(i.itemId), i.text] as const] : [],
+        ),
+      ),
     });
   }
   return runs.sort(order);
@@ -78,7 +98,8 @@ export function readDraftRuns(runsDir: string): DraftRunRecords[] {
 
 export type CurrentDraft<T> = { record: T; runId: string; unitId: string };
 
-/** The newest drafted record of each learning item and sentence, from runs not superseded. */
+/** The newest drafted record of each learning item and sentence, from runs not superseded, without
+ * the sent-back sentences a later run took the place of. */
 export function currentDraftRecords(runs: DraftRunRecords[]) {
   const learningItems = new Map<string, CurrentDraft<LearningItem>>();
   const sentences = new Map<string, CurrentDraft<Sentence>>();
@@ -91,11 +112,15 @@ export function currentDraftRecords(runs: DraftRunRecords[]) {
       sentences.set(s.sentenceId, { record: s, runId: run.runId, unitId: run.unitId });
     }
   }
+  for (const run of runs) {
+    if (!run.supersededBy) for (const id of run.replacesSentenceIds) sentences.delete(id);
+  }
   return { learningItems, sentences };
 }
 
 /** Marks every run superseded whose records newer runs have all drafted again, naming the newest
- * of those runs; a sentence run, by the unit's newest sentence run. Returns the runs it marked; a run already marked is left as it is. */
+ * of those runs; a sentence run, by the unit's newest sentence run that replaces rather than adds.
+ * Returns the runs it marked; a run already marked is left as it is. */
 export function supersedeDraftRuns(
   runsDir: string,
   at: Date,
@@ -115,7 +140,9 @@ export function supersedeDraftRuns(
       marked.push({ runId: run.runId, supersededBy: by });
     };
     if (run.task === 'draft.sentence') {
-      const again = newer.filter((r) => r.task === run.task && r.unitId === run.unitId).at(-1);
+      const again = newer
+        .filter((r) => r.task === run.task && r.unitId === run.unitId && !r.adds)
+        .at(-1);
       if (again) mark(again.runId);
       return;
     }
@@ -131,7 +158,8 @@ export function supersedeDraftRuns(
   return marked;
 }
 
-/** The content items only superseded draft runs list (none when the folder is missing). */
+/** The content items only superseded draft runs list, and those of the sent-back sentences later
+ * runs took the place of (none when the folder is missing). */
 export function supersededItemIds(runsDir: string): Set<string> {
   if (!existsSync(runsDir)) return new Set();
   const runs = readdirSync(runsDir)
@@ -141,6 +169,8 @@ export function supersededItemIds(runsDir: string): Set<string> {
         return [
           JSON.parse(readFileSync(path.join(runsDir, f), 'utf8')) as {
             supersededBy?: unknown;
+            replacesSentenceIds?: unknown;
+            sentences?: Partial<Sentence>[];
             items?: { itemId?: unknown }[];
           },
         ];
@@ -150,13 +180,20 @@ export function supersededItemIds(runsDir: string): Set<string> {
     });
   const idsOf = (run: (typeof runs)[number]) =>
     Array.isArray(run.items) ? run.items.map((i) => String(i.itemId)) : [];
-  const live = new Set(runs.filter((run) => typeof run.supersededBy !== 'string').flatMap(idsOf));
-  return new Set(
-    runs
+  const current = runs.filter((run) => typeof run.supersededBy !== 'string');
+  const live = new Set(current.flatMap(idsOf));
+  const replaced = new Set(current.flatMap((run) => strings(run.replacesSentenceIds)));
+  return new Set([
+    ...runs
       .filter((run) => typeof run.supersededBy === 'string')
       .flatMap(idsOf)
       .filter((id) => !live.has(id)),
-  );
+    // A replaced sentence's own text and meaning; its tiles may be shared.
+    ...runs
+      .flatMap((run) => (Array.isArray(run.sentences) ? run.sentences : []))
+      .filter((s) => s.sentenceId !== undefined && replaced.has(s.sentenceId))
+      .flatMap((s) => [String(s.targetItemId), String(s.meaningItemId)]),
+  ]);
 }
 
 /** Statuses that mean a drafted item has not been decided yet. */
@@ -216,7 +253,9 @@ export async function earlierDrafts(
   let unreviewed: UnreviewedDraft | undefined;
   let approved: ApprovedDraft | undefined;
   for (const run of runs.reverse()) {
-    if (unreviewed && approved) break;
+    // A unit's sentences may be spread over runs that added to each other, and replacing them
+    // replaces them all; of a learning item only the newest draft counts.
+    if (unreviewed && approved && task !== 'draft.sentence') break;
     const r = await latestItems(fetchFn, ctx, run.itemIds);
     if (!r.ok) return r;
     const undecided = run.itemIds.filter((id) => {
@@ -224,9 +263,15 @@ export async function earlierDrafts(
       return !s || UNDECIDED.has(s);
     }).length;
     const ok = run.itemIds.filter((id) => r.items.get(id)?.status === 'approved').length;
-    if (undecided && !unreviewed)
-      unreviewed = { runId: run.runId, createdAt: run.createdAt, undecided };
-    if (ok && !approved) approved = { runId: run.runId, createdAt: run.createdAt, approved: ok };
+    const { runId, createdAt } = run;
+    if (undecided) {
+      if (!unreviewed) unreviewed = { runId, createdAt, undecided };
+      else if (task === 'draft.sentence') unreviewed.undecided += undecided;
+    }
+    if (ok) {
+      if (!approved) approved = { runId, createdAt, approved: ok };
+      else if (task === 'draft.sentence') approved.approved += ok;
+    }
   }
   return {
     ok: true,

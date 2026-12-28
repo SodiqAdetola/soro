@@ -75,7 +75,7 @@ describe('soro draft: retrieval context (T180)', () => {
     expect(prompt).not.toMatch(/\{\{/);
 
     const run = s.runFile();
-    expect(run.promptRef).toEqual({ id: 'draft.sentence', version: '5' });
+    expect(run.promptRef).toEqual({ id: 'draft.sentence', version: '6' });
     for (const item of run.items) {
       expect(item.provenance).toMatchObject({ origin: 'aiDrafted', retrievedExampleIds: ids });
       expect(contentItemSchema.safeParse(item).success).toBe(true);
