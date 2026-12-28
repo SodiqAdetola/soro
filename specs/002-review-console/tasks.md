@@ -414,6 +414,16 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   `BUNDLE_INVALID` names the file and the problem; the bridge answers `CONSOLE_OUTDATED` when its code
   changed since it started; and the console shows a step's own reason
   (tools/tests/console-server/language-files.test.ts, console/tests/states.test.tsx)
+- [X] T116 Paid runs that ended with nothing to review (2026-12-28). Drafting: a call for ten sentences
+  spent its whole output limit, was asked three times ($0.81) and every answer was thrown away. Now
+  five a call at medium thinking, a cut-off answer is never asked for again, its complete sentences
+  are kept, and every paid answer is written to `~/.soro/ai-answers/`. Voicing: the job read the
+  voicing run's `reused` count as a list and crashed before assigning its clips; `--unit` also skips
+  clips the backend has, a cached clip that can't be trimmed gets a new take, and clips made before a
+  failure are kept. The Draft page shows a run that ended while it was closed, tries a failed poll
+  again, and puts saved runs in review free (`draft pending`, `saved-runs`). December 2026's drafting
+  cap is $8 (tools/tests/console-server/voice-run.test.ts, tools/tests/draft-add.test.ts,
+  ai/tests/tasks.test.ts, console/tests/draft.test.tsx)
 - [ ] T114 Later: voice each line of a two-line exchange in the voice of the character who says it.
   Today one voice speaks both lines. Needs the speaker of each line recorded when it is drafted, a
   voice for elders, and one clip made from two takes (or a two-speaker request)

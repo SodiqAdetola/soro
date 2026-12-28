@@ -123,22 +123,24 @@ describe('soro draft --task draft.sentence: adding up to the target', () => {
     // Item G only, so no line mixes registers.
     const lines = (from: number, n: number): S[] =>
       Array.from({ length: n }, (_, k) => ({ text: wG.repeat(from + k) }));
-    const s = course([recording(lines(1, 10)), recording(lines(11, 14))], { target: 17 });
+    const s = course([recording(lines(1, 5)), recording(lines(6, 5)), recording(lines(11, 9))], {
+      target: 17,
+    });
     expect(await s.run([...add, '--estimate'])).toBe(0);
     expect(s.result().data).toMatchObject({
-      calls: 2,
+      calls: 3,
       produces: { count: 15 },
       adds: { have: 2, target: 17, sentBack: 0 },
     });
     expect(s.provider.calls).toHaveLength(0);
     expect(await s.run(add)).toBe(0);
-    expect(s.provider.calls).toHaveLength(2);
-    expect(s.provider.calls[0]!.prompt).toContain('Write 8 new short');
+    expect(s.provider.calls).toHaveLength(3);
+    expect(s.provider.calls[0]!.prompt).toContain('Write 5 new short');
     expect(s.provider.calls[1]!.prompt).toContain('Write 5 new short');
-    expect(s.provider.calls[1]!.prompt).toContain(nfc(wG.repeat(10)));
+    expect(s.provider.calls[2]!.prompt).toContain(nfc(wG.repeat(10)));
     expect(s.runFile().sentences).toHaveLength(15);
-    expect(s.result().data.costUsd).toBeCloseTo(0.02, 6);
-    expect(SENTENCE_BATCH).toBe(10);
+    expect(s.result().data.costUsd).toBeCloseTo(0.03, 6);
+    expect(SENTENCE_BATCH).toBe(5);
   });
 
   it('keeps what earlier batches drafted when a later one fails', async () => {
@@ -152,6 +154,59 @@ describe('soro draft --task draft.sentence: adding up to the target', () => {
     expect(s.result().warnings).toContainEqual(expect.objectContaining({ code: 'BATCH_FAILED' }));
     // Every call paid for is counted: one, then three attempts.
     expect(s.result().data.costUsd).toBeCloseTo(0.04, 6);
+  });
+
+  /** An answer of `n` sentences cut off inside the next one, as at the model's output limit. */
+  const cut = (n: number, from = 1): TextRecording => ({
+    ...recording(
+      Array.from({ length: n }, (_, k) => ({ text: wG.repeat(from + k) })),
+      0.27,
+    ),
+    response:
+      JSON.stringify({
+        sentences: Array.from({ length: n }, (_, k) => ({
+          text: wG.repeat(from + k),
+          meaning: 'test',
+          learningItemIds: ['li.wG'],
+        })),
+      }).slice(0, -2) +
+      (n ? ',' : '') +
+      '{"text":"' +
+      wG,
+    truncated: true,
+  });
+
+  it('an answer cut off keeps its complete sentences, and the next batch drafts the rest', async () => {
+    const s = course([cut(3), recording([{ text: wG.repeat(4) }], 0.01)], { target: 9 });
+    expect(await s.run(add)).toBe(0);
+    expect(s.provider.calls).toHaveLength(2);
+    expect(s.runFile().sentences).toHaveLength(4);
+    expect(codes(s)).toContain('OUTPUT_TRUNCATED');
+    expect(s.result().data.costUsd).toBeCloseTo(0.28, 6);
+  });
+
+  it('an answer cut off before any sentence is asked for once, says so, and is kept', async () => {
+    // 2026-12-28: this was asked, and charged, three times, and every answer was thrown away.
+    const s = course([cut(0)], { target: 9 });
+    expect(await s.run(add)).toBe(1);
+    expect(s.provider.calls).toHaveLength(1);
+    expect(s.result().errors[0]).toMatchObject({ code: 'OUTPUT_TRUNCATED' });
+    expect(s.result().errors[0].message).toContain('output limit');
+    const kept = readdirSync(path.join(s.root, 'ai-answers'));
+    expect(kept).toHaveLength(1);
+    expect(read(path.join(s.root, 'ai-answers', kept[0]!))).toMatchObject({
+      task: 'draft.sentence',
+      truncated: true,
+      costUsd: 0.27,
+      text: cut(0).response,
+    });
+  });
+
+  it('says why when no drafted sentence can be kept', async () => {
+    const s = course([recording([{ text: 'zzz' }])], { target: 3 });
+    expect(await s.run(add)).toBe(1);
+    expect(s.result().errors[0]).toMatchObject({ code: 'NO_SENTENCES' });
+    expect(s.result().errors[0].message).toContain('uses a word that is not a form');
   });
 
   it('refuses a unit that has its target, before any provider call, unless told how many', async () => {

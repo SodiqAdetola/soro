@@ -177,9 +177,10 @@ describe('the text drafting cap (decided 2026-12-26, R-12)', () => {
   const guard = (log: ReturnType<typeof memoryCostLog>, iso: string) =>
     createBudgetGuard({ limits, log, env: 'eval', now: () => new Date(iso) });
 
-  it('is $5 a month, $15 in January 2027 only, then $5 again, shared by the three tasks', () => {
+  it('is $5 a month, $8 in December 2026 and $15 in January 2027 only, then $5 again, shared by the three tasks', () => {
     expect(limits.filter((l) => l.tasks?.some((t) => DRAFT.includes(t)))).toEqual([
-      { tasks: DRAFT, period: 'month', limitUsd: 5, until: '2027-01-01' },
+      { tasks: DRAFT, period: 'month', limitUsd: 5, until: '2026-12-01' },
+      { tasks: DRAFT, period: 'month', limitUsd: 8, from: '2026-12-01', until: '2027-01-01' },
       { tasks: DRAFT, period: 'month', limitUsd: 15, from: '2027-01-01', until: '2027-02-01' },
       { tasks: DRAFT, period: 'month', limitUsd: 5, from: '2027-02-01' },
     ]);
@@ -201,6 +202,22 @@ describe('the text drafting cap (decided 2026-12-26, R-12)', () => {
     }
     // Text-to-speech spending is its own cap.
     expect(await g.check('tts.synthesize', 1)).toEqual({ ok: true });
+  });
+
+  it('allows $8 in December 2026, and refuses the call that would cross it (2026-12-28)', async () => {
+    const log = memoryCostLog([
+      call('draft.sentence', 4, '2026-11-30T23:59:59Z', 'dev'),
+      call('draft.sentence', 3.54, '2026-12-28T02:00:00Z', 'dev'),
+      call('draft.item', 4, '2026-12-29T02:00:00Z', 'dev'),
+    ]);
+    for (const day of ['2026-12-29T03:00:00Z', '2026-12-31T23:59:59Z']) {
+      const dec = guard(log, day);
+      expect(await dec.check('draft.sentence', 0.46)).toEqual({ ok: true });
+      expect(await dec.check('draft.sentence', 0.47)).toEqual({
+        ok: false,
+        error: 'BUDGET_EXCEEDED',
+      });
+    }
   });
 
   it('allows $15 in January 2027, counting only January, and $5 again in February', async () => {

@@ -14,6 +14,7 @@
 //                  `replaceApproved: true` (drafting a finished step again; added the same day).
 //                  Only then is the key read
 //                  from the Keychain, once, for this job (KEY_UNAVAILABLE without one).
+// GET /jobs        the caller's jobs for a unit since the console started, newest first.
 // GET /jobs/:jobId the job's state; the poll's token replaces the job's.
 import { SENTENCE_TARGET_MAX } from '@soro/content-schema';
 import { z } from 'zod';
@@ -169,6 +170,16 @@ export const paidOperations = [
         reviewerId: session.reviewerId,
       });
       return { status: 202, body: { ok: true, data: job, errors: [], warnings: [] } };
+    },
+  }),
+  operation({
+    method: 'GET',
+    path: '/jobs',
+    gateway: 'O',
+    query: z.strictObject({ courseId: id, unitId: id }),
+    async handle({ query, session, paid }) {
+      const jobs = paid.jobs.list(session.userId, query.courseId, query.unitId);
+      return { ok: true, data: { jobs }, errors: [], warnings: [] };
     },
   }),
   operation({

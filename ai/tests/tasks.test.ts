@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import { authorizeTask, defineTasks, TASKS } from '../src/tasks.ts';
 import { assertLiveAllowed, guardedFetch, LiveCallRefused } from '../src/network-guard.ts';
-import { createAi, type TextProvider } from '../src/client.ts';
+import { createAi, type RawAnswer, type TextProvider } from '../src/client.ts';
 import { createBudgetGuard, memoryCostLog } from '../src/budget.ts';
 import { createRouter } from '../src/router.ts';
 import { isProvenance } from '../src/provenance.ts';
@@ -104,7 +104,12 @@ function provider(responses: unknown[], name = 'alpha'): TextProvider & { calls:
   return p;
 }
 
-function client(p: TextProvider, limitUsd = 1, log = memoryCostLog()) {
+function client(
+  p: TextProvider,
+  limitUsd = 1,
+  log = memoryCostLog(),
+  onAnswer?: (a: RawAnswer) => void,
+) {
   return {
     log,
     ai: createAi({
@@ -126,6 +131,7 @@ function client(p: TextProvider, limitUsd = 1, log = memoryCostLog()) {
       env: 'dev',
       now: () => NOW,
       newRequestId: () => 'rid',
+      ...(onAnswer ? { onAnswer } : {}),
     }),
   };
 }
@@ -165,6 +171,38 @@ describe('client', () => {
     expect(isProvenance(r.provenance)).toBe(true);
     expect(r.provenance?.costUsd).toBeCloseTo(0.03);
     expect(log.entries).toHaveLength(3);
+  });
+
+  it('never retries an answer cut off at the output limit; returns its complete entries', async () => {
+    const list = z.strictObject({ items: z.array(z.strictObject({ s: z.string() })).min(1) });
+    const answers: string[] = [];
+    const cutAt = (text: string) => {
+      let calls = 0;
+      const p: TextProvider = {
+        name: 'alpha',
+        estimateCostUsd: () => 0.01,
+        complete: async () => (calls++, { text, costUsd: 0.27, truncated: true }),
+      };
+      return { ...client(p, 1, memoryCostLog(), (a) => answers.push(a.text)), calls: () => calls };
+    };
+    const some = '{"items":[{"s":"a}]"},{"s":"b\\""},{"s":"c';
+    const c = cutAt(some);
+    const r = await c.ai.generate({ ...req, schema: list });
+    expect(c.calls()).toBe(1);
+    expect(c.log.entries).toHaveLength(1);
+    expect(r).toMatchObject({
+      ok: false,
+      error: 'OUTPUT_TRUNCATED',
+      partial: { items: [{ s: 'a}]' }, { s: 'b"' }] },
+      provenance: { costUsd: 0.27 },
+    });
+    const none = cutAt('');
+    const empty = await none.ai.generate({ ...req, schema: list });
+    expect(none.calls()).toBe(1);
+    expect(empty).toMatchObject({ ok: false, error: 'OUTPUT_TRUNCATED' });
+    expect(empty).not.toHaveProperty('partial');
+    // Every answer is handed over as it came, whether or not it could be used.
+    expect(answers).toEqual([some, '']);
   });
 
   it('accepts output that becomes valid on a retry', async () => {

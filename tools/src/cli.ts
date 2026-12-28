@@ -18,6 +18,7 @@ import { designCommands } from './commands/design.ts';
 import {
   defaultDraftDeps,
   draftCommand,
+  draftPendingCommand,
   draftSubmitCommand,
   draftSupersedeCommand,
 } from './commands/draft.ts';
@@ -55,6 +56,7 @@ export const COMMANDS: Command[] = [
   ...policyCommands(),
   ...designCommands(),
   draftCommand(defaultDraftDeps()),
+  draftPendingCommand((u, i) => fetch(u, i)),
   draftSubmitCommand((u, i) => fetch(u, i)),
   draftSupersedeCommand(),
   synthesizeCommand(defaultSynthesizeDeps()),

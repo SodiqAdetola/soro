@@ -412,6 +412,81 @@ describe('draft and voice: the unit’s steps', () => {
     expect(screen.queryByTestId('step-done')).toBeNull();
   });
 
+  const SAVED = `/courses/${COURSE}/units/u2/saved-runs`;
+
+  it('a run that failed while the page was closed is shown when it opens, with its cost', async () => {
+    show({
+      routes: {
+        'GET /jobs': ok({
+          jobs: [
+            {
+              ...JOB,
+              state: 'failed',
+              actualUsd: 0.27,
+              outcome: { ok: false, errors: [{ code: 'OUTPUT_TRUNCATED', message: 'cut off' }] },
+            },
+          ],
+        }),
+      },
+    });
+    const jobStatus = await screen.findByTestId('job-status');
+    expect(jobStatus.textContent).toMatch(/cut off.*\$0\.27/);
+  });
+
+  it('a poll that fails is tried again; a run the console no longer knows is said', async () => {
+    let polls = 0;
+    show({
+      routes: {
+        'GET /jobs/job-1': () =>
+          ++polls === 1 ? refused(503, 'NETWORK') : refused(404, 'JOB_NOT_FOUND'),
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Spend up to $0.12 and start' }));
+    expect(await screen.findByText(/The console was restarted during this run/)).toBeTruthy();
+    expect(polls).toBe(2);
+  });
+
+  it('a saved run that never reached review is put there by one free action', async () => {
+    const bridge = show({
+      routes: {
+        [`GET ${SAVED}`]: ok({
+          runs: [
+            { runId: 'r1', task: 'tts.synthesize', createdAt: '2026-12-28T02:01:31Z', items: 16 },
+          ],
+        }),
+        [`POST ${SAVED}`]: ok({ runs: ['r1'], assigned: 16 }),
+      },
+    });
+    const box = await screen.findByTestId('saved-runs');
+    expect(box.textContent).toContain('16 items from an earlier run of this unit are saved');
+    fireEvent.click(
+      within(box).getByRole('button', { name: 'Put them in my review queue (free)' }),
+    );
+    expect(await within(box).findByText(/16 items are now in your review queue/)).toBeTruthy();
+    expect(within(box).getByRole('link', { name: 'Audio review' }).getAttribute('href')).toBe(
+      `/c/${COURSE}/u/u2/audio`,
+    );
+    expect(posts(bridge.calls, SAVED)).toHaveLength(1);
+    expect(posts(bridge.calls, '/jobs')).toEqual([]);
+  });
+
+  it('a finished run says what it left out', async () => {
+    show({
+      routes: {
+        'GET /jobs/job-1': ok({
+          ...JOB,
+          outcome: {
+            ok: true,
+            errors: [],
+            warnings: [{ code: 'X', message: 'one take left out' }],
+          },
+        }),
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Spend up to $0.12 and start' }));
+    expect(await screen.findByText('Note: one take left out')).toBeTruthy();
+  });
+
   it('every run needs a new estimate and its own Start', async () => {
     const bridge = show({
       units: [unit({ items: { approved: 13 }, sentences: { changesRequested: 2 } })],

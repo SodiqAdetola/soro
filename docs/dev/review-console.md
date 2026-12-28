@@ -114,14 +114,26 @@ review still works.
 ### If a run is saved but not in review
 
 "The run is saved, but it couldn't be put in review" means the paid call worked and its result is in
-the drafts folder. Don't run it again. The newest file in `<drafts>/<course>/` names the run; submit,
-check and assign it with your own session, with no provider call:
+the drafts folder. Don't run it again. Open the unit's **Draft** page: it says how many items are
+saved but not in review, and **Put them in my review queue (free)** submits, checks and assigns them,
+with no provider call.
+
+From the terminal, with your own session, `draft pending` names the runs; then submit, check and
+assign each:
 
 ```sh
+pnpm soro draft pending --course <course> --unit <unit>
 pnpm soro draft submit --course <course> --run <runId>
 pnpm soro check --language <code> --items <ids from toReview>      # once per language
 pnpm soro review assign --reviewer <your reviewer ID> --items <ids from toReview>
 ```
+
+### If a run stopped and saved nothing
+
+Every paid text answer is kept as it came in `~/.soro/ai-answers/`, beside the cost log, even when it
+can't be used. An answer cut off at the model's output limit is not asked for again; the complete
+sentences in it are kept. Clips are kept in the audio cache, so voicing again never pays twice for
+one.
 
 ## Safety, in short
 

@@ -774,7 +774,10 @@ alternatives did. Neon costs about 5.8 times as much per run.
   not list.
 - **Budget**: the drafting cap (the three tasks together, evals included) is $5 a month, **$15 in
   January 2027 only** (the launch drafting month), then $5 a month again from February 2027. It
-  fails closed (`ai/config/budgets.json`).
+  fails closed (`ai/config/budgets.json`). December 2026 was raised to $8 on 2026-12-28.
+- **Thinking level** (changed 2026-12-28): `gemini-4-neon` was judged above at its default, high.
+  Drafting now asks for medium, because thinking counts towards the output limit and three calls for
+  ten sentences each spent all 16384 tokens with no usable answer. Not re-judged on the suite.
 
 **Limits of this result**: 40 items from two units, judged by one reviewer, not blind. Rate
 limits: Google's rate-limits page lists no figure for either model, so calls are paced under the

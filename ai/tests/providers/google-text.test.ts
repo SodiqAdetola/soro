@@ -124,6 +124,16 @@ describe('Google text adapter: the request', () => {
     expect(f.calls[0]!.url).not.toContain('test-key');
   });
 
+  it('sends the thinking level the model’s configuration sets, and only then', async () => {
+    const f = stubFetch([200, response()]);
+    await make(f).p.complete({ ...REQ, model: NEON });
+    expect(JSON.parse(String(f.calls[0]!.init.body)).generationConfig).toEqual({
+      responseMimeType: 'application/json',
+      maxOutputTokens: 16384,
+      thinkingConfig: { thinkingLevel: 'MEDIUM' },
+    });
+  });
+
   it('refuses without AI_LIVE, before fetch', async () => {
     const f = stubFetch([200, response()]);
     const { p } = make(f, { env: { GEMINI_API_KEY: 'k' } });
@@ -177,6 +187,7 @@ describe('Google text adapter: the response and its cost', () => {
     });
     const r = await make(stubFetch([200, cut])).p.complete(REQ);
     expect(r.text).toBe('{"items":[');
+    expect(r.truncated).toBe(true);
     expect(r.costUsd).toBeGreaterThan(0);
   });
 

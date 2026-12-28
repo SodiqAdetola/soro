@@ -211,11 +211,14 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
           );
         });
       }
+      // The backend's newest clip of each text. A text whose clip is there already, waiting for
+      // review, decided or sent back, is not voiced again by --unit (2026-12-28: a clip in review is
+      // not in the course yet, so it used to be voiced, and refused, again).
       // --redo-requested (FR-023): also the clips whose latest version has changes requested,
       // voiced as a new version after the backend's latest.
       const backendVersion = new Map<string, number>();
       const redo = new Set<string>();
-      if (values['redo-requested']) {
+      if (values['redo-requested'] || (unitArg !== undefined && !values['local-only'])) {
         const sources = unitArg
           ? [
               ...readList('learning-items.json')
@@ -231,15 +234,19 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
           const r = await get(
             deps.fetchFn,
             ctx,
-            `/rest/v1/content_items?select=item_id,version,approval_status,provenance&kind=eq.audio&provenance->>sourceItemId=in.(${list.join(',')})&order=item_id,version.desc`,
+            `/rest/v1/content_items?select=item_id,version,approval_status,provenance,withdrawn&kind=eq.audio&provenance->>sourceItemId=in.(${list.join(',')})&order=item_id,version.desc`,
           );
           if (!r.ok) return r.outcome;
-          const newest = new Map<string, { status: string; version: number; itemId: string }>();
+          const newest = new Map<
+            string,
+            { status: string; version: number; itemId: string; current: boolean }
+          >();
           for (const row of r.data as {
             item_id: string;
             version: number;
             approval_status: string;
-            provenance: { sourceItemId?: string } | null;
+            provenance: { sourceItemId?: string; sourceItemVersion?: number } | null;
+            withdrawn?: boolean;
           }[]) {
             backendVersion.set(
               row.item_id,
@@ -252,11 +259,17 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
                 status: row.approval_status,
                 version: row.version,
                 itemId: row.item_id,
+                // Withdrawn, or made from an earlier version of the text: it needs a new clip.
+                current:
+                  !row.withdrawn &&
+                  (row.provenance?.sourceItemVersion ?? Infinity) >=
+                    (latest.get(key)?.version ?? 0),
               });
             }
           }
+          if (unitArg !== undefined) ids = ids.filter((id) => !newest.get(id)?.current);
           for (const [source, n] of newest) {
-            if (n.status === 'changes_requested') {
+            if (values['redo-requested'] && n.status === 'changes_requested') {
               redo.add(source);
               if (!ids.includes(source)) ids.push(source);
             }
@@ -369,7 +382,17 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         if (adapter) return adapter.estimateCostUsd?.(req) ?? 0;
         return priced ? priced.estimateCostUsd(req) : 0;
       };
-      for (const source of sources) {
+      // A call refused or failed part way: the clips made before it were paid for, so they are still
+      // drafted and submitted; the rest can be voiced again.
+      const stop = (code: string, message: string): Outcome | undefined => {
+        if (!drafted.length) return failed(code, message);
+        warnings.push({
+          code,
+          message: `voicing stopped early, and the clips made before it are kept: ${message}`,
+        });
+        return undefined;
+      };
+      voicing: for (const source of sources) {
         const current = source.audioItemId ? latest.get(source.audioItemId) : undefined;
         const currentProvenance =
           current?.provenance.origin === 'aiSynthesized' ? current.provenance : undefined;
@@ -399,9 +422,20 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
           ...(takes > 1 ? { take: { index: i + 1, of: takes } } : {}),
           ...(redo.has(source.itemId) ? { redo: baseVersion + i + 1 } : {}),
         }));
-        const fingerprints = renders.map((render) =>
-          clipFingerprint({ tts, voiceKey: assigned.key, text: spoken, speechInput, render }),
-        );
+        const fingerprintOf = (render: ClipRender) =>
+          clipFingerprint({ tts, voiceKey: assigned.key, text: spoken, speechInput, render });
+        // A cached take with no clear pause can never be trimmed: a new take is made instead, once a
+        // run (2026-12-28: the cache used to return the unusable one every time).
+        for (const [i, first] of renders.entries()) {
+          if (!first.carrierPhrase) continue;
+          for (let retake = 1; ; retake++) {
+            const cached = store.get(fingerprintOf(renders[i]!));
+            const cut = cached && trimCarrier(cached.audio);
+            if (!cut || cut.ok || cut.reason !== 'NO_CLEAR_PAUSE') break;
+            renders[i] = { ...first, retake };
+          }
+        }
+        const fingerprints = renders.map(fingerprintOf);
         if (
           !redo.has(source.itemId) &&
           currentProvenance &&
@@ -441,7 +475,11 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
                 ...(render.lessonStyle ? { lessonStyle: render.lessonStyle } : {}),
               }) ?? 0;
             const allowed = await budget.check(TTS_TASK, estimate);
-            if (!allowed.ok) return failed('BUDGET_EXCEEDED', `${TTS_TASK}: ${source.itemId}`);
+            if (!allowed.ok) {
+              const stopped = stop('BUDGET_EXCEEDED', `${TTS_TASK}: ${source.itemId}`);
+              if (stopped) return stopped;
+              break voicing;
+            }
           }
           const r = await synthesizeCached({
             tts,
@@ -457,7 +495,9 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
               r.error === 'PROVIDER_NOT_REGISTERED'
                 ? `no ${tts.provider} adapter is registered (T245/T246); no live call is made before the maintainer approves the cost`
                 : `${source.itemId}${r.detail ? `: ${r.detail}` : ''}`;
-            return failed(r.error, hint);
+            const stopped = stop(r.error, hint);
+            if (stopped) return stopped;
+            break voicing;
           }
           const clip = r.clip;
           if (r.reused) reused++;
@@ -503,7 +543,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
               warnings.push({
                 code: cut.reason,
                 itemId: source.itemId,
-                message: 'not trimmed and not drafted: listen to the take and regenerate',
+                message: `${source.text}: no clear pause before the word, so this take is left out; voice again for a new take`,
               });
               continue;
             }

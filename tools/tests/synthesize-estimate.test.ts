@@ -180,6 +180,6 @@ describe('content synthesize --redo-requested', () => {
     const s = setup({ backendClips: requested });
     expect(await s.run(['--unit', 'u1', '--estimate'])).toBe(0);
     expect(s.result().data!.sources).not.toContain('zz.wB');
-    expect(s.calls).toEqual([]);
+    expect(s.calls.map((c) => c.method)).toEqual(['GET']);
   });
 });

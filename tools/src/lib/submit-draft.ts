@@ -6,6 +6,7 @@
 // refuses a whole submission (CONFLICT) when one item version exists. So only what the backend
 // does not have is submitted:
 //   - an item it has, waiting or approved, is reused as it stands: approved stays approved;
+//   - of a clip's takes, those later than the version it has are submitted (a voicing run);
 //   - a shared item whose latest version was rejected or withdrawn is submitted as a new version,
 //     written into the run's file, so the reviewer is asked again.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -41,8 +42,17 @@ export async function submitDraftFile(
       toSubmit.push(item);
       continue;
     }
+    if (item.kind === 'audio' && item.version > has.version) {
+      toSubmit.push(item);
+      continue;
+    }
     const shared = !item.itemId.includes(run.runId);
-    if (!shared || has.status === 'approved' || UNDECIDED.has(has.status)) {
+    if (
+      item.kind === 'audio' ||
+      !shared ||
+      has.status === 'approved' ||
+      UNDECIDED.has(has.status)
+    ) {
       reused.push({ itemId: item.itemId, status: has.status });
       continue;
     }
@@ -60,6 +70,7 @@ export async function submitDraftFile(
       kind: i.kind,
       contentType: i.contentType ?? i.kind,
       text: i.text,
+      ...(i.mediaPath ? { mediaPath: i.mediaPath } : {}),
       provenance: i.provenance,
       baseline: i.approval.baseline,
     })),

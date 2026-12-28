@@ -17,13 +17,19 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { costLogPath, jsonlCostLog } from '../lib/ai.ts';
 import type { Outcome, Values } from '../lib/command.ts';
+import type { Issue } from '../lib/issues.ts';
 import type { BridgeConfig, RunCommand } from './operation.ts';
+import { checkAndAssign } from './queue-run.ts';
 
 export type JobState = 'running' | 'succeeded' | 'failed';
 
 export type JobView = {
   jobId: string;
   operation: string;
+  courseId: string;
+  unitId?: string;
+  /** `synthesize` with the clips sent back in review. */
+  redoRequested?: boolean;
   state: JobState;
   startedAt: string;
   progress: { done: number; total: number };
@@ -41,6 +47,11 @@ const TASK_OF: Record<string, string[]> = {
   'draft.sentence': ['draft.sentence'],
   'draft.alternatives': ['draft.alternatives'],
 };
+
+/** What the run said it left out, for a run with nothing to review. */
+const reasons = (warnings: Issue[]) =>
+  [...new Set(warnings.flatMap((w) => (w.message ? [w.message] : [])))].join('; ') ||
+  'there was nothing left to make';
 
 export function createJobRunner(deps: {
   config: BridgeConfig;
@@ -84,6 +95,8 @@ export function createJobRunner(deps: {
         `The run is saved but not in review: ${o.errors.map((e) => [e.code, e.itemId, e.message].filter(Boolean).join(' ')).join('; ')}`,
         data,
       );
+    // Once the run's file is known to be written, any later failure leaves a saved, paid-for run.
+    let saved = false;
     try {
       // 1. The paid step: the only one with the key and AI_LIVE.
       const paid = await step(p.command, p.values, { GEMINI_API_KEY: p.key, AI_LIVE: '1' });
@@ -101,6 +114,9 @@ export function createJobRunner(deps: {
           : typeof data.runId === 'string' && deps.config.roots.drafts
             ? path.join(deps.config.roots.drafts, p.courseId, `${data.runId}.json`)
             : undefined;
+      if ((data as { drafted?: unknown }).drafted === 0) {
+        return fail('NOTHING_PRODUCED', reasons(paid.warnings), paid.data);
+      }
       if (!file || !existsSync(file)) {
         return fail(
           'RUN_RECORD_MISSING',
@@ -108,6 +124,7 @@ export function createJobRunner(deps: {
           paid.data,
         );
       }
+      saved = true;
       const items =
         (
           JSON.parse(readFileSync(file, 'utf8')) as {
@@ -116,36 +133,36 @@ export function createJobRunner(deps: {
         ).items ?? [];
       result.produced = new Set(items.map((i) => i.itemId)).size;
       if (!items.length) {
-        return fail('NOTHING_PRODUCED', 'The run produced no items.', paid.data);
+        return fail('NOTHING_PRODUCED', reasons(paid.warnings), paid.data);
       }
-      // 2. The checks on what it produced, per language (evidence before any review).
-      for (const language of [...new Set(items.map((i) => i.languageCode))]) {
-        const ids = [
-          ...new Set(items.filter((i) => i.languageCode === language).map((i) => i.itemId)),
-        ];
-        const checked = await step('check', { language, items: ids.join(',') });
-        if (!checked.ok) return notSubmitted(checked, paid.data);
-        result.checked += ids.length;
-      }
-      job.progress = { done: 2, total: 3 };
-      // 3. Into the caller's review queue, except shared tiles that are already approved.
-      const reused = (data as { reused?: { itemId: string; status: string }[] }).reused ?? [];
-      const approved = new Set(reused.filter((i) => i.status === 'approved').map((i) => i.itemId));
-      const ids = [...new Set(items.map((i) => i.itemId))].filter((id) => !approved.has(id));
-      const assigned = await step('review assign', {
-        items: ids.join(','),
-        reviewer: p.reviewerId,
+      // 2 and 3. The checks on what it produced, then into the caller's review queue, except shared
+      // tiles that are already approved. Only a text run lists the items it reused: a voicing run's
+      // `reused` is how many clips came from the cache (2026-12-28: reading it as a list crashed).
+      const reused = (data as { reused?: unknown }).reused;
+      const approved = new Set(
+        (Array.isArray(reused) ? (reused as { itemId: string; status: string }[]) : [])
+          .filter((i) => i.status === 'approved')
+          .map((i) => i.itemId),
+      );
+      const refused = await checkAndAssign(step, {
+        check: items,
+        assign: items.map((i) => i.itemId).filter((id) => !approved.has(id)),
+        reviewerId: p.reviewerId,
+        onChecked: (n) => (result.checked += n),
+        onAllChecked: () => (job.progress = { done: 2, total: 3 }),
+        onAssigned: (n) => (result.assigned = n),
       });
-      if (!assigned.ok) return notSubmitted(assigned, paid.data);
-      result.assigned = ids.length;
+      if (refused) return notSubmitted(refused, paid.data);
       job.progress = { done: 3, total: 3 };
       finish('succeeded', paid);
     } catch (e) {
-      finish('failed', {
+      const crash = {
         ok: false,
         errors: [{ code: 'CRASH', message: (e as Error).message }],
         warnings: [],
-      });
+      };
+      if (saved) notSubmitted(crash);
+      else finish('failed', crash);
     }
   }
 
@@ -166,6 +183,9 @@ export function createJobRunner(deps: {
       const job: Job = {
         jobId: randomUUID(),
         operation: p.operation,
+        courseId: p.courseId,
+        ...(typeof p.values.unit === 'string' ? { unitId: p.values.unit } : {}),
+        ...(p.values['redo-requested'] ? { redoRequested: true } : {}),
         state: 'running',
         startedAt: new Date(startMs).toISOString(),
         progress: { done: 0, total: 3 },
@@ -176,6 +196,14 @@ export function createJobRunner(deps: {
       jobs.set(job.jobId, job);
       void pipeline(job, p);
       return view(job);
+    },
+    /** The caller's jobs for a unit since the console started, newest first, so a page opened again
+     * shows a run still going, or how the last one ended. */
+    list(userId: string, courseId: string, unitId: string): JobView[] {
+      return [...jobs.values()]
+        .filter((j) => j.userId === userId && j.courseId === courseId && j.unitId === unitId)
+        .reverse()
+        .map(view);
     },
     /** The job, for its owner; a newer token replaces the job's. */
     poll(jobId: string, userId: string, token: string): JobView | undefined {

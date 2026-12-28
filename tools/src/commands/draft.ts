@@ -30,7 +30,7 @@
 // (ai/prompts/README.md); the task must be routed to a provider for the language, or drafting
 // fails closed. Everything is refused before any provider call when the design is not approved.
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   AI_OUTPUT_SCHEMAS,
@@ -71,6 +71,7 @@ import {
   type TextRecording,
 } from '@soro/ai';
 import {
+  answersDir,
   fsPromptStore,
   latestPromptVersion,
   liveTextProviders,
@@ -91,6 +92,7 @@ import {
   earlierDrafts,
   latestItems,
   readDraftRuns,
+  supersededItemIds,
   supersedeDraftRuns,
 } from '../lib/draft-records.ts';
 import { coverageShortfalls, unitCoverage } from '../lib/sentence-coverage.ts';
@@ -135,8 +137,9 @@ const RESPECT_WARNINGS: Readonly<Record<RespectProblem, { code: string; says: st
     says: 'has a reply at a level of respect its first line does not allow',
   },
 };
-/** Sentences asked for in one call: few enough for one response, thinking included. */
-export const SENTENCE_BATCH = 10;
+/** Sentences asked for in one call: few enough for one response, thinking included. Ten reached the
+ * output limit three times out of three (2026-12-28). */
+export const SENTENCE_BATCH = 5;
 /** The most a drafted sentence is taken to add to a later batch's prompt, for the estimate. */
 const PROMPT_BYTES_PER_SENTENCE = 400;
 
@@ -828,15 +831,26 @@ export function draftCommand(deps: DraftDeps): Command {
           schema: AI_OUTPUT_SCHEMAS[schemaName] as never,
           languageCode: course.targetLanguage,
         });
-      const result = await generate(input);
+      const first = await generate(input);
+      // An answer cut off at the output limit still holds complete sentences: they were paid for.
+      const result =
+        !first.ok && first.partial !== undefined && task === 'draft.sentence' && adding
+          ? { ok: true as const, value: first.partial, provenance: first.provenance! }
+          : first;
+      if (!first.ok && result.ok) warnings.push(CUT_OFF);
       if (!result.ok) {
+        const kept = `every answer is kept in ${answersDir(ctx)}`;
         const hint =
           result.error === 'UNSUPPORTED_LANGUAGE'
             ? `no provider is routed for ${task} (ai/config/routing.json or the bundle's ai-routing.json; R-12)`
-            : result.error;
+            : result.error === 'OUTPUT_TRUNCATED'
+              ? `the model reached its output limit before a usable answer, so it was not asked again; ${kept}`
+              : result.error === 'SCHEMA_INVALID'
+                ? `the model's answers were not in the form asked for; ${kept}`
+                : result.error;
         return failed(result.error, hint);
       }
-      let costUsd = result.provenance.costUsd;
+      let costUsd = result.provenance?.costUsd ?? 0;
 
       const now = deps.now();
       const runId = deps.newRunId(now);
@@ -1091,6 +1105,11 @@ export function draftCommand(deps: DraftDeps): Command {
           const share = Math.min(20, Math.ceil((count - kept.length) / left));
           const next = await generate(batchInput(share, kept));
           costUsd += next.provenance?.costUsd ?? 0;
+          if (!next.ok && next.partial !== undefined) {
+            warnings.push(CUT_OFF);
+            outputOf(next.partial).forEach(accept);
+            continue;
+          }
           if (!next.ok) {
             // What the earlier batches drafted was paid for: keep it.
             warnings.push({
@@ -1101,7 +1120,17 @@ export function draftCommand(deps: DraftDeps): Command {
           }
           outputOf(next.value).forEach(accept);
         }
-        if (!run.sentences.length) return fail('NO_SENTENCES', { unitId });
+        if (!run.sentences.length) {
+          const why = [
+            ...new Set(
+              warnings.flatMap((w) => (w.message?.startsWith('sentence ') ? [w.message] : [])),
+            ),
+          ];
+          return fail('NO_SENTENCES', {
+            unitId,
+            message: `none of the ${n} drafted sentences could be kept${why.length ? `: ${why.join('; ')}` : ''}`,
+          });
+        }
         // Planned recycling (FR-104): every recycled item in at least one sentence.
         const used = new Set(
           [...existing, ...run.sentences].flatMap((s) => [...(s.learningItemIds ?? [])]),
@@ -1250,9 +1279,6 @@ export function draftSubmitCommand(fetchFn: FetchFn, now: () => Date = () => new
       }
       const items = contentItemSchema.array().min(1).safeParse(raw.items);
       if (raw.runId !== values.run || !items.success) return failed('RUN_RECORD_INVALID', file);
-      if (items.data.some((i) => i.kind !== 'text')) {
-        return failed('RUN_NOT_TEXT', 'only a text-drafting run can be submitted this way');
-      }
       if (typeof raw.supersededBy === 'string') {
         return failed('RUN_SUPERSEDED', `replaced by ${raw.supersededBy}`);
       }
@@ -1275,6 +1301,97 @@ export function draftSubmitCommand(fetchFn: FetchFn, now: () => Date = () => new
     },
   };
 }
+
+/** `soro draft pending --course <id> --unit <id> [--drafts <dir>]` (added 2026-12-28): the unit's saved
+ * runs, text or clips, with items not in review yet, and what each item still needs: to be
+ * submitted, checked or assigned. Read-only; no provider call. A superseded run, a replaced
+ * sentence and an item with a later version are left out. */
+export function draftPendingCommand(fetchFn: FetchFn): Command {
+  return {
+    name: 'draft pending',
+    summary: 'List saved runs of a unit whose items are not in review yet. Read-only.',
+    usage: 'soro draft pending --course <id> --unit <id> [--drafts <dir>] [--courses <dir>]',
+    options: {
+      course: { type: 'string' },
+      unit: { type: 'string' },
+      drafts: { type: 'string' },
+      courses: { type: 'string' },
+    },
+    async run(values, ctx): Promise<Outcome> {
+      if (typeof values.course !== 'string') throw new UsageError('--course is required');
+      if (typeof values.unit !== 'string') throw new UsageError('--unit is required');
+      const drafts = draftsRoot(values, ctx);
+      if (!drafts.ok) return failed(drafts.code, drafts.message);
+      const courseDir = findCourseDir(
+        contentRoot(values, ctx),
+        values.course,
+        coursesRoot(values, ctx),
+      );
+      if (!courseDir) return failed('COURSE_NOT_FOUND', values.course);
+      const ofUnit = <T extends { unitId: string }>(f: string) =>
+        readList<T>(path.join(courseDir, f)).filter((x) => x.unitId === values.unit);
+      const texts = new Set([
+        ...ofUnit<LearningItem>('learning-items.json').flatMap((l) => l.formItemIds),
+        ...ofUnit<Sentence>('sentences.json').map((s) => s.targetItemId),
+      ]);
+      const dir = path.join(drafts.dir, values.course);
+      const replaced = supersededItemIds(dir);
+      const runs: PendingRun[] = [];
+      for (const f of existsSync(dir) ? readdirSync(dir).sort() : []) {
+        if (!f.endsWith('.json')) continue;
+        let run: Partial<DraftRun> & { supersededBy?: unknown };
+        try {
+          run = JSON.parse(readFileSync(path.join(dir, f), 'utf8')) as typeof run;
+        } catch {
+          continue;
+        }
+        if (run.supersededBy !== undefined || `${run.runId}.json` !== f) continue;
+        const items = (run.items ?? []).filter(
+          (i) =>
+            !replaced.has(i.itemId) &&
+            (i.provenance.origin === 'aiSynthesized'
+              ? texts.has(i.provenance.sourceItemId)
+              : run.unitId === values.unit),
+        );
+        if (!items.length) continue;
+        const has = await latestItems(fetchFn, ctx, [...new Set(items.map((i) => i.itemId))]);
+        if (!has.ok) return has.outcome;
+        const pending: PendingRun = {
+          runId: run.runId!,
+          task: String(run.task),
+          createdAt: String(run.createdAt),
+          items: [],
+        };
+        for (const i of items) {
+          const at = has.items.get(i.itemId);
+          const needs: PendingItem['needs'] | undefined =
+            !at || at.version < i.version
+              ? 'submit'
+              : at.version > i.version
+                ? undefined
+                : at.status === 'drafted'
+                  ? 'check'
+                  : at.status === 'auto_checked'
+                    ? 'assign'
+                    : undefined;
+          if (needs) {
+            pending.items.push({ itemId: i.itemId, languageCode: i.languageCode, needs });
+          }
+        }
+        if (pending.items.length) runs.push(pending);
+      }
+      return { ok: true, data: { runs }, errors: [], warnings: [] };
+    },
+  };
+}
+
+export type PendingItem = {
+  itemId: string;
+  languageCode: string;
+  /** The first step it still needs. */
+  needs: 'submit' | 'check' | 'assign';
+};
+export type PendingRun = { runId: string; task: string; createdAt: string; items: PendingItem[] };
 
 /** `soro draft supersede --course <id> [--drafts <dir>]` (added 2026-12-27): marks every draft run
  * of the course superseded whose learning items and sentences newer runs have all drafted again
@@ -1308,6 +1425,12 @@ export function envProviders(ctx: Context): TextProviders {
   const p = createFixtureTextProvider(recordings);
   return { [p.name]: p };
 }
+
+const CUT_OFF: Issue = {
+  code: 'OUTPUT_TRUNCATED',
+  message:
+    'an answer was cut off at the model’s output limit: its complete sentences are kept; add more to draft the rest',
+};
 
 export const defaultDraftDeps = (): DraftDeps => ({
   fetchFn: (u, i) => fetch(u, i),

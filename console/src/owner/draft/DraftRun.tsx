@@ -14,13 +14,17 @@
 // does not fit has no Start. Before estimating sentences or voicing, approved records are brought
 // into the course (`soro content pull`), since those steps read them from there. When a run
 // succeeds, the step's completion state offers the next step.
+//
+// A run's end is never lost (2026-12-28): the page asks for the unit's runs when it opens, so one
+// still going, or one that failed while the page was closed, is shown; a poll that fails is tried
+// again; and a saved run that never reached review can be put there, free.
 import { Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import type { Issue } from '../../gateway/bridge.ts';
-import type { Estimate, Job, UnitStatus } from '../../gateway/types.ts';
+import type { Estimate, Job, SavedRun, UnitStatus } from '../../gateway/types.ts';
 import { preselect, unitSteps, type StepId, type UnitStep } from '../../dashboard/steps.ts';
 import { useConsoleT, type ConsoleKey } from '../../i18n/index.ts';
 import { Action, card, fonts } from '../../ui/controls.tsx';
@@ -35,6 +39,17 @@ const enc = encodeURIComponent;
 /** Steps that draft text: they can be drafted again behind a confirmation. */
 type TextStepId = Extract<StepId, 'items' | 'sentences'>;
 const isTextStep = (id: StepId): id is TextStepId => id === 'items' || id === 'sentences';
+/** The step a run belongs to; none for accepted answers. */
+const stepOf = (j: Job): StepId | undefined =>
+  j.operation === 'synthesize'
+    ? j.redoRequested
+      ? 'redo'
+      : 'voice'
+    : j.operation === 'draft.item'
+      ? 'items'
+      : j.operation === 'draft.sentence'
+        ? 'sentences'
+        : undefined;
 /** What drafting a step again replaces: approved work, or a draft waiting for review. */
 type Replaces = 'approved' | 'review';
 /** Steps whose run reads approved records from the course files. */
@@ -74,6 +89,8 @@ export function DraftRun({
   const [error, setError] = useState<Issue[]>();
   const [busy, setBusy] = useState<'estimate' | 'start'>();
   const chosen = useRef(false);
+  /** Polls that failed: each is tried again. */
+  const [missed, setMissed] = useState(0);
 
   const load = useCallback(async () => {
     const r = await review.status(courseId);
@@ -86,6 +103,17 @@ export function DraftRun({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The unit's last run, when the page is opened during it or after it failed.
+  useEffect(() => {
+    void owner.jobs(courseId, unitId).then((r) => {
+      const last = r.outcome.data?.jobs?.[0];
+      const step = last && stepOf(last);
+      if (!step || last.state === 'succeeded') return;
+      setJob((now) => now ?? last);
+      setJobStep((now) => now ?? step);
+    });
+  }, [owner, courseId, unitId]);
 
   const steps = unit ? unitSteps(unit.status, hasAudio) : [];
   const startable = (s: UnitStep) =>
@@ -163,10 +191,16 @@ export function DraftRun({
   useEffect(() => {
     if (!job || job.state !== 'running') return;
     const timer = setTimeout(() => {
-      void owner.job(job.jobId).then((r) => r.outcome.data && setJob(r.outcome.data));
+      void owner.job(job.jobId).then((r) => {
+        if (r.outcome.data) return setJob(r.outcome.data);
+        // The console was restarted, so the run is unknown: say so. Anything else may pass.
+        if (r.outcome.errors[0]?.code === 'JOB_NOT_FOUND')
+          return setJob({ ...job, state: 'failed', outcome: r.outcome as Job['outcome'] });
+        setMissed((n) => n + 1);
+      });
     }, pollMs);
     return () => clearTimeout(timer);
-  }, [job, owner, pollMs]);
+  }, [job, owner, pollMs, missed]);
   // A finished run changes where the unit stands: read it again. A step drafted again is
   // finished once more, so it goes back behind "Draft again".
   const jobDone = job?.state === 'succeeded' ? job.jobId : undefined;
@@ -204,6 +238,14 @@ export function DraftRun({
           finished={{ screen: 'draft', step: jobStep }}
         />
       ) : null}
+      <SavedRuns
+        key={job && job.state !== 'running' ? job.jobId : 'open'}
+        courseId={courseId}
+        unitId={unitId}
+        unitBase={unitBase}
+        running={job?.state === 'running'}
+        onQueued={() => void load()}
+      />
       {!steps.some((s) => s.next || s.state === 'changes' || s.add) && !job ? (
         <Text color="textMuted" testID="draft-nothing">
           {t('console.draft.nextElsewhere')}
@@ -635,9 +677,98 @@ function Check({
   );
 }
 
+/** Saved runs that never reached review, with one free action to put them there. */
+function SavedRuns({
+  courseId,
+  unitId,
+  unitBase,
+  running,
+  onQueued,
+}: {
+  courseId: string;
+  unitId: string;
+  unitBase: string;
+  running: boolean;
+  onQueued: () => void;
+}) {
+  const t = useConsoleT();
+  const owner = useOwner();
+  const issueText = useIssueText();
+  const styles = useStyles(makeStyles);
+  const [runs, setRuns] = useState<SavedRun[]>([]);
+  const [queued, setQueued] = useState<number>();
+  const [error, setError] = useState<Issue>();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void owner.savedRuns(courseId, unitId).then((r) => {
+      if (r.outcome.data?.runs) setRuns(r.outcome.data.runs);
+    });
+  }, [owner, courseId, unitId]);
+  if (running || !runs.length) return null;
+  const clips = runs.some((r) => r.task === 'tts.synthesize');
+  const text = runs.some((r) => r.task !== 'tts.synthesize');
+  const queue = async () => {
+    setBusy(true);
+    setError(undefined);
+    const r = await owner.queueSavedRuns(courseId, unitId);
+    setBusy(false);
+    if (!r.outcome.ok || !r.outcome.data) return setError(r.outcome.errors[0]);
+    setQueued(r.outcome.data.assigned);
+    onQueued();
+  };
+  return (
+    <View style={[styles.step, styles.stepNext]} role="status" testID="saved-runs">
+      {queued === undefined ? (
+        <>
+          <Text>{t('console.draft.saved', { count: runs.reduce((n, r) => n + r.items, 0) })}</Text>
+          {error ? (
+            <View role="alert">
+              <Text color="incorrect">{issueText(error)}</Text>
+            </View>
+          ) : null}
+          <View style={styles.row}>
+            <Action
+              variant="primary"
+              label={t('console.draft.savedQueue')}
+              busy={busy}
+              onPress={() => void queue()}
+              testID="queue-saved"
+            />
+          </View>
+        </>
+      ) : (
+        <>
+          <Text>{t('console.draft.savedDone', { count: queued })}</Text>
+          <View style={styles.links}>
+            {text ? (
+              <Action
+                variant="link"
+                label={t('console.dashboard.textItem')}
+                href={`${unitBase}/text`}
+              />
+            ) : null}
+            {clips ? (
+              <Action
+                variant="link"
+                label={t('console.dashboard.audioItem')}
+                href={`${unitBase}/audio`}
+              />
+            ) : null}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
 function JobStatus({ job }: { job: Job }) {
   const t = useConsoleT();
   const issueText = useIssueText();
+  // What the run left out, in the command's own words (a failure's reason already names them).
+  const leftOut =
+    job.state === 'succeeded'
+      ? [...new Set((job.outcome?.warnings ?? []).flatMap((w) => (w.message ? [w.message] : [])))]
+      : [];
   return (
     <View role="status" aria-live="polite" testID="job-status">
       {job.state === 'running' ? (
@@ -663,6 +794,11 @@ function JobStatus({ job }: { job: Job }) {
           })}
         </Text>
       )}
+      {leftOut.map((m) => (
+        <Text key={m} variant="bodyS" color="textMuted">
+          {t('console.draft.note', { reason: m })}
+        </Text>
+      ))}
     </View>
   );
 }

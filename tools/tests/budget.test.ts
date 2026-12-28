@@ -76,9 +76,9 @@ describe('soro budget status', () => {
     });
   });
 
-  it('December 2026 and February 2027: the $5 drafting cap, counting only that month', async () => {
+  it('December 2026: the $8 drafting cap; February 2027: $5; counting only that month', async () => {
     const dec = await budget(['--month', '2026-12'], file);
-    expect(cap(dec.data, 'draft.item')).toMatchObject({ limitUsd: 5, spentUsd: 4, reached: false });
+    expect(cap(dec.data, 'draft.item')).toMatchObject({ limitUsd: 8, spentUsd: 4, reached: false });
     const feb = await budget(['--month', '2027-02'], file);
     expect(cap(feb.data, 'draft.item')).toMatchObject({
       limitUsd: 5,

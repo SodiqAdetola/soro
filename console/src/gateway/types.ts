@@ -205,14 +205,25 @@ export type PullResult = {
 export type Job = {
   jobId: string;
   operation: PaidOperation;
+  /** `synthesize` with the clips sent back in review. */
+  redoRequested?: boolean;
   state: 'running' | 'succeeded' | 'failed';
   startedAt: string;
   progress?: { done: number; total: number };
-  outcome?: { ok: boolean; data?: unknown; errors: { code: string; message?: string }[] };
+  outcome?: {
+    ok: boolean;
+    data?: unknown;
+    errors: { code: string; message?: string }[];
+    /** What the run left out, and why. */
+    warnings?: { code: string; message?: string }[];
+  };
   actualUsd?: number;
   /** What the run did: items produced, checked and put in the review queue. */
   result?: { produced: number; checked: number; assigned: number };
 };
+
+/** A run saved, and paid for, whose items are not all in review (`draft pending`). */
+export type SavedRun = { runId: string; task: string; createdAt: string; items: number };
 
 /** A recorded spot check (001 data-model.md `SpotCheck`). */
 export type SpotCheck = {

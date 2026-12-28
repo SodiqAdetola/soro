@@ -9,6 +9,7 @@ import type {
   Job,
   PullResult,
   ReleasePlan,
+  SavedRun,
 } from './types.ts';
 
 export interface OwnerGateway {
@@ -30,6 +31,12 @@ export interface OwnerGateway {
   pullContent(courseId: string): Promise<Result<PullResult>>;
   /** The run's progress and outcome (GET /jobs/:jobId). */
   job(jobId: string): Promise<Result<Job>>;
+  /** The caller's runs for a unit since the console started, newest first (GET /jobs). */
+  jobs(courseId: string, unitId: string): Promise<Result<{ jobs: Job[] }>>;
+  /** Saved runs of the unit that are not all in review yet. */
+  savedRuns(courseId: string, unitId: string): Promise<Result<{ runs: SavedRun[] }>>;
+  /** Puts them in the caller's review queue: no provider call, no cost. */
+  queueSavedRuns(courseId: string, unitId: string): Promise<Result<{ assigned: number }>>;
   /** The spine's sections and settings, each approved as it stands or not (US7). */
   designSpine(): Promise<Result<DesignView[]>>;
   /** A course plan's sections and names list. */
@@ -47,6 +54,9 @@ export interface OwnerGateway {
 }
 
 export function localOwnerGateway(bridge: BridgeClient): OwnerGateway {
+  const enc = encodeURIComponent;
+  const saved = (courseId: string, unitId: string) =>
+    `/courses/${enc(courseId)}/units/${enc(unitId)}/saved-runs`;
   return {
     estimate: (request) => bridge.post('/estimates', request),
     startJob: (estimateId, confirmed, replaceUnreviewed, replaceApproved) =>
@@ -58,6 +68,9 @@ export function localOwnerGateway(bridge: BridgeClient): OwnerGateway {
       }),
     pullContent: (courseId) => bridge.post('/content/pull', { courseId }),
     job: (jobId) => bridge.get(`/jobs/${encodeURIComponent(jobId)}`),
+    jobs: (courseId, unitId) => bridge.get(`/jobs?courseId=${enc(courseId)}&unitId=${enc(unitId)}`),
+    savedRuns: (courseId, unitId) => bridge.get(saved(courseId, unitId)),
+    queueSavedRuns: (courseId, unitId) => bridge.post(saved(courseId, unitId), {}),
     designSpine: () => bridge.get('/design/spine'),
     designPlan: (courseId) => bridge.get(`/design/plans/${encodeURIComponent(courseId)}`),
     approveDesign: (part) => bridge.post('/design/approve', part),

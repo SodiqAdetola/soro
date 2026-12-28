@@ -21,6 +21,9 @@ export type AiError =
   | 'BUDGET_EXCEEDED'
   | 'PROVIDER_ERROR'
   | 'SCHEMA_INVALID'
+  /** The answer was cut off at the model's output limit. Never retried: the same request would be
+   * cut off, and charged, again. */
+  | 'OUTPUT_TRUNCATED'
   | 'UNSUPPORTED_LANGUAGE'
   /** A speech input the provider or voice cannot take (for example phonemes). */
   | 'UNSUPPORTED_INPUT'
@@ -30,7 +33,14 @@ export type AiError =
 export type AiResult<T> =
   | { ok: true; value: T; provenance: AiCallProvenance }
   /** `detail` is for the operator: never learner-facing, never a secret. */
-  | { ok: false; error: AiError; detail?: string; provenance?: AiCallProvenance };
+  | {
+      ok: false;
+      error: AiError;
+      detail?: string;
+      provenance?: AiCallProvenance;
+      /** OUTPUT_TRUNCATED only: the complete entries before the cut, valid against the schema. */
+      partial?: T;
+    };
 
 /** Audio for one speech check. It is streamed to the provider and never stored (FR-026). */
 export type AudioInput = {
