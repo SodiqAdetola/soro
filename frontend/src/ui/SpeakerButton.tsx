@@ -1,6 +1,6 @@
 // SpeakerButton (T108; bundle.css `.so-speaker`, `.so-speaker--slow`; screens.md 4): plays a clip.
 // Normal is a `primary` `size-touch` square with the speaker icon; slow is a `surface` square
-// with a `border-strong` outline whose face shows the rate ("0.7×") in `link`. Both have the
+// with a `border-strong` outline whose face shows the rate ("0.65×") in `link`. Both have the
 // solid bottom edge. The spoken label is required, because the face is an icon or a number.
 import { Pressable, StyleSheet } from 'react-native';
 import { edge } from './edge.ts';
@@ -17,7 +17,7 @@ export function SpeakerButton({
   testID,
 }: {
   slow?: boolean;
-  /** The text on the slow button's face, e.g. "0.7×". */
+  /** The text on the slow button's face, e.g. "0.65×". */
   face?: string;
   accessibilityLabel: string;
   disabled?: boolean;

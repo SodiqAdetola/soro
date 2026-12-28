@@ -17,8 +17,9 @@ import type { Exercise } from '@soro/content-schema';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { useT } from '../i18n/index.ts';
-import { RATES, useClip, type Speed } from '../lesson/audio.ts';
+import { useClip, type Speed } from '../lesson/audio.ts';
 import { useLessonAudio } from '../lesson/item-audio.tsx';
+import { rateFor, usePlaybackSpeed } from '../lesson/playback-speed.tsx';
 import type { GradeContext } from '../lesson/grade.ts';
 import { Button } from '../ui/Button.tsx';
 import { SpeakerButton } from '../ui/SpeakerButton.tsx';
@@ -41,6 +42,7 @@ export function ListenCard({
   const id = audioPromptId(exercise, ctx);
   const item = id === undefined ? undefined : ctx.items.get(id);
   const { play, stop } = useClip(item ? mediaUri(item) : undefined, onMediaFailure);
+  const { playbackSpeed } = usePlaybackSpeed();
   const audio = useLessonAudio();
   const { claim, autoplay } = audio;
   useEffect(() => claim(stop), [claim, stop]);
@@ -65,7 +67,7 @@ export function ListenCard({
       <SpeakerButton
         slow
         testID="audio-slow"
-        face={t('exercises.audio.slowFace', { rate: RATES.slow })}
+        face={t('exercises.audio.slowFace', { rate: rateFor('slow', playbackSpeed) })}
         accessibilityLabel={t('exercises.audio.playSlow')}
         onPress={() => playOnly('slow')}
       />

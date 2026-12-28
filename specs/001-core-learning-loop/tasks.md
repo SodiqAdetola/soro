@@ -1293,7 +1293,7 @@ loop never depends on speaking.
 
 ---
 
-## Phase 7A: Audio for all target-language text (FR-079 to FR-084; added 2026-11-29)
+## Phase 7A: Audio for all target-language text (FR-079 to FR-084, FR-107; added 2026-11-29)
 
 **Goal**: every target-language word and sentence the learner sees can be heard. The prompt
 autoplays (never over a screen reader), tiles and target-language options play when tapped, and
@@ -1379,6 +1379,15 @@ fixture's placeholder clips are used.
   `tools/src/adapters/g2p/yoruba-g2p.ts` **only once R-19 (T179) clears yoruba-g2p**. Tests in
   `tools/tests/synthesize.test.ts` and `tools/tests/g2p.test.ts`, with a synthetic-language test
   adapter. Depends on T233, T234 and T135.
+- [X] T304 Playback speed for target-language audio (FR-107; added 2026-12-28). An "Audio speed"
+  control in the Lessons group of Settings (`frontend/src/settings/PlaybackSpeed.tsx`): 0.75×, 0.9×
+  (the default, slightly slower than recorded) or 1×, with spoken labels in words. Stored as
+  `playbackSpeed` (data-model.md `settings`), so it works offline and syncs like the other learner
+  settings; restored on start and applied as soon as it is pulled. `frontend/src/lesson/audio.ts`
+  plays every clip at it, pitch preserved, in every language, from the next play; slow play is about
+  0.7 of it (0.55×, 0.65×, 0.7×; research.md R-08). Tests in
+  `frontend/tests/components/playback-speed.test.tsx` and `frontend/tests/lesson/audio.test.ts`.
+  How the slower rates sound, tones included, is part of T105's listening test.
 
 **Checkpoint**: every target-language text the learner sees can be heard, autoplay never talks
 over a screen reader and respects every audio setting, and packs stay under 3 MB.

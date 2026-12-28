@@ -13,7 +13,8 @@
 // exercise's target-language prompt plays once as the exercise opens, unless a screen reader is
 // running, "I can't use audio" is on, or listening is off or skipped (FR-083). The listening
 // switch is hidden when every installed course is in a language with no text-to-speech provider
-// (T234): those lessons always start with listening skipped.
+// (T234): those lessons always start with listening skipped. "Audio speed" (PlaybackSpeed.tsx;
+// T304, FR-107) is hidden with it: there is nothing to play.
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
@@ -26,6 +27,7 @@ import { Button } from '../ui/Button.tsx';
 import { SettingsGroup, SettingsRow } from '../ui/SettingsGroup.tsx';
 import { getSetting, setSetting } from './store.ts';
 import type { SettingsSection, SettingsSectionProps } from './registry.ts';
+import { PlaybackSpeedSetting } from './PlaybackSpeed.tsx';
 import { SettingsToggle } from './SettingsToggle.tsx';
 
 export const WIFI_ONLY_SETTING_KEY = 'wifiOnly';
@@ -113,6 +115,7 @@ function LessonsSettings({ title, testID }: SettingsSectionProps) {
         sub={t('settings.lessons.autoplayAudioSub')}
         defaultValue
       />
+      {hasAudio ? <PlaybackSpeedSetting /> : null}
       <SettingsToggle
         settingKey={CANT_USE_AUDIO_SETTING_KEY}
         label={t('settings.lessons.cantUseAudio')}

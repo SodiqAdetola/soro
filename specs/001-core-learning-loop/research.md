@@ -273,7 +273,8 @@ provenance data, and portability. The verdict is confirmed only when R-02 passes
 - **Decision (provisional, R-08)**:
   - **Audio**: AAC-LC, mono, 48 kbps, 24 kHz, in `.m4a`. Hardware decoding on both platforms is
     reliable.
-  - **Slow playback**: playback rate 0.7 with pitch correction. `expo-audio` supports it on both
+  - **Slow playback**: playback rate 0.7 with pitch correction (since 2026-12-28, 0.7 of the
+    learner's playback speed: "Playback speed" under R-08 results). `expo-audio` supports it on both
     platforms (R-08 results, 2026-11-29); the native-speaker listening test is pending. The
     fallback is a separate pre-rendered slow file, which costs about 1.4× the audio size.
   - **Images**: WebP at quality 75, at most 512 px on the longest side, displayed with
@@ -1215,6 +1216,9 @@ membership exists.
   - **Decision**: slow playback is rate **0.7** with `shouldCorrectPitch = true` and quality
     `'high'` (`frontend/src/lesson/audio.ts`). **No pre-rendered slow files**:
     `tools/src/commands/pack-build.ts` is unchanged, so packs carry one file per clip.
+- **Playback speed (2026-12-28, T304; FR-107)**: normal play is the learner's speed (0.75, 0.9 or 1;
+  0.9 by default) through the same `setPlaybackRate(rate, 'high')`, so pitch is kept. Slow play is
+  about 0.7 of that speed, rounded up to 0.05: 0.55, 0.65 and 0.7. No extra files in packs.
 - **Size (measured locally)**: a 2.32 s speech clip (macOS `say`) encoded with `afconvert` as
   AAC-LC, mono, 48 kbps, `.m4a`, is 19,123 bytes, about **8.2 KB/s** including the container
   (`afconvert` kept the source's 22.05 kHz rate rather than the planned 24 kHz). That is above the
@@ -1222,7 +1226,8 @@ membership exists.
   budget: about 25 clips × 2.5 s × 8.2 KB/s ≈ **510 KB** of audio, so about 0.8 MB per lesson with
   images and JSON, still well under the 3 MB limit (and the 2.5 MB warning).
 - **Pending** (needs people or content that does not exist yet):
-  - **Native-speaker listening test**: slow mode at 0.7× on the iPhone 15's speaker and
+  - **Native-speaker listening test**: normal play at 0.9× and 0.75×, and slow mode at 0.7×, 0.65×
+    and 0.55× (T304), on the iPhone 15's speaker and
     headphones, rated for intelligibility and naturalness, including tone. It needs approved
     Yoruba audio, which waits on R-13 (AI text-to-speech only; decided 2026-11-29).
   - **A real lesson's size**: measured on the first real 15-exercise lesson pack once its audio
