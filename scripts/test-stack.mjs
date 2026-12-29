@@ -10,6 +10,8 @@
 //   node scripts/test-stack.mjs env              its public URL, key and database address (JSON)
 //   node scripts/test-stack.mjs restore <dump>   replace its data with a pg_dump -Fc of another
 //                                                stack, then apply any newer migration
+//   node scripts/test-stack.mjs reviewer <email> <reviewerId> <languages>
+//                                                add a maintainer who reviews those languages
 //   node scripts/test-stack.mjs stop             stop it and delete its volumes
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -95,6 +97,36 @@ const commands = {
   env() {
     process.stdout.write(`${JSON.stringify(env())}\n`);
   },
+  reviewer([email, reviewerId, languages]) {
+    const plain = [email, reviewerId, ...(languages ?? '').split(',')];
+    if (!plain.every((v) => /^[\w.@-]+$/.test(v ?? ''))) {
+      throw new Error('give an email, a reviewer ID and language codes');
+    }
+    // What a first sign-in and the maintainer's own setup make, in one step. Only on this stack.
+    const sql = `
+      with u as (
+        insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at,
+          raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token,
+          recovery_token, email_change, email_change_token_new)
+        values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated',
+          'authenticated', '${email}', now(),
+          '{"provider":"email","providers":["email"],"role":"admin"}', '{}', now(), now(),
+          '', '', '', '')
+        returning id, email
+      ), i as (
+        insert into auth.identities (provider_id, user_id, identity_data, provider,
+          last_sign_in_at, created_at, updated_at)
+        select id::text, id, jsonb_build_object('sub', id, 'email', email,
+          'email_verified', true), 'email', now(), now(), now() from u
+      )
+      insert into public.content_reviewers (user_id, reviewer_id, language_codes)
+      select id, '${reviewerId}', string_to_array('${languages}', ',') from u;`;
+    const psql = ['psql', '-q', '-U', 'supabase_admin', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'];
+    run('docker', ['exec', '-i', DB, ...psql], {
+      input: sql,
+      stdio: ['pipe', 'ignore', 'inherit'],
+    });
+  },
   restore([dump]) {
     if (!dump || !existsSync(dump)) throw new Error('give a pg_dump -Fc file');
     commands.reset();
@@ -166,7 +198,9 @@ const commands = {
 
 const [name, ...rest] = process.argv.slice(2);
 if (!Object.hasOwn(commands, name ?? '')) {
-  console.error('usage: node scripts/test-stack.mjs start|reset|pgtap|env|restore <dump>|stop');
+  console.error(
+    'usage: node scripts/test-stack.mjs start|reset|pgtap|env|reviewer|restore <dump>|stop',
+  );
   process.exit(2);
 }
 try {

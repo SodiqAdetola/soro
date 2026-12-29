@@ -50,6 +50,12 @@ describe('the console writes nothing into this repository', () => {
         { courseId: COURSE_ID, itemId: 'zz.aG', version: 3 },
         reviewerToken,
       ],
+      [
+        'POST',
+        '/takes/request',
+        { courseId: COURSE_ID, itemId: 'zz.aG', note: 'too fast' },
+        reviewerToken,
+      ],
       ['POST', `/courses/${COURSE_ID}/units/u2/spot-check`, { result: 'passed' }, reviewerToken],
       [
         'POST',

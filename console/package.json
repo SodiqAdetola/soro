@@ -39,6 +39,7 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test -c e2e/playwright.config.ts --pass-with-no-tests",
+    "journey": "playwright test -c e2e/journey/playwright.config.ts",
     "a11y": "pnpm build && pnpm e2e"
   }
 }

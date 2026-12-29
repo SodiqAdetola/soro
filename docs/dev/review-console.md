@@ -111,6 +111,24 @@ After each decision and run the console brings approved content into the course,
 never commits to that repository's `main` and never forces a push. If saving fails, the dashboard
 says why; `pnpm soro content save` does it by hand.
 
+## Before changing the pipeline or the console
+
+Two checks run before any such change is handed back (`CLAUDE.md`). They use a second local backend
+with its own ports and data (`scripts/test-stack.mjs`; Docker and the Supabase CLI), never yours, and
+make no paid call:
+
+```sh
+pnpm --filter @soro/console build
+pnpm --filter @soro/console journey                             # about 3 minutes
+node scripts/doctor-on-copy.mjs --email you@example.com
+node scripts/test-stack.mjs stop                                # when you are finished
+```
+
+The **unit journey** (`console/e2e/journey/`) takes a made-up unit from its plan to built packs in
+the real console, through runs killed half way, cut-off answers, redrafts, takes and a damaged file.
+CI runs it on every pull request. The second command runs `soro doctor` with the code you have now on
+a copy of your real database and content, then deletes the copy.
+
 ## Checks on their way to approving content
 
 `soro report agreement --language <code>` compares each quality check with your decisions. Only a

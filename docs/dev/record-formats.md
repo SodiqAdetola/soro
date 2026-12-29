@@ -32,4 +32,5 @@ How the shape of stored content records may change (decided by the maintainer, 2
 3. Add a record in the old format under `tools/tests/fixtures/record-formats/<date>-<what>/`.
    `record-migrations.test.ts` checks that every format ever stored is valid after the upgrades, so
    a schema change that would flag existing records fails there first.
-4. Run `soro doctor` against a copy of the real data (see `CLAUDE.md`).
+4. Run `node scripts/doctor-on-copy.mjs --email <you>`: `soro doctor` on a copy of the real data (see
+   `CLAUDE.md`).

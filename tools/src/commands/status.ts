@@ -11,7 +11,7 @@
 // - an approved one is `voiced` when every clip of its target text is approved; a language with no
 //   text-to-speech voice has no clips, so its approved content is voiced as it stands;
 // - `released`: voiced, in a unit that has a released pack (pack-versions.json);
-// - clips: each target text's latest clip, by its own state (approved, then released).
+// - clips: the clip each target text stands on (clip-takes.ts), by its own state (approved, then released).
 // `sectionLevel` is the section's CEFR level: course.json's for a generated unit, the spine
 // section's for a plan unit not generated yet (absent when the spine cannot be read).
 // `sentencePlan` (2026-12-28), for a unit in the plan: how many sentences it should have, and how
@@ -47,6 +47,7 @@ import { spineFile } from '../lib/content-roots.ts';
 import { currentDraftRecords, readDraftRuns, redraftsOf, UNDECIDED } from '../lib/draft-records.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import { languageHasVoices } from '../lib/voices.ts';
+import { standingClips } from '../lib/clip-takes.ts';
 import { readCourseForSpotCheck, unitScope } from '../lib/spot-check.ts';
 import { unitsWithTexts, unitTextIds } from '../lib/unit-texts.ts';
 import { generateCourse, loadGenerationInput } from './course-generate.ts';
@@ -58,7 +59,8 @@ type Row = {
   version: number;
   approval_status: string;
   kind: string;
-  provenance: { sourceItemId?: string } | null;
+  withdrawn?: boolean;
+  provenance: { sourceItemId?: string; sourceItemVersion?: number } | null;
 };
 
 export type StateCounts = {
@@ -108,7 +110,8 @@ const readList = (dir: string, f: string): Raw[] =>
 
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
-/** The latest row of each key, read in chunks so the URLs stay short. */
+/** The latest row of each item, or the clip each text stands on (clip-takes.ts), read in chunks so
+ * the URLs stay short. */
 async function latest(
   fetchFn: FetchFn,
   ctx: Parameters<Command['run']>[1],
@@ -125,13 +128,16 @@ async function latest(
     const r = await get(
       fetchFn,
       ctx,
-      `/rest/v1/content_items?select=item_id,version,approval_status,kind,provenance${filter}&order=item_id,version.desc`,
+      `/rest/v1/content_items?select=item_id,version,approval_status,kind,provenance,withdrawn${filter}&order=item_id,version.desc`,
     );
     if (!r.ok) return r;
+    if (clips) {
+      for (const [key, row] of standingClips(r.data as Row[])) rows.set(key, row);
+      continue;
+    }
     for (const row of r.data as Row[]) {
-      const key = clips ? (row.provenance?.sourceItemId ?? row.item_id) : row.item_id;
-      const prev = rows.get(key);
-      if (!prev || row.version > prev.version) rows.set(key, row);
+      const prev = rows.get(row.item_id);
+      if (!prev || row.version > prev.version) rows.set(row.item_id, row);
     }
   }
   return { ok: true, rows };

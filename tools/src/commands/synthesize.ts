@@ -46,6 +46,7 @@ import {
   type ContentItem,
   type TtsVoiceSettings,
 } from '@soro/content-schema';
+import { standingClips } from '../lib/clip-takes.ts';
 import {
   clipFingerprint,
   fsClipStore,
@@ -212,10 +213,10 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
           );
         });
       }
-      // The backend's newest clip of each text. A text whose clip is there already, waiting for
+      // The clip each text stands on in the backend (clip-takes.ts). A text whose clip is there already, waiting for
       // review, decided or sent back, is not voiced again by --unit (2026-12-28: a clip in review is
       // not in the course yet, so it used to be voiced, and refused, again).
-      // --redo-requested (FR-023): also the clips whose latest version has changes requested,
+      // --redo-requested (FR-023): also the clips with no take to use, the last one sent back,
       // voiced as a new version after the backend's latest.
       const backendVersion = new Map<string, number>();
       const redo = new Set<string>();
@@ -238,39 +239,32 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
             `/rest/v1/content_items?select=item_id,version,approval_status,provenance,withdrawn&kind=eq.audio&provenance->>sourceItemId=in.(${list.join(',')})&order=item_id,version.desc`,
           );
           if (!r.ok) return r.outcome;
-          const newest = new Map<
-            string,
-            { status: string; version: number; itemId: string; current: boolean }
-          >();
-          for (const row of r.data as {
+          const clipRows = r.data as {
             item_id: string;
             version: number;
             approval_status: string;
             provenance: { sourceItemId?: string; sourceItemVersion?: number } | null;
             withdrawn?: boolean;
-          }[]) {
+          }[];
+          for (const row of clipRows) {
             backendVersion.set(
               row.item_id,
               Math.max(backendVersion.get(row.item_id) ?? 0, row.version),
             );
-            const key = row.provenance?.sourceItemId ?? row.item_id;
-            const prev = newest.get(key);
-            if (!prev || row.version > prev.version) {
-              newest.set(key, {
-                status: row.approval_status,
-                version: row.version,
-                itemId: row.item_id,
-                // Withdrawn, or made from an earlier version of the text: it needs a new clip.
-                current:
-                  !row.withdrawn &&
-                  (row.provenance?.sourceItemVersion ?? Infinity) >=
-                    (latest.get(key)?.version ?? 0),
-              });
-            }
           }
-          if (unitArg !== undefined) ids = ids.filter((id) => !newest.get(id)?.current);
-          for (const [source, n] of newest) {
-            if (values['redo-requested'] && n.status === 'changes_requested') {
+          const standing = standingClips(clipRows);
+          // Withdrawn, or made from an earlier version of the text: it needs a new clip.
+          const current = (id: string) => {
+            const row = standing.get(id);
+            return (
+              !!row &&
+              !row.withdrawn &&
+              (row.provenance?.sourceItemVersion ?? Infinity) >= (latest.get(id)?.version ?? 0)
+            );
+          };
+          if (unitArg !== undefined) ids = ids.filter((id) => !current(id));
+          for (const [source, row] of standing) {
+            if (values['redo-requested'] && row.approval_status === 'changes_requested') {
               redo.add(source);
               if (!ids.includes(source)) ids.push(source);
             }

@@ -96,7 +96,7 @@ one at a time. The call it follows never waits for it or fails because of it.
 | `GET /media/clip/:itemId/:version` | R | – | The clip bytes from the clip cache (or drafts). `404 CLIP_MISSING` if absent. Language-scoped. |
 | `GET /media/master/:itemId/:version` | R | – | The untrimmed master of a trimmed word clip, for the cut view. |
 | `POST /takes/choose` `{itemId, version, note?}` | R | `review decide --item` per version | Approves that version; requests changes on the other takes in review ("another take chosen"). |
-| Request a new take | R | `POST /decisions` with `requestChanges` on the clip | |
+| `POST /takes/request` `{itemId, note}` | R | `review decide --item` per version | Asks for a new take of a clip with several: sends back every take in review, with the reason. A clip with one take uses `POST /decisions` with `requestChanges`. |
 
 ## Drafting and synthesis (paid; two steps)
 

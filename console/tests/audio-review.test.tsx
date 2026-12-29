@@ -101,6 +101,7 @@ function setup(routes: Record<string, Parameters<typeof fakeBridge>[0][string]> 
     'GET /session': ok(REVIEWER),
     [LIST]: ok(ENTRIES),
     'POST /takes/choose': ok({ chosen: {}, others: [] }),
+    'POST /takes/request': ok({ sentBack: [] }),
     'POST /decisions': ok({ item: {} }),
     ...media,
     ...routes,
@@ -191,6 +192,22 @@ describe('audio review screen', () => {
     expect(screen.getByTestId('live-region').textContent).toBe('Approved li.wG');
   });
 
+  it('asking for a new take of a clip with several sends them all back', async () => {
+    const { bridge } = setup();
+    await screen.findByRole('region', { name: 'Clip for li.wG' });
+    await key('r');
+    fireEvent.change(within(screen.getByRole('dialog')).getByRole('textbox'), {
+      target: { value: 'cut off at the end' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request a new take' }));
+    await waitFor(() =>
+      expect(posts(bridge.calls, '/takes/request')).toEqual([
+        { courseId: 'zz-synthetic-dev', itemId: 'zz.aG', note: 'cut off at the end' },
+      ]),
+    );
+    expect(posts(bridge.calls, '/decisions')).toEqual([]);
+  });
+
   it('a single clip is approved as one decision on its version', async () => {
     const { bridge } = setup();
     await screen.findByRole('region', { name: 'Clip for li.wG' });
@@ -264,8 +281,9 @@ describe('audio review screen', () => {
   it('r requests a new take with a reason', async () => {
     const { bridge } = setup();
     await screen.findByRole('region', { name: 'Clip for li.wG' });
+    await key('j');
     await key('r');
-    const dialog = screen.getByRole('dialog', { name: 'Request a new take of li.wG' });
+    const dialog = screen.getByRole('dialog', { name: 'Request a new take of li.wH' });
     fireEvent.change(within(dialog).getByLabelText('Reason (required)'), {
       target: { value: 'tone is flat' },
     });
@@ -274,7 +292,7 @@ describe('audio review screen', () => {
       expect(posts(bridge.calls, '/decisions')).toEqual([
         {
           courseId: 'zz-synthetic-dev',
-          target: { item: 'zz.aG' },
+          target: { item: 'zz.aH' },
           version: 2,
           pass: 'audio',
           decision: 'requestChanges',

@@ -33,6 +33,7 @@ import {
   type LearningItem,
   type Sentence,
 } from '@soro/content-schema';
+import { standingClips } from '../lib/clip-takes.ts';
 import { get, post, type FetchFn } from '../lib/backend.ts';
 import { bundleInvalid, loadBundle } from '../lib/bundle.ts';
 import { checkCommand } from './check.ts';
@@ -253,7 +254,7 @@ const takeView = (r: ItemRow & { provenance?: ClipProvenance }) => ({
   validation: reviewView(r).validation,
 });
 
-/** The latest version of each item, by ID. */
+/** The latest version of each item, by ID; for clips, the one each text stands on, by the text. */
 async function latestRows(fetchFn: FetchFn, ctx: Context, ids: string[], clips = false) {
   if (!ids.length)
     return {
@@ -272,11 +273,11 @@ async function latestRows(fetchFn: FetchFn, ctx: Context, ids: string[], clips =
   );
   if (!r.ok) return { ok: false as const, outcome: r.outcome };
   const all = r.data as (ItemRow & { provenance?: ClipProvenance })[];
+  if (clips) return { ok: true as const, rows: standingClips(all), all };
   const rows = new Map<string, ItemRow & { provenance?: ClipProvenance }>();
   for (const row of all) {
-    const key = clips ? (row.provenance?.sourceItemId ?? row.item_id) : row.item_id;
-    const prev = rows.get(key);
-    if (!prev || row.version > prev.version) rows.set(key, row);
+    const prev = rows.get(row.item_id);
+    if (!prev || row.version > prev.version) rows.set(row.item_id, row);
   }
   return { ok: true as const, rows, all };
 }

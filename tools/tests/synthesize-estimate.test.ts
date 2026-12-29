@@ -157,12 +157,12 @@ describe('content synthesize --redo-requested', () => {
     {
       item_id: 'zz.aB',
       version: 1,
-      approval_status: 'approved',
+      approval_status: 'changes_requested',
       provenance: { sourceItemId: 'zz.wB' },
     },
   ];
 
-  it('adds clips whose latest version has changes requested, and voices them as a new version', async () => {
+  it('adds clips with no take to use, and voices them as a new version', async () => {
     const s = setup({ backendClips: requested });
     expect(await s.run(['--unit', 'u1', '--redo-requested', '--local-only'])).toBe(0);
     const read = s.calls.find((c) => c.method === 'GET')!;
@@ -172,8 +172,17 @@ describe('content synthesize --redo-requested', () => {
     };
     const redone = run.items.filter((i) => i.itemId === 'zz.aB');
     expect(redone.length).toBe(takes(s));
-    // After versions 1 (approved) and 2 (changes requested): the new takes start at version 3.
+    // After versions 1 and 2, both sent back: the new takes start at version 3.
     expect(Math.min(...redone.map((i) => i.version))).toBe(3);
+  });
+
+  // 2026-12-29: found by the unit journey. The take passed over is recorded as sent back, and as the
+  // newest version it made an approved clip look like one to pay for again.
+  it('a clip whose first take was approved and second passed over is not voiced again', async () => {
+    const [passedOver, first] = requested;
+    const s = setup({ backendClips: [passedOver!, { ...first!, approval_status: 'approved' }] });
+    expect(await s.run(['--unit', 'u1', '--redo-requested', '--estimate'])).toBe(0);
+    expect(s.result().data!.sources).not.toContain('zz.wB');
   });
 
   it('without --redo-requested, a requested clip is not voiced again', async () => {

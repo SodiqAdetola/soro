@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { checkKindOf } from '@soro/content-schema';
 import { loadBundle } from '../../lib/bundle.ts';
 import { readClip, readMaster } from '../media.ts';
-import { operation } from '../operation.ts';
+import { operation, type RunCommand } from '../operation.ts';
 import { API_PREFIX } from '../server.ts';
 import { courseFor } from './common.ts';
 
@@ -161,6 +161,25 @@ const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
 const version = z.coerce.number().int().min(1);
 const ANOTHER_TAKE = 'another take chosen';
 
+/** A clip's takes in review, as `soro review queue --pass audio` lists them. */
+async function takesInReview(run: RunCommand, language: string, itemId: string) {
+  const queue = await run('review queue', { pass: 'audio', language });
+  if (!queue.ok) return { ok: false as const, result: queue };
+  return {
+    ok: true as const,
+    versions: (queue.data as { itemId: string; version: number }[])
+      .filter((r) => r.itemId === itemId)
+      .map((r) => r.version)
+      .sort((a, b) => a - b),
+  };
+}
+
+const notInReview = (itemId: string, message: string) => ({
+  ok: false,
+  errors: [{ code: 'TAKE_NOT_IN_REVIEW', itemId, message }],
+  warnings: [],
+});
+
 export const audioReviewOperations = [
   operation({
     method: 'GET',
@@ -192,25 +211,11 @@ export const audioReviewOperations = [
     async handle({ body, session, config, run }) {
       const course = courseFor(config, session, body.courseId);
       if (!course.ok) return course.result;
-      // The clip's takes in review, as `soro review queue --pass audio` lists them.
-      const queue = await run('review queue', { pass: 'audio', language: course.targetLanguage });
-      if (!queue.ok) return queue;
-      const inReview = (queue.data as { itemId: string; version: number }[])
-        .filter((r) => r.itemId === body.itemId)
-        .map((r) => r.version);
-      if (!inReview.includes(body.version)) {
-        return {
-          ok: false,
-          errors: [
-            {
-              code: 'TAKE_NOT_IN_REVIEW',
-              itemId: body.itemId,
-              message: `version ${body.version} is not in review`,
-            },
-          ],
-          warnings: [],
-        };
-      }
+      const takes = await takesInReview(run, course.targetLanguage, body.itemId);
+      if (!takes.ok) return takes.result;
+      const inReview = takes.versions;
+      if (!inReview.includes(body.version))
+        return notInReview(body.itemId, `version ${body.version} is not in review`);
       const decide = (v: number, approve: boolean) =>
         run('review decide', {
           item: body.itemId,
@@ -223,7 +228,7 @@ export const audioReviewOperations = [
       const chosen = await decide(body.version, true);
       if (!chosen.ok) return chosen;
       const others: { version: number; ok: boolean; errors: unknown[] }[] = [];
-      for (const v of inReview.filter((x) => x !== body.version).sort((a, b) => a - b)) {
+      for (const v of inReview.filter((x) => x !== body.version)) {
         const r = await decide(v, false);
         others.push({ version: v, ok: r.ok, errors: r.errors });
       }
@@ -231,6 +236,39 @@ export const audioReviewOperations = [
         ok: others.every((o) => o.ok),
         data: { chosen: { itemId: body.itemId, version: body.version }, others },
         errors: others.flatMap((o) => o.errors as never[]),
+        warnings: [],
+      };
+    },
+  }),
+  // A new take is asked for when none of the takes will do, so every take still in review is sent
+  // back with the reason. One left in review would keep the clip from being voiced again.
+  operation({
+    method: 'POST',
+    path: '/takes/request',
+    saves: 'review decisions',
+    gateway: 'R',
+    body: z.strictObject({ courseId: id, itemId: id, note: z.string().trim().min(1).max(2000) }),
+    async handle({ body, session, config, run }) {
+      const course = courseFor(config, session, body.courseId);
+      if (!course.ok) return course.result;
+      const takes = await takesInReview(run, course.targetLanguage, body.itemId);
+      if (!takes.ok) return takes.result;
+      if (!takes.versions.length) return notInReview(body.itemId, 'no take is in review');
+      const sentBack: { version: number; ok: boolean; errors: unknown[] }[] = [];
+      for (const v of takes.versions) {
+        const r = await run('review decide', {
+          item: body.itemId,
+          version: String(v),
+          pass: 'audio',
+          'request-changes': true,
+          note: body.note,
+        });
+        sentBack.push({ version: v, ok: r.ok, errors: r.errors });
+      }
+      return {
+        ok: sentBack.every((s) => s.ok),
+        data: { itemId: body.itemId, sentBack },
+        errors: sentBack.flatMap((s) => s.errors as never[]),
         warnings: [],
       };
     },

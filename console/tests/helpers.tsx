@@ -36,7 +36,9 @@ export const refused = (status: number, code: string): Answer => ({
 });
 
 /** A fake bridge: `routes` maps "METHOD /path" to an answer (or a function of the call). */
-export function fakeBridge(routes: Record<string, Answer | ((call: BridgeCall) => Answer)>) {
+export function fakeBridge(
+  routes: Record<string, Answer | ((call: BridgeCall) => Answer | Promise<Answer>)>,
+) {
   const calls: BridgeCall[] = [];
   const fetchFn = jest.fn(async (url: string, init: RequestInit = {}) => {
     const path = url.replace(/^\/local\/v1/, '');
@@ -49,7 +51,8 @@ export function fakeBridge(routes: Record<string, Answer | ((call: BridgeCall) =
     calls.push(call);
     const route =
       routes[`${call.method} ${path}`] ?? routes[`${call.method} ${path.split('?')[0]}`];
-    const answer = typeof route === 'function' ? route(call) : (route ?? refused(404, 'NOT_FOUND'));
+    const answer =
+      typeof route === 'function' ? await route(call) : (route ?? refused(404, 'NOT_FOUND'));
     // jsdom has no Response: the fields the bridge client reads.
     const status = answer.status ?? 200;
     if ('bytes' in answer) {

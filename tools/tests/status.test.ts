@@ -78,6 +78,15 @@ describe('soro status', () => {
     expect(u2.counts.clips.inReview).toBe(1);
   });
 
+  it('a clip whose first take was approved and the others passed over is approved', async () => {
+    const fx = buildConsoleFixtures();
+    for (const r of fx.rows.filter((x) => x.item_id === 'zz.aG'))
+      r.approval_status = r.version === 2 ? 'approved' : 'changes_requested';
+    const u2 = unit((await status(['--unit', 'u2'], { fx })).data.units, 'u2');
+    expect(u2.counts.clips).toMatchObject({ inReview: 0, changesRequested: 0 });
+    expect(u2.counts.items.voiced + u2.counts.items.released).toBe(1);
+  });
+
   it('u3: voiced, released, spot-checked over its current scope, and ready', async () => {
     const { data } = await status(['--unit', 'u3']);
     const u3 = unit(data.units, 'u3');

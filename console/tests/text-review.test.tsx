@@ -422,6 +422,20 @@ describe('text review screen', () => {
     expect(screen.getByTestId('undo-bar').textContent).toContain(`Approving “${marked}”.`);
   });
 
+  it('never goes back to an entry whose decision is still being recorded', async () => {
+    let recorded = () => {};
+    const slow = new Promise<ReturnType<typeof ok>>((resolve) => {
+      recorded = () => resolve(ok({ decided: [], undecided: [] }));
+    });
+    setup({ [LIST]: ok(ENTRIES.slice(0, 2)), 'POST /decisions': () => slow }, REVIEWER, 10_000);
+    await screen.findByRole('region', { name: 'Learning item li.wA' });
+    await key('a');
+    await key('a'); // the last entry: held, while the first is on its way
+    expect(current().getAttribute('aria-label')).toBe('Sentence s.p1');
+    await act(async () => recorded());
+    expect(current().getAttribute('aria-label')).toBe('Sentence s.p1');
+  });
+
   // Added 2026-12-27: a finished queue says so in plain words and offers the next step.
   it('when the last entry is decided: what was approved, and a button for the next step', async () => {
     const zero = {

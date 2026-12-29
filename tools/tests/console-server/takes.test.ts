@@ -38,7 +38,7 @@ async function viaCli(argvs: string[][]) {
   return { calls: strip(be.calls), rows: fx.rows };
 }
 
-async function viaBridge(body: unknown) {
+async function viaBridge(body: unknown, path = '/takes/choose') {
   const fx = buildConsoleFixtures();
   const handler = contentHandler(fx.rows);
   const be = fakeSupabase(USERS, (c) => handler(c));
@@ -48,7 +48,7 @@ async function viaBridge(body: unknown) {
     operations: OPERATIONS,
     roots: { courses: fx.courses },
   });
-  const r = await api('POST', '/takes/choose', reviewerToken, body);
+  const r = await api('POST', path, reviewerToken, body);
   return { r, calls: strip(be.calls), rows: fx.rows };
 }
 
@@ -135,5 +135,51 @@ describe('POST /takes/choose', () => {
     });
     expect(outcomeOf(r)).toMatchObject({ ok: false, errors: [{ code: 'CONFLICT' }] });
     expect(be.calls.filter((c) => c.url.endsWith('content_review_decision'))).toHaveLength(1);
+  });
+});
+
+// 2026-12-29, found by the unit journey: only the take playing was sent back, so the clip stayed in
+// review on its other take and was never voiced again.
+describe('POST /takes/request', () => {
+  it('sends back every take in review with the reason, as the CLI would', async () => {
+    const note = 'cut off at the end';
+    const bridge = await viaBridge(
+      { courseId: COURSE_ID, itemId: 'zz.aG', note },
+      '/takes/request',
+    );
+    expect(outcomeOf(bridge.r)).toMatchObject({ ok: true });
+    const back = (v: string) =>
+      ['review', 'decide', '--item', 'zz.aG', '--version', v, '--pass', 'audio'].concat([
+        '--request-changes',
+        '--note',
+        note,
+      ]);
+    const cli = await viaCli([
+      ['review', 'queue', '--pass', 'audio', '--language', LANGUAGE],
+      ...['2', '3', '4'].map(back),
+    ]);
+    expect(bridge.calls).toEqual(cli.calls);
+    expect(status(bridge.rows)).toEqual([
+      [1, 'approved'],
+      [2, 'changes_requested'],
+      [3, 'changes_requested'],
+      [4, 'changes_requested'],
+    ]);
+  });
+
+  it('needs a reason, and a take in review', async () => {
+    const bad = await viaBridge(
+      { courseId: COURSE_ID, itemId: 'zz.aG', note: ' ' },
+      '/takes/request',
+    );
+    expect(outcomeOf(bad.r).ok).toBe(false);
+    const none = await viaBridge(
+      { courseId: COURSE_ID, itemId: 'zz.wA', note: 'too fast' },
+      '/takes/request',
+    );
+    expect(outcomeOf(none.r)).toMatchObject({
+      ok: false,
+      errors: [{ code: 'TAKE_NOT_IN_REVIEW' }],
+    });
   });
 });

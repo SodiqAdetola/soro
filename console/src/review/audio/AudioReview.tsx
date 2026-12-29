@@ -70,8 +70,10 @@ export function AudioReview({
   const [index, setIndex] = useState(0);
   const [takeAt, setTakeAt] = useState(0);
   const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
-  /** The clip whose decision is held for Undo: not sent yet, skipped when moving. */
-  const [heldKey, setHeldKey] = useState<string>();
+  /** Clips whose decision is held for Undo or on its way (see TextReview). */
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const settle = (key: string) =>
+    setPending((s) => new Set([...s].filter((other) => other !== key)));
   const undoable = useUndoableDecision(undoMs);
   const playTip = useTooltip();
   const [player, setPlayer] = useState<PlayerState>({ kind: 'idle' });
@@ -152,7 +154,7 @@ export function AudioReview({
     for (let i = 1; i <= entries.length; i++) {
       const at = (index + step * i + entries.length) % entries.length;
       const k = keyOf(entries[at]!);
-      if (!decided.has(k) && k !== heldKey) return moveTo(at, play);
+      if (!decided.has(k) && !pending.has(k)) return moveTo(at, play);
     }
   };
 
@@ -185,8 +187,9 @@ export function AudioReview({
     clips.stop();
     setDialog(false);
     setNotice(undefined);
-    setHeldKey(key);
-    const skip = (e: AudioReviewEntry) => decided.has(keyOf(e)) || keyOf(e) === key;
+    setPending((s) => new Set(s).add(key));
+    const skip = (e: AudioReviewEntry) =>
+      decided.has(keyOf(e)) || pending.has(keyOf(e)) || keyOf(e) === key;
     const next = entries.findIndex((e, i) => i > at && !skip(e));
     const wrap = entries.findIndex((e) => !skip(e));
     if (next >= 0 || wrap >= 0) {
@@ -200,7 +203,7 @@ export function AudioReview({
         setBusy(true);
         const r = await send();
         setBusy(false);
-        setHeldKey((h) => (h === key ? undefined : h));
+        settle(key);
         if (r.outcome.ok) {
           setDecided((d) => new Set(d).add(key));
           announce(done);
@@ -221,7 +224,7 @@ export function AudioReview({
         setNotice(issueText(r.outcome.errors[0]));
       },
       restore: () => {
-        setHeldKey(undefined);
+        settle(key);
         setIndex(at);
         setFocusTick((n) => n + 1);
         announce(t('console.undo.undone', { id: target.ownerId }));
@@ -230,7 +233,7 @@ export function AudioReview({
   };
 
   const approve = () => {
-    if (!entry || !take || busy || decided.has(keyOf(entry)) || keyOf(entry) === heldKey) return;
+    if (!entry || !take || busy || decided.has(keyOf(entry)) || pending.has(keyOf(entry))) return;
     if (unplayable.has(take.clipUrl)) return;
     const chosen = take;
     const several = entry.takes.length > 1;
@@ -253,17 +256,21 @@ export function AudioReview({
   const requestTake = (reason: string) => {
     if (!entry || !take) return;
     const chosen = take;
+    // None of the takes will do, so all of them are sent back, not only the one playing.
+    const several = entry.takes.length > 1;
     hold(
       t('console.undo.requestingTake', { id: entry.ownerId }),
       () =>
-        auth.review.decide({
-          courseId,
-          target: { item: chosen.itemId },
-          version: chosen.version,
-          pass: 'audio',
-          decision: 'requestChanges',
-          note: reason,
-        }),
+        several
+          ? auth.review.requestTake(courseId, chosen.itemId, reason)
+          : auth.review.decide({
+              courseId,
+              target: { item: chosen.itemId },
+              version: chosen.version,
+              pass: 'audio',
+              decision: 'requestChanges',
+              note: reason,
+            }),
       t('console.audio.requested', { ownerId: entry.ownerId }),
     );
   };
@@ -317,7 +324,7 @@ export function AudioReview({
       case 'undo':
         return void undoable.undo();
       case 'reject':
-        if (entry && !decided.has(keyOf(entry)) && keyOf(entry) !== heldKey) {
+        if (entry && !decided.has(keyOf(entry)) && !pending.has(keyOf(entry))) {
           clips.stop();
           setDialog(true);
         }
@@ -358,7 +365,7 @@ export function AudioReview({
   const done = entries.filter((e) => decided.has(keyOf(e))).length;
   const left = entries.length - done;
   const alreadyDecided = !!entry && decided.has(keyOf(entry));
-  const isDecided = alreadyDecided || (!!entry && keyOf(entry) === heldKey);
+  const isDecided = alreadyDecided || (!!entry && pending.has(keyOf(entry)));
   const playingThis = !!take && player.kind === 'playing' && player.url === take.clipUrl;
   const isMaintainer = auth.state.kind === 'signedIn' && auth.state.session.isMaintainer;
 

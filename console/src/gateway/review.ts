@@ -39,6 +39,8 @@ export interface ReviewGateway {
   listAudioReview(courseId: string, unitId: string): Promise<Result<AudioReviewEntry[]>>;
   /** Approves one take and requests changes on the others (POST /takes/choose). */
   chooseTake(courseId: string, itemId: string, version: number): Promise<Result<unknown>>;
+  /** Asks for a new take: every take still in review is sent back (POST /takes/request). */
+  requestTake(courseId: string, itemId: string, note: string): Promise<Result<unknown>>;
   /** A clip's or master's bytes from a bridge media path (`Take.clipUrl`, `Take.masterUrl`). */
   media(url: string): Promise<Blob | undefined>;
   /** True where the owner screens are in this build (the local console), so the maintainer is
@@ -115,6 +117,8 @@ export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
       ),
     chooseTake: (courseId, itemId, version) =>
       bridge.post('/takes/choose', { courseId, itemId, version }),
+    requestTake: (courseId, itemId, note) =>
+      bridge.post('/takes/request', { courseId, itemId, note }),
     status: (courseId) => bridge.get(`/courses/${encodeURIComponent(courseId)}/status`),
     budget: () => bridge.get('/budget'),
     system: () => bridge.get('/doctor'),

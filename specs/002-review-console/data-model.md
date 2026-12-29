@@ -247,7 +247,7 @@ The state machine is 001 data-model.md "Approval state machine", unchanged.
 | Console action | Transition(s) | Through |
 |---|---|---|
 | Approve (text part or take) | `in_review → approved` | `review decide` |
-| Reject with reason / request new take | `in_review → changes_requested` | `review decide --request-changes` |
+| Reject with reason / request new take (every take in review) | `in_review → changes_requested` | `review decide --request-changes` |
 | Pick take *n* | take *n* `in_review → approved`; other takes in review `→ changes_requested` ("another take chosen") | `review decide` per version |
 | Correct (in review) | old `in_review → changes_requested` ("corrected in review"); new version `drafted → auto_checked → in_review` | `review correct` (submit, check, assign) |
 | Correct (released) | `approved → (v+1) drafted → …` | `content correct` |

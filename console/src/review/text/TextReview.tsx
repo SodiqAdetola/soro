@@ -62,8 +62,10 @@ export function TextReview({
   const [loadErrors, setLoadErrors] = useState<Issue[]>();
   const [index, setIndex] = useState(0);
   const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
-  /** The entry whose decision is held for Undo: not sent yet, skipped when moving. */
-  const [heldId, setHeldId] = useState<string>();
+  /** Entries whose decision is held for Undo or on its way: neither shown as undecided nor decided
+   * twice. More than one: a new decision sends the held one, which takes a moment to record. */
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const settle = (id: string) => setPending((s) => new Set([...s].filter((other) => other !== id)));
   const undoable = useUndoableDecision(undoMs);
   const [outcomes, setOutcomes] = useState<ReadonlyMap<string, 'approve' | 'requestChanges'>>(
     new Map(),
@@ -112,7 +114,7 @@ export function TextReview({
     // Decided entries are skipped.
     for (let i = 1; i <= entries.length; i++) {
       const at = (index + step * i + entries.length) % entries.length;
-      if (!decided.has(entries[at]!.id) && entries[at]!.id !== heldId) {
+      if (!decided.has(entries[at]!.id) && !pending.has(entries[at]!.id)) {
         resetEntryState();
         setIndex(at);
         setNotice(undefined);
@@ -132,14 +134,15 @@ export function TextReview({
   /** A decision on the current entry: held for Undo, then sent (undo.ts). The next undecided
    * entry is shown at once; if recording fails, the entry comes back with the reason. */
   const decide = (decision: 'approve' | 'requestChanges', note?: string) => {
-    if (!entry || !entries || busy || decided.has(entry.id) || entry.id === heldId) return;
+    if (!entry || !entries || busy || decided.has(entry.id) || pending.has(entry.id)) return;
     const target = entry;
     const at = index;
     setDialog(undefined);
-    setHeldId(target.id);
+    setPending((s) => new Set(s).add(target.id));
     resetEntryState();
     setNotice(undefined);
-    const skip = (e: TextReviewEntry) => decided.has(e.id) || e.id === target.id;
+    const skip = (e: TextReviewEntry) =>
+      decided.has(e.id) || pending.has(e.id) || e.id === target.id;
     const next = entries.findIndex((e, i) => i > at && !skip(e));
     const wrap = entries.findIndex((e) => !skip(e));
     if (next >= 0 || wrap >= 0) setIndex(next >= 0 ? next : wrap);
@@ -150,7 +153,7 @@ export function TextReview({
       }),
       send: () => record(target, at, decision, note),
       restore: () => {
-        setHeldId(undefined);
+        settle(target.id);
         resetEntryState();
         setIndex(at);
         setFocusTick((n) => n + 1);
@@ -180,7 +183,7 @@ export function TextReview({
       ...(note ? { note } : {}),
     });
     setBusy(false);
-    setHeldId((h) => (h === target.id ? undefined : h));
+    settle(target.id);
     const data = r.outcome.data as
       { decided?: string[]; failed?: string; undone?: string[] } | undefined;
     if (r.outcome.ok) {
@@ -273,7 +276,7 @@ export function TextReview({
       case 'undo':
         return void undoable.undo();
       case 'reject':
-        return entry && !decided.has(entry.id) && entry.id !== heldId
+        return entry && !decided.has(entry.id) && !pending.has(entry.id)
           ? setDialog({ kind: 'reject' })
           : undefined;
       case 'edit':
@@ -311,7 +314,7 @@ export function TextReview({
   const goals = entry?.kind === 'unitTexts' ? entry.parts : [];
   const accepted = entry?.parts.filter((p) => p.role === 'acceptedAnswer') ?? [];
   const tiles = entry?.parts.filter((p) => p.role === 'tile') ?? [];
-  const isDecided = !!entry && (decided.has(entry.id) || entry.id === heldId);
+  const isDecided = !!entry && (decided.has(entry.id) || pending.has(entry.id));
 
   return (
     <View>

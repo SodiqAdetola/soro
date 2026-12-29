@@ -9,6 +9,8 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
   testMatch: '**/*.spec.ts',
+  // Its own configuration and backend (journey/playwright.config.ts).
+  testIgnore: '**/journey/**',
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
@@ -29,7 +31,7 @@ export default defineConfig({
     },
     {
       name: 'chromium',
-      testIgnore: '**/screens.spec.ts',
+      testIgnore: ['**/screens.spec.ts', '**/journey/**'],
       dependencies: ['screens'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },

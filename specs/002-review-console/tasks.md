@@ -464,9 +464,9 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   bar is it proposed as a validator
 - [ ] T127 Research: an AI listening check for audio (research D19). No call before an estimate and
   the maintainer's agreement
-- [ ] T128 The unit journey in CI (FR-045): `console/e2e/journey/`, on the real migrations and
+- [X] T128 The unit journey in CI (FR-045): `console/e2e/journey/`, on the real migrations and
   policies
-- [ ] T129 CLAUDE.md: the unit journey and `soro doctor` on a copy of real data before any pipeline
+- [X] T129 CLAUDE.md: the unit journey and `soro doctor` on a copy of real data before any pipeline
   or console change is handed back
 
 ---

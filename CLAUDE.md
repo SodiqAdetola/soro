@@ -18,3 +18,12 @@
 
 ## Devices
 - My only physical test device is an iPhone 15. Launch is iOS first. Android is tested only via CI emulators until the pre-release check (T158).
+
+## Before handing back a pipeline or console change
+
+Any change to the content pipeline or the console (tools/, console/, content-schema/, ai/, backend/, validators, record formats, migrations) is handed back only after both of these have run on the finished code, and the reply reports both results, failures included:
+
+1. The full unit journey: `pnpm --filter @soro/console build`, then `pnpm --filter @soro/console journey`.
+2. `soro doctor` on a copy of my real data: `node scripts/doctor-on-copy.mjs --email <my email>`. It only reads my local database and private repository.
+
+Run them one after the other: both empty the test stack. Never run either against my own local backend, and never reset that backend. If one cannot run, say so and why; do not hand the change back as done.
