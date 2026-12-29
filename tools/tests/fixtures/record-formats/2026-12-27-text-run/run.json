@@ -1,0 +1,70 @@
+{
+  "runId": "run",
+  "courseId": "zz-course",
+  "task": "draft.item",
+  "unitId": "u1",
+  "createdAt": "2026-12-27T20:00:00Z",
+  "items": [
+    {
+      "itemId": "zz.a",
+      "version": 1,
+      "languageCode": "zz-synthetic",
+      "kind": "text",
+      "text": "abc",
+      "provenance": {
+        "origin": "aiDrafted",
+        "provider": "fixture",
+        "model": "m-1",
+        "promptId": "draft.item",
+        "promptVersion": "1",
+        "createdAt": "2026-12-27T20:00:00Z"
+      },
+      "approval": {
+        "status": "drafted",
+        "baseline": "Synthetic standard"
+      },
+      "withdrawn": false
+    },
+    {
+      "itemId": "en.a",
+      "version": 1,
+      "languageCode": "en",
+      "kind": "text",
+      "text": "a word",
+      "provenance": {
+        "origin": "aiDrafted",
+        "provider": "fixture",
+        "model": "m-1",
+        "promptId": "draft.item",
+        "promptVersion": "1",
+        "createdAt": "2026-12-27T20:00:00Z"
+      },
+      "approval": {
+        "status": "drafted",
+        "baseline": "Synthetic standard"
+      },
+      "withdrawn": false
+    }
+  ],
+  "learningItems": [
+    {
+      "learningItemId": "li.a",
+      "kind": "word",
+      "unitId": "u1",
+      "formItemIds": ["zz.a"],
+      "meaningItemId": "en.a",
+      "prerequisites": []
+    }
+  ],
+  "sentences": [
+    {
+      "sentenceId": "s.a",
+      "unitId": "u1",
+      "targetItemId": "zz.a",
+      "meaningItemId": "en.a",
+      "learningItemIds": ["li.a"],
+      "targetTileItemIds": ["zz.a"],
+      "baseTileItemIds": ["en.a"]
+    }
+  ]
+}

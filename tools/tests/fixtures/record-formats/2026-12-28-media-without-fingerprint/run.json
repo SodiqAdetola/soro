@@ -1,0 +1,33 @@
+{
+  "runId": "run",
+  "courseId": "zz-course",
+  "task": "tts.synthesize",
+  "createdAt": "2026-12-28T02:00:00Z",
+  "items": [
+    {
+      "itemId": "zz.a.audio",
+      "version": 1,
+      "languageCode": "zz-synthetic",
+      "kind": "audio",
+      "text": "abc",
+      "mediaPath": "media/zz.a.audio.v1.wav",
+      "provenance": {
+        "origin": "aiSynthesized",
+        "provider": "fixture",
+        "model": "tts-1",
+        "voiceId": "v1",
+        "voiceName": "Zed A",
+        "settings": {},
+        "sourceItemId": "zz.a",
+        "sourceItemVersion": 1,
+        "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "createdAt": "2026-12-28T02:00:00Z"
+      },
+      "approval": {
+        "status": "drafted",
+        "baseline": "Synthetic standard"
+      },
+      "withdrawn": false
+    }
+  ]
+}

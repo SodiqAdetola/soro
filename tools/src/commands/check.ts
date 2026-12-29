@@ -23,7 +23,7 @@ import {
   validatorApplies,
   type ContentItem,
 } from '@soro/content-schema';
-import { get, post, type FetchFn } from '../lib/backend.ts';
+import { getAll, post, type FetchFn } from '../lib/backend.ts';
 import { formatBundleError, loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
@@ -111,16 +111,16 @@ export function checkCommand(
 
       const enc = encodeURIComponent(lang);
       const status = recheck ? 'in.(auto_checked,in_review)' : 'eq.drafted';
-      const drafts = await get(
+      const drafts = await getAll(
         fetchFn,
         ctx,
         `/rest/v1/content_items?select=${COLUMNS}&approval_status=${status}&language_code=eq.${enc}&order=item_id,version`,
       );
       if (!drafts.ok) return drafts.outcome;
-      const approved = await get(
+      const approved = await getAll(
         fetchFn,
         ctx,
-        `/rest/v1/content_items?select=${COLUMNS}&approval_status=eq.approved&withdrawn=is.false&language_code=eq.${enc}`,
+        `/rest/v1/content_items?select=${COLUMNS}&approval_status=eq.approved&withdrawn=is.false&language_code=eq.${enc}&order=item_id,version`,
       );
       if (!approved.ok) return approved.outcome;
       const state = await post(fetchFn, ctx, '/rest/v1/rpc/content_policy_state', {

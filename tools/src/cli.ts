@@ -12,9 +12,11 @@ import { budgetStatusCommand } from './commands/budget.ts';
 import { consoleCommand, defaultConsoleDeps } from './commands/console.ts';
 import { courseInitCommand } from './commands/course-init.ts';
 import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
+import { contentMigrateCommand } from './commands/content-migrate.ts';
 import { contentPullCommand } from './commands/content-pull.ts';
 import { contentSaveCommand } from './commands/content-save.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
+import { doctorCommand } from './commands/doctor.ts';
 import { designCommands } from './commands/design.ts';
 import {
   defaultDraftDeps,
@@ -76,9 +78,11 @@ export const COMMANDS: Command[] = [
   packPublishCommand((u, i) => fetch(u, i)),
   contentPullCommand((u, i) => fetch(u, i)),
   contentSaveCommand,
+  contentMigrateCommand,
   ...evalCommands(defaultEvalDeps()),
   statusCommand((u, i) => fetch(u, i)),
   budgetStatusCommand(),
+  doctorCommand(),
   consoleCommand(defaultConsoleDeps(() => COMMANDS)),
 ];
 

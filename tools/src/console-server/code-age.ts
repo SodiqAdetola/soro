@@ -7,7 +7,7 @@ import path from 'node:path';
 const SOURCES = ['tools/src', 'content-schema/src', 'engine/src', 'ai/src'];
 
 /** The newest change to a source file under the packages the console runs. */
-function newest(repoRoot: string): number {
+export function newestSource(repoRoot: string): number {
   let at = 0;
   for (const p of SOURCES) {
     const dir = path.join(repoRoot, p);
@@ -21,6 +21,6 @@ function newest(repoRoot: string): number {
 
 /** Called at the start; the function it returns says whether the code is newer now. */
 export function codeAge(repoRoot: string): () => boolean {
-  const started = newest(repoRoot);
-  return () => newest(repoRoot) > started;
+  const started = newestSource(repoRoot);
+  return () => newestSource(repoRoot) > started;
 }

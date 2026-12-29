@@ -35,9 +35,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { contentItemSchema, isApprovalValid, type ContentItem } from '@soro/content-schema';
-import { get, type FetchFn } from '../lib/backend.ts';
+import { getAll, type FetchFn } from '../lib/backend.ts';
 import { bundleInvalid, loadBundle, type LoadedBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
+import { migrateRecords } from '../lib/record-migrations.ts';
 import { sameLearningItem, supersededItemIds } from '../lib/draft-records.ts';
 import type { Issue } from '../lib/issues.ts';
 import {
@@ -93,15 +94,19 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
     name: 'content pull',
     summary:
       'Write approved items, with their approval records, from the backend into the course’s items.json.',
-    usage: 'soro content pull --course <id> [--drafts <dir>] [--courses <dir>] [--content <dir>]',
+    usage:
+      'soro content pull --course <id> [--dry-run] [--drafts <dir>] [--courses <dir>] [--content <dir>]',
     options: {
       course: { type: 'string' },
+      'dry-run': { type: 'boolean' },
       drafts: { type: 'string' },
       courses: { type: 'string' },
       content: { type: 'string' },
     },
     async run(values, ctx): Promise<Outcome> {
       if (typeof values.course !== 'string') throw new UsageError('--course is required');
+      // --dry-run says what would change and writes nothing (`soro doctor`).
+      const dryRun = values['dry-run'] === true;
       const root = contentRoot(values, ctx);
       const courseDir = findCourseDir(root, values.course, coursesRoot(values, ctx));
       if (!courseDir) return failed('COURSE_NOT_FOUND', values.course);
@@ -125,11 +130,16 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
 
       // Content items of superseded draft runs, left out below.
       const drafts = draftsRoot(values, ctx);
+      // Records in an older format are upgraded first, never flagged (lib/record-migrations.ts).
+      migrateRecords(
+        { courses: path.dirname(courseDir), drafts: drafts.ok ? drafts.dir : undefined },
+        { now: new Date(), dryRun },
+      );
       const superseded = drafts.ok
         ? supersededItemIds(path.join(drafts.dir, values.course))
         : new Set<string>();
 
-      const r = await get(
+      const r = await getAll(
         fetchFn,
         ctx,
         `/rest/v1/content_items?select=${COLUMNS}&approval_status=eq.approved&withdrawn=is.false` +
@@ -175,6 +185,12 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
       const index = new Map(local.map((i, n) => [i.itemId, n]));
       const next = [...local];
       const counts = { added: 0, updated: 0, unchanged: 0 };
+      const changed: string[] = [];
+      const putText = (item: ContentItem) => {
+        const did = put(item);
+        counts[did]++;
+        if (did !== 'unchanged') changed.push(item.itemId);
+      };
       const put = (item: ContentItem): 'added' | 'updated' | 'unchanged' => {
         const at = index.get(item.itemId);
         if (at === undefined) {
@@ -188,7 +204,7 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
       const ofTexts = [...pulled.values()]
         .filter((i) => i.kind !== 'audio')
         .sort((a, b) => (a.itemId < b.itemId ? -1 : 1));
-      for (const item of ofTexts) if (!superseded.has(item.itemId)) counts[put(item)]++;
+      for (const item of ofTexts) if (!superseded.has(item.itemId)) putText(item);
 
       // Drafted records (T297), when a drafts directory is known.
       let records: RecordCounts | null = null;
@@ -213,11 +229,12 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
             base: bundles.get(course.baseLanguage)!.profile!,
           },
           warnings,
+          dryRun,
         });
         records = n;
         // A superseded run's items, only where a record in the course still stands on them.
         for (const item of ofTexts) {
-          if (superseded.has(item.itemId) && used.has(item.itemId)) counts[put(item)]++;
+          if (superseded.has(item.itemId) && used.has(item.itemId)) putText(item);
         }
       }
       const leftOut = ofTexts.filter(
@@ -234,14 +251,23 @@ export function contentPullCommand(fetchFn: FetchFn): Command {
         draftsDir: drafts.ok ? path.join(drafts.dir, values.course) : undefined,
         courseDir,
         warnings,
+        dryRun,
+        changed,
       });
       const linked = linkClips(next, course.targetLanguage);
-      if (counts.added || counts.updated || clips.added || clips.updated || linked) {
+      if (!dryRun && (counts.added || counts.updated || clips.added || clips.updated || linked)) {
         writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
       }
       return {
         ok: true,
-        data: { file, ...counts, superseded: leftOut, records, clips: { ...clips, linked } },
+        data: {
+          file,
+          ...counts,
+          superseded: leftOut,
+          records,
+          clips: { ...clips, linked },
+          changed,
+        },
         errors: [],
         warnings,
       };
@@ -259,6 +285,9 @@ function pullClips(args: {
   draftsDir: string | undefined;
   courseDir: string;
   warnings: Issue[];
+  dryRun: boolean;
+  /** Names each clip it brings. */
+  changed: string[];
 }): { added: number; updated: number } {
   const n = { added: 0, updated: 0 };
   for (const clip of args.clips.sort((a, b) => (a.itemId < b.itemId ? -1 : 1))) {
@@ -292,10 +321,14 @@ function pullClips(args: {
       refuse('MEDIA_HASH_MISMATCH');
       continue;
     }
-    mkdirSync(path.dirname(to), { recursive: true });
-    writeFileSync(to, bytes);
+    if (!args.dryRun) {
+      mkdirSync(path.dirname(to), { recursive: true });
+      writeFileSync(to, bytes);
+    }
     const did = args.put(clip);
-    if (did !== 'unchanged') n[did]++;
+    if (did === 'unchanged') continue;
+    n[did]++;
+    args.changed.push(clip.itemId);
   }
   return n;
 }
@@ -352,6 +385,7 @@ function pullRecords(args: {
     base: NonNullable<LoadedBundle['profile']>;
   };
   warnings: Issue[];
+  dryRun: boolean;
 }): RecordCounts & { used: Set<string> } {
   const { courseDir, warnings } = args;
   const counts = { learningItems: 0, sentences: 0, alternatives: 0, replaced: 0 };
@@ -554,8 +588,10 @@ function pullRecords(args: {
       }
     }
   }
-  writeIfChanged(liFile, learningItems);
-  writeIfChanged(sFile, sentences);
+  if (!args.dryRun) {
+    writeIfChanged(liFile, learningItems);
+    writeIfChanged(sFile, sentences);
+  }
   for (const id of [...learningItems.flatMap(partsOf), ...sentences.flatMap(textsOf)]) used.add(id);
   return done();
 }
