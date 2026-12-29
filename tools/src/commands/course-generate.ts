@@ -9,6 +9,9 @@
 // - A unit whose approved sources cannot fill it (NOT_ENOUGH_SOURCES, e.g. after a withdrawal) is
 //   held: its last generated files are kept unchanged, the command exits non-zero, and the other
 //   units are still written. It never writes a shorter unit.
+// - Before generating, each unit's approved sentences are compared with the plan's sentence rules
+//   (2026-12-28; lib/sentence-coverage.ts): a unit that is too thin is flagged (UNIT_TOO_THIN, a
+//   warning), and --check, the dry run, reports the coverage of every item.
 // - Hand-made exercises (no `generated`) are kept. `audio` is false for a language whose tts.json
 //   provider is "none".
 // Review nodes, section reviews, jump-ahead tests and planned-recycling placement arrive with later
@@ -20,6 +23,7 @@ import {
   coursePlanSchema,
   designHash,
   isSectionApproved,
+  planUnitsInOrder,
   spineSchema,
   templatesFileSchema,
   TTS_NO_PROVIDER,
@@ -39,12 +43,15 @@ import {
   assembleUnit,
   type AssembleError,
   type PlanUnitRef,
+  type SentenceCoverage,
 } from '@soro/engine';
-import { loadBundle } from '../lib/bundle.ts';
+import { bundleInvalid, loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
+import { coverageShortfalls, unitCoverage } from '../lib/sentence-coverage.ts';
 import { contentRoot, coursesRoot, findCourseDir, isPublicLocation } from '../lib/paths.ts';
+import { unitTextIds } from '../lib/unit-texts.ts';
 
 type Json = Record<string, unknown>;
 const readJson = <T = unknown>(f: string, fallback?: T): T =>
@@ -111,10 +118,9 @@ export type Generated = {
   held: string[];
 };
 
-/** Generation as a pure function of the course files (apart from reading git history). */
-export function generateCourse(input: CourseFilesIn): Generated {
-  const errors: Issue[] = [];
-  const held: string[] = [];
+/** What exercises may be made from: the approved texts, each text's approved clip, and the learning
+ * items whose every part is approved. */
+export function generationSources(input: CourseFilesIn) {
   const approved = input.items.filter((i) => i.approval.status === 'approved' && !i.withdrawn);
   const texts = Object.fromEntries(
     approved
@@ -132,6 +138,14 @@ export function generateCourse(input: CourseFilesIn): Generated {
   const pool = input.learningItems.filter(
     (li) => approvedIds.has(li.meaningItemId) && li.formItemIds.every((f) => approvedIds.has(f)),
   );
+  return { texts, clips, pool };
+}
+
+/** Generation as a pure function of the course files (apart from reading git history). */
+export function generateCourse(input: CourseFilesIn): Generated {
+  const errors: Issue[] = [];
+  const held: string[] = [];
+  const { texts, clips, pool } = generationSources(input);
 
   const oldCourse = input.course;
   const oldSections = ((oldCourse.sections as Json[] | undefined) ?? []) as Json[];
@@ -247,9 +261,10 @@ export function generateCourse(input: CourseFilesIn): Generated {
         unitId: pu.unitId,
         order: pu.order,
         stage: pu.stage,
-        canDoItemId: (oldUnit?.canDoItemId as string | undefined) ?? `${base}.cando.${pu.unitId}`,
+        canDoItemId:
+          (oldUnit?.canDoItemId as string | undefined) ?? unitTextIds(base, pu.unitId).goal,
         scenarioItemId:
-          (oldUnit?.scenarioItemId as string | undefined) ?? `${base}.scenario.${pu.unitId}`,
+          (oldUnit?.scenarioItemId as string | undefined) ?? unitTextIds(base, pu.unitId).scenario,
         spineUnitId: pu.spineUnitId,
         tipIds: pu.tips.map((t) => t.tipId),
         recycledItemIds: [...pu.recycledItems],
@@ -354,6 +369,35 @@ export function generateCourse(input: CourseFilesIn): Generated {
   return { course, lessons, exercises, errors, held };
 }
 
+/** What each plan unit's approved sentences cover, in course order: before generation, and with
+ * nothing generated. */
+export function courseCoverage(input: CourseFilesIn): (SentenceCoverage & { unitId: string })[] {
+  const texts = new Map(
+    input.items
+      .filter((i) => i.approval.status === 'approved' && !i.withdrawn && i.text !== undefined)
+      .map((i) => [i.itemId, i.text!]),
+  );
+  const learningItems = new Map(input.learningItems.map((li) => [li.learningItemId, li]));
+  return planUnitsInOrder(input.plan)
+    .filter((u) => !input.onlyUnit || input.onlyUnit === u.unitId)
+    .map((unit) => ({
+      unitId: unit.unitId,
+      ...unitCoverage({
+        plan: input.plan,
+        unit,
+        profile: input.profiles.target,
+        learningItems,
+        text: (id) => texts.get(id),
+        sentences: input.sentences.flatMap((s) => {
+          const text = texts.get(s.targetItemId);
+          return s.unitId === unit.unitId && text !== undefined && texts.has(s.meaningItemId)
+            ? [{ text, learningItemIds: s.learningItemIds }]
+            : [];
+        }),
+      }),
+    }));
+}
+
 /** Reads a course directory and everything generation needs. */
 export function loadGenerationInput(
   courseDir: string,
@@ -374,7 +418,7 @@ export function loadGenerationInput(
   if (!templates.success) return failed('TEMPLATES_INVALID', 'templates.json');
   const target = loadBundle(root, String(course.targetLanguage), { requireProfile: true });
   const baseB = loadBundle(root, String(course.baseLanguage), { requireProfile: true });
-  if (!target.ok || !baseB.ok) return failed('BUNDLE_INVALID', 'target or base language');
+  if (!target.ok || !baseB.ok) return bundleInvalid(target, baseB);
   return {
     courseDir,
     plan: plan.data,
@@ -428,6 +472,14 @@ export const courseGenerateCommand: Command = {
       typeof values.unit === 'string' ? values.unit : undefined,
     );
     if ('ok' in input) return input;
+    const coverage = courseCoverage(input);
+    const thin: Issue[] = coverage
+      .filter((c) => c.gaps.length)
+      .map((c) => ({
+        code: 'UNIT_TOO_THIN',
+        unitId: c.unitId,
+        message: coverageShortfalls(c).join('; '),
+      }));
     const out = generateCourse(input);
     if (values.check) {
       const stale =
@@ -438,7 +490,7 @@ export const courseGenerateCommand: Command = {
         ...out.errors,
         ...(stale ? [{ code: 'GENERATED_STALE', message: 'run soro course generate' }] : []),
       ];
-      return { ok: errors.length === 0, errors, warnings: [] };
+      return { ok: errors.length === 0, data: { coverage }, errors, warnings: thin };
     }
     writeJson(path.join(courseDir, 'course.json'), out.course);
     writeJson(path.join(courseDir, 'lessons.json'), out.lessons);
@@ -447,7 +499,7 @@ export const courseGenerateCommand: Command = {
       ok: out.errors.length === 0,
       data: { held: out.held },
       errors: out.errors,
-      warnings: [],
+      warnings: thin,
     };
   },
 };

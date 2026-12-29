@@ -88,7 +88,7 @@ describe('drafting by item and sentence (T259)', () => {
     expect(alt).not.toContain('may use only the items the learner knows');
     // Shown to learners: still only the items offered.
     expect(body('draft.sentence', latest('draft.sentence'))).toContain(
-      'Use only the items listed above',
+      'Use only the learning items and recycled items listed above',
     );
   });
 

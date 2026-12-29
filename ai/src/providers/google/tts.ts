@@ -5,7 +5,7 @@
 //
 // The request matches AI Studio's "Get code" for the designed voices (the maintainer, 2026-12-05):
 // v1beta, the text (no voice style: the designed voices carry their accents, and a style prompt
-// gave Tola and Kẹ́mi a Yoruba accent in English), `temperature` from tts.json's `pronunciation`,
+// gave Tola and Kemi a Yoruba accent in English), `temperature` from tts.json's `pronunciation`,
 // `responseModalities: ["AUDIO"]` and the voice ID in `speechConfig.voiceConfig.voice` (the
 // generateContent reference: "Voice ID for stored voices"), and `speechConfig.languageCode` only
 // when tts.json sets one. Nothing else is sent: no voice style or sample rate.

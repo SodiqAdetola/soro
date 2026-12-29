@@ -21,6 +21,9 @@ export type AiError =
   | 'BUDGET_EXCEEDED'
   | 'PROVIDER_ERROR'
   | 'SCHEMA_INVALID'
+  /** The answer was cut off at the model's output limit. Never retried: the same request would be
+   * cut off, and charged, again. */
+  | 'OUTPUT_TRUNCATED'
   | 'UNSUPPORTED_LANGUAGE'
   /** A speech input the provider or voice cannot take (for example phonemes). */
   | 'UNSUPPORTED_INPUT'
@@ -30,7 +33,14 @@ export type AiError =
 export type AiResult<T> =
   | { ok: true; value: T; provenance: AiCallProvenance }
   /** `detail` is for the operator: never learner-facing, never a secret. */
-  | { ok: false; error: AiError; detail?: string; provenance?: AiCallProvenance };
+  | {
+      ok: false;
+      error: AiError;
+      detail?: string;
+      provenance?: AiCallProvenance;
+      /** OUTPUT_TRUNCATED only: the complete entries before the cut, valid against the schema. */
+      partial?: T;
+    };
 
 /** Audio for one speech check. It is streamed to the provider and never stored (FR-026). */
 export type AudioInput = {
@@ -153,7 +163,10 @@ export type TtsVoiceConfig = {
 
 /** What the provider is given (FR-084): the fully marked displayed text, or a phonetic
  * transcription. The displayed text itself never changes. */
-export type SpeechInput = { kind: 'text' } | { kind: 'phonemes'; format: string; value: string };
+/** What a provider speaks. `text`, when present, is what was spoken in place of the item's own
+ * text: the item with its proper names in their marked form (added 2026-12-27). */
+export type SpeechInput =
+  { kind: 'text'; text?: string } | { kind: 'phonemes'; format: string; value: string };
 
 export type SynthesizedAudio = {
   audio: Uint8Array;

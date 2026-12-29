@@ -1,1 +1,58 @@
-{ "templates": [] }
+{
+  "templates": [
+    {
+      "templateId": "translateToBase",
+      "version": 1,
+      "approvedBy": "rev-yo-01",
+      "approvedAt": "2026-12-29T19:06:21Z"
+    },
+    {
+      "templateId": "translateToTarget",
+      "version": 1,
+      "approvedBy": "rev-yo-01",
+      "approvedAt": "2026-12-29T19:06:21Z"
+    },
+    {
+      "templateId": "wordBankToBase",
+      "version": 1,
+      "approvedBy": "rev-yo-01",
+      "approvedAt": "2026-12-29T19:06:21Z"
+    },
+    {
+      "templateId": "wordBankToTarget",
+      "version": 1,
+      "approvedBy": "rev-yo-01",
+      "approvedAt": "2026-12-29T19:06:21Z"
+    },
+    {
+      "templateId": "listenAndType",
+      "version": 1,
+      "approvedBy": "rev-yo-01",
+      "approvedAt": "2026-12-29T19:06:21Z"
+    },
+    {
+      "templateId": "speak",
+      "version": 1,
+      "approvedBy": "rev-yo-01",
+      "approvedAt": "2026-12-29T19:06:21Z"
+    },
+    {
+      "templateId": "matchPairs",
+      "version": 1,
+      "approvedBy": "rev-yo-01",
+      "approvedAt": "2026-12-29T19:06:21Z"
+    },
+    {
+      "templateId": "chooseToBase",
+      "version": 1,
+      "approvedBy": "rev-yo-01",
+      "approvedAt": "2026-12-29T19:06:21Z"
+    },
+    {
+      "templateId": "chooseToTarget",
+      "version": 1,
+      "approvedBy": "rev-yo-01",
+      "approvedAt": "2026-12-29T19:06:21Z"
+    }
+  ]
+}

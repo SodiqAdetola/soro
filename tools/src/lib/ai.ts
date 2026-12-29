@@ -4,7 +4,7 @@
 // `ai/prompts/`, refusing any prompt version that is not in `versions.lock.json` (so every
 // version that is ever used is locked and immutable).
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   createAi,
@@ -20,6 +20,7 @@ import {
   type CostLog,
   type FetchLike,
   type PromptStore,
+  type RawAnswer,
   type Route,
   type RoutingConfig,
   type TextGenerator,
@@ -99,6 +100,26 @@ export function jsonlCostLog(file: string): CostLog & { read(): CostEntry[] } {
   };
 }
 
+/** Where every paid text answer is kept as it came, beside the cost log: an answer that could not be
+ * used was still paid for (2026-12-28: three were lost). */
+export const answersDir = (ctx: Context) => path.join(path.dirname(costLogPath(ctx)), 'ai-answers');
+
+/** Keeps an answer. A failure to write it never fails the run that paid for it. */
+export function keepAnswer(ctx: Context, answer: RawAnswer): void {
+  try {
+    mkdirSync(answersDir(ctx), { recursive: true });
+    const name = answer.requestId.replace(/[^A-Za-z0-9_-]/g, '_');
+    const at = answer.at.replace(/[-:TZ]/g, '').slice(0, 14);
+    writeFileSync(
+      path.join(answersDir(ctx), `${at}-${name}.json`),
+      JSON.stringify(answer, null, 2) + '\n',
+      { mode: 0o600 },
+    );
+  } catch {
+    // The run goes on with the answer it has.
+  }
+}
+
 export type PromptLock = Record<string, string>;
 
 export const loadPromptLock = (ctx: Context): PromptLock =>
@@ -172,5 +193,6 @@ export function toolsAi(opts: {
     env: opts.env,
     now: opts.now,
     newRequestId: randomUUID,
+    onAnswer: (a) => keepAnswer(opts.ctx, a),
   });
 }

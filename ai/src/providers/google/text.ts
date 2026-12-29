@@ -1,7 +1,8 @@
 // The Google text adapter (R-12, T134; contracts/ai-interface.md "TextGenerator"; decided
 // 2026-12-26: Google for text drafting, on the soro project's paid tier). It calls the Gemini API's
 // generateContent with the rendered prompt and asks for JSON (`responseMimeType`); the schema is
-// enforced by the client, which retries invalid output. Thinking is left at each model's default.
+// enforced by the client, which retries invalid output. A model's `thinkingLevel` is sent when its
+// configuration sets one; otherwise thinking is left at its default.
 // `tools/` only: neither the app nor the backend calls it.
 //
 // Cost: input tokens at the input price, and output plus thinking tokens at the output price
@@ -21,6 +22,8 @@ import { geminiGenerateContentUrl } from './tts.ts';
 export type TextModelPricing = {
   /** Sent as `maxOutputTokens` (thinking included) and used for the upper-bound estimate. */
   maxOutputTokens: number;
+  /** How much the model thinks before it answers. Thinking uses up `maxOutputTokens` too. */
+  thinkingLevel?: 'low' | 'medium' | 'high' | 'xhigh';
   /** The project's limit for this model; calls are spaced 10% wider than 60 s / limit. */
   requestsPerMinute?: number;
   prices: { from: string; inputUsdPerMTok: number; outputUsdPerMTok: number }[];
@@ -138,6 +141,9 @@ export function createGoogleText(opts: {
         generationConfig: {
           responseMimeType: 'application/json',
           maxOutputTokens: pricing.maxOutputTokens,
+          ...(pricing.thinkingLevel
+            ? { thinkingConfig: { thinkingLevel: pricing.thinkingLevel.toUpperCase() } }
+            : {}),
         },
       });
 
@@ -196,6 +202,7 @@ export function createGoogleText(opts: {
       return {
         text,
         costUsd,
+        ...(r.candidates?.[0]?.finishReason === 'MAX_TOKENS' ? { truncated: true } : {}),
         ...(typeof r.responseId === 'string' && r.responseId ? { requestId: r.responseId } : {}),
       };
     },

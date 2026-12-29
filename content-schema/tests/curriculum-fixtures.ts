@@ -6,7 +6,9 @@ import { spineFixture } from './spine-fixtures.ts';
 
 type Ex = CurriculumInput['exercises'][number];
 
-export function conformingCourse(prefix: string): CurriculumInput & Required<CurriculumBuildInput> {
+export function conformingCourse(
+  prefix: string,
+): CurriculumInput & Required<Omit<CurriculumBuildInput, 'alsoUses'>> {
   const li = (n: string) => `${prefix}.li.${n}`;
   const ex = (
     id: string,

@@ -40,7 +40,7 @@ describe('soro draft --task draft.sentence', () => {
       courseId: 'zz-synthetic-dev',
       unitId: 'u2',
       task: 'draft.sentence',
-      promptRef: { id: 'draft.sentence', version: '4' },
+      promptRef: { id: 'draft.sentence', version: '7' },
     });
     for (const item of run.items) {
       expect(contentItemSchema.safeParse(item).success).toBe(true);
@@ -50,7 +50,7 @@ describe('soro draft --task draft.sentence', () => {
         provider: 'fixture',
         model: 'fixture-1',
         promptId: 'draft.sentence',
-        promptVersion: '4',
+        promptVersion: '7',
         createdAt: '2026-11-30T12:00:00Z',
       });
     }
@@ -100,7 +100,8 @@ describe('soro draft --task draft.sentence', () => {
     const items = read(itemsFile) as Json[];
     items.find((i) => i.itemId === 'zz.wH')!.withdrawn = true;
     write(itemsFile, items);
-    expect(await s.run(sentenceArgs)).toBe(0);
+    // Version 5 also offers the other items the learner knows; version 6 does not.
+    expect(await s.run([...sentenceArgs, '--prompt-version', '5'])).toBe(0);
     const prompt = s.provider.calls[0]!.prompt;
     expect(prompt).toContain('test can-do for u2');
     expect(prompt).toContain('test scenario: a made-up situation for u2');
@@ -118,7 +119,7 @@ describe('soro draft --task draft.sentence', () => {
     expect(prompt).not.toMatch(/\{\{/);
   });
 
-  it('fails when a recycled item is used in no sentence, and writes nothing', async () => {
+  it('before version 6, fails when a recycled item is used in no sentence, and writes nothing', async () => {
     const s = setup([
       {
         task: 'draft.sentence',
@@ -129,7 +130,7 @@ describe('soro draft --task draft.sentence', () => {
         }),
       },
     ]);
-    expect(await s.run(sentenceArgs)).toBe(1);
+    expect(await s.run([...sentenceArgs, '--prompt-version', '5'])).toBe(1);
     expect(s.result().errors).toEqual([
       expect.objectContaining({ code: 'RECYCLE_UNUSED', learningItemId: 'li.wD' }),
     ]);
@@ -150,7 +151,7 @@ describe('soro draft --task draft.sentence', () => {
         }),
       },
     ]);
-    expect(await s.run(sentenceArgs)).toBe(0);
+    expect(await s.run([...sentenceArgs, '--count', '3'])).toBe(0);
     expect(s.runFile().sentences).toHaveLength(2);
     expect(s.result().warnings).toContainEqual(
       expect.objectContaining({ code: 'SENTENCE_UNTILED' }),
@@ -458,7 +459,9 @@ describe('soro draft: the private drafts directory (T290)', () => {
 });
 
 describe('soro draft --task draft.sentence: approved personal names (2026-12-26)', () => {
-  const NAME = 'דָן'.normalize('NFC');
+  // A character's name in its plain display form (the zz-synthetic profile's properNames;
+  // decided 2026-12-27).
+  const NAME = 'דן'.normalize('NFC');
   const OTHER = 'מִי'.normalize('NFC');
   const withNames = (s: ReturnType<typeof setup>, edit?: (pn: Json) => void) => {
     const planFile = path.join(s.courseDir, 'plan.json');
@@ -489,7 +492,7 @@ describe('soro draft --task draft.sentence: approved personal names (2026-12-26)
   it('offers the approved names, tiles a sentence that uses one, and leaves out any other name', async () => {
     const s = setup([recording]);
     withNames(s);
-    expect(await s.run(sentenceArgs)).toBe(0);
+    expect(await s.run([...sentenceArgs, '--count', '3'])).toBe(0);
     expect(s.provider.calls[0]!.prompt).toContain(NAME);
     const run = s.runFile();
     expect(run.sentences).toHaveLength(2);
@@ -511,7 +514,7 @@ describe('soro draft --task draft.sentence: approved personal names (2026-12-26)
   it('offers no names when the plan has none, or before prompt version 4', async () => {
     // The sentence with the name is left out, so the recycled item it used goes unused.
     const none = setup([recording]);
-    expect(await none.run(sentenceArgs)).toBe(1);
+    expect(await none.run([...sentenceArgs, '--prompt-version', '5'])).toBe(1);
     expect(none.provider.calls[0]!.prompt).toContain('(none)');
     expect(none.result().errors).toEqual([
       expect.objectContaining({ code: 'RECYCLE_UNUSED', learningItemId: 'li.wD' }),
@@ -521,6 +524,26 @@ describe('soro draft --task draft.sentence: approved personal names (2026-12-26)
     expect(await v3.run([...sentenceArgs, '--prompt-version', '3'])).toBe(1);
     expect(v3.provider.calls[0]!.prompt).not.toContain(NAME);
     expect(v3.result().errors[0].code).toBe('RECYCLE_UNUSED');
+  });
+
+  it('refuses a name that is not one of the language’s characters, before any provider call', async () => {
+    const s = setup([recording]);
+    withNames(s, (pn) => {
+      pn.names = [NAME, OTHER];
+      pn.approvals = [{ ...pn.approvals[0], contentHash: designHash({ ...pn, approvals: [] }) }];
+    });
+    expect(await s.run(sentenceArgs)).toBe(1);
+    expect(s.result().errors[0]).toMatchObject({ code: 'NAME_NOT_A_CHARACTER' });
+    expect(s.result().errors[0].message).toContain(OTHER);
+    expect(s.provider.calls).toHaveLength(0);
+  });
+
+  it('offers the names in their plain form from prompt version 5', async () => {
+    const s = setup([recording]);
+    withNames(s);
+    expect(await s.run(sentenceArgs)).toBe(0);
+    expect(s.provider.calls[0]!.prompt).toContain('in plain\nletters with no tone marks');
+    expect(s.provider.calls[0]!.prompt).not.toContain('דָן'.normalize('NFC'));
   });
 
   it('refuses an edited list that is no longer approved, before any provider call', async () => {

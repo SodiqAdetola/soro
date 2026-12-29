@@ -2,7 +2,7 @@
 // interface"; T177). Running fails closed: a throw, a timeout or malformed output is `error`, so the
 // item goes to a human. The verdict is computed the same way under every policy mode; only
 // `auto_with_audit` acts on it.
-import type { ContentItem } from '@soro/content-schema';
+import { checkKindOf, type ContentItem } from '@soro/content-schema';
 import {
   parseAdapterOutput,
   type CheckResult,
@@ -47,7 +47,8 @@ export async function safeValidate(
 
 export type WeightedCheck = { result: CheckResult; weight: number; informational?: boolean };
 
-/** One ValidationResult from the checks of one run. */
+/** One ValidationResult from the checks of one run. The score is the quality checks' alone: a sound
+ * record says nothing about the content. An integrity failure still never earns `approve`. */
 export function aggregate(params: {
   runId: string;
   item: Pick<ContentItem, 'itemId' | 'version'>;
@@ -55,7 +56,9 @@ export function aggregate(params: {
   threshold: number;
   checks: readonly WeightedCheck[];
 }): ValidationResult {
-  const counted = params.checks.filter((c) => !c.informational && c.weight > 0);
+  const counted = params.checks.filter(
+    (c) => !c.informational && c.weight > 0 && checkKindOf(c.result) === 'quality',
+  );
   const total = counted.reduce((n, c) => n + c.weight, 0);
   const score = total ? counted.reduce((n, c) => n + c.weight * c.result.score, 0) / total : 0;
   const blocked = params.checks.some((c) => ['fail', 'error'].includes(c.result.verdict));
@@ -66,6 +69,6 @@ export function aggregate(params: {
     at: params.at,
     score,
     verdict: !blocked && total > 0 && score >= params.threshold ? 'approve' : 'review',
-    checks: params.checks.map((c) => c.result),
+    checks: params.checks.map((c) => ({ ...c.result, kind: checkKindOf(c.result) })),
   };
 }

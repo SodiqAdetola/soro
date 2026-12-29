@@ -196,6 +196,8 @@ describe('soro eval run <text suite>', () => {
       'draft.item': neon,
       'draft.sentence': neon,
       'draft.alternatives': neon,
+      // The language check measured in Shadow Mode (2026-12-29): the cheaper model.
+      'check.toneDiacritics': { provider: 'google', model: 'gemini-3.8-flash' },
     });
   });
 
@@ -206,7 +208,7 @@ describe('soro eval run <text suite>', () => {
       'gemini-3.8-flash',
       'gemini-4-neon',
     ]);
-    expect(suite.promptVersions).toEqual({ 'draft.sentence': '2' });
+    expect(suite.promptVersions).toEqual({ 'draft.sentence': '2', 'check.toneDiacritics': '1' });
     expect(suite.maxRunUsd).toBe(1);
   });
 });

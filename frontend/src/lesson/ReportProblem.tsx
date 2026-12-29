@@ -6,16 +6,14 @@
 // says so and nothing is queued. The attempt is never changed.
 import { useEffect, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
-import type { Db } from '../db/index.ts';
 import { useT } from '../i18n/index.ts';
 import {
-  queueReport,
   REPORT_REASONS,
   reportPayload,
-  reportsLeftToday,
   type ReportPayload,
   type ReportReason,
-} from '../sync/reports.ts';
+} from './report-payload.ts';
+import type { ReportSink } from './runner/ports.ts';
 import { Button } from '../ui/Button.tsx';
 import { ChoiceOption } from '../ui/ChoiceOption.tsx';
 import { InfoCard } from '../ui/InfoCard.tsx';
@@ -36,12 +34,13 @@ export type ReportTarget = {
 };
 
 export function ReportProblemSheet({
-  db,
+  sink,
   target,
   onClose,
   onQueued,
 }: {
-  db: Db;
+  /** Where the report goes: the device's outbox in the app (001 FR-098). */
+  sink: ReportSink;
   target: ReportTarget;
   onClose: () => void;
   onQueued: () => void;
@@ -57,15 +56,15 @@ export function ReportProblemSheet({
   );
   useEffect(() => {
     let live = true;
-    void reportsLeftToday(db).then((n) => live && setLeft(n));
+    void sink.leftToday().then((n) => live && setLeft(n));
     return () => {
       live = false;
     };
-  }, [db]);
+  }, [sink]);
   const payload = reason ? payloads.get(reason)! : undefined;
   const send = async () => {
     if (!payload) return;
-    const r = await queueReport(db, payload);
+    const r = await sink.queue(payload);
     if (r === 'limit') return setLeft(0);
     onQueued();
   };

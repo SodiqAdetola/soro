@@ -2,7 +2,10 @@
 // FR-104). One failing case per code; the same results for a Yoruba-shaped fixture and
 // `zz-synthetic` (checkPlan reads no item text or language code).
 import { describe, expect, it } from 'vitest';
+import { designHash } from '../src/design-approval.ts';
 import {
+  SENTENCE_RULE_DEFAULTS,
+  sentenceRulesFor,
   checkPlan,
   coursePlanSchema,
   planPersonalNamesSchema,
@@ -258,5 +261,42 @@ describe('personal names (decided 2026-12-26)', () => {
     expect(parse({ names: ['Adé', 'Adé'] }).success).toBe(false);
     expect(parse({ names: ['Adé'] }).success).toBe(false);
     expect(parse({ names: ['Adé'], extra: 1 }).success).toBe(false);
+  });
+});
+
+describe('sentence rules (2026-12-28)', () => {
+  const p = () => planFixture('zz');
+
+  it('default for every unit; the course overrides them, and a unit overrides the course', () => {
+    const plan = p();
+    const unit = plan.sections[0]!.units[0]!;
+    expect(sentenceRulesFor(plan, unit)).toEqual(SENTENCE_RULE_DEFAULTS);
+    expect(SENTENCE_RULE_DEFAULTS).toMatchObject({ target: 24, minPerItem: 3 });
+    const course = { sentenceRules: { target: 30, minPeople: 2 } };
+    expect(sentenceRulesFor(course, { sentenceRules: { target: 12 } })).toEqual({
+      ...SENTENCE_RULE_DEFAULTS,
+      target: 12,
+      minPeople: 2,
+    });
+  });
+
+  it('a plan that says nothing keeps its hash, so its approval stands', () => {
+    const raw = JSON.parse(JSON.stringify(coursePlanSchema.parse(p())));
+    const parsed = coursePlanSchema.parse(raw);
+    expect(JSON.stringify(parsed)).not.toContain('sentenceRules');
+    expect(designHash(parsed.sections[0]!)).toBe(designHash(raw.sections[0]));
+    // Rules for the whole course leave the sections' hashes alone; a unit's own do not.
+    const course = coursePlanSchema.parse({ ...raw, sentenceRules: { target: 30 } });
+    expect(designHash(course.sections[0]!)).toBe(designHash(raw.sections[0]));
+    raw.sections[0].units[0].sentenceRules = { target: 12 };
+    expect(designHash(coursePlanSchema.parse(raw).sections[0]!)).not.toBe(
+      designHash(parsed.sections[0]!),
+    );
+  });
+
+  it('refuses an unknown rule or a target out of range', () => {
+    for (const sentenceRules of [{ target: 0 }, { target: 61 }, { minSpeakers: 2 }]) {
+      expect(coursePlanSchema.safeParse({ ...p(), sentenceRules }).success).toBe(false);
+    }
   });
 });

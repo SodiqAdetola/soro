@@ -5,7 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  INTERFACE_LOCALE_DIRS,
   lintLocales,
+  localesLintCommand,
   messageArguments,
   pseudoRtl,
   writePseudoLocale,
@@ -142,6 +144,36 @@ describe('locales lint', () => {
 
   it('the committed frontend locales pass', () => {
     expect(lintLocales(path.join(repoRoot, 'frontend/locales')).errors).toEqual([]);
+  });
+
+  it('the committed console locales pass (spec 002 T013)', () => {
+    expect(lintLocales(path.join(repoRoot, 'console/locales')).errors).toEqual([]);
+  });
+
+  it('with no --dir, lints the learner app and the console, naming the directory of each issue', async () => {
+    const ok = await localesLintCommand.run({}, { repoRoot } as never);
+    expect(ok.errors).toEqual([]);
+    expect(Object.keys((ok.data as { dirs: object }).dirs)).toEqual([...INTERFACE_LOCALE_DIRS]);
+    expect(INTERFACE_LOCALE_DIRS).toEqual(['frontend/locales', 'console/locales']);
+    // A broken console locale fails the default run.
+    const root = mkdtempSync(path.join(tmpdir(), 'soro-locales-root-'));
+    for (const d of INTERFACE_LOCALE_DIRS) {
+      const dir = path.join(root, d);
+      mkdirSync(path.join(dir, 'en'), { recursive: true });
+      writeFileSync(
+        path.join(dir, 'locales.json'),
+        JSON.stringify({ reference: 'en', supported: ['en'] }),
+      );
+      writeFileSync(
+        path.join(dir, 'en/a.json'),
+        JSON.stringify(d.startsWith('console') ? { bad: '{x' } : en),
+      );
+    }
+    const r = await localesLintCommand.run({}, { repoRoot: root } as never);
+    expect(r.ok).toBe(false);
+    expect(r.errors).toEqual([
+      expect.objectContaining({ code: 'ICU_INVALID', path: 'console/locales/en/a.json' }),
+    ]);
   });
 });
 

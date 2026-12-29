@@ -1,9 +1,11 @@
 // The core checks every content item gets before any bundle validator (T177; T130's "core
 // checks"): NFC, the content schema, profile dimension marks, and the lexicon cross-check against
 // approved items. Language-agnostic: everything comes from the profile (Principle I).
-import { joinWords, tokenize } from '@soro/engine';
+import { joinWords, respectProblem, tokenize } from '@soro/engine';
 import {
   checkSentenceTiles,
+  isProperNameWord,
+  properNamesOf,
   contentItemSchema,
   type ContentItem,
   type LanguageProfile,
@@ -66,6 +68,10 @@ export function coreChecks(item: ContentItem, ctx: CoreContext): CheckResult[] {
         ),
   );
 
+  // A clip's or picture's text is only a copy of the approved text it goes with: judging it again
+  // would record a pass that says nothing about the clip.
+  if (item.kind !== 'text') return out;
+
   // Every combining mark must be one the profile declares; a base language with no dimensions
   // only flags (borrowed words like "café").
   const declared = declaredMarks(ctx.profile);
@@ -98,8 +104,12 @@ export function coreChecks(item: ContentItem, ctx: CoreContext): CheckResult[] {
     }
   }
   const details: CheckDetail[] = [];
-  if (ctx.profile.segmentation !== 'none' && item.kind === 'text') {
+  // A character's name (the profile's properNames) is shown plain and spoken marked: it is never
+  // flagged for its marks (decided 2026-12-27).
+  const names = properNamesOf(ctx.profile);
+  if (ctx.profile.segmentation !== 'none') {
     for (const t of tokenize(text, ctx.profile)) {
+      if (isProperNameWord(t.text.replace(/^\p{P}+|\p{P}+$/gu, ''), names)) continue;
       const forms = known.get(stripDimensions(t.text, ctx.profile));
       const mine = t.text.normalize('NFC').toLowerCase();
       if (forms && !forms.has(mine)) {
@@ -151,6 +161,11 @@ export function sentenceChecks(sentence: Sentence, ctx: SentenceContext): CheckR
       for (const t of tokenize(ctx.text(f) ?? '', ctx.target)) allowed.add(comparable(t.text));
     }
   }
+  // The characters' names, in either form (the profile's properNames; decided 2026-12-27).
+  for (const n of properNamesOf(ctx.target)) {
+    allowed.add(comparable(n.display));
+    allowed.add(comparable(n.spoken));
+  }
   const target = ctx.text(sentence.targetItemId);
   if (target === undefined) {
     words.push({ message: `SENTENCE_UNKNOWN_WORD: ${sentence.targetItemId} is missing` });
@@ -188,6 +203,13 @@ export function planFormCheck(drafted: string, planForm: string | undefined): Ch
     : result('plan-form', 'fail', [
         { message: 'differs from the plan', expected: planForm, actual: drafted },
       ]);
+}
+
+/** `respect-forms`: a line keeps to one level of respect and gives it to the person it speaks to,
+ * by the profile's rules (`respectProblem`, the rule drafting uses). */
+export function respectFormsCheck(text: string, profile: LanguageProfile): CheckResult {
+  const problem = respectProblem(text, profile);
+  return result('respect-forms', problem ? 'fail' : 'pass', problem ? [{ message: problem }] : []);
 }
 
 /** `meaning-duplicate` (flag): two learning items share a meaning or accepted answer, so one could be

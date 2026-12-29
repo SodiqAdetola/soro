@@ -344,3 +344,25 @@ describe('validateAnswer (yo): typed variants from the profile review', () => {
     expect(check('o\u0329mo\u0329', '\u1ECDm\u1ECD', STRICT).outcome).toBe('incorrect');
   });
 });
+
+// Decided 2026-12-27: the characters' names are shown plain (Bisi) and spoken marked (Bísí); a
+// typed answer may use either form, under any strictness. Every other word keeps its marks.
+describe('validateAnswer (yo): proper names in either form', () => {
+  const shown = 'Orúkọ mi ni Bisi';
+  it('the marked form of a name is the name, even when strict', () => {
+    const r = check('Orúkọ mi ni Bísí', shown, STRICT);
+    expect(r.outcome).toBe('correct');
+    expect(r.differences).toEqual([]);
+  });
+  it('the plain form is the name when the content still has the marked one', () => {
+    expect(check(shown, 'Orúkọ mi ni Bísí', STRICT).outcome).toBe('correct');
+  });
+  it('a name partly marked, or another word without its marks, is still graded as before', () => {
+    expect(check('Orúkọ mi ni Bísi', shown, STRICT).outcome).toBe('incorrect');
+    expect(check('Oruko mi ni Bisi', shown, STRICT).outcome).toBe('incorrect');
+    expect(check('Oruko mi ni Bisi', shown, LENIENT).outcome).toBe('acceptedWithDifferences');
+  });
+  it('a different name is wrong', () => {
+    expect(check('Orúkọ mi ni Kemi', shown, LENIENT).outcome).toBe('incorrect');
+  });
+});

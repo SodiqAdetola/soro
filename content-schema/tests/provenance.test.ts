@@ -111,3 +111,68 @@ describe('aiSynthesized provenance', () => {
     expect(r.error!.issues.map((i) => i.message)).toContain('synthesizedOnlyForAudio');
   });
 });
+
+// Spec 002 T018 (data-model.md §1): a reviewer's edit in review records the version it was made
+// from, and an answer accepted from learners' problem reports records them. Both optional.
+describe('humanAuthored provenance: editedFrom and problemReport', () => {
+  const human = { origin: 'humanAuthored', author: 'rev-zz-01', createdAt: '2026-12-27T12:00:00Z' };
+  const textItem = (provenance: unknown, version = 3) => ({
+    itemId: 'zz.w1',
+    version,
+    languageCode: 'zz-synthetic',
+    kind: 'text',
+    text: 'w',
+    provenance,
+    approval: { status: 'drafted', baseline: 'b' },
+    withdrawn: false,
+  });
+  const report = '3f0c9a52-6d1e-4b7a-9c2e-0a1b2c3d4e5f';
+
+  it('old items without either field still parse', () => {
+    expect(contentItemSchema.safeParse(textItem(human)).success).toBe(true);
+  });
+
+  it('records the version an edit was made from', () => {
+    const p = { ...human, editedFrom: { version: 2 } };
+    expect(provenanceSchema.parse(p)).toEqual(p);
+    expect(contentItemSchema.safeParse(textItem(p, 3)).success).toBe(true);
+  });
+
+  it('editedFrom.version is a positive integer lower than the item’s own version', () => {
+    for (const version of [0, 1.5, -1]) {
+      expect(provenanceSchema.safeParse({ ...human, editedFrom: { version } }).success).toBe(false);
+    }
+    expect(
+      contentItemSchema.safeParse(textItem({ ...human, editedFrom: { version: 3 } }, 3)).success,
+    ).toBe(false);
+    expect(
+      contentItemSchema.safeParse(textItem({ ...human, editedFrom: { version: 4 } }, 3)).success,
+    ).toBe(false);
+  });
+
+  it('records the problem reports an accepted answer came from', () => {
+    const p = { ...human, problemReport: { exerciseId: 'l1.e03', reportIds: [report] } };
+    expect(provenanceSchema.parse(p)).toEqual(p);
+    expect(contentItemSchema.safeParse(textItem(p)).success).toBe(true);
+  });
+
+  it('problemReport needs an exercise and at least one UUIDv4 report ID', () => {
+    const bad = [
+      { exerciseId: 'l1.e03', reportIds: [] },
+      { exerciseId: 'l1.e03', reportIds: ['not-a-uuid'] },
+      // A UUIDv7 encodes a time; reports never do.
+      { exerciseId: 'l1.e03', reportIds: ['01890a5d-ac96-774b-bcce-b302099a8057'] },
+      { exerciseId: '', reportIds: [report] },
+      { reportIds: [report] },
+    ];
+    for (const problemReport of bad) {
+      expect(provenanceSchema.safeParse({ ...human, problemReport }).success).toBe(false);
+    }
+  });
+
+  it('neither field is accepted on AI provenance', () => {
+    expect(provenanceSchema.safeParse({ ...synthesized, editedFrom: { version: 1 } }).success).toBe(
+      false,
+    );
+  });
+});

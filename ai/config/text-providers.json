@@ -1,5 +1,5 @@
 {
-  "$comment": "Text provider data (R-12, T134): prices per model, as data, never code. Google prices are from the Gemini API pricing page (https://ai.google.dev/gemini-api/docs/pricing, now aistudio.google.com/docs/pricing), Standard paid tier, read 2026-12-26; output prices include thinking tokens. gemini-3.8-flash (stable): $0.75 input and $3.75 output per million tokens through 2026-12-31, then $1.50 and $7.50 from 2027-01-01. gemini-4-neon ('Gemini Neon', stable): $3.00 and $15.00. Each price applies from its date (UTC) until the next; a call before the first date, or for an unlisted model, is refused. maxOutputTokens bounds every call (thinking included) and the budget estimate. requestsPerMinute: the rate-limits page lists no figure for these models (it points to the AI Studio dashboard), so the soro project's measured Tier 1 limit for Gemini TTS (10 a minute, HTTP 429 on 2026-12-05) is used; the adapter spaces calls 10% wider.",
+  "$comment": "Text provider data (R-12, T134): prices per model, as data, never code. Google prices are from the Gemini API pricing page (https://ai.google.dev/gemini-api/docs/pricing, now aistudio.google.com/docs/pricing), Standard paid tier, read 2026-12-26; output prices include thinking tokens. gemini-3.8-flash (stable): $0.75 input and $3.75 output per million tokens through 2026-12-31, then $1.50 and $7.50 from 2027-01-01. gemini-4-neon ('Gemini Neon', stable): $3.00 and $15.00. Each price applies from its date (UTC) until the next; a call before the first date, or for an unlisted model, is refused. maxOutputTokens bounds every call (thinking included) and the budget estimate. thinkingLevel is sent when set (without it, gemini-4-neon thinks at high): medium from 2026-12-28, after three calls spent all 16384 tokens and returned no usable answer. requestsPerMinute: the rate-limits page lists no figure for these models (it points to the AI Studio dashboard), so the soro project's measured Tier 1 limit for Gemini TTS (10 a minute, HTTP 429 on 2026-12-05) is used; the adapter spaces calls 10% wider.",
   "google": {
     "models": {
       "gemini-3.8-flash": {
@@ -12,6 +12,7 @@
       },
       "gemini-4-neon": {
         "maxOutputTokens": 16384,
+        "thinkingLevel": "medium",
         "requestsPerMinute": 10,
         "prices": [{ "from": "2026-12-26", "inputUsdPerMTok": 3.0, "outputUsdPerMTok": 15.0 }]
       }

@@ -14,7 +14,7 @@ required before release.
 ## Yoruba
 
 **No style prompt** (decided 2026-12-05). The designed voices already carry their accents: with a
-style prompt ("Speak clearly and naturally, at a slightly slow pace.") Tola and Kẹ́mi used a Yoruba
+style prompt ("Speak clearly and naturally, at a slightly slow pace.") Tola and Kemi used a Yoruba
 accent in their English. With an empty style, the maintainer confirmed in AI Studio that all three
 have the right English accent and pass the ọkọ / ọkọ̀ / ọkọ́ / oko tone test. Each voice's `style` in
 `tts.json` is null (the field stays for future use), and the request matches AI Studio's "Get code":
@@ -35,12 +35,19 @@ mà." and "Kí ni orúkọ yín?" sound right.
   target-language lesson clips. A voice's own `style` stays null, and nothing is ever sent with
   English lines such as the reference script.
 - The Gemini API accepted `speechConfig.languageCode: "yo-NG"`; Yoruba does not need it.
-- **No clear pause**: Bísí's "ọkọ" had none in variant A, so it was not trimmed. In course
+- **No clear pause**: Bisi's "ọkọ" had none in variant A, so it was not trimmed. In course
   clips such a take fails safely (`NO_CLEAR_PAUSE`, never drafted); the fix is a new take, and the
   reviewer picks the best.
 - **Clip length check**: a clip longer than 2 s plus 0.2 s a letter of what was spoken is flagged
   `CLIP_TOO_LONG` for review. It separates every T301 clip that had spoken style from every clean
   one.
+
+**Names (decided 2026-12-27).** The characters' names are shown plain, Tola, Kemi and Bisi,
+everywhere learners and reviewers see them, and are spoken from their marked forms Tọ́lá, Kẹ́mi and
+Bísí (the Yoruba profile's `properNames`; voicing gives text-to-speech the marked form and records
+it as the clip's `speechInput.text`). They are the only personal names in the course. A sentence
+in which a character introduces themselves ("Orúkọ mi ni Bisi") is voiced by that character, not
+by the usual assignment (`selfIntroductions` in `tts.json`).
 
 **The reference clips are the authoritative record of each voice.** The voices were created from
 Gemini-enhanced versions of the descriptions below, so the exact design text is not known; the
@@ -49,8 +56,8 @@ descriptions record the intent, and the reference clips record the sound.
 | Key    | Character | Role            | Voice ID             | Voice                                                 |
 | ------ | --------- | --------------- | -------------------- | ----------------------------------------------------- |
 | `tola` | Tola      | London cousin   | `voice_hnw6tcazuaqa` | male; MLE English accent, native Yoruba accent        |
-| `kemi` | Kẹ́mi      | New York friend | `voice_wmcmaeay74ry` | female; New York English accent, native Yoruba accent |
-| `bisi` | Bísí      | native tutor    | `voice_zhc5qgocq71n` | female; Nigerian accent                               |
+| `kemi` | Kemi      | New York friend | `voice_wmcmaeay74ry` | female; New York English accent, native Yoruba accent |
+| `bisi` | Bisi      | native tutor    | `voice_zhc5qgocq71n` | female; Nigerian accent                               |
 
 ### Tola
 
@@ -64,7 +71,7 @@ descriptions record the intent, and the reference clips record the sound.
 - **Design settings**: model `gemini-3.8-flash-tts`; gender male; language code `yo`.
 - **Reference clip**: `soro-content/audio/voices/tola/reference.wav` (private repository).
 
-### Kẹ́mi
+### Kemi
 
 - **Key**: `kemi`
 - **Role**: the learner's New York friend.
@@ -76,7 +83,7 @@ descriptions record the intent, and the reference clips record the sound.
 - **Design settings**: model `gemini-3.8-flash-tts`; gender female; language code `yo`.
 - **Reference clip**: `soro-content/audio/voices/kemi/reference.wav` (private repository).
 
-### Bísí
+### Bisi
 
 - **Key**: `bisi`
 - **Role**: a native Yoruba tutor.

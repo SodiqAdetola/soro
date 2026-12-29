@@ -8,10 +8,15 @@
 // (signature, hashes, approval). The dev key is trusted only here.
 import type { TrustedKey } from '@soro/content-schema';
 import type { Db } from '../db/index.ts';
-import { installPack, installedVersion, type PackStore } from './store.ts';
+import { resolvePackDir } from './locations.ts';
+import { readInstalledPack } from './reader.ts';
+import { installPack, type PackStore } from './store.ts';
 
 export type DevSeed = {
   trustedKey: TrustedKey;
+  /** A test build of one unit (`start:unit`): the app shows these packs and no others, so packs of
+   * an earlier dev run or test build are removed. What the learner has done is kept. */
+  only?: boolean;
   packs: { packId: string; packVersion: number; files: Record<string, string> }[];
 };
 
@@ -39,7 +44,43 @@ export function hexToBytes(hex: string): Uint8Array {
 
 export type SeedReport = { installed: string[]; skipped: string[]; refused: string[] };
 
-/** Installs every seed pack that is not already installed at the same version. */
+/** Removes every installed pack that is not in the seed. */
+async function removeOthers(db: Db, store: PackStore, seed: DevSeed): Promise<void> {
+  const keep = new Set(seed.packs.map((p) => p.packId));
+  const rows = await db.getAllAsync<{ pack_id: string; path: string }>(
+    'SELECT pack_id, path FROM packs',
+  );
+  for (const row of rows.filter((r) => !keep.has(r.pack_id))) {
+    await db.runAsync('DELETE FROM packs WHERE pack_id = ?', row.pack_id);
+    await store.removeDir(resolvePackDir(store, row.path));
+  }
+}
+
+/** True when the pack is recorded at this version and its files still read and verify, so a pack
+ * whose files are missing or damaged is installed again. */
+async function installedAndReadable(
+  db: Db,
+  store: PackStore,
+  trustedKeys: readonly TrustedKey[],
+  pack: { packId: string; packVersion: number },
+): Promise<boolean> {
+  const row = await db.getFirstAsync<{ pack_version: number; path: string }>(
+    'SELECT pack_version, path FROM packs WHERE pack_id = ?',
+    pack.packId,
+  );
+  if (row?.pack_version !== pack.packVersion) return false;
+  const withdrawn = await db.getAllAsync<{ item_id: string }>(
+    'SELECT item_id FROM withdrawn_items',
+  );
+  const read = await readInstalledPack(resolvePackDir(store, row.path), {
+    source: store,
+    withdrawnItemIds: new Set(withdrawn.map((w) => w.item_id)),
+    trustedKeys,
+  });
+  return read.ok;
+}
+
+/** Installs every seed pack that is not already installed, readable, at the same version. */
 export async function installDevSeed(
   db: Db,
   store: PackStore,
@@ -49,7 +90,7 @@ export async function installDevSeed(
   const report: SeedReport = { installed: [], skipped: [], refused: [] };
   if (!seed) return report;
   for (const p of seed.packs) {
-    if ((await installedVersion(db, p.packId)) === p.packVersion) {
+    if (await installedAndReadable(db, store, trustedKeys, p)) {
       report.skipped.push(p.packId);
       continue;
     }
@@ -57,5 +98,6 @@ export async function installDevSeed(
     const r = await installPack(db, store, { ...p, files }, trustedKeys);
     (r.ok ? report.installed : report.refused).push(p.packId);
   }
+  if (seed.only) await removeOthers(db, store, seed);
   return report;
 }

@@ -5,7 +5,7 @@ Each directory `content/languages/<languageCode>/` is one language's bundle
 `policy-changelog.json`, and the optional `validators.json`, `resources.json`, `speech.json`,
 `ai-routing.json` and `tts.json` (text-to-speech provider and voices, all as data; absent means
 `provider: "none"`, no audio; T244). `yo/tts.json` uses three designed voices on the Gemini API,
-Tola, Kẹ́mi and Bísí (FR-106; `docs/audio/voice-characters.md`); each item is spoken by one of
+Tola, Kemi and Bisi (FR-106; `docs/audio/voice-characters.md`); each item is spoken by one of
 them, assigned from its ID. `loadBundle` (`tools/src/lib/bundle.ts`) validates every part and fails closed.
 Every language starts on the `shadow` approval policy for every content type (constitution
 v2.0.0). Add a language with `pnpm soro language add <code>` and follow

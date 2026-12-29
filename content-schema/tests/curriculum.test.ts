@@ -454,6 +454,26 @@ describe.each(PREFIXES)('curriculum design codes over %s data', (prefix) => {
         expect.objectContaining({ code: 'ITEM_WITHOUT_SENTENCE', learningItemId: li('g') }),
       );
       expect(codes(run(c))).not.toContain('ITEM_WITHOUT_SENTENCE');
+      // Heard inside a longer item's form in one of the unit's sentences, it is used.
+      const inside = conformingCourse(prefix);
+      const uses = new Map(inside.sentences.map((s) => [s.sentenceId, [li('g')]]));
+      inside.sentences = inside.sentences.map((s) => ({
+        ...s,
+        learningItemIds: s.learningItemIds.filter((id) => id !== li('g')),
+      }));
+      const build = (alsoUses?: typeof uses) =>
+        codes(
+          checkCurriculum(
+            inside.course,
+            inside.lessons,
+            inside.exercises,
+            inside.learningItems,
+            inside.tips,
+            { sentences: inside.sentences, spine: inside.spine, ...(alsoUses ? { alsoUses } : {}) },
+          ),
+        );
+      expect(build()).toContain('ITEM_WITHOUT_SENTENCE');
+      expect(build(uses)).not.toContain('ITEM_WITHOUT_SENTENCE');
       // A phrase needs no sentence.
       const d = conformingCourse(prefix);
       item(d, li('g')).kind = 'phrase';

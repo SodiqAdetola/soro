@@ -227,6 +227,11 @@ Those are the backend's job:
   audit is `cleared` for the `validation` use (FR-068).
 - `informational: true` checks are recorded as evidence and have `weight: 0`. They never affect the
   score or the verdict.
+- **Two kinds of check** (added 2026-12-29; 002 research D20). An *integrity* check asks whether the
+  record is sound and its file is there (NFC, schema, media, sentence tiles). A failure is a system
+  fault: the item is held back and never reviewed, approved or counted. A *quality* check asks
+  whether the content is good. Only quality checks make up the score, the agreement figures and any
+  automatic approval. A bundle validator is always a quality check.
 - Core checks always run for every language and are not listed: NFC, schema, profile-declared marks
   and a lexicon cross-check against approved items. They do not count as validators for the
   `auto_with_audit` rule above.
@@ -318,9 +323,17 @@ Text-to-speech provider and voices, all as data (decided 2026-11-29; T244; sever
     so the voice can be recreated if the provider deletes it.
   - `style`: a natural-language style for providers that take one, or null. **Null for Yoruba**
     (decided 2026-12-05: the designed voices carry their accents, and a style prompt gave Tola and
-    Kẹ́mi a Yoruba accent in English). The field stays for future use; the Google adapter refuses a
+    Kemi a Yoruba accent in English). The field stays for future use; the Google adapter refuses a
     non-null style rather than send it.
   Keys and voice IDs are unique within the list.
+- `selfIntroductions` (optional; added 2026-12-27): target-language lines in which a character
+  introduces themselves, each with one `{name}` (NFC), e.g. `"Orúkọ mi ni {name}"`. A sentence
+  that contains one with a character's name (the profile's `properNames`, either form) is voiced
+  by that character's voice (`voiceKey`), instead of the assignment below. Each `properNames`
+  `voiceKey` must be a key in `voices`.
+- **Proper names** (added 2026-12-27): before synthesis, each character's name in its `display`
+  form is replaced by its marked `spoken` form; the provider is given that text, the clip's
+  fingerprint covers it, and `speechInput.text` records it. The displayed text never changes.
 - **Voice assignment** (FR-106; T298): each spoken text item (a learning-item form or a sentence)
   gets the voice whose key scores highest in a SHA-256 hash of the item ID and the key
   (rendezvous hashing): deterministic, balanced, and stable when voices are added or removed. Once
@@ -400,6 +413,7 @@ interface Validator {
 
 type CheckResult = {
   checkId: string; adapter: string; adapterVersion: string;
+  kind?: 'integrity' | 'quality';     // content-schema `checkKindOf` when absent
   verdict: 'pass' | 'flag' | 'fail' | 'error';
   score: number;                       // 0–1
   details?: { wordIndex?: number; message: string; expected?: string; actual?: string }[];

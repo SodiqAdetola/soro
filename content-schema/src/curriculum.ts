@@ -122,6 +122,9 @@ export type CurriculumInput = {
 export type CurriculumBuildInput = {
   sentences?: Pick<Sentence, 'sentenceId' | 'unitId' | 'learningItemIds'>[];
   spine?: Pick<Spine, 'spineId' | 'sections'>;
+  /** Items a sentence uses inside a longer item's form, by sentence ID (the engine's
+   * `itemsInText`): they count as used, though the longer item is the tile. */
+  alsoUses?: ReadonlyMap<string, readonly string[]>;
 };
 
 type C = CurriculumInput;
@@ -477,6 +480,11 @@ export function checkCurriculum(
       const used = new Set(
         sentences.filter((x) => x.unitId === u.unitId).flatMap((x) => x.learningItemIds),
       );
+      const inside = new Set(
+        sentences
+          .filter((x) => x.unitId === u.unitId)
+          .flatMap((x) => build.alsoUses?.get(x.sentenceId) ?? []),
+      );
       // Each recycled item comes from an earlier unit and is used in one of this unit's sentences.
       for (const id of u.recycledItemIds ?? []) {
         const li = items.get(id);
@@ -486,7 +494,7 @@ export function checkCurriculum(
         }
       }
       for (const id of introducedIn.get(u.unitId) ?? []) {
-        if (items.get(id)?.kind === 'word' && !used.has(id)) {
+        if (items.get(id)?.kind === 'word' && !used.has(id) && !inside.has(id)) {
           out.push({ code: 'ITEM_WITHOUT_SENTENCE', unitId: u.unitId, learningItemId: id });
         }
       }

@@ -229,23 +229,43 @@ export function writePseudoLocale(localesDir: string): string[] {
   return files.map((f) => `${pseudoRtl}/${f}`);
 }
 
+/** The interface locale directories linted by default: the learner app's and the review
+ * console's (spec 002 T013). */
+export const INTERFACE_LOCALE_DIRS = ['frontend/locales', 'console/locales'] as const;
+
 const localesDir = (values: Record<string, unknown>, repoRoot: string) =>
   typeof values.dir === 'string'
     ? path.resolve(values.dir)
-    : path.join(repoRoot, 'frontend/locales');
+    : path.join(repoRoot, INTERFACE_LOCALE_DIRS[0]);
 
 export const localesLintCommand: Command = {
   name: 'locales lint',
   summary:
-    'Check locale files: same keys as the reference locale, valid ICU, matching arguments, pseudo-locale up to date.',
+    'Check locale files: same keys as the reference locale, valid ICU, matching arguments, pseudo-locale up to date. Without --dir, checks the learner app and the review console.',
   usage: 'soro locales lint [--dir <locales dir>]',
   options: { dir: { type: 'string' } },
   async run(values, ctx) {
-    const dir = localesDir(values, ctx.repoRoot);
-    if (!existsSync(dir))
-      return { ok: false, errors: [{ code: 'LOCALE_MISSING', path: dir }], warnings: [] };
-    const { errors, locales } = lintLocales(dir);
-    return { ok: errors.length === 0, data: { locales }, errors, warnings: [] };
+    if (typeof values.dir === 'string') {
+      const dir = path.resolve(values.dir);
+      if (!existsSync(dir))
+        return { ok: false, errors: [{ code: 'LOCALE_MISSING', path: dir }], warnings: [] };
+      const { errors, locales } = lintLocales(dir);
+      return { ok: errors.length === 0, data: { locales }, errors, warnings: [] };
+    }
+    // Each issue's path names its directory, e.g. `console/locales/en/console.json`.
+    const errors: Issue[] = [];
+    const dirs: Record<string, string[]> = {};
+    for (const rel of INTERFACE_LOCALE_DIRS) {
+      const dir = path.join(ctx.repoRoot, rel);
+      if (!existsSync(dir)) {
+        errors.push({ code: 'LOCALE_MISSING', path: rel });
+        continue;
+      }
+      const r = lintLocales(dir);
+      dirs[rel] = r.locales;
+      errors.push(...r.errors.map((e) => ({ ...e, path: `${rel}/${e.path ?? ''}` })));
+    }
+    return { ok: errors.length === 0, data: { dirs }, errors, warnings: [] };
   },
 };
 

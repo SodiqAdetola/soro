@@ -1,5 +1,5 @@
 {
-  "$comment": "R-13 candidates (research.md \"R-13 results\" and \"R-13 voices and the Gemini API\"), each in the tts.json shape (T244) so either can become content/languages/yo/tts.json by copying. The primary is the Gemini API with three designed voices (Tola, Kẹ́mi, Bísí), chosen by the maintainer's informal test on 2026-12-05; the formal blind check (T135) still rates their real clips. The ElevenLabs fallback is not subscribed: its voice is TO_CONFIRM, a placeholder that is never synthesised with.",
+  "$comment": "R-13 candidates (research.md \"R-13 results\" and \"R-13 voices and the Gemini API\"), each in the tts.json shape (T244) so either can become content/languages/yo/tts.json by copying. The primary is the Gemini API with three designed voices (Tola, Kemi, Bisi), chosen by the maintainer's informal test on 2026-12-05; the formal blind check (T135) still rates their real clips. The ElevenLabs fallback is not subscribed: its voice is TO_CONFIRM, a placeholder that is never synthesised with.",
   "candidates": [
     {
       "id": "google-gemini-designed-voices",
@@ -18,18 +18,18 @@
           },
           {
             "key": "kemi",
-            "character": "Kẹ́mi",
+            "character": "Kemi",
             "role": "New York friend",
             "voiceId": "voice_wmcmaeay74ry",
-            "design": "docs/audio/voice-characters.md#kẹ́mi",
+            "design": "docs/audio/voice-characters.md#kemi",
             "style": null
           },
           {
             "key": "bisi",
-            "character": "Bísí",
+            "character": "Bisi",
             "role": "native tutor",
             "voiceId": "voice_zhc5qgocq71n",
-            "design": "docs/audio/voice-characters.md#bísí",
+            "design": "docs/audio/voice-characters.md#bisi",
             "style": null
           }
         ],
@@ -42,7 +42,8 @@
           "carrierPhrase": "Ọ̀rọ̀ náà ni… {word}.",
           "temperature": 1,
           "takes": 1
-        }
+        },
+        "selfIntroductions": ["Orúkọ mi ni {name}", "Èmi ni {name}", "{name} ni orúkọ mi"]
       }
     },
     {

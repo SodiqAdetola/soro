@@ -1,0 +1,45 @@
+{
+  "name": "@soro/console",
+  "version": "0.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.19",
+    "@soro/content-schema": "workspace:^",
+    "@soro/engine": "workspace:^",
+    "@soro/frontend": "workspace:^",
+    "@supabase/supabase-js": "^2.119.2",
+    "expo": "~58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.0.33",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-intl": "^12.2.2",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-web": "^0.21.4",
+    "typescript": "~6.0.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/jest": "30.0.0",
+    "@types/react": "~19.3.0",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16"
+  },
+  "scripts": {
+    "build": "expo export -p web --output-dir dist",
+    "start": "expo start --web",
+    "test": "jest",
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test -c e2e/playwright.config.ts --pass-with-no-tests",
+    "journey": "playwright test -c e2e/journey/playwright.config.ts",
+    "a11y": "pnpm build && pnpm e2e"
+  }
+}

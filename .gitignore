@@ -63,3 +63,10 @@ evals/**/key*.json
 content/courses/
 # Drafts are private too (T290): they live in soro-content.
 content/drafts/
+
+# Playwright output (spec 002)
+test-results/
+playwright-report/
+
+# The second local Supabase stack for tests (scripts/test-stack.mjs)
+.test-stack/

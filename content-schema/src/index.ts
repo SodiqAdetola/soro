@@ -1,6 +1,7 @@
 // @soro/content-schema: shared zod schemas and types for content data (data-model.md §1).
 export * from './common.ts';
 export * from './profile.ts';
+export * from './proper-names.ts';
 export * from './course.ts';
 export * from './exercise.ts';
 export * from './item.ts';

@@ -1,6 +1,6 @@
 {
   "languageCode": "yo",
-  "version": "1.1.0",
+  "version": "1.5.0",
   "script": "Latn",
   "direction": "ltr",
   "segmentation": "space",
@@ -66,5 +66,130 @@
     "defaultAcceptThreshold": 0.6
   },
   "reviewBaseline": "Standard Yoruba (Nigerian standard orthography)",
-  "screenReaderLang": "yo"
+  "screenReaderLang": "yo",
+  "properNames": [
+    {
+      "display": "Tola",
+      "spoken": "T\u1ecd\u0301l\u00e1",
+      "voiceKey": "tola"
+    },
+    {
+      "display": "Kemi",
+      "spoken": "K\u1eb9\u0301mi",
+      "voiceKey": "kemi"
+    },
+    {
+      "display": "Bisi",
+      "spoken": "B\u00eds\u00ed",
+      "voiceKey": "bisi"
+    }
+  ],
+  "conversation": {
+    "people": [
+      {
+        "id": "olderWoman",
+        "description": "an older woman, addressed with m\u00e0",
+        "forms": ["m\u00e0"]
+      },
+      {
+        "id": "olderMan",
+        "description": "an older man, addressed with s\u00e0",
+        "forms": ["s\u00e0"]
+      }
+    ],
+    "timesOfDay": [
+      {
+        "id": "morning",
+        "description": "morning",
+        "forms": ["k\u00e1\u00e0\u00e1r\u1ecd\u0300"]
+      },
+      {
+        "id": "afternoon",
+        "description": "afternoon",
+        "forms": ["k\u00e1\u00e0s\u00e1n"]
+      },
+      {
+        "id": "evening",
+        "description": "evening",
+        "forms": ["k\u00e1al\u1eb9\u0301"]
+      },
+      {
+        "id": "night",
+        "description": "parting for the night",
+        "forms": ["\u00f3 d\u00e0\u00e1r\u1ecd\u0300"]
+      }
+    ],
+    "registers": [
+      {
+        "id": "respectful",
+        "description": "to an older person or to more than one person: greetings take \u1eb9, and m\u00e0 or s\u00e0 may follow; an older person is never called by first name",
+        "forms": [
+          "\u1eb9",
+          "m\u00e0",
+          "s\u00e0",
+          "\u1eb9 k\u00e1\u00e0\u00e1r\u1ecd\u0300",
+          "\u1eb9 k\u00e1\u00e0s\u00e1n",
+          "\u1eb9 k\u00e1al\u1eb9\u0301",
+          "\u1eb9 k\u00faul\u00e9",
+          "\u1eb9 \u01f9l\u1eb9\u0301"
+        ],
+        "byName": false
+      },
+      {
+        "id": "familiar",
+        "description": "to a friend of a similar age or someone younger: greetings without \u1eb9, and no m\u00e0 or s\u00e0, often with the name; the characters are friends of a similar age",
+        "forms": [
+          "k\u00e1\u00e0\u00e1r\u1ecd\u0300",
+          "k\u00e1\u00e0s\u00e1n",
+          "k\u00e1al\u1eb9\u0301",
+          "k\u00faul\u00e9",
+          "\u01f9l\u1eb9\u0301"
+        ]
+      }
+    ],
+    "replyRegisters": [
+      {
+        "description": "friends of a similar age return the same greeting: \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Bisi.\" is answered \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Kemi.\"",
+        "to": "familiar",
+        "with": "familiar"
+      },
+      {
+        "description": "an older person who greets first is answered respectfully by the younger one, and still never says the respectful form to them: \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Kemi.\" is answered \"\u1eb8 k\u00e1\u00e0\u00e1r\u1ecd\u0300 m\u00e0.\"",
+        "to": "familiar",
+        "with": "respectful"
+      },
+      {
+        "description": "an older person greeted respectfully answers the younger one casually, often by name, and never gives the respectful form back: \"\u1eb8 k\u00e1\u00e0\u00e1r\u1ecd\u0300 m\u00e0.\" is answered \"K\u00e1\u00e0\u00e1r\u1ecd\u0300, Kemi.\" or \"K\u00e1\u00e0\u00e1r\u1ecd\u0300 o.\"",
+        "to": "respectful",
+        "with": "familiar"
+      }
+    ],
+    "replies": [
+      {
+        "description": "a morning greeting is answered with a morning greeting",
+        "to": ["k\u00e1\u00e0\u00e1r\u1ecd\u0300"],
+        "with": ["k\u00e1\u00e0\u00e1r\u1ecd\u0300"]
+      },
+      {
+        "description": "an afternoon greeting is answered with an afternoon greeting",
+        "to": ["k\u00e1\u00e0s\u00e1n"],
+        "with": ["k\u00e1\u00e0s\u00e1n"]
+      },
+      {
+        "description": "an evening greeting is answered with an evening greeting",
+        "to": ["k\u00e1al\u1eb9\u0301"],
+        "with": ["k\u00e1al\u1eb9\u0301"]
+      },
+      {
+        "description": "a hello is answered with a hello",
+        "to": ["\u01f9l\u1eb9\u0301"],
+        "with": ["\u01f9l\u1eb9\u0301"]
+      },
+      {
+        "description": "a goodbye or good night is answered with a goodbye or good night",
+        "to": ["\u00f3 d\u00e0b\u1ecd\u0300", "\u00f3 d\u00e0\u00e1r\u1ecd\u0300"],
+        "with": ["\u00f3 d\u00e0b\u1ecd\u0300", "\u00f3 d\u00e0\u00e1r\u1ecd\u0300"]
+      }
+    ]
+  }
 }

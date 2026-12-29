@@ -82,6 +82,30 @@ export async function get(
   };
 }
 
+/** The most rows PostgREST returns at once (`max_rows` in backend/supabase/config.jsonc). */
+export const PAGE_ROWS = 1000;
+
+/** Every row of a read, page by page: one request alone silently stops at PAGE_ROWS. The query must
+ * have an `order` that no two rows share. */
+export async function getAll(
+  fetchFn: FetchFn,
+  ctx: Context,
+  pathAndQuery: string,
+): Promise<{ ok: true; data: unknown[] } | { ok: false; outcome: Outcome }> {
+  const rows: unknown[] = [];
+  for (;;) {
+    const r = await get(
+      fetchFn,
+      ctx,
+      rows.length ? `${pathAndQuery}&offset=${rows.length}` : pathAndQuery,
+    );
+    if (!r.ok) return r;
+    const page = r.data as unknown[];
+    rows.push(...page);
+    if (page.length < PAGE_ROWS) return { ok: true, data: rows };
+  }
+}
+
 /** Uploads one file to a private Storage bucket with the admin's own session (RLS applies:
  * only an admin may write the `packs` bucket). Overwrites an unreleased object. */
 export async function upload(

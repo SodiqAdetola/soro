@@ -41,7 +41,7 @@ import {
   type CarrierTrim,
 } from '../lib/carrier-trim.ts';
 import { costLogPath, jsonlCostLog, loadBudgetLimits } from '../lib/ai.ts';
-import { loadBundle } from '../lib/bundle.ts';
+import { bundleInvalid, loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { contentRoot, isInside } from '../lib/paths.ts';
 import { checkClipLength } from '../lib/clip-length.ts';
@@ -151,7 +151,7 @@ export function ttsExperimentCommand(deps: TtsExperimentDeps): Command {
         return failed('PUBLIC_REPOSITORY', `${out} is inside this public repository`);
       }
       const bundle = loadBundle(contentRoot(values, ctx), values.language);
-      if (!bundle.ok) return failed('BUNDLE_INVALID', values.language);
+      if (!bundle.ok) return bundleInvalid(bundle);
       const base = bundle.value.tts;
       if (base.provider === TTS_NO_PROVIDER) {
         return failed('NO_TTS_PROVIDER', `${values.language} has tts.json provider "none"`);

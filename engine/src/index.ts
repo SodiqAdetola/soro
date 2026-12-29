@@ -82,6 +82,20 @@ export {
 } from './generate/index.ts';
 export { fnv1a64 } from './generate/hash.ts';
 export {
+  itemsInText,
+  lineRegisters,
+  registersConsistent,
+  respectProblem,
+  sentenceCoverage,
+  sentenceKey,
+  sentenceLines,
+  type CoverageGap,
+  type CoverageItem,
+  type CoverageSentence,
+  type RespectProblem,
+  type SentenceCoverage,
+} from './generate/coverage.ts';
+export {
   assembleJumpAhead,
   assembleSectionReview,
   assembleUnit,

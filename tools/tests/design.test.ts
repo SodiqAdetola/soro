@@ -28,6 +28,11 @@ function setup() {
   mkdirSync(path.dirname(planFile), { recursive: true });
   writeFileSync(spineFile, JSON.stringify(planSpine('yo'), null, 2));
   writeFileSync(planFile, JSON.stringify(planFixture('yo'), null, 2));
+  // The plan's course, for its target language (names come from its characters).
+  writeFileSync(
+    path.join(path.dirname(planFile), 'course.json'),
+    JSON.stringify({ courseId: 'yo-from-en-test', targetLanguage: 'yo', baseLanguage: 'en' }),
+  );
   const ctx: Context = { repoRoot: repo, env: { SORO_COURSES_ROOT: courses }, homeDir: priv };
   const run = (name: string, values: Record<string, string | boolean>) =>
     cmd(name).run(values, ctx);
@@ -274,5 +279,93 @@ describe('soro plan approve', () => {
       s.ctx,
     );
     expect(r.errors.map((e) => e.code)).toContain('PUBLIC_REPOSITORY');
+  });
+});
+
+// Spec 002 T082 (FR-030; research D13), written first: the plan's names list is approved like a
+// section, with the content hash it has now, and only when the plan passes its check.
+describe('soro plan approve --names', () => {
+  const withNames = (planFile: string, names = ['Tola', 'Bisi']) => {
+    const plan = read<CoursePlan>(planFile);
+    writeFileSync(planFile, JSON.stringify({ ...plan, personalNames: { names } }, null, 2));
+  };
+
+  it('appends a DesignApproval with the names list’s current hash', async () => {
+    const s = setup();
+    withNames(s.planFile);
+    const r = await s.run('plan approve', {
+      course: 'yo-from-en-test',
+      names: true,
+      by: 'rev-yo-01',
+    });
+    expect(r.ok).toBe(true);
+    const names = read<CoursePlan>(s.planFile).personalNames!;
+    expect(names.approvals).toEqual([
+      { contentHash: designHash(names), approvedBy: 'rev-yo-01', approvedAt: NOW.toISOString() },
+    ]);
+    expect(isSectionApproved(names)).toBe(true);
+    // Approving again as it stands adds nothing; a changed list needs a new approval.
+    await s.run('plan approve', { course: 'yo-from-en-test', names: true, by: 'rev-yo-01' });
+    expect(read<CoursePlan>(s.planFile).personalNames!.approvals).toHaveLength(1);
+  });
+
+  it('is refused when plan check fails, and when the plan has no names list', async () => {
+    const s = setup();
+    const r = await s.run('plan approve', {
+      course: 'yo-from-en-test',
+      names: true,
+      by: 'rev-yo-01',
+    });
+    expect(r.errors[0]!.code).toBe('NAMES_NOT_FOUND');
+    withNames(s.planFile);
+    const plan = read<CoursePlan & { sections: { units: unknown[] }[] }>(s.planFile);
+    plan.sections[0]!.units = [];
+    writeFileSync(s.planFile, JSON.stringify(plan));
+    const bad = await s.run('plan approve', {
+      course: 'yo-from-en-test',
+      names: true,
+      by: 'rev-yo-01',
+    });
+    expect(bad.ok).toBe(false);
+    expect(read<CoursePlan>(s.planFile).personalNames!.approvals ?? []).toEqual([]);
+  });
+
+  // Decided 2026-12-27: names come only from the language's characters (the profile's
+  // properNames), so a list with any other name cannot be approved, and plan check says so.
+  it('refuses a name that is not one of the language’s characters', async () => {
+    const s = setup();
+    withNames(s.planFile, ['Tola', 'Ade']);
+    const r = await s.run('plan approve', {
+      course: 'yo-from-en-test',
+      names: true,
+      by: 'rev-yo-01',
+    });
+    expect(r.ok).toBe(false);
+    expect(r.errors).toContainEqual(
+      expect.objectContaining({ code: 'NAME_NOT_A_CHARACTER', message: 'Ade' }),
+    );
+    expect(read<CoursePlan>(s.planFile).personalNames!.approvals ?? []).toEqual([]);
+    expect((await s.run('plan check', { course: 'yo-from-en-test' })).ok).toBe(false);
+    // The marked form is how the name is spoken, not a name in the list.
+    withNames(s.planFile, ['Bísí'.normalize('NFC')]);
+    expect((await s.run('plan check', { course: 'yo-from-en-test' })).ok).toBe(false);
+    withNames(s.planFile, ['Tola', 'Kemi', 'Bisi']);
+    expect((await s.run('plan check', { course: 'yo-from-en-test' })).errors).toEqual([]);
+  });
+
+  it('needs --by, and exactly one of --section and --names', async () => {
+    const s = setup();
+    withNames(s.planFile);
+    await expect(s.run('plan approve', { course: 'yo-from-en-test', names: true })).rejects.toThrow(
+      /--by/,
+    );
+    await expect(
+      s.run('plan approve', {
+        course: 'yo-from-en-test',
+        names: true,
+        section: 's1',
+        by: 'rev-yo-01',
+      }),
+    ).rejects.toThrow(/--section or --names/);
   });
 });

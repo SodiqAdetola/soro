@@ -21,21 +21,35 @@ const parseBody = (b: unknown): unknown => {
 
 export type Call = { url: string; method: string; body: unknown };
 
+/** A request's headers, lower-cased. */
+export type Headers = Record<string, string>;
+
 export function fakeBackend(
-  handler: (call: Call) => { status?: number; body: unknown } = () => ({ body: null }),
+  handler: (call: Call, headers: Headers) => { status?: number; body: unknown } = () => ({
+    body: null,
+  }),
 ) {
   const calls: Call[] = [];
+  /** Each call's headers, in the same order as `calls`. */
+  const headers: Headers[] = [];
   const fetchFn: FetchFn = async (url, init) => {
     const call = {
       url,
       method: init.method ?? 'GET',
       body: parseBody(init.body),
     };
+    const sent = Object.fromEntries(
+      Object.entries((init.headers ?? {}) as Record<string, string>).map(([k, v]) => [
+        k.toLowerCase(),
+        v,
+      ]),
+    );
     calls.push(call);
-    const r = handler(call);
+    headers.push(sent);
+    const r = handler(call, sent);
     return new Response(JSON.stringify(r.body), { status: r.status ?? 200 });
   };
-  return { calls, fetchFn };
+  return { calls, headers, fetchFn };
 }
 
 export function captureIo() {
@@ -43,7 +57,11 @@ export function captureIo() {
   const io: Io = { out: (s) => out.push(s), err: () => {} };
   return {
     io,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    last: () => JSON.parse(out[out.length - 1]!) as { ok: boolean; data?: any; errors: any[] },
+    last: () => JSON.parse(out[out.length - 1]!) as Printed,
   };
 }
+
+/** A command's outcome as `--json` prints it. */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Printed = { ok: boolean; data?: any; errors: any[]; warnings?: any[] };
+/* eslint-enable @typescript-eslint/no-explicit-any */

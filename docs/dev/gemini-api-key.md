@@ -48,8 +48,11 @@ registered and nothing is called.
   before every call against an upper-bound estimate and the cost log (`~/.soro/ai-calls.jsonl`);
   it fails closed.
 - **Soro's drafting cap**: `draft.item`, `draft.sentence` and `draft.alternatives` together, evals
-  included: $5 per UTC month, **$15 in January 2027 only** (the launch drafting month), then $5 a
-  month again from February 2027 (decided 2026-12-26). It fails closed the same way.
+  included: $5 per UTC month, **$8 in December 2026 only** (decided 2026-12-28), **$15 in January
+  2027 only** (the launch drafting month), then $5 a month again from February 2027 (decided
+  2026-12-26). It fails closed the same way.
+- **Soro's language-check cap**: `check.toneDiacritics` (`soro check language`), $2 per UTC month on
+  its own (set 2026-12-29).
 - **Google's cap**: the maintainer's spend cap on the soro billing account, which covers Gemini.
 - Prices are data in `ai/config/tts-providers.json` and `ai/config/text-providers.json`
   (`gemini-3.8-flash` and the TTS model double on 2027-01-01). Calls are paced under 10 a minute

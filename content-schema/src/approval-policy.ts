@@ -18,6 +18,33 @@ import {
   type ValidatorConfig,
 } from './bundle.ts';
 
+/** The two kinds of check (decided 2026-12-29). An `integrity` check asks whether the record and its
+ * file are sound: a failure is a fault of the system, so the item is held back and reported, is
+ * never put to a reviewer and never counts as agreement. A `quality` check judges the content:
+ * what a reviewer agrees or disagrees with, and all that agreement figures are based on. */
+export const CHECK_KINDS = ['integrity', 'quality'] as const;
+export type CheckKind = (typeof CHECK_KINDS)[number];
+
+/** The checks that are integrity checks whatever a result says of itself. Kept in step with
+ * `content_check_kind` in the backend (tools/tests/check-kinds.test.ts). */
+export const INTEGRITY_CHECKS: ReadonlySet<string> = new Set([
+  'nfc',
+  'schema',
+  'media',
+  'sentence-tiles',
+]);
+
+/** A result's kind. Results recorded before 2026-12-29 name none, so the check's ID decides. */
+export const checkKindOf = (c: { checkId: string; kind?: string | undefined }): CheckKind =>
+  INTEGRITY_CHECKS.has(c.checkId) || c.kind === 'integrity' ? 'integrity' : 'quality';
+
+/** The integrity checks that did not pass: a system fault when there are any. */
+export const integrityFaults = <
+  C extends { checkId: string; verdict: string; kind?: string | undefined },
+>(
+  checks: readonly C[],
+): C[] => checks.filter((c) => checkKindOf(c) === 'integrity' && c.verdict !== 'pass');
+
 /** One check's result (contracts/language-bundle.md "Validator interface"). Informational checks
  * are evidence only: they never change the score or the verdict. */
 export const checkResultSchema = z.strictObject({
@@ -27,6 +54,7 @@ export const checkResultSchema = z.strictObject({
   verdict: z.enum(['pass', 'flag', 'fail', 'error']),
   score: z.number().min(0).max(1),
   informational: z.boolean().optional(),
+  kind: z.enum(CHECK_KINDS).optional(),
   details: z
     .array(
       z.strictObject({
@@ -46,7 +74,7 @@ export const validationResultSchema = z.strictObject({
   itemId: idSchema,
   itemVersion: z.int().min(1),
   at: isoDateTimeSchema,
-  /** The weighted mean of the non-informational checks. */
+  /** The weighted mean of the non-informational quality checks. */
   score: z.number().min(0).max(1),
   verdict: z.enum(['approve', 'review']),
   checks: z.array(checkResultSchema).min(1),

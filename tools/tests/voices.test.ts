@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ttsConfigSchema, ttsVoicesOf, type TtsConfig } from '@soro/content-schema';
 import { describe, expect, it } from 'vitest';
-import { assignVoice } from '../src/lib/voices.ts';
+import { assignVoice, selfIntroducedVoice } from '../src/lib/voices.ts';
 
 const voice = (key: string) => ({
   key,
@@ -93,7 +93,7 @@ describe('the Yoruba voices (FR-106)', () => {
 
   // Decided 2026-12-05: no style prompt (the designed voices carry their accents), temperature 1
   // (in `pronunciation` since T300, with the carrier phrase for word clips).
-  it('are Tola, Kẹ́mi and Bísí on gemini-3.8-flash-tts, with no style and temperature 1', () => {
+  it('are Tola, Kemi and Bisi on gemini-3.8-flash-tts, with no style and temperature 1', () => {
     expect(yo).toMatchObject({
       provider: 'google',
       model: 'gemini-3.8-flash-tts',
@@ -103,13 +103,37 @@ describe('the Yoruba voices (FR-106)', () => {
     const voices = ttsVoicesOf(yo);
     expect(voices.map((v) => [v.key, v.character.normalize('NFC'), v.voiceId])).toEqual([
       ['tola', 'Tola', 'voice_hnw6tcazuaqa'],
-      ['kemi', 'Kẹ́mi'.normalize('NFC'), 'voice_wmcmaeay74ry'],
-      ['bisi', 'Bísí'.normalize('NFC'), 'voice_zhc5qgocq71n'],
+      // Shown plain (decided 2026-12-27); the profile's properNames hold the marked forms.
+      ['kemi', 'Kemi', 'voice_wmcmaeay74ry'],
+      ['bisi', 'Bisi', 'voice_zhc5qgocq71n'],
     ]);
     for (const v of voices) {
       expect(v.style).toBeNull();
       expect(v.design.startsWith('docs/audio/voice-characters.md')).toBe(true);
       expect(v.voiceId).not.toBe('TO_CONFIRM');
     }
+  });
+});
+
+// Added 2026-12-27: a character introducing themselves speaks in their own voice.
+describe('selfIntroducedVoice', () => {
+  const repo = path.resolve(import.meta.dirname, '../..');
+  const yo = (f: string) =>
+    JSON.parse(readFileSync(path.join(repo, 'content/languages/yo', f), 'utf8'));
+  const yoTts = ttsConfigSchema.parse(yo('tts.json'));
+  const names = yo('profile.json').properNames;
+  const N = (s: string) => s.normalize('NFC');
+
+  it('gives a Yoruba self-introduction its character’s voice, the name in either form', () => {
+    expect(selfIntroducedVoice(yoTts, N('Orúkọ mi ni Bisi.'), names)?.key).toBe('bisi');
+    expect(selfIntroducedVoice(yoTts, N('Ẹ káàárọ̀. Orúkọ mi ni Kẹ́mi.'), names)?.key).toBe('kemi');
+    expect(selfIntroducedVoice(yoTts, N('Èmi ni Tola'), names)?.key).toBe('tola');
+    expect(selfIntroducedVoice(yoTts, N('Tola ni orúkọ mi.'), names)?.key).toBe('tola');
+  });
+
+  it('leaves any other sentence to the usual assignment', () => {
+    expect(selfIntroducedVoice(yoTts, N('Bisi ń bọ̀.'), names)).toBeNull();
+    expect(selfIntroducedVoice(yoTts, N('Orúkọ mi ni Bisiola.'), names)).toBeNull();
+    expect(selfIntroducedVoice(yoTts, N('Kí ni orúkọ yín?'), names)).toBeNull();
   });
 });

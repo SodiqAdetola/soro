@@ -126,6 +126,8 @@ export function setup(
   const provider = createFixtureTextProvider(recordings);
   const calls: { url: string; body: unknown }[] = [];
   const fetchFn: FetchFn = async (url, init) => {
+    // Reads (which of the run's items the backend already has): none.
+    if ((init.method ?? 'GET') === 'GET') return new Response('[]', { status: 200 });
     calls.push({ url, body: JSON.parse(String(init.body)) });
     return new Response(JSON.stringify(2), { status: 200 });
   };
@@ -174,4 +176,6 @@ export const args = (task: string, ...more: string[]) => [
   task,
   ...more,
 ];
-export const sentenceArgs = args('draft.sentence', '--unit', 'u2', '--count', '2');
+/** Drafts u2's two sentences again; the course already has the same two, so adding them would be
+ * adding duplicates (draft-add.test.ts tests adding). */
+export const sentenceArgs = args('draft.sentence', '--unit', 'u2', '--count', '2', '--replace');

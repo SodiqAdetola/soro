@@ -1,6 +1,6 @@
 {
   "languageCode": "zz-synthetic",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "script": "Hebr",
   "direction": "rtl",
   "segmentation": "none",
@@ -12,7 +12,9 @@
       "marks": {
         "combining": ["\u05b8"],
         "unmarkedValue": "short",
-        "valueLabelKeys": { "\u05b8": "dimensionValue.quantity.long" },
+        "valueLabelKeys": {
+          "\u05b8": "dimensionValue.quantity.long"
+        },
         "unmarkedLabelKey": "dimensionValue.quantity.short"
       }
     },
@@ -22,7 +24,9 @@
       "kind": "custom",
       "marks": {
         "combining": ["\u05bc"],
-        "valueLabelKeys": { "\u05bc": "dimensionValue.glow.dot" },
+        "valueLabelKeys": {
+          "\u05bc": "dimensionValue.glow.dot"
+        },
         "baseLetters": ["\u05d1", "\u05db", "\u05e4"]
       }
     }
@@ -45,5 +49,11 @@
     "defaultAcceptThreshold": 0.6
   },
   "reviewBaseline": "Synthetic Standard (test language, never shipped)",
-  "screenReaderLang": "und"
+  "screenReaderLang": "und",
+  "properNames": [
+    {
+      "display": "\u05d3\u05df",
+      "spoken": "\u05d3\u05b8\u05df"
+    }
+  ]
 }

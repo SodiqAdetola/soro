@@ -7,32 +7,50 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { a11yContrastCommand } from './commands/a11y-contrast.ts';
 import { checkCommand } from './commands/check.ts';
+import { checkLanguageCommand } from './commands/check-language.ts';
 import { courseGenerateCommand } from './commands/course-generate.ts';
+import { budgetStatusCommand } from './commands/budget.ts';
+import { consoleCommand, defaultConsoleDeps } from './commands/console.ts';
 import { courseInitCommand } from './commands/course-init.ts';
 import { contentLifecycleCommands } from './commands/content-lifecycle.ts';
+import { contentMigrateCommand } from './commands/content-migrate.ts';
 import { contentPullCommand } from './commands/content-pull.ts';
+import { contentSaveCommand } from './commands/content-save.ts';
 import { contentVerifyCommand } from './commands/content-verify.ts';
+import { doctorCommand } from './commands/doctor.ts';
 import { designCommands } from './commands/design.ts';
-import { defaultDraftDeps, draftCommand } from './commands/draft.ts';
+import {
+  defaultDraftDeps,
+  draftCommand,
+  draftPendingCommand,
+  draftSubmitCommand,
+  draftSupersedeCommand,
+} from './commands/draft.ts';
 import { defaultEvalDeps, evalCommands } from './commands/eval.ts';
+import { faultCommands } from './commands/faults.ts';
 import { languageAddCommand, languageExportCommand } from './commands/language-add.ts';
 import { localesLintCommand, localesPseudoCommand } from './commands/locales-lint.ts';
 import { packBuildCommand } from './commands/pack-build.ts';
+import { packTestCommand } from './commands/pack-test.ts';
 import { packPublishCommand } from './commands/pack-publish.ts';
 import { policyCommands } from './commands/policy.ts';
 import { reportCommands } from './commands/report.ts';
 import { reviewAuditCommands, reviewCommands, reviewReportsCommands } from './commands/review.ts';
-import { spotCheckRecordCommand } from './commands/spot-check.ts';
+import { statusCommand } from './commands/status.ts';
+import { spotCheckRecordCommand, spotCheckStatusCommand } from './commands/spot-check.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { defaultSynthesizeDeps, synthesizeCommand } from './commands/synthesize.ts';
+import { templatesCommands } from './commands/templates.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
 import { defaultTtsExperimentDeps, ttsExperimentCommand } from './commands/tts-experiment.ts';
 import { defaultTtsSmokeDeps, ttsSmokeCommand } from './commands/tts-smoke.ts';
+import { unitTextsCommand } from './commands/unit-texts.ts';
 import { UsageError, type Command, type Context, type Outcome } from './lib/command.ts';
 import type { Issue } from './lib/issues.ts';
 
 export const COMMANDS: Command[] = [
   packBuildCommand,
+  packTestCommand,
   courseInitCommand,
   courseGenerateCommand,
   contentVerifyCommand,
@@ -47,19 +65,33 @@ export const COMMANDS: Command[] = [
   ...policyCommands(),
   ...designCommands(),
   draftCommand(defaultDraftDeps()),
+  draftPendingCommand((u, i) => fetch(u, i)),
+  draftSubmitCommand((u, i) => fetch(u, i)),
+  draftSupersedeCommand(),
+  unitTextsCommand((u, i) => fetch(u, i)),
+  ...templatesCommands(),
   synthesizeCommand(defaultSynthesizeDeps()),
   ttsSmokeCommand(defaultTtsSmokeDeps()),
   ttsExperimentCommand(defaultTtsExperimentDeps()),
   ...reviewCommands((u, i) => fetch(u, i)),
   spotCheckRecordCommand,
+  spotCheckStatusCommand,
   ...reviewReportsCommands((u, i) => fetch(u, i)),
   checkCommand((u, i) => fetch(u, i)),
+  checkLanguageCommand(),
   ...reviewAuditCommands((u, i) => fetch(u, i)),
   ...reportCommands((u, i) => fetch(u, i)),
+  ...faultCommands((u, i) => fetch(u, i)),
   ...contentLifecycleCommands((u, i) => fetch(u, i)),
   packPublishCommand((u, i) => fetch(u, i)),
   contentPullCommand((u, i) => fetch(u, i)),
+  contentSaveCommand,
+  contentMigrateCommand,
   ...evalCommands(defaultEvalDeps()),
+  statusCommand((u, i) => fetch(u, i)),
+  budgetStatusCommand(),
+  doctorCommand(),
+  consoleCommand(defaultConsoleDeps(() => COMMANDS)),
 ];
 
 export type Io = { out: (s: string) => void; err: (s: string) => void };
@@ -164,5 +196,10 @@ export async function main(
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // A reader that has gone away (`soro … | head`, or a stopped `soro console`'s parent) is not a
+  // failure of the command.
+  process.stdout.on('error', (e: NodeJS.ErrnoException) => {
+    if (e.code !== 'EPIPE') throw e;
+  });
   process.exitCode = await main(process.argv.slice(2));
 }

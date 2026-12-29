@@ -5,3 +5,5 @@
 # signs nothing real and is trusted by nothing in Soro. It was committed in a Hermes test and
 # removed in a later commit, so this entry only covers that historical commit.
 1de5344f469cbbc3dda00d4f40e71f3ce9ede260:engine/tests/hermes/pack-verify.test.ts:generic-api-key:6
+# A fake provider-shaped key in a test (spec 002 T097), since built at run time; not a secret.
+00123f44ae2c2e9b6914f4a6f9a9a0926a444756:tools/tests/console-server/no-secrets.test.ts:gcp-api-key:19

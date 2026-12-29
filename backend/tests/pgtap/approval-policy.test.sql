@@ -37,7 +37,7 @@ language sql as $$
   select jsonb_build_object('runId', 'run-' || item, 'itemId', item, 'itemVersion', 1,
     'at', '2026-12-04T12:00:00Z', 'score', score,
     'verdict', case when score >= 0.9 and check_verdict in ('pass', 'flag') then 'approve' else 'review' end,
-    'checks', jsonb_build_array(jsonb_build_object('checkId', 'nfc', 'adapter', 'core',
+    'checks', jsonb_build_array(jsonb_build_object('checkId', 'marks', 'adapter', 'core',
       'adapterVersion', '1', 'verdict', check_verdict, 'score', score)));
 $$;
 -- Submits and checks an item, as tools/ does.
@@ -163,7 +163,7 @@ select is((select x -> 'confusion' ->> 'autoApproveHumanApprove'
     from jsonb_array_elements(pg_temp.rep() -> 'rows') x
     where x ->> 'contentType' = 'text.word' and x ->> 'checkId' is null), '3', 'and the confusion matrix');
 select ok(exists (select 1 from jsonb_array_elements(pg_temp.rep() -> 'rows') x
-    where x ->> 'contentType' = 'text.word' and x ->> 'checkId' = 'nfc'), 'and per check');
+    where x ->> 'contentType' = 'text.word' and x ->> 'checkId' = 'marks'), 'and per check');
 select ok(exists (select 1 from jsonb_array_elements(pg_temp.rep() -> 'rows') x
     where x ->> 'contentType' = 'text.sentence'), 'grouped by exact type');
 

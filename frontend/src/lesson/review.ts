@@ -73,6 +73,89 @@ export function earlierMaterial(
   return out;
 }
 
+/** One recorded item outcome, as the review selection ranks them. */
+export type OutcomeRecord = {
+  outcomeId: string;
+  learningItemId: string;
+  outcome: 'correct' | 'acceptedWithDifferences' | 'incorrect' | 'skipped';
+  hlc: string;
+};
+
+/** Attempts of a lesson that recorded outcomes on this device. */
+export async function lessonAttemptCount(db: Db, lessonId: string): Promise<number> {
+  return (
+    (
+      await db.getFirstAsync<{ n: number }>(
+        'SELECT COUNT(DISTINCT attempt_id) AS n FROM item_outcomes WHERE lesson_id = ?',
+        lessonId,
+      )
+    )?.n ?? 0
+  );
+}
+
+/** The course's item history on this device. */
+export async function itemHistory(db: Db, courseId: string): Promise<OutcomeRecord[]> {
+  const rows = await db.getAllAsync<{
+    outcome_id: string;
+    learning_item_id: string;
+    outcome: OutcomeRecord['outcome'];
+    hlc: string | null;
+  }>(
+    'SELECT outcome_id, learning_item_id, outcome, hlc FROM item_outcomes WHERE course_id = ?',
+    courseId,
+  );
+  return rows.map((h) => ({
+    outcomeId: h.outcome_id,
+    learningItemId: h.learning_item_id,
+    outcome: h.outcome,
+    hlc: h.hlc ?? '',
+  }));
+}
+
+/** Chooses the attempt's queue from the item history, without the device's storage.
+ * `playable` leaves out what this attempt cannot present. With no history (a new learner),
+ * the engine's selection uses its no-history fallback. */
+export function chooseReviewQueue(args: {
+  outline: Pick<CourseOutline, 'sections'>;
+  lesson: Lesson;
+  pool: readonly Exercise[];
+  poolLearningItems: readonly LearningItem[];
+  /** Earlier units' material (earlierMaterial). */
+  material: Pick<ReviewMaterial, 'exercises' | 'learningItems'>;
+  history: readonly OutcomeRecord[];
+  attemptNo: number;
+  playable: (e: Exercise) => boolean;
+}): string[] {
+  const { lesson, material, history: records } = args;
+  const { earlier, own } = reviewScope(args.outline, lesson);
+  const unitIds = own.map((u) => u.unitId);
+  const itemsOf = (list: readonly LearningItem[], units: readonly string[]) =>
+    units.flatMap((u) => list.filter((l) => l.unitId === u).map((l) => l.learningItemId));
+  const ownItems = itemsOf(args.poolLearningItems, unitIds);
+  const earlierItems = itemsOf(
+    material.learningItems,
+    earlier.map((u) => u.unitId),
+  );
+  const common = {
+    pool: [...args.pool].filter((e) => lesson.exerciseIds.includes(e.exerciseId)),
+    ranked: rankWeakItems(records, ownItems),
+    earlier: material.exercises,
+    earlierRanked: rankWeakItems(records, earlierItems),
+    count: lesson.presentCount ?? lesson.exerciseIds.length,
+    // The attempt number varies which exercise of an item is used.
+    attemptNo: args.attemptNo,
+    playable: args.playable,
+  };
+  return lesson.kind === 'sectionReview'
+    ? selectSectionReview({
+        ...common,
+        rankedByUnit: unitIds.map((u) =>
+          rankWeakItems(records, itemsOf(args.poolLearningItems, [u])),
+        ),
+      })
+    : selectReview(common);
+}
+
 /** Chooses the attempt's queue. `playable` leaves out what this attempt cannot present. */
 export async function selectReviewQueue(args: {
   db: Db;
@@ -83,60 +166,21 @@ export async function selectReviewQueue(args: {
   playable: (e: Exercise) => boolean;
 }): Promise<{ queue: string[]; material: ReviewMaterial }> {
   const { db, course, lesson } = args;
-  const { earlier, own } = reviewScope(course.outline, lesson);
+  const { earlier } = reviewScope(course.outline, lesson);
   const material = earlierMaterial(
     course,
     earlier.flatMap((u) => u.lessons),
   );
-  const history = await db.getAllAsync<{
-    outcome_id: string;
-    learning_item_id: string;
-    outcome: 'correct' | 'acceptedWithDifferences' | 'incorrect' | 'skipped';
-    hlc: string | null;
-  }>(
-    'SELECT outcome_id, learning_item_id, outcome, hlc FROM item_outcomes WHERE course_id = ?',
-    course.courseId,
-  );
-  const records = history.map((h) => ({
-    outcomeId: h.outcome_id,
-    learningItemId: h.learning_item_id,
-    outcome: h.outcome,
-    hlc: h.hlc ?? '',
-  }));
-  const unitIds = own.map((u) => u.unitId);
-  const itemsOf = (list: readonly LearningItem[], units: readonly string[]) =>
-    units.flatMap((u) => list.filter((l) => l.unitId === u).map((l) => l.learningItemId));
-  const ownItems = itemsOf(args.poolLearningItems, unitIds);
-  const earlierItems = itemsOf(
-    material.learningItems,
-    earlier.map((u) => u.unitId),
-  );
-  // The attempt number varies which exercise of an item is used.
-  const attemptNo =
-    (
-      await db.getFirstAsync<{ n: number }>(
-        'SELECT COUNT(DISTINCT attempt_id) AS n FROM item_outcomes WHERE lesson_id = ?',
-        lesson.lessonId,
-      )
-    )?.n ?? 0;
-  const common = {
-    pool: [...args.pool].filter((e) => lesson.exerciseIds.includes(e.exerciseId)),
-    ranked: rankWeakItems(records, ownItems),
-    earlier: material.exercises,
-    earlierRanked: rankWeakItems(records, earlierItems),
-    count: lesson.presentCount ?? lesson.exerciseIds.length,
-    attemptNo,
+  const queue = chooseReviewQueue({
+    outline: course.outline,
+    lesson,
+    pool: args.pool,
+    poolLearningItems: args.poolLearningItems,
+    material,
+    history: await itemHistory(db, course.courseId),
+    attemptNo: await lessonAttemptCount(db, lesson.lessonId),
     playable: args.playable,
-  };
-  const queue =
-    lesson.kind === 'sectionReview'
-      ? selectSectionReview({
-          ...common,
-          rankedByUnit: unitIds.map((u) =>
-            rankWeakItems(records, itemsOf(args.poolLearningItems, [u])),
-          ),
-        })
-      : selectReview(common);
+  });
   return { queue, material };
 }
 

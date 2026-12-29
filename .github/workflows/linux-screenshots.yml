@@ -1,0 +1,58 @@
+# Update Linux screenshots (run by hand). The console's screenshot tests compare against a
+# baseline per platform (console/e2e/screens.spec.ts-snapshots/*-<platform>.png). After a UI
+# change, update the macOS baselines locally, then run this on the branch: it runs the screenshot
+# tests on Linux exactly as the `console` job in ci.yml does, with --update-snapshots, commits any
+# changed Linux baselines back to the branch, and uploads them as an artifact as well.
+# docs/dev/review-console.md "Screenshots". (The manual run is available once this file is on
+# the default branch; until then, a push that changes this file runs it. Last: T128, 2026-12-29.)
+name: Update Linux screenshots
+
+on:
+  workflow_dispatch:
+  # Also when this file changes, so an edit to it is checked on its branch: GitHub offers the
+  # manual run only once the workflow is on the default branch.
+  push:
+    paths:
+      - .github/workflows/linux-screenshots.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-screenshots-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Linux screenshot baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @soro/console build
+      - run: pnpm --filter @soro/console exec playwright install --with-deps chromium
+      - name: Screenshot tests, updating the Linux baselines
+        run: >-
+          pnpm --filter @soro/console exec playwright test -c e2e/playwright.config.ts
+          --project=screens --update-snapshots=all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-screenshots
+          path: console/e2e/screens.spec.ts-snapshots/*-linux.png
+      - name: Commit changed baselines to the branch
+        run: |
+          git add console/e2e/screens.spec.ts-snapshots/*-linux.png
+          if git diff --cached --quiet; then
+            echo "The Linux baselines are already up to date."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Linux screenshot baselines (Update Linux screenshots workflow, run ${{ github.run_id }})"
+          git push origin "HEAD:${{ github.ref_name }}"

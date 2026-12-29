@@ -774,7 +774,10 @@ alternatives did. Neon costs about 5.8 times as much per run.
   not list.
 - **Budget**: the drafting cap (the three tasks together, evals included) is $5 a month, **$15 in
   January 2027 only** (the launch drafting month), then $5 a month again from February 2027. It
-  fails closed (`ai/config/budgets.json`).
+  fails closed (`ai/config/budgets.json`). December 2026 was raised to $8 on 2026-12-28.
+- **Thinking level** (changed 2026-12-28): `gemini-4-neon` was judged above at its default, high.
+  Drafting now asks for medium, because thinking counts towards the output limit and three calls for
+  ten sentences each spent all 16384 tokens with no usable answer. Not re-judged on the suite.
 
 **Limits of this result**: 40 items from two units, judged by one reviewer, not blind. Rate
 limits: Google's rate-limits page lists no figure for either model, so calls are paced under the
@@ -1086,7 +1089,7 @@ options above.
 | Code length | short, numeric | `auth.email.otp_length` (6 to 10); hosted: Email provider settings | 6 locally; the hosted project issued 8. The app and the deletion page accept 6 to 10 digits. |
 | Code expiry | 10 minutes | `auth.email.otp_expiry` | 600 s, locally and on the hosted project (Email OTP expiration). |
 | Wrong attempts per code | 5 | **custom** | Supabase has no per-code attempt limit. The `email-code` and `web-deletion` functions record wrong codes in `email_code_events` and lock the latest code after 5 (`email_code_locked`). |
-| Codes per learner per hour | 5 | **custom** | Supabase only limits one code per 60 s per user (`max_frequency`) and email sends project-wide. `email_code_take_request` allows 5 per address per hour and returns the wait (`RATE_LIMITED`, `retryAfterSeconds`; FR-043). |
+| Codes per learner per hour | 5 | **custom** | Supabase only limits one code per 60 s per user (`max_frequency`; hosted, and 1 s on a local stack since 2026-12-29) and email sends project-wide. `email_code_take_request` allows 5 per address per hour and returns the wait (`RATE_LIMITED`, `retryAfterSeconds`; FR-043). |
 | Project-wide email sends | – | `auth.rate_limit.email_sent` | 30 per hour (needs custom SMTP; the built-in sender allows 2). |
 | Counter privacy | – | decided 2026-11-29 | Counters are keyed by an HMAC-SHA-256 of the normalised address (`EMAIL_HASH_KEY` secret), never the address; rows are deleted after 24 hours by `pg_cron` (`email-code-events-prune`, hourly). |
 | Email confirmations | – | `enable_confirmations` | **On**: with it off, `updateUser({email})` sets the address with no code. `double_confirm_changes` off: an anonymous learner has no old address. |

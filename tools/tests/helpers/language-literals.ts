@@ -44,6 +44,13 @@ export const ALLOWED_SHORT_WORDS = new Set([
   'tts',
   // The core validator check for Unicode NFC (T177), recorded as checkId 'nfc'.
   'nfc',
+  // The design system's Tip icon name (docs/design/README.md "Icon"), used by the lesson runner
+  // since it moved into frontend/src (spec 002 T004).
+  'tip',
+  // The HTML element for a keyboard hint (docs/design/README.md "Keyboard hint"; spec 002 T034).
+  'kbd',
+  // The ARIA role of the console's waveform (spec 002 T054).
+  'img',
 ]);
 
 const stripComments = (code: string) =>

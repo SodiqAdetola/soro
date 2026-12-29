@@ -66,6 +66,43 @@ describe('installDevSeed', () => {
     expect(again.skipped).toHaveLength(2);
   });
 
+  it('reinstalls a pack recorded at the same version whose files no longer read', async () => {
+    const { db, store } = await setup();
+    const seed = seedOf();
+    await installDevSeed(db, store, devTrustedKeys(seed), seed);
+    for (const p of seed.packs) store.dirs.delete(`mem://packs/${p.packId}@${p.packVersion}`);
+    const opts = { db, source: store, trustedKeys: devTrustedKeys(seed) };
+    expect(await loadInstalledCourses(opts)).toEqual([]);
+
+    const report = await installDevSeed(db, store, devTrustedKeys(seed), seed);
+    expect(report).toEqual({
+      installed: ['yo-from-en-dev.u1.l1', 'yo-from-en-dev.u1.l2'],
+      skipped: [],
+      refused: [],
+    });
+    const [course] = await loadInstalledCourses(opts);
+    expect([...course!.lessons.keys()].sort()).toEqual(['l1', 'l2']);
+  });
+
+  // Spec 002 FR-046: a test build of one unit is the only course the phone shows.
+  it('a test build of a unit removes the packs of earlier runs, and only a test build does', async () => {
+    const { db, store } = await setup();
+    const packs = seedOf().packs;
+    const both = { ...seedOf(), packs };
+    await installDevSeed(db, store, devTrustedKeys(both), both);
+    const ids = async () =>
+      (await db.getAllAsync<{ pack_id: string }>('SELECT pack_id FROM packs ORDER BY pack_id')).map(
+        (r) => r.pack_id,
+      );
+    const one = { ...both, packs: [packs[0]!] };
+    await installDevSeed(db, store, devTrustedKeys(one), one);
+    expect(await ids()).toHaveLength(2);
+    await installDevSeed(db, store, devTrustedKeys(one), { ...one, only: true });
+    expect(await ids()).toEqual(['yo-from-en-dev.u1.l1']);
+    expect(store.dirs.has('mem://packs/yo-from-en-dev.u1.l2@1')).toBe(false);
+    expect(store.dirs.has('mem://packs/yo-from-en-dev.u1.l1@1')).toBe(true);
+  });
+
   it('refuses a tampered seed pack, records nothing and leaves no files', async () => {
     const { db, store } = await setup();
     const seed = seedOf();

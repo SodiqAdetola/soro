@@ -135,3 +135,9 @@ your own GitHub sign-in, so you can push to it; the deploy key is for CI only an
 When review approves content for a course, it is written to `soro-content`'s
 `content/courses/<courseId>/` (never to this repository), committed there, and built from there.
 The first real course is `yo-from-en` (T137), which waits for the Yoruba profile review (T159).
+
+## Reviewing from the console
+
+Most review work (text and audio review, spot checks, problem reports, design approvals, drafting
+and releases) can also be done in the local review console, which runs the same commands with
+your own session: see [review-console.md](review-console.md).

@@ -28,10 +28,18 @@ import { getSetting, setSetting } from './store.ts';
 import type { SettingsSection, SettingsSectionProps } from './registry.ts';
 import { SettingsToggle } from './SettingsToggle.tsx';
 
-export const WIFI_ONLY_SETTING_KEY = 'wifiOnly';
-export const LISTENING_SETTING_KEY = 'listening';
-export const CANT_USE_AUDIO_SETTING_KEY = 'cantUseAudio';
-export const AUTOPLAY_AUDIO_SETTING_KEY = 'autoplayAudio';
+export {
+  AUTOPLAY_AUDIO_SETTING_KEY,
+  CANT_USE_AUDIO_SETTING_KEY,
+  LISTENING_SETTING_KEY,
+  WIFI_ONLY_SETTING_KEY,
+} from './keys.ts';
+import {
+  AUTOPLAY_AUDIO_SETTING_KEY,
+  CANT_USE_AUDIO_SETTING_KEY,
+  LISTENING_SETTING_KEY,
+  WIFI_ONLY_SETTING_KEY,
+} from './keys.ts';
 
 /** Withdraws microphone consent (FR-024). Shown only while consent is given. */
 function MicConsentRow() {

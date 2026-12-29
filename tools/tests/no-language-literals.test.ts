@@ -1,8 +1,9 @@
 // T165 (extends T028): no source package contains a language-code literal (constitution
 // Principle I; FR-050, FR-065). Code receives a language code and loads that language's bundle;
-// it never names one. Covers engine/src, content-schema/src, tools/src, ai/src, frontend/src and
-// backend/supabase/functions. Generated files (`*.generated.*`) and bundle data (JSON) are
-// excluded. UI locales are data too (`frontend/locales/locales.json`).
+// it never names one. Covers engine/src, content-schema/src, tools/src (with the review console's
+// bridge, tools/src/console-server), ai/src, frontend/src, backend/supabase/functions, and the
+// review console's console/app and console/src (spec 002 T014). Generated files (`*.generated.*`)
+// and bundle data (JSON) are excluded. UI locales are data too (`frontend/locales/locales.json`).
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +17,9 @@ export const LINTED_DIRS = [
   'ai/src',
   'frontend/src',
   'backend/supabase/functions',
+  // The review console (spec 002 T014); its bridge is under tools/src.
+  'console/app',
+  'console/src',
 ];
 
 const SKIPPED_DIRS = new Set(['node_modules', 'dist']);

@@ -47,8 +47,10 @@ jobs:
         run: pnpm lint
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
+      # Colour contrast of the design tokens. The console's axe checks need its build and a
+      # browser, so they run in the console job below (spec 002 T016).
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm a11y
+        run: pnpm --filter '!@soro/console' -r --if-present run a11y
       # Approval policies, from the repository alone (T175; contracts/language-bundle.md). CI is
       # never given a backend credential, for this or any other step (contracts/backend-api.md):
       # publishing and drift detection run in the backend, not here.
@@ -135,6 +137,66 @@ jobs:
         run: supabase test db tests/pgtap
       - if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
         run: deno test --config supabase/functions/deno.json --allow-env --allow-net=127.0.0.1 tests/functions
+
+  # The review console (spec 002 T016): its static export, then the end-to-end and axe
+  # accessibility tests against `soro console` on the fixture course and a fake backend. Its unit
+  # tests run in the checks job (`pnpm test`). No backend credential and no provider key here.
+  console:
+    name: console (build, e2e, a11y)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @soro/console build
+      # The static export holds no key and no local path (T097).
+      - run: pnpm --filter @soro/console exec jest tests/no-secrets.test.ts
+        env:
+          SORO_REQUIRE_DIST: '1'
+      # A hosted (review-only) export must contain no owner route or module (T035).
+      - run: pnpm --filter @soro/console exec jest tests/hosted-build.test.ts
+        env:
+          SORO_TEST_HOSTED_EXPORT: '1'
+      - run: pnpm --filter @soro/console exec playwright install --with-deps chromium
+      - run: pnpm --filter @soro/console e2e
+
+  # A unit's whole journey (spec 002 FR-045, T128): the real console, migrations and policies, with a
+  # synthetic language and fake providers. `AI_LIVE` is 0 and no provider key is here.
+  unit-journey:
+    name: unit journey (console, backend, files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @soro/console build
+      - run: pnpm --filter @soro/console exec playwright install --with-deps chromium
+      - run: pnpm --filter @soro/console journey
+      # One finished unit, built and played as `start:unit` puts it on a phone (FR-046, T130).
+      - name: test build of one unit
+        run: |
+          unit="$(cd tools && pnpm -s exec tsx tests/fixtures/journey/finished-unit.ts)"
+          export SORO_COURSES_ROOT="$(jq -r .courses <<<"$unit")" SORO_SPINE_FILE="$(jq -r .spine <<<"$unit")"
+          pnpm --filter @soro/frontend start:unit u1 --course zz-designed --content "$(jq -r .content <<<"$unit")" --build-only
+          SORO_TEST_BUILD=1 pnpm --filter @soro/frontend exec jest tests/packs/test-build.test.tsx
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-journey-trace
+          path: console/test-results
+          retention-days: 7
 
   secrets:
     name: secret scan (gitleaks)

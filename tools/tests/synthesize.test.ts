@@ -7,7 +7,12 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createFixtureTts } from '@soro/ai';
-import { contentItemSchema, ttsConfigSchema, type ContentItem } from '@soro/content-schema';
+import {
+  contentItemSchema,
+  ttsConfigSchema,
+  ttsVoicesOf,
+  type ContentItem,
+} from '@soro/content-schema';
 import { describe, expect, it } from 'vitest';
 import { main, type Io } from '../src/cli.ts';
 import {
@@ -155,7 +160,7 @@ describe('soro content synthesize (T233)', () => {
       createdAt: '2026-12-04T12:00:00Z',
     });
     expect((a.provenance as Json).fingerprint).toMatch(/^[0-9a-f]{64}$/);
-    // Queued for review through content_submit_drafts, media path included.
+    // Queued for review through content_submit_drafts, with the file's path, fingerprint and size.
     expect(s.calls).toHaveLength(1);
     expect(s.calls[0]!.url).toContain('/rest/v1/rpc/content_submit_drafts');
     expect(s.calls[0]!.body.items[0]).toMatchObject({
@@ -164,6 +169,8 @@ describe('soro content synthesize (T233)', () => {
       kind: 'audio',
       contentType: 'audio',
       mediaPath: a.mediaPath,
+      sha256: a.sha256,
+      bytes: a.bytes,
     });
     // Every provider call is in the cost log, with its fingerprint.
     const log = readFileSync(path.join(s.root, 'cost.jsonl'), 'utf8').trim().split('\n');
@@ -507,5 +514,60 @@ describe('soro content synthesize: pronunciation (T300)', () => {
     expect(await s.run(['--items', 'zz.wA', '--local-only'])).not.toBe(0);
     expect(s.result().errors[0]).toMatchObject({ code: 'TEXT_NOT_APPROVED_FORM', itemId: 'zz.wA' });
     expect(s.google.calls).toHaveLength(0);
+  });
+});
+
+// Decided 2026-12-27: a character's name is shown plain and spoken from its marked form (the
+// profile's properNames), and a character introducing themselves speaks in their own voice.
+describe('soro content synthesize: characters’ names', () => {
+  const NAME = { display: 'דן'.normalize('NFC'), spoken: 'דָן'.normalize('NFC') };
+  /** The sentence zz.p2 with `extra` appended, and the profile's name given `voiceKey`. */
+  function named(extra: string, opts: { voiceKey?: string; tts?: Json } = {}) {
+    const s = setup(opts.tts ? { tts: opts.tts } : {});
+    const list = s.items();
+    const p2 = list.find((i) => i.itemId === 'zz.p2')!;
+    const text = `${p2.text} ${extra}`.normalize('NFC');
+    p2.text = text;
+    writeFileSync(s.courseFile('items.json'), JSON.stringify(list, null, 2));
+    const profileFile = path.join(s.root, 'content/languages/zz-synthetic/profile.json');
+    const profile = JSON.parse(readFileSync(profileFile, 'utf8'));
+    profile.properNames = [{ ...NAME, ...(opts.voiceKey ? { voiceKey: opts.voiceKey } : {}) }];
+    writeFileSync(profileFile, JSON.stringify(profile));
+    return { s, text };
+  }
+
+  it('speaks the name in its marked form and records it as the clip’s speech input', async () => {
+    const { s, text } = named(NAME.display);
+    expect(await s.run(['--items', 'zz.p2', '--local-only'])).toBe(0);
+    const spoken = text.replace(new RegExp(`${NAME.display}$`, 'u'), NAME.spoken);
+    expect(s.google.calls[0]).toMatchObject({ text: spoken });
+    const [clip] = s.runFile().items as [ContentItem];
+    expect(clip.text).toBe(text);
+    expect(clip.provenance).toMatchObject({ speechInput: { kind: 'text', text: spoken } });
+  });
+
+  it('records no spoken text when nothing in the item is a name', async () => {
+    const s = setup();
+    expect(await s.run(['--items', 'zz.p2', '--local-only'])).toBe(0);
+    const [clip] = s.runFile().items as [ContentItem];
+    expect(clip.provenance).toMatchObject({ speechInput: { kind: 'text' } });
+    expect((clip.provenance as Json).speechInput).not.toHaveProperty('text');
+  });
+
+  it('a character introducing themselves speaks in their own voice', async () => {
+    const base = setup();
+    const usual = assignVoice(base.bundleTts(), 'zz.p2')!.key;
+    const own = ttsVoicesOf(base.bundleTts()).find((v) => v.key !== usual)!.key;
+    const { s } = named(`שם ${NAME.display}`, {
+      voiceKey: own,
+      tts: { selfIntroductions: ['שם {name}'] },
+    });
+    expect(await s.run(['--items', 'zz.p2', '--local-only'])).toBe(0);
+    const [clip] = s.runFile().items as [ContentItem];
+    expect(clip.provenance).toMatchObject({ voiceKey: own });
+    // Without the introduction line, the usual voice.
+    const { s: plain } = named(NAME.display, { voiceKey: own });
+    expect(await plain.run(['--items', 'zz.p2', '--local-only'])).toBe(0);
+    expect((plain.runFile().items[0] as ContentItem).provenance).toMatchObject({ voiceKey: usual });
   });
 });

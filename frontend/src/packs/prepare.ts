@@ -16,5 +16,8 @@ export async function prepareContent(
 ): Promise<void> {
   await migratePackPaths(db, store, trustedKeys);
   const seed = devSeed as Partial<typeof devSeed>;
-  if (seed.installDevSeed) await seed.installDevSeed(db, store, trustedKeys);
+  if (!seed.installDevSeed) return;
+  const report = await seed.installDevSeed(db, store, trustedKeys);
+  // Developer-facing only (shown in the Metro terminal): a refused seed pack is otherwise silent.
+  if (__DEV__ && report.refused.length) console.warn('Dev seed packs refused:', report.refused);
 }
