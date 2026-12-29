@@ -78,9 +78,10 @@ describe('rates', () => {
   it('plays normally at the chosen speed, and slow play is always noticeably slower', () => {
     for (const s of PLAYBACK_SPEEDS) {
       expect(rateFor('normal', s)).toBe(s);
-      expect(rateFor('slow', s)).toBeLessThanOrEqual(s * 0.75);
-      expect(rateFor('slow', s)).toBeGreaterThanOrEqual(0.5);
+      expect(rateFor('slow', s)).toBeLessThanOrEqual(s * 0.8);
+      expect(rateFor('slow', s)).toBeGreaterThanOrEqual(0.6);
     }
+    expect(PLAYBACK_SPEEDS.map((s) => rateFor('slow', s))).toEqual([0.6, 0.65, 0.7]);
   });
 
   it('reads anything not on offer as 0.9', () => {
@@ -167,7 +168,7 @@ describe('every clip follows the speed', () => {
 
   it.each([
     [undefined, 0.9, 0.65],
-    [0.75, 0.75, 0.55],
+    [0.75, 0.75, 0.6],
     [1, 1, 0.7],
   ])('setting %s: normal play at %s and slow play at %s', async (stored, normal, slow) => {
     const db = await freshDb(stored);

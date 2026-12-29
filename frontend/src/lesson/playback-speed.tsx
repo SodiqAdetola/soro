@@ -2,7 +2,7 @@
 // in every language: prompts, listen cards, tiles, options, word hints, Tips and guidebook
 // phrases. The audio hooks (audio.ts) read it at each play, so a change applies from the next
 // play. Slow play stays noticeably slower than the chosen speed: about 0.7 of it, rounded up to
-// 0.05. This file holds only the state; settings/PlaybackSpeed.tsx stores and restores it.
+// 0.05 and never below 0.6 (decided 2026-12-28). This file holds only the state; settings/PlaybackSpeed.tsx stores and restores it.
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
 export type Speed = 'normal' | 'slow';
@@ -14,7 +14,7 @@ export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number];
 export const DEFAULT_PLAYBACK_SPEED: PlaybackSpeed = 0.9;
 export const PLAYBACK_SPEED_SETTING_KEY = 'playbackSpeed';
 
-const SLOW_RATES: Readonly<Record<PlaybackSpeed, number>> = { 0.75: 0.55, 0.9: 0.65, 1: 0.7 };
+const SLOW_RATES: Readonly<Record<PlaybackSpeed, number>> = { 0.75: 0.6, 0.9: 0.65, 1: 0.7 };
 
 /** The player rate for normal or slow play at the learner's speed. */
 export const rateFor = (speed: Speed, playback: PlaybackSpeed): number =>

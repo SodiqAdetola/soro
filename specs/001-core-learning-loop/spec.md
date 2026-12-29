@@ -915,7 +915,8 @@ Tips are course content data, validated by content-schema and checked by the pac
   speed" setting in Settings → Lessons: 0.75×, 0.9× or 1× of the recorded speed, 0.9× by default
   (decided 2026-12-28). It MUST apply to every clip in every language (prompts, listening exercises,
   tiles, options, word hints, Tips and guidebook phrases), keep the pitch unchanged, work offline and
-  sync with the other learner settings. Slow play MUST stay noticeably slower than the chosen speed.
+  sync with the other learner settings. Slow play MUST stay noticeably slower than the chosen speed, and
+  never below 0.6×.
 
 **Curriculum design and content production (decided 2026-11-30)**
 

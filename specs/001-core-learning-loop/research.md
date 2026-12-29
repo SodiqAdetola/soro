@@ -1218,7 +1218,7 @@ membership exists.
     `tools/src/commands/pack-build.ts` is unchanged, so packs carry one file per clip.
 - **Playback speed (2026-12-28, T304; FR-107)**: normal play is the learner's speed (0.75, 0.9 or 1;
   0.9 by default) through the same `setPlaybackRate(rate, 'high')`, so pitch is kept. Slow play is
-  about 0.7 of that speed, rounded up to 0.05: 0.55, 0.65 and 0.7. No extra files in packs.
+  about 0.7 of that speed, rounded up to 0.05 and never below 0.6: 0.6, 0.65 and 0.7. No extra files in packs.
 - **Size (measured locally)**: a 2.32 s speech clip (macOS `say`) encoded with `afconvert` as
   AAC-LC, mono, 48 kbps, `.m4a`, is 19,123 bytes, about **8.2 KB/s** including the container
   (`afconvert` kept the source's 22.05 kHz rate rather than the planned 24 kHz). That is above the
@@ -1227,7 +1227,7 @@ membership exists.
   images and JSON, still well under the 3 MB limit (and the 2.5 MB warning).
 - **Pending** (needs people or content that does not exist yet):
   - **Native-speaker listening test**: normal play at 0.9× and 0.75×, and slow mode at 0.7×, 0.65×
-    and 0.55× (T304), on the iPhone 15's speaker and
+    and 0.6× (T304), on the iPhone 15's speaker and
     headphones, rated for intelligibility and naturalness, including tone. It needs approved
     Yoruba audio, which waits on R-13 (AI text-to-speech only; decided 2026-11-29).
   - **A real lesson's size**: measured on the first real 15-exercise lesson pack once its audio

@@ -1385,7 +1385,7 @@ fixture's placeholder clips are used.
   `playbackSpeed` (data-model.md `settings`), so it works offline and syncs like the other learner
   settings; restored on start and applied as soon as it is pulled. `frontend/src/lesson/audio.ts`
   plays every clip at it, pitch preserved, in every language, from the next play; slow play is about
-  0.7 of it (0.55×, 0.65×, 0.7×; research.md R-08). Tests in
+  0.7 of it, never below 0.6× (0.6×, 0.65×, 0.7×; research.md R-08). Tests in
   `frontend/tests/components/playback-speed.test.tsx` and `frontend/tests/lesson/audio.test.ts`.
   How the slower rates sound, tones included, is part of T105's listening test.
 
