@@ -9,9 +9,16 @@
 // `--recheck` (spec 002, added 2026-12-29) runs the same checks again on items already checked or
 // in review, after their record or a check was fixed: `content_record_recheck` replaces the result
 // the reviewer sees and leaves the status alone. It never requests approval.
+//
+// Integrity and quality checks (2026-12-29; content-schema `checkKindOf`). An item whose record or
+// file is unsound is held back by the backend, which opens a system fault (0016); it is listed in
+// `faults`, never approved and never put in review. With a drafts folder (`--drafts`,
+// SORO_DRAFTS_ROOT, or beside the courses root) an item is also checked against what it was drafted
+// for, and a clip against its file (validators/draft-context.ts, validators/clip.ts).
 import { randomUUID } from 'node:crypto';
 import {
   contentTypeOf,
+  integrityFaults,
   policyEntryFor,
   validatorApplies,
   type ContentItem,
@@ -22,7 +29,9 @@ import { failed, UsageError, type Command } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 import { contentRoot } from '../lib/paths.ts';
 import { aggregate, safeValidate, type WeightedCheck } from '../validators/aggregate.ts';
+import { clipChecks, mediaCheck } from '../validators/clip.ts';
 import { coreChecks } from '../validators/core.ts';
+import { draftContext } from '../validators/draft-context.ts';
 import {
   createValidator,
   defaultRegistry,
@@ -73,11 +82,14 @@ export function checkCommand(
     name: 'check',
     summary:
       'Validate drafts (core checks and the bundle validators), record the results, and request automatic approval only where the policy is auto_with_audit.',
-    usage: 'soro check --language <code> [--items <id,id>] [--recheck] [--content <dir>]',
+    usage:
+      'soro check --language <code> [--items <id,id>] [--recheck] [--courses <dir>] [--drafts <dir>] [--content <dir>]',
     options: {
       language: { type: 'string' },
       items: { type: 'string' },
       recheck: { type: 'boolean' },
+      courses: { type: 'string' },
+      drafts: { type: 'string' },
       content: { type: 'string' },
     },
     async run(values, ctx) {
@@ -122,9 +134,13 @@ export function checkCommand(
         ]),
       );
       const approvedItems = (approved.data as Row[]).map(itemOf);
+      const approvedText = new Map(approvedItems.map((i) => [i.itemId, i.text]));
+      const context = draftContext(values, ctx, b.profile, (id) => approvedText.get(id));
 
       const errors: Issue[] = [];
       const results: Record<string, unknown>[] = [];
+      const faults: Record<string, unknown>[] = [];
+      const warnings: Issue[] = [];
       for (const r of drafts.data as Row[]) {
         if (only && !only.has(r.item_id)) continue;
         const item = itemOf(r);
@@ -138,10 +154,25 @@ export function checkCommand(
           });
           continue;
         }
-        const checks: WeightedCheck[] = coreChecks(item, {
-          profile: b.profile,
-          approvedItems,
-        }).map((result) => ({ result, weight: 1 }));
+        if (item.mediaPath && !context.readsMedia) {
+          errors.push({
+            code: 'DRAFTS_ROOT_REQUIRED',
+            itemId: item.itemId,
+            message: 'give --drafts or SORO_DRAFTS_ROOT: its file cannot be checked without it',
+          });
+          continue;
+        }
+        const file = item.mediaPath ? context.media(item.mediaPath) : undefined;
+        const spoken =
+          item.provenance.origin === 'aiSynthesized'
+            ? (item.provenance.speechInput?.text ?? item.text ?? '')
+            : (item.text ?? '');
+        const checks: WeightedCheck[] = [
+          ...coreChecks(item, { profile: b.profile, approvedItems }),
+          ...context.checks(item),
+          ...(item.mediaPath ? [mediaCheck(item, file)] : []),
+          ...(file && item.kind === 'audio' ? clipChecks(file, spoken) : []),
+        ].map((result) => ({ result, weight: 1 }));
         for (const cfg of b.validators.validators) {
           if (!cfg.contentTypes.some((t) => validatorApplies(t, contentType))) continue;
           const v = createValidator(registry, cfg.adapter);
@@ -193,6 +224,22 @@ export function checkCommand(
           errors.push(...rec.outcome.errors.map((e) => ({ ...e, itemId: item.itemId })));
           continue;
         }
+        const wrong = integrityFaults(validation.checks);
+        if (wrong.length) {
+          const checkIds = wrong.map((c) => c.checkId);
+          faults.push({ itemId: item.itemId, version: item.version, contentType, checkIds });
+          warnings.push({
+            code: 'SYSTEM_FAULT',
+            itemId: item.itemId,
+            message: `held back, not for review: ${wrong
+              .map(
+                (c) =>
+                  `${c.checkId} (${(c.details ?? []).map((d) => d.message).join('; ') || c.verdict})`,
+              )
+              .join(', ')}`,
+          });
+          continue;
+        }
         const out: Record<string, unknown> = {
           itemId: item.itemId,
           version: item.version,
@@ -215,7 +262,7 @@ export function checkCommand(
         }
         results.push(out);
       }
-      return { ok: errors.length === 0, data: { items: results }, errors, warnings: [] };
+      return { ok: errors.length === 0, data: { items: results, faults }, errors, warnings };
     },
   };
 }

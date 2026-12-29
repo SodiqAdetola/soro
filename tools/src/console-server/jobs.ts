@@ -35,8 +35,9 @@ export type JobView = {
   progress: { done: number; total: number };
   outcome?: Outcome;
   actualUsd?: number;
-  /** What the run did: items it produced, items checked, items put in the review queue. */
-  result?: { produced: number; checked: number; assigned: number };
+  /** What the run did: items it produced, items checked, items put in the review queue, and items
+   * held back as system faults, if any. */
+  result?: { produced: number; checked: number; assigned: number; heldBack?: number };
 };
 
 type Job = JobView & { userId: string; token: string; startMs: number };
@@ -72,7 +73,7 @@ export function createJobRunner(deps: {
     // are whole seconds, so comparing them with the job's start would drop a call made in the
     // same second.
     const logged = log.read().length;
-    const result = { produced: 0, checked: 0, assigned: 0 };
+    const result: NonNullable<JobView['result']> = { produced: 0, checked: 0, assigned: 0 };
     const finish = (state: JobState, outcome: Outcome) => {
       const tasks = TASK_OF[job.operation] ?? [];
       const spent = log
@@ -150,6 +151,7 @@ export function createJobRunner(deps: {
         reviewerId: p.reviewerId,
         onChecked: (n) => (result.checked += n),
         onAllChecked: () => (job.progress = { done: 2, total: 3 }),
+        onFaults: (ids) => (result.heldBack = ids.length),
         onAssigned: (n) => (result.assigned = n),
       });
       if (refused) return notSubmitted(refused, paid.data);

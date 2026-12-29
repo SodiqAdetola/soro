@@ -23,6 +23,7 @@ import {
   draftSupersedeCommand,
 } from './commands/draft.ts';
 import { defaultEvalDeps, evalCommands } from './commands/eval.ts';
+import { faultCommands } from './commands/faults.ts';
 import { languageAddCommand, languageExportCommand } from './commands/language-add.ts';
 import { localesLintCommand, localesPseudoCommand } from './commands/locales-lint.ts';
 import { packBuildCommand } from './commands/pack-build.ts';
@@ -69,6 +70,7 @@ export const COMMANDS: Command[] = [
   checkCommand((u, i) => fetch(u, i)),
   ...reviewAuditCommands((u, i) => fetch(u, i)),
   ...reportCommands((u, i) => fetch(u, i)),
+  ...faultCommands((u, i) => fetch(u, i)),
   ...contentLifecycleCommands((u, i) => fetch(u, i)),
   packPublishCommand((u, i) => fetch(u, i)),
   contentPullCommand((u, i) => fetch(u, i)),

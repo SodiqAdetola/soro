@@ -67,3 +67,6 @@ content/drafts/
 # Playwright output (spec 002)
 test-results/
 playwright-report/
+
+# The second local Supabase stack for tests (scripts/test-stack.mjs)
+.test-stack/

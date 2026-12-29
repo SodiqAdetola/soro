@@ -58,6 +58,12 @@ export function captureIo() {
   return {
     io,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    last: () => JSON.parse(out[out.length - 1]!) as { ok: boolean; data?: any; errors: any[] },
+    last: () =>
+      JSON.parse(out[out.length - 1]!) as {
+        ok: boolean;
+        data?: any;
+        errors: any[];
+        warnings?: any[];
+      },
   };
 }

@@ -26,6 +26,7 @@ import path from 'node:path';
 import {
   contentItemSchema,
   contentTypeSchema,
+  integrityFaults,
   learningItemSchema,
   provenanceSchema,
   sentencesFileSchema,
@@ -44,6 +45,7 @@ import {
   type Values,
 } from '../lib/command.ts';
 import { currentDraftRecords, readDraftRuns, supersededItemIds } from '../lib/draft-records.ts';
+import type { Issue } from '../lib/issues.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 
 type ItemRow = {
@@ -90,6 +92,14 @@ export const reviewView = (r: ItemRow) => ({
     : null,
 });
 
+/** The folders a command was given, for the checks it runs. */
+const foldersOf = (values: Values): Values =>
+  Object.fromEntries(
+    ['content', 'courses', 'drafts'].flatMap((k) =>
+      typeof values[k] === 'string' ? [[k, values[k]]] : [],
+    ),
+  );
+
 const itemList = (v: unknown): string[] => {
   if (typeof v !== 'string' || !v.trim()) throw new UsageError('--items is required');
   const ids = v
@@ -111,6 +121,15 @@ type ReviewUnit = {
   text: Part[];
   target: string[];
 };
+
+/** Whether an item in review is held back: its latest checks found a fault of the system, so it is
+ * reported (`soro faults list`), not offered for a decision, until a new check finds it sound. */
+const heldBack = (r: ItemRow) => integrityFaults(r.approval.validation?.checks ?? []).length > 0;
+const heldWarning = (r: ItemRow): Issue => ({
+  code: 'SYSTEM_FAULT',
+  itemId: r.item_id,
+  message: `version ${r.version} is held back by a system fault, not waiting for a decision`,
+});
 
 const passOf = (v: unknown): Pass => {
   if (v === undefined || v === 'text' || v === 'audio') return (v ?? 'text') as Pass;
@@ -331,11 +350,18 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
         const units = courseUnits(values, ctx);
         if (!Array.isArray(units)) return units;
         const out: unknown[] = [];
+        const warnings: Issue[] = [];
         for (const unit of units) {
           const r = await unitParts(fetchFn, ctx, unit, pass);
           if (!r.ok) return r.outcome;
           const inReview = r.parts.filter((p) => p.row.approval_status === 'in_review');
           if (!inReview.length) continue;
+          // Its parts are decided together, so one part held back holds the whole.
+          const held = inReview.filter((p) => heldBack(p.row));
+          if (held.length) {
+            warnings.push(...held.map((p) => heldWarning(p.row)));
+            continue;
+          }
           out.push({
             ...(unit.sentenceId
               ? { sentenceId: unit.sentenceId }
@@ -349,7 +375,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
             })),
           });
         }
-        return { ok: true, data: out, errors: [], warnings: [] };
+        return { ok: true, data: out, errors: [], warnings };
       }
       const lang =
         typeof values.language === 'string'
@@ -374,7 +400,12 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
         }
       }
       const rows = (r.data as ItemRow[]).filter((x) => !replaced.has(x.item_id));
-      return { ok: true, data: rows.map(reviewView), errors: [], warnings: [] };
+      return {
+        ok: true,
+        data: rows.filter((x) => !heldBack(x)).map(reviewView),
+        errors: [],
+        warnings: rows.filter(heldBack).map(heldWarning),
+      };
     },
   };
 
@@ -580,10 +611,13 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
     name: 'review correct',
     summary:
       'Correct an item in review: a new version with the edited text, as your edit; the old version gets changes requested, the new one is checked and assigned to you.',
-    usage: 'soro review correct --item <id> --text <text> [--content <dir>]',
+    usage:
+      'soro review correct --item <id> --text <text> [--courses <dir>] [--drafts <dir>] [--content <dir>]',
     options: {
       item: { type: 'string' },
       text: { type: 'string' },
+      courses: { type: 'string' },
+      drafts: { type: 'string' },
       content: { type: 'string' },
     },
     async run(values, ctx): Promise<Outcome> {
@@ -647,7 +681,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
         {
           language: row.language_code,
           items: row.item_id,
-          ...(typeof values.content === 'string' ? { content: values.content } : {}),
+          ...foldersOf(values),
         },
         ctx,
       );
@@ -1006,7 +1040,7 @@ export function reviewReportsCommands(
         {
           language,
           items: itemId,
-          ...(typeof values.content === 'string' ? { content: values.content } : {}),
+          ...foldersOf(values),
         },
         ctx,
       );

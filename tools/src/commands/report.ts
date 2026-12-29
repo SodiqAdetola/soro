@@ -3,8 +3,27 @@
 // policy change. Rows are per language, exact content type and check, with sample sizes.
 // `--rollup` adds totals by content-type prefix for information only: evidence for a policy entry
 // always uses the exact type.
+//
+// Only quality checks and undistorted decisions count (2026-12-29; backend 0016). `excluded` is
+// every decision left out and why: `systemFault`, `anotherTake` (a clip not chosen among takes) or
+// `checkError` (a quality check that could not run).
 import { post, type FetchFn } from '../lib/backend.ts';
 import { UsageError, type Command } from '../lib/command.ts';
+
+export type Excluded = {
+  total: number;
+  reasons: { reason: 'systemFault' | 'anotherTake' | 'checkError'; count: number }[];
+  decisions: {
+    eventId: number;
+    itemId: string;
+    version: number;
+    contentType: string;
+    at: string;
+    reason: string;
+    note: string | null;
+    checkIds: string[];
+  }[];
+};
 
 type Row = {
   languageCode: string;
@@ -41,7 +60,12 @@ export function reportCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
         window_to: typeof values.until === 'string' ? values.until : now().toISOString(),
       });
       if (!r.ok) return r.outcome;
-      const report = r.data as { reportId: string; window: unknown; rows: Row[] };
+      const report = r.data as {
+        reportId: string;
+        window: unknown;
+        rows: Row[];
+        excluded?: Excluded;
+      };
       const rows =
         typeof values.check === 'string'
           ? report.rows.filter((x) => x.checkId === values.check)
@@ -50,6 +74,7 @@ export function reportCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
         reportId: report.reportId,
         window: report.window,
         rows,
+        ...(report.excluded ? { excluded: report.excluded } : {}),
       };
       if (values.rollup) {
         const by = new Map<string, { n: number; agree: number; aa: number; ar: number }>();

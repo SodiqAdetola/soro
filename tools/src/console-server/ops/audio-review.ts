@@ -10,6 +10,7 @@
 import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { checkKindOf } from '@soro/content-schema';
 import { loadBundle } from '../../lib/bundle.ts';
 import { readClip, readMaster } from '../media.ts';
 import { operation } from '../operation.ts';
@@ -20,6 +21,7 @@ type Check = {
   checkId: string;
   verdict: string;
   informational?: boolean;
+  kind?: string;
   details?: { message?: string; expected?: string; actual?: string }[];
 };
 type QueueTake = {
@@ -131,7 +133,7 @@ export function toAudioReviewEntries(
       const flags = new Map<string, ClipFlag>();
       for (const t of p.takes ?? []) {
         for (const c of t.validation?.checks ?? []) {
-          if (c.informational || c.verdict === 'pass') continue;
+          if (c.informational || c.verdict === 'pass' || checkKindOf(c) === 'integrity') continue;
           const key = `${c.checkId} ${c.verdict}`;
           const flag = flags.get(key) ?? { checkId: c.checkId, verdict: c.verdict, details: [] };
           for (const d of c.details ?? []) {

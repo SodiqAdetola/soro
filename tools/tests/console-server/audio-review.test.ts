@@ -106,16 +106,18 @@ describe('audio review list (GET …/review?pass=audio)', () => {
     const checks = [
       { checkId: 'nfc', verdict: 'pass' },
       {
-        checkId: 'schema',
+        checkId: 'audio-length',
         verdict: 'fail',
-        details: [{ message: 'sha256: mediaFieldRequired' }],
+        details: [{ message: 'CLIP_TOO_LONG' }],
       },
+      // An integrity check is the system's business, never the reviewer's (2026-12-29).
+      { checkId: 'schema', verdict: 'fail', details: [{ message: 'sha256: mediaFieldRequired' }] },
     ];
     const opts = { courseDir: `${setup().courses}/${COURSE_ID}`, unitId: 'u2', repoRoot };
     const sentenceId = 's.p4';
     const own = { learningItemId: 'li.wG', parts: [clip(checks)] };
     const tile = { sentenceId, parts: [clip(checks)] };
-    const flags = [{ checkId: 'schema', verdict: 'fail', details: ['sha256: mediaFieldRequired'] }];
+    const flags = [{ checkId: 'audio-length', verdict: 'fail', details: ['CLIP_TOO_LONG'] }];
     for (const units of [
       [tile, own],
       [own, tile],

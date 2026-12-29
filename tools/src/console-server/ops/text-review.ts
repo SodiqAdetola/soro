@@ -7,12 +7,19 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { checkKindOf } from '@soro/content-schema';
 import { loadBundle } from '../../lib/bundle.ts';
 import { operation } from '../operation.ts';
 import { toAudioReviewEntries } from './audio-review.ts';
 import { courseFor } from './common.ts';
 
-type Check = { checkId: string; verdict: string; score: number; informational?: boolean };
+type Check = {
+  checkId: string;
+  verdict: string;
+  score: number;
+  informational?: boolean;
+  kind?: string;
+};
 type Validation = { score: number; verdict: string; checks: Check[] } | null;
 
 /** One unit of `review queue --by sentence` output. */
@@ -116,7 +123,11 @@ export function toTextReviewEntries(
       languageCode: p.languageCode,
       ...displayOf(p.languageCode),
       status: p.status,
-      validation: p.validation,
+      // The reviewer judges the content, so only its quality checks are shown (2026-12-29).
+      validation: p.validation && {
+        ...p.validation,
+        checks: p.validation.checks.filter((c) => checkKindOf(c) === 'quality'),
+      },
     }));
     const vs = parts.map((p) => p.validation);
     const failed = new Set<string>();

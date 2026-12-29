@@ -1,7 +1,7 @@
 // The Validator interface (contracts/language-bundle.md "Validator interface"; research A19; T177).
 // A validator is an adapter named in a bundle's validators.json. Its name names a tool or method,
 // never a language (Principle I). Results are recorded with every ValidationResult.
-import type { ContentItem, LanguageProfile, Resource } from '@soro/content-schema';
+import type { CheckKind, ContentItem, LanguageProfile, Resource } from '@soro/content-schema';
 
 export const CHECK_VERDICTS = ['pass', 'flag', 'fail', 'error'] as const;
 export type CheckVerdict = (typeof CHECK_VERDICTS)[number];
@@ -43,6 +43,8 @@ export type CheckResult = {
   verdict: CheckVerdict;
   /** 0–1. */
   score: number;
+  /** Integrity or quality (content-schema `checkKindOf`); stamped by `aggregate`. */
+  kind?: CheckKind;
   details?: CheckDetail[];
 };
 
@@ -51,7 +53,7 @@ export type ValidationResult = {
   itemId: string;
   itemVersion: number;
   at: string;
-  /** Weighted mean of the non-informational checks. */
+  /** Weighted mean of the non-informational quality checks. */
   score: number;
   /** `approve` only if no check is `fail` or `error` and `score >= threshold`. */
   verdict: 'approve' | 'review';

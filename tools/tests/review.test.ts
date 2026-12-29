@@ -126,6 +126,27 @@ describe('soro review queue', () => {
   });
 });
 
+describe('an item held back by a system fault', () => {
+  it('is never in the queue, and the queue says why', async () => {
+    const faulty = {
+      ...validation,
+      checks: [{ ...validation.checks[0]!, checkId: 'schema', verdict: 'fail', score: 0 }],
+    };
+    const s = setup(() => ({
+      body: [
+        row(),
+        row({
+          item_id: 'i.2',
+          approval: { status: 'in_review', baseline: 'b', validation: faulty },
+        }),
+      ],
+    }));
+    await main(['review', 'queue', '--json'], s.ctx, s.io, reviewCommands(s.fetchFn));
+    expect(s.last().data.map((x: { itemId: string }) => x.itemId)).toEqual(['i.1']);
+    expect(s.last().warnings).toMatchObject([{ code: 'SYSTEM_FAULT', itemId: 'i.2' }]);
+  });
+});
+
 describe('soro review decide', () => {
   const decide = (s: ReturnType<typeof setup>, extra: string[]) =>
     main(

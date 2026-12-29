@@ -31,9 +31,14 @@ const REPORT = {
   window: { from: '2026-11-01T00:00:00Z', to: '2026-12-04T00:00:00Z' },
   rows: [
     row('text.word', null, 10, 8, 1, 0),
-    row('text.word', 'nfc', 10, 9, 0, 0),
+    row('text.word', 'marks', 10, 9, 0, 0),
     row('text.sentence', null, 4, 2, 0, 1),
   ],
+  excluded: {
+    total: 1,
+    reasons: [{ reason: 'systemFault', count: 1 }],
+    decisions: [{ eventId: 7, itemId: 'zz.a1', reason: 'systemFault', note: 'the schema bug' }],
+  },
 };
 const ctx = { repoRoot: '/x', env: backendEnv, homeDir: '/x' };
 const commands = (fetchFn: ReturnType<typeof fakeBackend>['fetchFn']) => [
@@ -69,6 +74,7 @@ describe('soro report agreement', () => {
     });
     const out = cap.last();
     expect(out.data.reportId).toBe(REPORT.reportId);
+    expect(out.data.excluded).toEqual(REPORT.excluded);
     expect(out.data.rows.map((r: { sampleSize: number }) => r.sampleSize)).toEqual([10, 10, 4]);
   });
 
@@ -84,7 +90,7 @@ describe('soro report agreement', () => {
         '--type',
         'text.word',
         '--check',
-        'nfc',
+        'marks',
         '--json',
       ],
       ctx,
@@ -92,7 +98,7 @@ describe('soro report agreement', () => {
       commands(b.fetchFn),
     );
     expect((b.calls[0]!.body as { content_type: string }).content_type).toBe('text.word');
-    expect(cap.last().data.rows.map((r: { checkId: string }) => r.checkId)).toEqual(['nfc']);
+    expect(cap.last().data.rows.map((r: { checkId: string }) => r.checkId)).toEqual(['marks']);
   });
 
   it('--rollup adds totals by prefix, marked as information only', async () => {
