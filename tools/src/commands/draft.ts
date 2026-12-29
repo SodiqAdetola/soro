@@ -63,9 +63,6 @@ import {
 } from '@soro/engine';
 import {
   createFixtureTextProvider,
-  createGoogleText,
-  createRouter,
-  MAX_RETRIES,
   renderPrompt,
   type TextGenerator,
   type TextRecording,
@@ -75,14 +72,11 @@ import {
   fsPromptStore,
   latestPromptVersion,
   liveTextProviders,
-  loadRouting,
-  loadTextPricing,
-  routingOverrides,
   toolsAi,
   type TextProviders,
 } from '../lib/ai.ts';
+import { estimateCalls, routeFor } from '../lib/ai-estimate.ts';
 import { type FetchFn } from '../lib/backend.ts';
-import { capFor, micro } from './budget.ts';
 import { bundleInvalid, loadBundle } from '../lib/bundle.ts';
 import { failed, UsageError, type Command, type Context, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
@@ -199,7 +193,7 @@ const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'
 const readList = <T>(file: string): T[] => (existsSync(file) ? (readJson(file) as T[]) : []);
 
 /** The language's name in the base language, for prompts. Data from ICU, not code. */
-const languageName = (code: string, displayIn: string) => {
+export const languageName = (code: string, displayIn: string) => {
   try {
     return new Intl.DisplayNames([displayIn], { type: 'language' }).of(code) ?? code;
   } catch {
@@ -1459,20 +1453,8 @@ function draftEstimate(a: {
   /** Provider calls: one for each batch of sentences. */
   calls: number;
 }): Outcome {
-  let route: { provider: string; model: string };
-  try {
-    const routed = createRouter({
-      defaults: loadRouting(a.ctx),
-      overrides: Object.fromEntries(
-        Object.entries(routingOverrides(a.root)).filter(([code]) => code === a.languageCode),
-      ),
-      providers: ['google', 'fixture'],
-    }).resolve(a.task, a.languageCode);
-    if (!routed.ok) return failed('UNSUPPORTED_LANGUAGE', `no provider is routed for ${a.task}`);
-    route = { provider: routed.route.provider, model: routed.route.model };
-  } catch (e) {
-    return failed('ROUTING_INVALID', (e as Error).message);
-  }
+  const routed = routeFor(a.ctx, a.root, a.task, a.languageCode);
+  if (!routed.ok) return routed.outcome;
   let prompt: string;
   try {
     prompt = renderPrompt(
@@ -1482,28 +1464,19 @@ function draftEstimate(a: {
   } catch (e) {
     return failed('PROMPT_NOT_FOUND', (e as Error).message);
   }
-  const google = createGoogleText({
-    env: {},
-    fetchFn: () => Promise.reject(new Error('an estimate makes no call')),
-    pricing: loadTextPricing(a.ctx).google,
-    now: () => a.now,
-  });
-  const costOf = (text: string) =>
-    route.provider === 'fixture'
-      ? 0
-      : route.provider === 'google'
-        ? google.estimateCostUsd({ model: route.model, prompt: text })
-        : Number.POSITIVE_INFINITY;
-  const perCallUsd = costOf(prompt);
-  const attempts = MAX_RETRIES + 1;
   // A later batch's prompt also lists the sentences the earlier ones drafted.
-  let estimateUsd = 0;
-  for (let i = 0; i < a.calls; i++) {
-    const grown = prompt + ' '.repeat(i * SENTENCE_BATCH * PROMPT_BYTES_PER_SENTENCE);
-    estimateUsd += costOf(grown) * attempts;
-  }
-  const cap = capFor(a.ctx, a.task, a.env, a.now);
-  const fits = !!cap && Number.isFinite(estimateUsd) && micro(estimateUsd) <= micro(cap.leftUsd);
+  const prompts = Array.from(
+    { length: a.calls },
+    (_, i) => prompt + ' '.repeat(i * SENTENCE_BATCH * PROMPT_BYTES_PER_SENTENCE),
+  );
+  const { route, ...cost } = estimateCalls({
+    ctx: a.ctx,
+    route: routed.route,
+    task: a.task,
+    env: a.env,
+    now: a.now,
+    prompts,
+  });
   return {
     ok: true,
     data: {
@@ -1524,12 +1497,7 @@ function draftEstimate(a: {
       },
       route,
       prompt,
-      calls: a.calls,
-      attemptsPerCall: attempts,
-      perCallUsd: Number.isFinite(perCallUsd) ? Math.round(perCallUsd * 1e6) / 1e6 : null,
-      estimateUsd: Number.isFinite(estimateUsd) ? Math.round(estimateUsd * 1e6) / 1e6 : null,
-      ...(cap ? { cap } : {}),
-      fits,
+      ...cost,
     },
     errors: [],
     warnings: [],

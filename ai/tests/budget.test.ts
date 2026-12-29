@@ -239,11 +239,14 @@ describe('the text drafting cap (decided 2026-12-26, R-12)', () => {
     });
   });
 
-  it('still fails closed for a text task with no limit (check.toneDiacritics)', async () => {
+  it('gives check.toneDiacritics its own $2 a month, apart from drafting', async () => {
     const g = createBudgetGuard({ limits, log: memoryCostLog(), env: 'dev', now: () => NOW });
-    expect(await g.check('check.toneDiacritics', 0)).toEqual({
-      ok: false,
-      error: 'BUDGET_EXCEEDED',
-    });
+    expect(await g.check('check.toneDiacritics', 2)).toEqual({ ok: true });
+    expect(await g.check('check.toneDiacritics', 2.01)).toMatchObject({ ok: false });
+  });
+
+  it('still fails closed for a text task with no limit', async () => {
+    const g = createBudgetGuard({ limits, log: memoryCostLog(), env: 'dev', now: () => NOW });
+    expect(await g.check('draft.distractors', 0)).toEqual({ ok: false, error: 'BUDGET_EXCEEDED' });
   });
 });

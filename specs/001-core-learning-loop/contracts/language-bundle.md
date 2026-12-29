@@ -227,6 +227,11 @@ Those are the backend's job:
   audit is `cleared` for the `validation` use (FR-068).
 - `informational: true` checks are recorded as evidence and have `weight: 0`. They never affect the
   score or the verdict.
+- **Two kinds of check** (added 2026-12-29; 002 research D20). An *integrity* check asks whether the
+  record is sound and its file is there (NFC, schema, media, sentence tiles). A failure is a system
+  fault: the item is held back and never reviewed, approved or counted. A *quality* check asks
+  whether the content is good. Only quality checks make up the score, the agreement figures and any
+  automatic approval. A bundle validator is always a quality check.
 - Core checks always run for every language and are not listed: NFC, schema, profile-declared marks
   and a lexicon cross-check against approved items. They do not count as validators for the
   `auto_with_audit` rule above.
@@ -408,6 +413,7 @@ interface Validator {
 
 type CheckResult = {
   checkId: string; adapter: string; adapterVersion: string;
+  kind?: 'integrity' | 'quality';     // content-schema `checkKindOf` when absent
   verdict: 'pass' | 'flag' | 'fail' | 'error';
   score: number;                       // 0–1
   details?: { wordIndex?: number; message: string; expected?: string; actual?: string }[];

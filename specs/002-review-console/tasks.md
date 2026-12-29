@@ -440,6 +440,37 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   the screen's place, and a decided clip says so. Failed checks are said in plain words. Tests:
   `media-records.test.sql`, `check.test.ts`, `voice-run.test.ts`, `audio-review.test.ts(x)`.
 
+### Hardening pass (2026-12-29): towards checks that can approve content
+
+- [X] T118 Integrity and quality checks told apart everywhere (FR-039, FR-040; research D20):
+  `checkKindOf`, `0016_system_faults.sql`, `soro check`, `soro faults`, the review queue, the
+  console and the agreement report. Tests: `check-kinds.test.ts`, `faults.test.ts`,
+  `system-faults.test.sql`
+- [X] T119 The 12 audio decisions distorted by the `schema` fault are annotated, and the report says
+  what it leaves out and why (FR-040; `soro faults annotate`)
+- [X] T120 Records upgrade themselves (FR-041): `record-migrations.ts`, `soro content migrate`,
+  docs/dev/record-formats.md, with a fixture of every old format
+- [X] T121 Approved clips and redrafts reach the course, and the private repository is saved after
+  each approval or run (FR-043): `content pull`, `content save`, `console-server/saver.ts`
+- [X] T122 From approved audio to a release (FR-010a): goal and scenario (`soro unit texts`),
+  templates (`soro templates`), lessons from the console
+- [X] T123 `soro doctor` and the dashboard's system check (FR-042)
+- [X] T124 The unit page and "you are here" (FR-010a); one summary of checks, IDs behind Details and
+  accepted answers as chips in text review (FR-015a)
+- [X] T125 The language check in Shadow Mode (FR-044; research D18): `soro check language`, prompt
+  `check.toneDiacritics/2`, its own $2 cap. Prepared; no call made
+- [ ] T126 Run the language check on Unit 1 (paid; the maintainer decides), then again after each
+  review round, and read its row in the agreement report. Only with enough decisions at the policy's
+  bar is it proposed as a validator
+- [ ] T127 Research: an AI listening check for audio (research D19). No call before an estimate and
+  the maintainer's agreement
+- [ ] T128 The unit journey in CI (FR-045): `console/e2e/journey/`, on the real migrations and
+  policies
+- [ ] T129 CLAUDE.md: the unit journey and `soro doctor` on a copy of real data before any pipeline
+  or console change is handed back
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase dependencies

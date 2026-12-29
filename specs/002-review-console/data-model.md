@@ -24,6 +24,18 @@ backend's `content_provenance_ok` ignores them (research D8, D10), so no migrati
 Validation: `reportIds` are UUIDv4 (as `report_problem` requires); `editedFrom.version` is lower
 than the item's own version.
 
+### Backend tables (added 2026-12-29, `0016_system_faults.sql`)
+
+| Table | What it holds | Changes |
+|---|---|---|
+| `content_item_faults` | One row for each item version held back by a failed integrity check, with the checks and when it was reported and resolved | Opened and resolved only by the functions that record checks |
+| `content_event_annotations` | Decisions made while a fault distorted their checks, with the reason | Append-only; accepted only where the event's own recorded checks show a fault |
+| `content_shadow_checks` | Verdicts of checks being measured (`check_id`, `verdict`, `result`, `provenance`), beside the item version | Append-only; change no status |
+
+A check's kind comes from `checkKindOf` (content-schema) and `content_check_kind` (SQL), which a test
+keeps equal. Draft and course records are upgraded by `tools/src/lib/record-migrations.ts`
+(docs/dev/record-formats.md).
+
 ## 2. View models (bridge → browser; never stored)
 
 All target-language text is passed through exactly as stored (NFC, fully marked; FR-019). Every
@@ -44,7 +56,11 @@ UnitStatus { unitId, title, sectionId, sectionLevel?: CefrLevel, sectionApproved
   counts: { items: StateCounts, sentences: StateCounts, clips: StateCounts },
   spotCheck: { at?: date, coversCurrentScope: boolean },
   released: { packVersion?: int } , ready: boolean, generated: boolean,
-  sentencePlan?: { target, enough } }
+  sentencePlan?: { target, enough },
+  heldBack?: { items, sentences, clips }, redrafts?: int,
+  texts?: 'none'|'drafted'|'inReview'|'changesRequested'|'approved',
+  lessons?: 'none'|'made'|'outOfDate' }
+CourseStatus.lessonsBlocked?: 'templates'
 StateCounts { drafted, inReview, changesRequested, approved, voiced, released }
 ```
 
@@ -60,11 +76,31 @@ StateCounts { drafted, inReview, changesRequested, approved, voiced, released }
   level, from course.json for a generated unit and from its spine section for a plan unit; absent
   when the spine cannot be read. Neither the spine nor the plan names its sections, so status
   carries no section name.
+- `heldBack` (added 2026-12-29): work a system fault holds back; it is in no other count.
+- `redrafts`: approved words and phrases with a newer draft in review. The course keeps the approved
+  record until all of the new one is approved.
+- `texts`: the unit's goal and scenario together (their least advanced state).
+- `lessons`: made, and still what would be made from the approved content; `lessonsBlocked` when no
+  unit's can be made because no exercise template is approved.
 - Units are the course plan's, in plan order, when there is a plan (FR-012; added 2026-12-27): a
   unit not yet in `course.json` (`soro course generate`) has `generated: false`, its plan can-do as
   `title`, `ready: false`, and `sectionApproved` only when its plan section is approved as it
   stands with its spine section (the check `soro draft` makes). Generated units keep their own
   status; course units not in the plan follow.
+
+### SystemReport (`soro doctor`; added 2026-12-29)
+
+`{ at, healthy, counts: { fault, attention, note }, problems: [{ code, level, message, count,
+examples: string[], fix? }] }`
+
+`fault`: the system is wrong and something will not work. `attention`: something waits for someone.
+`note`: worth knowing, nothing to do. `healthy` means no fault. `fix` is a command that is safe to
+run. The report is worked out each time and never stored.
+
+### SavedState (added 2026-12-29)
+
+`{ state: 'idle'|'saving'|'saved'|'failed', at?, error?: { code, message? } }`: whether the last
+changes are committed and pushed in the private content repository.
 
 ### BudgetStatus (`soro budget status`)
 

@@ -72,6 +72,13 @@ maintainer, local build only).
 | `GET /courses` | R | – | Courses on disk whose target language is in the caller's languages. |
 | `GET /courses/:courseId/status` | R | `status --course` (new) | `CourseStatus`. |
 | `GET /budget` | O | `budget status` (new) | `BudgetStatus`. |
+| `GET /doctor` | O | `doctor` | `SystemReport`. A fault it finds is its answer, not a refusal. Added 2026-12-29. |
+| `GET /content/saved` | O | – | `SavedState` of the automatic save. Added 2026-12-29. |
+
+**Automatic save** (added 2026-12-29): after any operation that can change the private content
+repository (decisions, corrections, runs, pulls, lessons, spot checks, design approvals, content
+corrections and withdrawals), the bridge runs `content pull` and `content save` in the background,
+one at a time. The call it follows never waits for it or fails because of it.
 
 ## Text review (pass 1)
 
@@ -98,6 +105,7 @@ maintainer, local build only).
 | `POST /estimates` `{operation, courseId, unitId \| sentenceId \| learningItemId, direction?, count?, replace?, redoRequested?}` | O | `draft --estimate` / `content synthesize --estimate` (new flags) | `Estimate`. `replace: true` drafts a unit's sentences again; without it they are added to (added 2026-12-28). No provider call, no key read. |
 | `POST /jobs` `{estimateId, confirmed: true, replaceUnreviewed?, replaceApproved?}` | O | `draft` / `content synthesize`, then `check`, `review assign` to the caller | Refused unless the estimate exists, is unexpired, its inputs are unchanged and it still fits (`409 ESTIMATE_STALE`, `409 OVER_CAP`). A run that would supersede an undecided draft needs `replaceUnreviewed: true` (`409 UNREVIEWED_DRAFT`), and one that would draft an approved step again needs `replaceApproved: true` (`409 APPROVED_DRAFT`; added 2026-12-27). Reads the Keychain only here. `409 JOB_RUNNING` if a paid job is running. A job whose run was saved but could not be submitted, checked or assigned ends `RUN_NOT_SUBMITTED`, naming the refusal (added 2026-12-28). |
 | `POST /content/pull` `{courseId}` | O | `content pull --course` | Added 2026-12-27: brings approved items and drafted records into the course files, which drafting sentences and voicing read; the draft page runs it before estimating those steps. A superseded run's content items are never brought in. |
+| `POST /courses/:courseId/units/:unitId/lessons` | O | `content pull`, `unit texts`, `course generate --unit` | `{made, textsToReview}`. No AI, no cost. Until the unit's goal and scenario are approved it puts them in review and makes nothing (`made: false`). Refused only for what is wrong with this unit. Added 2026-12-29. |
 | `GET /jobs?courseId&unitId` | O | – | `{jobs: Job[]}`: the caller's jobs for the unit since the console started, newest first, so a page opened again shows a run still going or how the last one ended. Added 2026-12-28. |
 | `GET /courses/:courseId/units/:unitId/saved-runs` | O | `draft pending` | `{runs: [{runId, task, createdAt, items}]}`: runs saved, and paid for, with items not in review yet. Empty while a paid job runs. Added 2026-12-28. |
 | `POST /courses/:courseId/units/:unitId/saved-runs` | O | `draft submit`, `check`, `review assign` to the caller, as each item still needs | `{runs, assigned}`. No provider call, no key, no cost, so no estimate. `409 JOB_RUNNING` while a paid job runs. Added 2026-12-28. |

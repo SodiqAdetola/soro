@@ -11,5 +11,6 @@
       "model": "fixture-1"
     }
   ],
-  "budgetUsdPerTask": 0.01
+  "budgetUsdPerTask": 0.01,
+  "promptVersions": { "check.toneDiacritics": "1" }
 }

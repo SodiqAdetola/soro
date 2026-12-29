@@ -12,6 +12,7 @@ and the queue below the entry), checked by screenshot tests at 1440 and 420 px w
 |---|---|---|
 | `/sign-in` | Email, then code | – |
 | `/` | Dashboard: courses → units table; budget panel (maintainer) | R (+O for budget) |
+| `/c/:course/u/:unit` | Unit overview: the whole journey and one next action (added 2026-12-29) | R |
 | `/c/:course/u/:unit/text` | Text review (pass 1) | R |
 | `/c/:course/u/:unit/audio` | Audio review (pass 2) | R |
 | `/c/:course/u/:unit/spot-check` | Spot check | R |
@@ -32,6 +33,15 @@ plan unit not generated yet. Reviewers, and a hosted build, get none of these li
 Binding. Every screen shows where the unit is and what comes next; no finished screen is left
 idle or silent.
 
+- **Unit overview** (added 2026-12-29): opened from the unit's row. A checklist of words and phrases,
+  sentences, audio, lessons, spot check, preview and release, each "done", "waiting for you" with a
+  count, "next", "not yet" or "held back by a system fault", and one main button for the next action
+  (`console/src/unit/checklist.ts`, by the dashboard's own rules, so they never disagree). Lessons
+  are made here, free.
+- **You are here** (added 2026-12-29): the same steps head every screen of the unit, with the step
+  of that screen marked `aria-current="step"`.
+- **System check** (added 2026-12-29): the dashboard shows the maintainer what `soro doctor` finds,
+  faults first, each with its fix, and whether the last changes are saved.
 - **Unit rows** say the unit's current step in words, with the next one below it ("13 words and
   phrases approved", "Next: draft sentences"; `console.where.*`, `console.whereNext.*`), worked
   out from `soro status` only (`console/src/dashboard/steps.ts`).

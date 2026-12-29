@@ -3,6 +3,7 @@
   "tasks": {
     "draft.item": { "provider": "google", "model": "gemini-4-neon" },
     "draft.sentence": { "provider": "google", "model": "gemini-4-neon" },
-    "draft.alternatives": { "provider": "google", "model": "gemini-4-neon" }
+    "draft.alternatives": { "provider": "google", "model": "gemini-4-neon" },
+    "check.toneDiacritics": { "provider": "google", "model": "gemini-3.8-flash" }
   }
 }

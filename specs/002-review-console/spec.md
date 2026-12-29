@@ -378,6 +378,12 @@ for that month.
 
 **Drafting and synthesis**
 
+- **FR-010a** (added 2026-12-29): Each unit MUST have an overview page, opened from its dashboard
+  row, that shows its whole journey (words and phrases, sentences, audio, lessons, spot check,
+  preview, release), each step done, waiting for the reviewer (with counts), next, or not yet, and
+  one main button for the next action. The same steps MUST head every screen of the unit, with the
+  current one marked. Doing approved work again MUST stay possible and MUST first say what it does
+  and what is already done.
 - **FR-012**: The maintainer MUST be able to start, for one unit of an approved plan section,
   drafting of items, sentences or accepted-answer alternatives, and audio synthesis for approved
   text.
@@ -393,6 +399,8 @@ for that month.
 - **FR-015**: For each item or sentence in review, the console MUST show all its text parts
   together (target text, meaning or translation, accepted answers in each direction, tiles) with
   the automatic check results (score, verdict and each check).
+- **FR-015a** (added 2026-12-29): Quality checks MUST be summed up once for each entry, with
+  failures standing out and the rest behind an expander. Internal IDs MUST be shown only on request.
 - **FR-016**: The reviewer MUST be able to approve, correct (edit, then approve after the checks
   re-run on the new version), or reject with a required reason. Reject records "changes
   requested" with the reason.
@@ -483,6 +491,29 @@ for that month.
 - **FR-038**: Every error MUST be shown in plain words with what to do next, and the console MUST
   never show an action as done unless the backend or tool confirmed it.
 
+**System health and automation** (added 2026-12-29)
+
+- **FR-039**: Every automatic check MUST be an integrity check (is the record sound, is its file
+  there) or a quality check (is the content good). A failed integrity check is a system fault: its
+  item is held back and reported with a fix, and MUST NOT be offered as a review decision, recorded
+  as agreement or disagreement, or counted in agreement figures.
+- **FR-040**: Agreement MUST be reported for each quality check, kind of content (text, audio) and
+  language, with what was left out and why. A past decision distorted by a fault MUST be annotated,
+  never edited.
+- **FR-041**: A record field MUST be required only if something uses it. When a record's format
+  changes, existing records MUST be upgraded automatically, with the upgrade recorded.
+- **FR-042**: The maintainer MUST be able to run one read-only check across the private content
+  repository, drafts, backend, language bundles and the running console. It MUST say each problem in
+  plain words, with a safe fix where one exists, and the dashboard MUST show its summary.
+- **FR-043**: After an approval or run that changes the private content repository, the change MUST
+  be brought into the course, committed and pushed without being asked, never to its main branch
+  and never by force. The dashboard MUST say when that failed.
+- **FR-044**: A check that is still being measured MUST run in Shadow Mode: it approves nothing, and
+  its verdict MUST NOT be shown to a reviewer before they decide. A paid check MUST have its own
+  spending cap and MUST NOT run unless asked for.
+- **FR-045**: An automated test MUST take a unit through every step in the real console against the
+  real migrations and policies, with a messy history and faked providers, on every pull request.
+
 ### Key Entities
 
 - **Reviewer**: a Soro account listed as a content reviewer, with a pseudonymous reviewer ID and
@@ -494,6 +525,7 @@ for that month.
   clip, its cut position.
 - **Review decision**: approve, changes requested (with reason) or a correction, by a reviewer,
   under the policy in force.
+- **System fault**: an item held back because its record or file is unsound, open until repaired.
 - **Spot check**: a fluent speaker's recorded check of a unit, covering its items, sentences and
   clips.
 - **Problem report group**: learners' reports on one exercise, with reasons and typed answers,

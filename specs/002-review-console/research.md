@@ -324,8 +324,104 @@ never stored by the console (001 FR-099).
 ## D17. Cost
 
 Everything is free and open source (Expo, react-native-web, react-dom, Playwright, axe-core) and
-runs on the reviewer's Mac. No hosting, no new service, no new paid API. Provider spend stays
+runs on the reviewer's Mac. No hosting, no new service, no new paid API. (Since 2026-12-29 one optional paid step exists, the
+language check of D18, with its own cap of $2 a month.) Provider spend stays
 under the existing caps (D7). CI time grows by one Playwright job on the existing free runners.
+
+## D18. Quality checks that can judge the language (added 2026-12-29)
+
+**Goal**: automation. Under `auto_with_audit` a check may approve content only once its own record
+against a reviewer's decisions is good enough (001 language-bundle contract; at least 300
+decisions, 98% agreement, at most 1% wrongly approved). The checks that run today compare marks
+with the profile and look words up in a list. They cannot tell that a correctly spelled word has
+the wrong tone for its meaning, or that nobody would say the sentence. So reviewers had nothing to
+agree or disagree with.
+
+**Decision**: `soro check language --course <id> --unit <id>` asks a model for its opinion on every
+word, phrase and sentence of a unit: marks, spelling, naturalness, levels of respect, and whether
+the meaning fits. It uses the existing AI layer (task `check.toneDiacritics`, prompt version 2) and
+all language knowledge comes from the bundle's profile, so it works for any language with a profile
+and a route in `ai-routing.json`. Yoruba is routed to `gemini-3.8-flash`: a quarter of the drafting
+model's price until the end of 2026 and half of it from January, and a different model, so it does not simply agree with its own work.
+
+- **Shadow Mode only**: verdicts go to `content_shadow_checks` (`content_record_shadow`). They
+  change no status, are not among the checks the reviewer sees, and approve nothing. The agreement
+  report lists the check on its own row, per kind of content and language.
+- **Independent judgements**: the model is never told what a reviewer decided, and the console does
+  not show the model's verdict before the decision. Otherwise agreement would measure influence.
+- **What is judged**: the unit's texts in review or approved, and every version a reviewer has
+  decided, including those sent back. The ones sent back matter most: a check that never saw a
+  mistake has not shown that it finds them.
+- **A suspect text is recorded as `fail`**, since the report counts `flag` as one the policy would
+  approve.
+- **Cost**: ten texts a call, its own cap of $2 a month, refused without one. Nothing calls it
+  automatically. `--estimate` prints the calls, the upper bound and the cap, and needs no key.
+- A version already judged with the same prompt and model is not sent again, so an interrupted run
+  continues where it stopped.
+
+**Later, not decided**: making it a validator of the bundle, which is what `auto_with_audit` needs.
+That is the maintainer's decision, after the agreement report shows enough decisions at the bar,
+including enough texts that were sent back. The deterministic checks alone cannot justify it.
+
+**Alternatives considered**: the drafting model as checker (two to four times the price, and it marks its
+own work); one call for each text (ten times the calls); showing the verdict during review (faster
+review, but it ruins the measurement).
+
+## D19. An AI listening check for audio (research task; nothing built, no calls made)
+
+**Question**: can a machine tell that a clip says its text, with the right tones, well enough to be
+measured beside the reviewer? The audio checks today only find silence, distortion and impossible
+lengths (`tools/src/validators/clip.ts`).
+
+**Idea**: transcribe each clip without showing the transcriber the text, then compare the
+transcript with the text twice: letters only (is it the right word, whole and not cut off?), and
+with every mark (are the tones right?). The two are separate checks, `transcript` and
+`transcript-tones`, because the first may prove reliable long before the second.
+
+**What to find out, in this order**:
+
+1. Which transcribers support the language at all, and which write tone marks and underdots. One
+   that writes none can only serve `transcript`. Candidates: open models run on the Mac (free;
+   preferred by the budget rule), then the audio input of the Gemini models already in use (paid).
+   Record licence, price and data retention for each. No learner audio is involved.
+2. Whether it hears or guesses. A transcriber with a strong language model writes the likely word,
+   not the one spoken. Test it on pairs of clips that differ only in tone, and on clips
+   deliberately paired with the wrong text. If it "corrects" the wrong ones, it cannot check tones.
+3. Whether single words are long enough. Most clips are one word; try the clip alone and repeated.
+
+**How agreement would be measured**: like D18. Each verdict is recorded with
+`content_record_shadow` against the clip version the reviewer decided, under its own check ID, so
+the agreement report shows it for audio, per language. Clips not chosen among several takes, and
+decisions distorted by a system fault, are already excluded. The figures that matter are the share
+of the reviewer's rejections it also rejects and the share of approvals it would wrongly block;
+overall agreement alone means little while nearly every clip is approved. Because rejections are
+rare, the test set of step 2 is reported beside it, never mixed into it.
+
+**Bar**: the policy's own (300 decisions, 98% agreement, at most 1% wrongly approved), for
+`transcript` and `transcript-tones` separately.
+
+**Stop rule**: if no candidate passes step 2 for tones, keep tones as a human check and use only
+`transcript`. Any paid candidate gets a cost estimate and its own cap, and the maintainer is asked,
+before the first call.
+
+## D20. Integrity checks and quality checks (added 2026-12-29)
+
+**Decision**: every check is one of two kinds (`checkKindOf` in content-schema;
+`content_check_kind` in the database).
+
+- **Integrity** (`nfc`, `schema`, `media`, `sentence-tiles`): is the record sound and its file
+  there? A failure is a fault of the system. The item is held back (`content_item_faults`),
+  reported by `soro faults list` and `soro doctor` with a fix, never offered for review, and never
+  counted for or against a reviewer.
+- **Quality** (all others): is the content good? These are what a reviewer agrees or disagrees
+  with, and the only ones in agreement figures and in any future automatic approval.
+
+**Why**: on 2026-12-28 a missing schema field failed all 12 decided clips, and the report showed
+12 disagreements that were none. Decisions are append-only, so the 12 were annotated
+(`content_event_annotations`), not changed; the report leaves them out and says why.
+
+**Record formats**: a field is required only if something uses it, and a changed format upgrades
+the existing records with a recorded migration (docs/dev/record-formats.md).
 
 ## Open items for tasks (not blockers)
 

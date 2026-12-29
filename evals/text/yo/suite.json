@@ -10,5 +10,5 @@
   ],
   "budgetUsdPerTask": 3,
   "maxRunUsd": 1,
-  "promptVersions": { "draft.sentence": "2" }
+  "promptVersions": { "draft.sentence": "2", "check.toneDiacritics": "1" }
 }

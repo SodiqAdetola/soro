@@ -2,6 +2,7 @@
   "$comment": "SHA-256 of every prompt version. A locked version is immutable: never edit or delete it; add a new version instead (ai/prompts/README.md).",
   "versions": {
     "check.toneDiacritics/1": "46069f6619e18d8b7509e6820adbb5d0372e16565e7ca04adf43450770a535c0",
+    "check.toneDiacritics/2": "61fe0aceb3841e4bcce2595255201b4ff55a704a6125d1ba8cd25d373e4effa2",
     "draft.alternatives/1": "dd4dd06bc2f7d4337a6aae4d92ab91df08f9a55df29b7afa35e55546dbcb163d",
     "draft.alternatives/2": "f3ed9e108cb86f34647568356b15cdc58ebe40cd01d2eeaf97d2592b3e76a587",
     "draft.alternatives/3": "cd34f03f8a903f17e878c5181a52083754ec020463c0b7b44e0652223643d6de",

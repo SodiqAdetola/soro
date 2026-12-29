@@ -63,7 +63,8 @@ describe('soro budget status', () => {
       leftUsd: 11.376543,
       reached: false,
     });
-    expect(data.caps).toHaveLength(2);
+    // Voicing, drafting and the language check.
+    expect(data.caps).toHaveLength(3);
   });
 
   it('a cap at its limit is reached', async () => {

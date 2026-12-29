@@ -96,6 +96,44 @@ export const checkToneDiacriticsOutputSchema = z.strictObject({
   ),
 });
 
+/** What `check.toneDiacritics` looks at from prompt version 2 (2026-12-29). */
+export const LANGUAGE_CHECK_ASPECTS = [
+  'marks',
+  'spelling',
+  'naturalness',
+  'respect',
+  'meaning',
+] as const;
+
+/** `check.toneDiacritics` from prompt version 2: several entries in one call, each judged as a
+ * whole, with its problems by aspect. A suspect entry must name at least one problem. */
+export const checkToneDiacriticsOutputV2Schema = z.strictObject({
+  items: z
+    .array(
+      z
+        .strictObject({
+          n: z.int().min(1),
+          verdict: z.enum(['ok', 'suspect']),
+          problems: z
+            .array(
+              z.strictObject({
+                aspect: z.enum(LANGUAGE_CHECK_ASPECTS),
+                word: z.string().nullish(),
+                suggestion: z.string().nullish(),
+                reason: z.string().min(1),
+              }),
+            )
+            .max(20)
+            .default([]),
+        })
+        .refine((i) => i.verdict === 'ok' || i.problems.length > 0, {
+          message: 'a suspect entry names at least one problem',
+        }),
+    )
+    .min(1)
+    .max(40),
+});
+
 /** By the name used in prompt frontmatter (`outputSchema`). */
 export const AI_OUTPUT_SCHEMAS = {
   draftSentenceOutput: draftSentenceOutputSchema,
@@ -105,5 +143,6 @@ export const AI_OUTPUT_SCHEMAS = {
   draftDistractorsOutput: draftDistractorsOutputSchema,
   draftAlternativesOutput: draftAlternativesOutputSchema,
   checkToneDiacriticsOutput: checkToneDiacriticsOutputSchema,
+  checkToneDiacriticsOutputV2: checkToneDiacriticsOutputV2Schema,
 } as const;
 export type AiOutputSchemaName = keyof typeof AI_OUTPUT_SCHEMAS;

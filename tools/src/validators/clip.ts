@@ -1,7 +1,7 @@
 // The checks of a clip's file (added 2026-12-29). `media` (integrity): the file is there and is
 // the one its record describes. `audio-length` and `audio-level` (quality): it can be the words
 // it should say, and it can be heard. They read the sound alone and know no language; whether the
-// words and tones are right is a listener's question (specs/002-review-console/research.md D17).
+// words and tones are right is a listener's question (specs/002-review-console/research.md D19).
 import { createHash } from 'node:crypto';
 import type { ContentItem } from '@soro/content-schema';
 import { readPcm16Mono } from '../lib/carrier-trim.ts';

@@ -23,6 +23,10 @@
         "draft.alternatives": {
           "provider": "google",
           "model": "gemini-4-neon"
+        },
+        "check.toneDiacritics": {
+          "provider": "google",
+          "model": "gemini-3.8-flash"
         }
       }
     },

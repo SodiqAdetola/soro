@@ -42,11 +42,10 @@ decision until it has one: the console says "Not recorded … POLICY_MISMATCH".
 
 Publish them the intended way, from your own maintainer session, so the change log records you.
 On a local stack, `scripts/local-admin.mjs` signs you in with a code from the local mail catcher
-and runs one `soro` command with that session (it refuses any backend that is not on this Mac):
+and runs one `soro` command with that session. It asks `supabase status` for the address and key
+unless you set them, and refuses any backend that is not on this Mac:
 
 ```sh
-export SORO_BACKEND_URL=http://127.0.0.1:54321
-export SORO_BACKEND_PUBLISHABLE_KEY=sb_publishable_…   # from `supabase status`
 node scripts/local-admin.mjs --email you@example.com policy publish --language yo
 node scripts/local-admin.mjs --email you@example.com policy publish --language en
 node scripts/local-admin.mjs --email you@example.com policy show --language yo
@@ -87,6 +86,55 @@ language, because the meanings, translations and base-language answers are revie
 `?` lists every shortcut. Shortcuts pause while you type in a field, except `Esc` and
 `Cmd+Enter`. Every decision goes through the same `soro` command as the terminal, with your own
 session, so records and refusals are identical.
+
+## Where a unit is
+
+Open a unit from its row on the dashboard. Its page lists the whole journey and has one button: the
+next thing to do. The same steps are at the top of every screen of the unit, with "you are here".
+Nothing on that page spends money by itself: drafting and voicing always show their cost first.
+
+## Is everything in order?
+
+The dashboard's **System check** shows what `soro doctor` finds, in plain words, with the command
+that fixes each problem. From the terminal, on a local backend:
+
+```sh
+node scripts/local-admin.mjs --email you@example.com doctor
+```
+
+It changes nothing. A **fault** means something will not work; **attention** means something waits
+for someone; a **note** needs nothing. An item with a system fault is held back from review until it
+is repaired, and never counts for or against you.
+
+After each decision and run the console brings approved content into the course, commits the
+`content/courses` and `content/drafts` folders of the private repository and pushes its branch. It
+never commits to that repository's `main` and never forces a push. If saving fails, the dashboard
+says why; `pnpm soro content save` does it by hand.
+
+## Checks on their way to approving content
+
+`soro report agreement --language <code>` compares each quality check with your decisions. Only a
+check that has agreed often enough may ever approve content by itself (`auto_with_audit`).
+
+The checks that run on every draft cannot judge tones or naturalness, so there is one more, which
+asks a cheap model ([research D18](../../specs/002-review-console/research.md)). It is paid, runs
+only when you start it, has its own cap of $2 a month, and only records its opinion; you are not
+shown it during review, so that you judge independently. See what it would cost, free:
+
+```sh
+node scripts/local-admin.mjs --email you@example.com \
+  check language --course <course> --unit <unit> --estimate
+```
+
+To run it, give it the key for that one command:
+
+```sh
+GEMINI_API_KEY="$(security find-generic-password -a "$USER" -s soro-gemini-api-key -w)" \
+AI_LIVE=1 node scripts/local-admin.mjs --email you@example.com \
+  check language --course <course> --unit <unit>
+```
+
+Run it again after each review round: a text it has judged is not sent, or paid for, twice.
 
 ## A unit's steps
 

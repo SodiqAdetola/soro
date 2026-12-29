@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { a11yContrastCommand } from './commands/a11y-contrast.ts';
 import { checkCommand } from './commands/check.ts';
+import { checkLanguageCommand } from './commands/check-language.ts';
 import { courseGenerateCommand } from './commands/course-generate.ts';
 import { budgetStatusCommand } from './commands/budget.ts';
 import { consoleCommand, defaultConsoleDeps } from './commands/console.ts';
@@ -75,6 +76,7 @@ export const COMMANDS: Command[] = [
   spotCheckStatusCommand,
   ...reviewReportsCommands((u, i) => fetch(u, i)),
   checkCommand((u, i) => fetch(u, i)),
+  checkLanguageCommand(),
   ...reviewAuditCommands((u, i) => fetch(u, i)),
   ...reportCommands((u, i) => fetch(u, i)),
   ...faultCommands((u, i) => fetch(u, i)),
