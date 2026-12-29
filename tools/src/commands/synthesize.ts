@@ -53,6 +53,7 @@ import {
   synthesizeCached,
   type ClipRender,
 } from '../lib/audio-cache.ts';
+import { draftPayload } from '../lib/submit-draft.ts';
 import { trimCarrier } from '../lib/carrier-trim.ts';
 import { checkClipLength } from '../lib/clip-length.ts';
 import { checkSpeakableText } from '../lib/speakable.ts';
@@ -632,17 +633,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
         return { ok: true, data: { ...data, file, submitted: 0 }, errors: [], warnings };
       }
       const r = await post(deps.fetchFn, ctx, '/rest/v1/rpc/content_submit_drafts', {
-        items: drafted.map((i) => ({
-          itemId: i.itemId,
-          version: i.version,
-          languageCode: i.languageCode,
-          kind: i.kind,
-          contentType: i.contentType ?? i.kind,
-          text: i.text,
-          mediaPath: i.mediaPath,
-          provenance: i.provenance,
-          baseline: i.approval.baseline,
-        })),
+        items: drafted.map(draftPayload),
       });
       if (!r.ok) {
         return {

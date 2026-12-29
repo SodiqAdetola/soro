@@ -249,6 +249,8 @@ export function startFakeBackend(fx: ConsoleFixtures, port = 0) {
                 content_type: String(i.contentType ?? i.kind),
                 text: (i.text as string | undefined) ?? null,
                 media_path: (i.mediaPath as string | undefined) ?? null,
+                sha256: (i.sha256 as string | undefined) ?? null,
+                bytes: (i.bytes as number | undefined) ?? null,
                 approval_status: 'drafted',
                 approval: { status: 'drafted', baseline: i.baseline },
                 provenance: i.provenance as Row['provenance'],

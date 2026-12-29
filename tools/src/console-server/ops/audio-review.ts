@@ -3,7 +3,10 @@
 // course, kept to the unit: each clip beside its approved text, with every take waiting for
 // review (voice, take number, trim) and the checks that failed or flagged it. Clips play through
 // the bridge's media paths, never a file path. A clip is offered only once all the text of its
-// item or sentence is approved (FR-020): the command already holds those back.
+// item or sentence is approved (FR-020): the command already holds those back. A word's clip is
+// listed once, under its learning item when that is listed too, though the command also gives it
+// under each sentence that has the word as a tile: listed twice, the second decision was refused
+// as already made (2026-12-29).
 import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
@@ -13,7 +16,12 @@ import { operation } from '../operation.ts';
 import { API_PREFIX } from '../server.ts';
 import { courseFor } from './common.ts';
 
-type Check = { checkId: string; verdict: string; informational?: boolean };
+type Check = {
+  checkId: string;
+  verdict: string;
+  informational?: boolean;
+  details?: { message?: string; expected?: string; actual?: string }[];
+};
 type QueueTake = {
   itemId: string;
   version: number;
@@ -57,12 +65,15 @@ export type Take = {
   trim?: QueueTake['trim'];
 };
 
+/** A check that did not pass, and what it said. */
+export type ClipFlag = { checkId: string; verdict: string; details: string[] };
+
 export type AudioReviewEntry = {
   ownerKind: 'learningItem' | 'sentence';
   ownerId: string;
   text: { itemId: string; text: string; writingDirection: 'ltr' | 'rtl'; lang: string };
   takes: Take[];
-  flags: string[];
+  flags: ClipFlag[];
 };
 
 const media = (kind: 'clip' | 'master', itemId: string, version: number) =>
@@ -97,7 +108,7 @@ export function toAudioReviewEntries(
     }
     return display.get(code)!;
   };
-  const out: AudioReviewEntry[] = [];
+  const out = new Map<string, AudioReviewEntry>();
   for (const u of units) {
     const key = u.sentenceId ? `s:${u.sentenceId}` : `l:${u.learningItemId}`;
     if (units_.get(key) !== opts.unitId) continue;
@@ -115,22 +126,33 @@ export function toAudioReviewEntries(
         ...(t.trim ? { masterUrl: media('master', t.itemId, t.version), trim: t.trim } : {}),
       }));
       if (!takes.length) continue;
-      const flags = new Set<string>();
+      const clip = takes[0]!.itemId;
+      if (out.has(clip) && (u.sentenceId || out.get(clip)!.ownerKind === 'learningItem')) continue;
+      const flags = new Map<string, ClipFlag>();
       for (const t of p.takes ?? []) {
         for (const c of t.validation?.checks ?? []) {
-          if (!c.informational && c.verdict !== 'pass') flags.add(c.checkId);
+          if (c.informational || c.verdict === 'pass') continue;
+          const key = `${c.checkId} ${c.verdict}`;
+          const flag = flags.get(key) ?? { checkId: c.checkId, verdict: c.verdict, details: [] };
+          for (const d of c.details ?? []) {
+            const said = [d.message, d.actual && d.expected ? `${d.actual} (${d.expected})` : '']
+              .filter(Boolean)
+              .join(': ');
+            if (said && !flag.details.includes(said)) flag.details.push(said);
+          }
+          flags.set(key, flag);
         }
       }
-      out.push({
+      out.set(clip, {
         ownerKind: u.sentenceId ? 'sentence' : 'learningItem',
         ownerId: (u.sentenceId ?? u.learningItemId)!,
         text: { itemId: p.of ?? p.itemId, text: p.text ?? '', ...displayOf(p.languageCode) },
         takes,
-        flags: [...flags].sort(),
+        flags: [...flags.values()].sort((a, b) => a.checkId.localeCompare(b.checkId)),
       });
     }
   }
-  return out;
+  return [...out.values()];
 }
 
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);

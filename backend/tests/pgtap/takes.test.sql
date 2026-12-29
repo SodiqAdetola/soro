@@ -25,6 +25,7 @@ $$;
 create function pg_temp.take(item text, version int, n int) returns jsonb language sql as $$
   select jsonb_build_object('itemId', item, 'version', version, 'languageCode', 'xx',
     'kind', 'audio', 'contentType', 'audio', 'text', 'w', 'mediaPath', 'media/' || item || '.v' || version || '.wav',
+    'sha256', repeat('b', 64), 'bytes', 1200,
     'baseline', 'standard',
     'provenance', jsonb_build_object('origin', 'aiSynthesized', 'provider', 'fixture',
       'model', 'tts-1', 'voiceId', 'voice-1', 'sourceItemId', 'xx.w1',

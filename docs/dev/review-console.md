@@ -128,6 +128,18 @@ pnpm soro check --language <code> --items <ids from toReview>      # once per la
 pnpm soro review assign --reviewer <your reviewer ID> --items <ids from toReview>
 ```
 
+### If the checks were wrong about something in review
+
+After fixing an item's record or a check, run the checks again on what is still in review. Its place
+in your queue doesn't change, and both results stay in its history. For clips submitted before
+2026-12-29, whose record in the backend is missing the file's fingerprint and size, submit the run
+again first: it adds nothing twice and fills them in, with no provider call.
+
+```sh
+pnpm soro draft submit --course <course> --run <runId>
+pnpm soro check --language <code> --recheck --items <ids>
+```
+
 ### If a run stopped and saved nothing
 
 Every paid text answer is kept as it came in `~/.soro/ai-answers/`, beside the cost log, even when it

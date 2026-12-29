@@ -429,6 +429,17 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   voice for elders, and one clip made from two takes (or a two-speaker request)
 ---
 
+- [X] T117 [US2] Audio review flagged every clip "schema", and Approve could stop working
+  (2026-12-29). The backend had no place for a clip's file fingerprint and size, and submissions did
+  not send them, so `soro check` failed every clip's `schema` check: `0015_media_records.sql` adds
+  `sha256` and `bytes`, submissions send them, `soro draft submit` fills them in for clips sent
+  before (from the run's record, when the file still matches), and `soro check --recheck` checks
+  items in review again. A word that is also a sentence's tile was listed twice, its second approval
+  was refused, and the refresh left the screen on a decided clip with Approve disabled and no
+  reason: a clip is now listed once, a refused decision says the clip was already decided and keeps
+  the screen's place, and a decided clip says so. Failed checks are said in plain words. Tests:
+  `media-records.test.sql`, `check.test.ts`, `voice-run.test.ts`, `audio-review.test.ts(x)`.
+
 ## Dependencies & Execution Order
 
 ### Phase dependencies

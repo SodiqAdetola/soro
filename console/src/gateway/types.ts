@@ -109,13 +109,16 @@ export type Take = {
   };
 };
 
+/** A check that did not pass, and what it said (review/audio/problem.ts puts it in words). */
+export type ClipFlag = { checkId: string; verdict: string; details: string[] };
+
 /** data-model.md `AudioReviewEntry`, with the text's writing direction and screen-reader lang. */
 export type AudioReviewEntry = {
   ownerKind: 'learningItem' | 'sentence';
   ownerId: string;
   text: { itemId: string; text: string; writingDirection: 'ltr' | 'rtl'; lang: string };
   takes: Take[];
-  flags: string[];
+  flags: ClipFlag[];
 };
 
 export type StateCounts = {

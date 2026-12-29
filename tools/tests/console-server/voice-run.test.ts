@@ -14,7 +14,7 @@ import { synthesizeCommand } from '../../src/commands/synthesize.ts';
 import { OPERATIONS } from '../../src/console-server/routes.ts';
 import { pcm16MonoWav } from '../../src/lib/carrier-trim.ts';
 import type { Row } from '../fixtures/console/build.ts';
-import type { Call } from '../helpers/fake-backend.ts';
+import { backendEnv, type Call } from '../helpers/fake-backend.ts';
 import { budgetsFor } from '../helpers/ai.ts';
 import { read, setup, write, type Json } from '../helpers/draft.ts';
 import { fakeSupabase, maintainerToken, reviewerToken, USERS } from './auth-fixtures.ts';
@@ -57,6 +57,8 @@ function bridge() {
     content_type: i.contentType ?? i.kind,
     text: i.text ?? null,
     media_path: null,
+    sha256: null,
+    bytes: null,
     approval_status: i.approval.status,
     approval: i.approval,
     provenance: i.provenance,
@@ -130,7 +132,7 @@ function bridge() {
   }
   const saved = `/courses/${COURSE}/units/u1/saved-runs`;
   return {
-    ...{ rows, estimate, voice, google, call, saved },
+    ...{ rows, estimate, voice, google, call, saved, fetchFn: backend.fetchFn, now, s },
     audio: (f: typeof audio) => (audio = f),
     failFrom: (k: number) => (failFrom = k),
     refuse: (rpc: string) => (refuse = rpc),
@@ -201,6 +203,70 @@ describe('voicing a unit through the console', () => {
       expect(outcomeOf(await c.call('POST', c.saved)).data).toEqual({ runs: [], assigned: 0 });
     }
     expect((await b.call('POST', b.saved, undefined, reviewerToken)).status).toBe(403);
+  });
+
+  // 2026-12-29: every clip failed the `schema` check, because the backend was never sent its
+  // file's fingerprint and size.
+  it('clips pass the checks and are listed once each', async () => {
+    const b = bridge();
+    await b.voice();
+    const clips = b.rows.filter((r) => r.kind === 'audio');
+    expect(clips.length).toBeGreaterThan(0);
+    for (const c of clips) {
+      expect(c.approval.validation, c.item_id).toMatchObject({ verdict: 'approve' });
+    }
+    const entries = outcomeOf(await b.call('GET', `/courses/${COURSE}/units/u1/review?pass=audio`))
+      .data as { takes: { itemId: string }[]; flags: unknown[] }[];
+    expect(entries.flatMap((e) => e.flags)).toEqual([]);
+    const listed = entries.map((e) => e.takes[0]!.itemId);
+    expect(listed).toHaveLength(new Set(listed).size);
+  });
+
+  it('repairs clips submitted without them: draft submit fills them in, check --recheck passes', async () => {
+    const b = bridge();
+    await b.voice();
+    const calls = b.google.calls.length;
+    const clips = b.rows.filter((r) => r.kind === 'audio');
+    const ctx = {
+      repoRoot: b.s.root,
+      homeDir: b.s.root,
+      env: { ...backendEnv, SORO_DRAFTS_ROOT: b.s.draftsDir },
+    };
+    for (const c of clips) Object.assign(c, { sha256: null, bytes: null });
+    clips[0]!.approval_status = 'approved';
+    const submit = () =>
+      draftSubmitCommand(b.fetchFn, b.now).run(
+        { course: COURSE, run: 'voice1', courses: path.join(b.s.root, 'content/fixtures') },
+        ctx,
+      );
+    const recheck = () =>
+      checkCommand(b.fetchFn, b.now).run({ language: 'zz-synthetic', recheck: true }, ctx);
+    await recheck();
+    expect(clips[1]!.approval.validation).toMatchObject({ verdict: 'review' });
+
+    // A file that is not the one recorded: nothing is filled in for it.
+    const file = path.join(b.s.draftsDir, COURSE, clips[1]!.media_path!);
+    const audio = readFileSync(file);
+    writeFileSync(file, 'other');
+    expect(await submit()).toMatchObject({
+      ok: true,
+      data: { submitted: 0, mediaRecorded: clips.length - 1 },
+      warnings: [{ code: 'MEDIA_HASH_MISMATCH', itemId: clips[1]!.item_id }],
+    });
+    expect(clips[1]!.sha256).toBeNull();
+    writeFileSync(file, audio);
+    expect(await submit()).toMatchObject({ data: { mediaRecorded: 1 }, warnings: [] });
+    expect(await submit()).toMatchObject({ data: { mediaRecorded: 0 }, warnings: [] });
+
+    await recheck();
+    expect(clips.map((c) => c.approval_status)).toEqual([
+      'approved',
+      ...clips.slice(1).map(() => 'in_review'),
+    ]);
+    for (const c of clips.slice(1)) {
+      expect(c.approval.validation).toMatchObject({ verdict: 'approve' });
+    }
+    expect(b.google.calls).toHaveLength(calls);
   });
 
   it('keeps and queues the clips made before the provider failed', async () => {

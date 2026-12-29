@@ -76,16 +76,21 @@ function setup(mode: 'human' | 'shadow' | 'auto_with_audit', drafts: Json[], con
       call.url.includes('approval_status=eq.drafted')
     )
       return { body: drafts };
+    if (call.url.includes('approval_status=in.(auto_checked,in_review)')) return { body: drafts };
     if (call.url.includes('/rest/v1/content_items')) return { body: [] };
     if (call.url.endsWith('/rpc/content_policy_state')) return { body: state };
     if (call.url.endsWith('/rpc/content_record_checks')) return { body: null };
+    if (call.url.endsWith('/rpc/content_record_recheck')) return { body: null };
     if (call.url.endsWith('/rpc/content_auto_approve'))
       return { body: { approved: true, sampled: false, draw: 0.7 } };
     return { status: 404, body: { message: 'NOT_FOUND' } };
   });
   const cmd = checkCommand(backend.fetchFn, () => NOW);
-  const run = () =>
-    cmd.run({ language: 'zz-synthetic' }, { repoRoot: repo, env: backendEnv, homeDir: repo });
+  const run = (values: Json = {}) =>
+    cmd.run(
+      { language: 'zz-synthetic', ...values },
+      { repoRoot: repo, env: backendEnv, homeDir: repo },
+    );
   const rpc = (name: string) => backend.calls.filter((c) => c.url.endsWith(`/rpc/${name}`));
   return { run, rpc, calls: backend.calls };
 }
@@ -151,6 +156,63 @@ describe('soro check', () => {
     expect(order.indexOf('content_record_checks')).toBeLessThan(
       order.indexOf('content_auto_approve'),
     );
+  });
+
+  // Added 2026-12-29: every clip failed `schema`, because its row had no fingerprint or size.
+  const clip = (over: Json): Json => ({
+    ...row('zz.a1', 'abc', 'audio'),
+    kind: 'audio',
+    media_path: 'media/zz.a1.v1.wav',
+    sha256: 'a'.repeat(64),
+    bytes: 1234,
+    provenance: {
+      origin: 'aiSynthesized',
+      provider: 'fixture',
+      model: 'tts-1',
+      voiceId: 'v1',
+      voiceName: 'Zed A',
+      settings: {},
+      sourceItemId: 'zz.w1',
+      sourceItemVersion: 1,
+      fingerprint: 'b'.repeat(64),
+      createdAt: '2026-12-04T12:00:00Z',
+    },
+    ...over,
+  });
+  const schemaOf = (body: Json) =>
+    body.validation.checks.find((c: Json) => c.checkId === 'schema') as Json;
+
+  it('a clip whose record has its file’s fingerprint and size passes; without them it says so', async () => {
+    const good = setup('shadow', [clip({})]);
+    expect((await good.run()).errors).toEqual([]);
+    expect(schemaOf(good.rpc('content_record_checks')[0]!.body as Json).verdict).toBe('pass');
+    const bad = setup('shadow', [clip({ sha256: null, bytes: null })]);
+    await bad.run();
+    expect(schemaOf(bad.rpc('content_record_checks')[0]!.body as Json)).toMatchObject({
+      verdict: 'fail',
+      details: [
+        { message: 'sha256: mediaFieldRequired' },
+        { message: 'bytes: mediaFieldRequired' },
+      ],
+    });
+  });
+
+  it('--recheck: a new result for items not decided yet, and never an approval request', async () => {
+    const item = row('zz.d1', 'abc', 'text', 'in_review');
+    // What the first check recorded.
+    const first = setup('shadow', [row('zz.d1', 'abc')]);
+    await first.run();
+    const { validation } = first.rpc('content_record_checks')[0]!.body as Json;
+    item.approval = { ...item.approval, validation };
+    const s = setup('auto_with_audit', [item]);
+    const r = await s.run({ recheck: true });
+    expect(r).toMatchObject({
+      ok: true,
+      data: { items: [{ itemId: 'zz.d1', verdict: 'approve' }] },
+    });
+    expect(s.rpc('content_record_recheck')).toHaveLength(1);
+    expect(s.rpc('content_record_checks')).toEqual([]);
+    expect(s.rpc('content_auto_approve')).toEqual([]);
   });
 
   it('needs --language', async () => {

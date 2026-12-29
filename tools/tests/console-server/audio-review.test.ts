@@ -36,7 +36,7 @@ type Entry = {
   ownerId: string;
   text: { itemId: string; text: string };
   takes: Take[];
-  flags: string[];
+  flags: { checkId: string; verdict: string; details: string[] }[];
 };
 
 async function list(unitId: string) {
@@ -82,6 +82,48 @@ describe('audio review list (GET …/review?pass=audio)', () => {
     expect(e.takes[1]!.trim).toMatchObject({ cutSec: 1.05 });
     expect(e.takes[0]!.masterUrl).toBeUndefined();
     expect(JSON.stringify(entries)).not.toMatch(/\/(tmp|var|private|Users)\//);
+  });
+
+  // 2026-12-29: a word that is also a sentence's tile was listed twice, so its second approval was
+  // refused; and a flag was only the check's name.
+  it('lists a word’s clip once, under the word, with what each failed check said', () => {
+    const clip = (checks: unknown[]) => ({
+      role: 'clip',
+      itemId: 'zz.aG',
+      of: 'zz.wG',
+      text: 'x',
+      languageCode: 'zz-synthetic',
+      takes: [
+        {
+          itemId: 'zz.aG',
+          version: 1,
+          status: 'in_review',
+          voice: { voiceName: 'Zed A' },
+          validation: { checks },
+        },
+      ],
+    });
+    const checks = [
+      { checkId: 'nfc', verdict: 'pass' },
+      {
+        checkId: 'schema',
+        verdict: 'fail',
+        details: [{ message: 'sha256: mediaFieldRequired' }],
+      },
+    ];
+    const opts = { courseDir: `${setup().courses}/${COURSE_ID}`, unitId: 'u2', repoRoot };
+    const sentenceId = 's.p4';
+    const own = { learningItemId: 'li.wG', parts: [clip(checks)] };
+    const tile = { sentenceId, parts: [clip(checks)] };
+    const flags = [{ checkId: 'schema', verdict: 'fail', details: ['sha256: mediaFieldRequired'] }];
+    for (const units of [
+      [tile, own],
+      [own, tile],
+    ]) {
+      const entries = toAudioReviewEntries(units as never, opts);
+      expect(entries).toEqual([expect.objectContaining({ ownerId: 'li.wG', flags })]);
+    }
+    expect(toAudioReviewEntries([tile, tile] as never, opts)).toHaveLength(1);
   });
 
   it('offers no clips for an item whose text is not fully approved (FR-020)', async () => {

@@ -1296,7 +1296,7 @@ export function draftSubmitCommand(fetchFn: FetchFn, now: () => Date = () => new
           toReview: items.data.map((i) => i.itemId).filter((id) => !approved.has(id)),
         },
         errors: [],
-        warnings: [],
+        warnings: r.warnings,
       };
     },
   };

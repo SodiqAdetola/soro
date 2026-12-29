@@ -90,7 +90,7 @@ function fakeAudio() {
 const LIST = 'GET /courses/zz-synthetic-dev/units/u2/review';
 const clipBlob = (tag: string) => ({ status: 200, bytes: Object.assign(new Blob([tag]), { tag }) });
 
-function setup(routes: Record<string, Parameters<typeof fakeBridge>[0][string]> = {}) {
+function setup(routes: Record<string, Parameters<typeof fakeBridge>[0][string]> = {}, undoMs = 0) {
   withConsoleToken();
   const media: Record<string, ReturnType<typeof clipBlob>> = {};
   for (const e of ENTRIES)
@@ -108,7 +108,7 @@ function setup(routes: Record<string, Parameters<typeof fakeBridge>[0][string]> 
   const audio = fakeAudio();
   renderWith(
     <Guard>
-      <AudioReview courseId="zz-synthetic-dev" unitId="u2" audio={audio.deps} undoMs={0} />
+      <AudioReview courseId="zz-synthetic-dev" unitId="u2" audio={audio.deps} undoMs={undoMs} />
     </Guard>,
     { fetch: bridge.fetch, makeAuthClient: () => fakeAuthClient() },
   );
@@ -295,6 +295,71 @@ describe('audio review screen', () => {
     );
     await key('a');
     expect(posts(bridge.calls, '/decisions')).toEqual([]);
+  });
+
+  // Added 2026-12-29: it said only “Flagged by checks: schema”.
+  it('says in plain words what the checks found, and the clip can still be approved', async () => {
+    const flags = [
+      {
+        checkId: 'schema',
+        verdict: 'fail',
+        details: ['sha256: mediaFieldRequired', 'bytes: mediaFieldRequired'],
+      },
+      { checkId: 'loudness', verdict: 'flag', details: ['too quiet'] },
+      { checkId: 'pitch', verdict: 'error', details: ['no model'] },
+    ];
+    const { bridge } = setup({ [LIST]: ok([{ ...ENTRIES[1]!, flags }]) });
+    const region = await screen.findByRole('region', { name: 'Clip for li.wH' });
+    expect(within(region).getByText(/You can still approve the clip/)).toBeTruthy();
+    expect(within(region).getByText(/missing its file’s fingerprint and size/)).toBeTruthy();
+    expect(
+      within(region).getByText('The check “loudness” found a problem: too quiet'),
+    ).toBeTruthy();
+    expect(within(region).getByText('The check “pitch” couldn’t run: no model')).toBeTruthy();
+    expect(region.textContent).not.toMatch(/schema|mediaFieldRequired/);
+    await key('a');
+    await waitFor(() => expect(posts(bridge.calls, '/decisions')).toHaveLength(1));
+  });
+
+  // Added 2026-12-29: the refresh after a refused decision left the screen on a clip already
+  // decided, with Approve disabled and no reason given.
+  it('a clip decided already: says so, keeps the next clip on screen and its decision', async () => {
+    const [g, h, x] = ENTRIES as [AudioReviewEntry, AudioReviewEntry, AudioReviewEntry];
+    let lists = 0;
+    const decided: string[] = [];
+    const { bridge } = setup(
+      {
+        // The clip of li.wH turns out to be decided; the refreshed list no longer has it.
+        [LIST]: () => ok(lists++ ? [x, g] : [h, x, g]),
+        'POST /decisions': (c: BridgeCall) => {
+          const { item } = (c.body as { target: { item: string } }).target;
+          if (item === 'zz.aH') return refused(200, 'CONFLICT');
+          decided.push(item);
+          return ok({ item: {} });
+        },
+      },
+      150,
+    );
+    await screen.findByRole('region', { name: 'Clip for li.wH' });
+    await key('a');
+    expect(current().getAttribute('aria-label')).toBe('Clip for li.wX');
+    await key('a'); // sends the first decision, which is refused, and holds this one
+    expect(current().getAttribute('aria-label')).toBe('Clip for li.wG');
+    expect(await screen.findByText(/had already been decided/)).toBeTruthy();
+    expect(current().getAttribute('aria-label')).toBe('Clip for li.wG');
+    await waitFor(() => expect(decided).toEqual(['zz.aX']));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Approve take 1' }).getAttribute('aria-disabled'),
+      ).not.toBe('true'),
+    );
+    // A decided clip opened again says why it cannot be approved.
+    const rows = within(screen.getByRole('list', { name: 'Clips in review' })).getAllByRole(
+      'button',
+    );
+    fireEvent.click(rows[0]!);
+    expect(await screen.findByText(/This clip is already decided/)).toBeTruthy();
+    expect(posts(bridge.calls, '/decisions')).toHaveLength(2);
   });
 
   it('a trimmed take shows its cut as text beside the waveform', async () => {

@@ -5,6 +5,10 @@
 // `auto_with_audit` on the server and the verdict is `approve`, asks `content_auto_approve`; the
 // backend decides and may sample the item for audit. Under `human` and `shadow` it never requests
 // approval. It makes no AI call of its own: an AI-backed validator is an adapter like any other.
+//
+// `--recheck` (spec 002, added 2026-12-29) runs the same checks again on items already checked or
+// in review, after their record or a check was fixed: `content_record_recheck` replaces the result
+// the reviewer sees and leaves the status alone. It never requests approval.
 import { randomUUID } from 'node:crypto';
 import {
   contentTypeOf,
@@ -34,13 +38,15 @@ type Row = {
   content_type: string | null;
   text: string | null;
   media_path: string | null;
+  sha256: string | null;
+  bytes: number | null;
   provenance: unknown;
   approval: Record<string, unknown>;
   withdrawn: boolean;
 };
 
 const COLUMNS =
-  'item_id,version,language_code,kind,content_type,text,media_path,provenance,approval,withdrawn';
+  'item_id,version,language_code,kind,content_type,text,media_path,sha256,bytes,provenance,approval,withdrawn';
 
 const itemOf = (r: Row): ContentItem =>
   ({
@@ -51,6 +57,8 @@ const itemOf = (r: Row): ContentItem =>
     ...(r.content_type && r.content_type !== r.kind ? { contentType: r.content_type } : {}),
     ...(r.text !== null ? { text: r.text } : {}),
     ...(r.media_path !== null ? { mediaPath: r.media_path } : {}),
+    ...(typeof r.sha256 === 'string' ? { sha256: r.sha256 } : {}),
+    ...(typeof r.bytes === 'number' ? { bytes: r.bytes } : {}),
     provenance: r.provenance,
     approval: r.approval,
     withdrawn: r.withdrawn,
@@ -65,10 +73,11 @@ export function checkCommand(
     name: 'check',
     summary:
       'Validate drafts (core checks and the bundle validators), record the results, and request automatic approval only where the policy is auto_with_audit.',
-    usage: 'soro check --language <code> [--items <id,id>] [--content <dir>]',
+    usage: 'soro check --language <code> [--items <id,id>] [--recheck] [--content <dir>]',
     options: {
       language: { type: 'string' },
       items: { type: 'string' },
+      recheck: { type: 'boolean' },
       content: { type: 'string' },
     },
     async run(values, ctx) {
@@ -86,11 +95,14 @@ export function checkCommand(
       if (!b.profile) return failed('PROFILE_MISSING', lang);
       const only = typeof values.items === 'string' ? new Set(values.items.split(',')) : undefined;
 
+      const recheck = values.recheck === true;
+
       const enc = encodeURIComponent(lang);
+      const status = recheck ? 'in.(auto_checked,in_review)' : 'eq.drafted';
       const drafts = await get(
         fetchFn,
         ctx,
-        `/rest/v1/content_items?select=${COLUMNS}&approval_status=eq.drafted&language_code=eq.${enc}&order=item_id,version`,
+        `/rest/v1/content_items?select=${COLUMNS}&approval_status=${status}&language_code=eq.${enc}&order=item_id,version`,
       );
       if (!drafts.ok) return drafts.outcome;
       const approved = await get(
@@ -167,11 +179,16 @@ export function checkCommand(
         const recordedChecks = validation.checks.map((c, i) =>
           checks[i]!.informational ? { ...c, informational: true } : c,
         );
-        const rec = await post(fetchFn, ctx, '/rest/v1/rpc/content_record_checks', {
-          item_id: item.itemId,
-          version: item.version,
-          validation: { ...validation, checks: recordedChecks },
-        });
+        const rec = await post(
+          fetchFn,
+          ctx,
+          `/rest/v1/rpc/${recheck ? 'content_record_recheck' : 'content_record_checks'}`,
+          {
+            item_id: item.itemId,
+            version: item.version,
+            validation: { ...validation, checks: recordedChecks },
+          },
+        );
         if (!rec.ok) {
           errors.push(...rec.outcome.errors.map((e) => ({ ...e, itemId: item.itemId })));
           continue;
@@ -183,7 +200,11 @@ export function checkCommand(
           verdict: validation.verdict,
           score: validation.score,
         };
-        if (effective.get(contentType) === 'auto_with_audit' && validation.verdict === 'approve') {
+        if (
+          !recheck &&
+          effective.get(contentType) === 'auto_with_audit' &&
+          validation.verdict === 'approve'
+        ) {
           const auto = await post(fetchFn, ctx, '/rest/v1/rpc/content_auto_approve', {
             item_id: item.itemId,
             version: item.version,

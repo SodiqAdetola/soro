@@ -33,6 +33,7 @@ import {
 } from '../ReviewLayout.tsx';
 import { StateChip } from '../StateChip.tsx';
 import { ReasonDialog } from '../text/dialogs.tsx';
+import { problemText } from './problem.ts';
 
 export type AudioDeps = {
   createAudio?: () => AudioLike;
@@ -40,6 +41,10 @@ export type AudioDeps = {
   revokeObjectURL?: (u: string) => void;
   decode?: (b: Blob) => Promise<Float32Array | undefined>;
 };
+
+const keyOf = (e: AudioReviewEntry) => e.ownerId + e.text.itemId;
+/** Refusals that mean the clip was decided already, here or elsewhere. */
+const DECIDED_ALREADY = new Set(['CONFLICT', 'TAKE_NOT_IN_REVIEW']);
 
 export function AudioReview({
   courseId,
@@ -90,6 +95,9 @@ export function AudioReview({
     [auth.review, audio.createAudio, audio.createObjectURL, audio.revokeObjectURL],
   );
   useEffect(() => () => clips.dispose(), [clips]);
+
+  // One function for the screen's life: the waveform reads its files again when it changes.
+  const fetchMedia = useCallback((u: string) => auth.review.media(u), [auth.review]);
 
   const load = useCallback(async () => {
     const r = await auth.review.listAudioReview(courseId, unitId);
@@ -143,11 +151,29 @@ export function AudioReview({
     if (!entries?.length) return;
     for (let i = 1; i <= entries.length; i++) {
       const at = (index + step * i + entries.length) % entries.length;
-      const k = entries[at]!.ownerId + entries[at]!.text.itemId;
+      const k = keyOf(entries[at]!);
       if (!decided.has(k) && k !== heldKey) return moveTo(at, play);
     }
   };
-  const keyOf = (e: AudioReviewEntry) => e.ownerId + e.text.itemId;
+
+  /** The list again, after a clip turned out to be decided already. Clips keep their places, so
+   * the one on screen stays there and a decision still held keeps its clip: one no longer in
+   * review is marked decided, not removed. Returns the keys still in review. */
+  const refresh = async () => {
+    const r = await auth.review.listAudioReview(courseId, unitId);
+    if (!r.outcome.ok || !r.outcome.data) {
+      setLoadErrors(r.outcome.errors);
+      return undefined;
+    }
+    const fresh = new Map(r.outcome.data.map((e) => [keyOf(e), e]));
+    const known = new Set(entries!.map(keyOf));
+    setEntries((old) => [
+      ...(old ?? []).map((e) => fresh.get(keyOf(e)) ?? e),
+      ...[...fresh.values()].filter((e) => !known.has(keyOf(e))),
+    ]);
+    setDecided((d) => new Set([...d, ...[...known].filter((k) => !fresh.has(k))]));
+    return new Set(fresh.keys());
+  };
 
   /** A decision on the current clip: held for Undo, then sent (undo.ts). The next undecided
    * clip is shown at once; if recording fails, the clip comes back with the reason. */
@@ -180,11 +206,19 @@ export function AudioReview({
           announce(done);
           return;
         }
+        if (DECIDED_ALREADY.has(r.outcome.errors[0]?.code ?? '')) {
+          const waiting = await refresh();
+          if (waiting && !waiting.has(key)) {
+            const said = t('console.audio.decidedElsewhere', { text: target.text.text });
+            setNotice(said);
+            announce(said);
+            return;
+          }
+        }
         setIndex(at);
         setFocusTick((n) => n + 1);
         if (r.status === 401) return;
         setNotice(issueText(r.outcome.errors[0]));
-        if (r.outcome.errors[0]?.code === 'CONFLICT') await load();
       },
       restore: () => {
         setHeldKey(undefined);
@@ -323,7 +357,8 @@ export function AudioReview({
   const cantPlay = !!take && unplayable.has(take.clipUrl);
   const done = entries.filter((e) => decided.has(keyOf(e))).length;
   const left = entries.length - done;
-  const isDecided = !!entry && (decided.has(keyOf(entry)) || keyOf(entry) === heldKey);
+  const alreadyDecided = !!entry && decided.has(keyOf(entry));
+  const isDecided = alreadyDecided || (!!entry && keyOf(entry) === heldKey);
   const playingThis = !!take && player.kind === 'playing' && player.url === take.clipUrl;
   const isMaintainer = auth.state.kind === 'signedIn' && auth.state.session.isMaintainer;
 
@@ -403,7 +438,7 @@ export function AudioReview({
               </View>
               <Waveform
                 take={take}
-                fetchMedia={(u) => auth.review.media(u)}
+                fetchMedia={fetchMedia}
                 {...(audio.decode ? { decode: audio.decode } : {})}
                 status={
                   <View role="status" aria-live="polite" testID="playback">
@@ -467,11 +502,16 @@ export function AudioReview({
             </View>
             <View style={styles.flags}>
               {entry.flags.length ? (
-                <View style={styles.flag}>
-                  <Glyph name="cross" size={18} color="incorrect" />
-                  <Text style={styles.flagText} color="incorrect">
-                    {t('console.audio.flags', { flags: entry.flags.join(', ') })}
-                  </Text>
+                <View style={styles.problems}>
+                  <Text style={styles.flagText}>{t('console.audio.flags')}</Text>
+                  {entry.flags.map((f) => (
+                    <View key={`${f.checkId} ${f.verdict}`} style={styles.flag}>
+                      <Glyph name="cross" size={18} color="incorrect" />
+                      <Text style={[styles.flagText, styles.problem]} color="incorrect">
+                        {problemText(f, t)}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
               ) : (
                 <View style={styles.flag}>
@@ -480,6 +520,9 @@ export function AudioReview({
                 </View>
               )}
             </View>
+            {alreadyDecided && !allDone ? (
+              <Text style={styles.flagText}>{t('console.audio.alreadyDecided')}</Text>
+            ) : null}
             <View style={styles.actions}>
               <Action
                 variant="primary"
@@ -629,6 +672,8 @@ const makeStyles = (t: Theme) => {
     takeEnd: { marginStart: 'auto' },
     takeChosen: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18 },
     flags: { flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space[2], columnGap: t.space[5] },
+    problems: { gap: t.space[2], flexShrink: 1 },
+    problem: { flexShrink: 1 },
     flag: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
     flagText: { fontFamily: f.regular, fontSize: 15, lineHeight: 20 },
     actions: {

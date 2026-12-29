@@ -55,6 +55,10 @@ export function contentHandler(rows: Row[], opts: ContentBackendOptions = {}) {
       if (items.some((i) => rows.some((r) => r.item_id === i.itemId && r.version === i.version))) {
         return { status: 409, body: { message: 'CONFLICT' } };
       }
+      // As 0015_media_records.sql: media comes with its file's fingerprint and size.
+      if (items.some((i) => i.kind !== 'text' && !(i.sha256 && i.bytes))) {
+        return { status: 400, body: { message: 'VALIDATION' } };
+      }
       for (const i of items) {
         rows.push({
           item_id: String(i.itemId),
@@ -64,6 +68,8 @@ export function contentHandler(rows: Row[], opts: ContentBackendOptions = {}) {
           content_type: String(i.contentType),
           text: (i.text as string | undefined) ?? null,
           media_path: (i.mediaPath as string | undefined) ?? null,
+          sha256: (i.sha256 as string | undefined) ?? null,
+          bytes: (i.bytes as number | undefined) ?? null,
           approval_status: 'drafted',
           approval: { status: 'drafted', baseline: i.baseline },
           provenance: i.provenance as Row['provenance'],
@@ -80,6 +86,23 @@ export function contentHandler(rows: Row[], opts: ContentBackendOptions = {}) {
       row.approval_status = 'auto_checked';
       row.approval = { ...row.approval, status: 'auto_checked', validation: b.validation };
       return { body: null };
+    }
+    if (p === '/rest/v1/rpc/content_record_recheck') {
+      const row = rows.find((r) => r.item_id === b.item_id && r.version === b.version);
+      if (!row) return { status: 400, body: { message: 'NOT_FOUND' } };
+      if (!['auto_checked', 'in_review'].includes(row.approval_status)) {
+        return { status: 409, body: { message: 'CONFLICT' } };
+      }
+      row.approval = { ...row.approval, validation: b.validation };
+      return { body: null };
+    }
+    if (p === '/rest/v1/rpc/content_record_media') {
+      const row = rows.find((r) => r.item_id === b.item_id && r.version === b.version);
+      if (!row) return { status: 400, body: { message: 'NOT_FOUND' } };
+      if (row.sha256) return { status: 409, body: { message: 'CONFLICT' } };
+      row.sha256 = String(b.sha256);
+      row.bytes = Number(b.bytes);
+      return { body: true };
     }
     if (p === '/rest/v1/rpc/content_assign_review') {
       // As 0013_assign_takes.sql: the latest version, and every take waiting for review.

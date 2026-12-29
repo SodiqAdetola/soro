@@ -160,7 +160,7 @@ describe('soro content synthesize (T233)', () => {
       createdAt: '2026-12-04T12:00:00Z',
     });
     expect((a.provenance as Json).fingerprint).toMatch(/^[0-9a-f]{64}$/);
-    // Queued for review through content_submit_drafts, media path included.
+    // Queued for review through content_submit_drafts, with the file's path, fingerprint and size.
     expect(s.calls).toHaveLength(1);
     expect(s.calls[0]!.url).toContain('/rest/v1/rpc/content_submit_drafts');
     expect(s.calls[0]!.body.items[0]).toMatchObject({
@@ -169,6 +169,8 @@ describe('soro content synthesize (T233)', () => {
       kind: 'audio',
       contentType: 'audio',
       mediaPath: a.mediaPath,
+      sha256: a.sha256,
+      bytes: a.bytes,
     });
     // Every provider call is in the cost log, with its fingerprint.
     const log = readFileSync(path.join(s.root, 'cost.jsonl'), 'utf8').trim().split('\n');

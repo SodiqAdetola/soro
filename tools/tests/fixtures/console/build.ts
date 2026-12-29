@@ -10,6 +10,7 @@
 //       trimmed word clip whose master is in the clip cache; version 1 approved
 //   u3  everything approved and voiced, released (pack-versions.json), spot-checked
 // Problem reports: two open reports on l1.e03 (one typed answer), one on l4.e03.
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -34,6 +35,8 @@ export type Row = {
   content_type: string;
   text: string | null;
   media_path: string | null;
+  sha256: string | null;
+  bytes: number | null;
   approval_status: string;
   approval: Record<string, unknown>;
   provenance: Record<string, unknown>;
@@ -70,6 +73,8 @@ type Item = {
   contentType?: string;
   text?: string;
   mediaPath?: string;
+  sha256?: string;
+  bytes?: number;
   provenance: Record<string, unknown>;
   approval: Record<string, unknown> & { status: string };
   withdrawn: boolean;
@@ -99,6 +104,12 @@ function wav(seconds: number, hz: number): Buffer {
     b.writeInt16LE(Math.round(2000 * Math.sin((2 * Math.PI * hz * i) / rate)), 44 + i * 2);
   return b;
 }
+/** A take's file, and the fingerprint and size its record must have. */
+const takeWav = (version: number) => wav(0.4, 220 + 110 * version);
+const mediaOf = (b: Buffer) => ({
+  sha256: createHash('sha256').update(b).digest('hex'),
+  bytes: b.length,
+});
 const fp = (n: number) => n.toString(16).padStart(64, 'c');
 
 const rowOf = (i: Item, status = i.approval.status): Row => ({
@@ -109,6 +120,8 @@ const rowOf = (i: Item, status = i.approval.status): Row => ({
   content_type: i.contentType ?? i.kind,
   text: i.text ?? null,
   media_path: i.mediaPath ?? null,
+  sha256: i.sha256 ?? null,
+  bytes: i.bytes ?? null,
   approval_status: status,
   approval: { ...i.approval, status },
   provenance: i.provenance,
@@ -174,6 +187,7 @@ export function buildConsoleFixtures(
   const clip = items.find((i) => i.itemId === 'zz.aG')!;
   const takes: Item[] = [2, 3, 4].map((version, t) => ({
     ...clip,
+    ...mediaOf(takeWav(version)),
     version,
     mediaPath: `media/zz.aG.v${version}.wav`,
     provenance: {
@@ -197,7 +211,7 @@ export function buildConsoleFixtures(
   }));
   // Takes are short WAV files, so a browser plays them in the end-to-end tests.
   for (const t of takes) {
-    writeFileSync(path.join(drafts, COURSE_ID, t.mediaPath!), wav(0.4, 220 + 110 * t.version));
+    writeFileSync(path.join(drafts, COURSE_ID, t.mediaPath!), takeWav(t.version));
     rows.push(rowOf(t));
   }
   writeFileSync(

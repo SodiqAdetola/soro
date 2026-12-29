@@ -88,10 +88,14 @@ ValidationSummary { score, verdict, failedChecks: string[] }
 
 ```
 { ownerKind, ownerId, text: { itemId, version, text },
-  takes: Take[], flags: ('CLIP_TOO_LONG'|'NO_CLEAR_PAUSE'|string)[] }
+  takes: Take[], flags: { checkId, verdict, details: string[] }[] }
 Take { itemId, version, takeIndex?, of?, status, voiceName, voiceKey?, provider, model,
   clipUrl, masterUrl?, trim?: { sourceSeconds, pauseStartSec, pauseEndSec, cutSec, fadeMs } }
 ```
+
+A clip has one entry: a word that is also a sentence's tile is listed under the word (2026-12-29;
+listed twice, its second decision was refused as already made). `flags` holds each check that did
+not pass and what it said; the console puts it in plain words (`console/src/review/audio/problem.ts`).
 
 `clipUrl` and `masterUrl` are bridge paths (`/local/v1/media/…`), never file-system paths.
 
