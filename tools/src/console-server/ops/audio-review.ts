@@ -181,6 +181,7 @@ export const audioReviewOperations = [
   operation({
     method: 'POST',
     path: '/takes/choose',
+    saves: 'review decisions',
     gateway: 'R',
     body: z.strictObject({
       courseId: id,

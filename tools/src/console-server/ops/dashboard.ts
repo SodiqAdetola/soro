@@ -8,6 +8,19 @@ import { operation } from '../operation.ts';
 import { courseFor } from './common.ts';
 
 export const dashboardOperations = [
+  // Whether the last changes are in the content repository (saver.ts; added 2026-12-29).
+  operation({
+    method: 'GET',
+    path: '/content/saved',
+    gateway: 'O',
+    handle: ({ config }) =>
+      Promise.resolve({
+        ok: true,
+        data: config.saver?.state() ?? { state: 'idle' },
+        errors: [],
+        warnings: [],
+      }),
+  }),
   operation({
     method: 'GET',
     path: '/courses/:courseId/status',
@@ -42,6 +55,7 @@ export const dashboardOperations = [
   operation({
     method: 'POST',
     path: '/content/pull',
+    saves: 'approved content',
     gateway: 'O',
     body: z.strictObject({ courseId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/) }),
     async handle({ body, session, config, run }) {

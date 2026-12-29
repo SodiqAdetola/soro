@@ -10,7 +10,14 @@ import { createAuth } from '../console-server/auth.ts';
 import { codeAge } from '../console-server/code-age.ts';
 import { newConsoleToken } from '../console-server/console-token.ts';
 import { macKeychain, type KeyReader } from '../console-server/keychain.ts';
-import { createApi, OPERATIONS, type Roots } from '../console-server/routes.ts';
+import {
+  commandRunner,
+  createApi,
+  OPERATIONS,
+  type BridgeConfig,
+  type Roots,
+} from '../console-server/routes.ts';
+import { createSaver } from '../console-server/saver.ts';
 import { startConsoleServer, type ConsoleServer } from '../console-server/server.ts';
 import type { FetchFn } from '../lib/backend.ts';
 import { failed, type Command, type Context, type Values } from '../lib/command.ts';
@@ -111,19 +118,22 @@ export function consoleCommand(deps: ConsoleDeps): Command {
       if (!rooted.ok) return failed(rooted.code, rooted.message);
       const roots = rooted.roots;
       const token = newConsoleToken();
-      const api = createApi(
-        {
-          ctx,
-          commands: deps.commands(),
-          auth: createAuth({ url, publishableKey: key, fetch: deps.fetch }),
-          roots,
-          fetch: deps.fetch,
-          publicConfig: { backendUrl: url, publishableKey: key },
-          keychain: deps.keychain,
-          outdated: codeAge(ctx.repoRoot),
-        },
-        OPERATIONS,
-      );
+      const config: BridgeConfig = {
+        ctx,
+        commands: deps.commands(),
+        auth: createAuth({ url, publishableKey: key, fetch: deps.fetch }),
+        roots,
+        fetch: deps.fetch,
+        publicConfig: { backendUrl: url, publishableKey: key },
+        keychain: deps.keychain,
+        outdated: codeAge(ctx.repoRoot),
+      };
+      const saver = createSaver({
+        now: () => Date.now(),
+        run: (session) => commandRunner(config, session),
+      });
+      config.saver = saver;
+      const api = createApi(config, OPERATIONS);
       const server = await startConsoleServer({
         port,
         staticDir,
@@ -135,6 +145,8 @@ export function consoleCommand(deps: ConsoleDeps): Command {
       // The one line that carries the token: the fragment never reaches a server.
       deps.announce(`Soro Review Console: ${server.origin}/#console-token=${token.value}`);
       await deps.untilStopped(server);
+      // What was just decided is saved before the console goes.
+      await saver.flush();
       await server.close();
       return { ok: true, data: { stopped: true }, errors: [], warnings: [] };
     },

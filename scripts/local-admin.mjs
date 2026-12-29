@@ -32,7 +32,12 @@ if (host !== '127.0.0.1' && host !== 'localhost') {
   fail(`${url} is not the local backend; run hosted steps by hand with your own session`);
 }
 
-const mail = `http://${host}:54324/api/v1`;
+// The test stack (scripts/test-stack.mjs) has its own mail catcher; also only on this computer.
+const mailUrl = new URL(process.env.SORO_LOCAL_MAIL_URL ?? `http://${host}:54324`);
+if (mailUrl.hostname !== '127.0.0.1' && mailUrl.hostname !== 'localhost') {
+  fail(`${mailUrl.origin} is not a local mail catcher`);
+}
+const mail = `${mailUrl.origin}/api/v1`;
 const headers = { apikey: key, 'content-type': 'application/json' };
 const asked = Date.now() - 2000;
 const otp = await fetch(`${url}/auth/v1/otp`, {

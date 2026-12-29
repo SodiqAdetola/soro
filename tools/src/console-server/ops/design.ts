@@ -226,6 +226,7 @@ export const designOperations = [
   operation({
     method: 'POST',
     path: '/design/approve',
+    saves: 'design approvals',
     gateway: 'O',
     body: z.strictObject({
       kind: z.enum(['spineSection', 'spineSettings', 'planSection', 'names']),

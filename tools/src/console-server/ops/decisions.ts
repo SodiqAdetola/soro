@@ -27,6 +27,7 @@ export const decisionOperations = [
   operation({
     method: 'POST',
     path: '/decisions',
+    saves: 'review decisions',
     gateway: 'R',
     body: decisionBody,
     async handle({ body, session, config, run }) {

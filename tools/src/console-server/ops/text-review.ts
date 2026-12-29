@@ -205,6 +205,7 @@ export const textReviewOperations = [
   operation({
     method: 'POST',
     path: '/corrections',
+    saves: 'corrections',
     gateway: 'O',
     body: z.strictObject({ courseId: id, itemId: id, text: z.string().min(1).max(2000) }),
     async handle({ body, session, config, run }) {

@@ -478,6 +478,24 @@ describe('review by sentence and learning item, text then audio (T257)', () => {
     expect(decisions(s).sort()).toEqual(['r2.d.form', 'r2.d.meaning']);
   });
 
+  // 2026-12-29: a redraft of approved words is reviewed while the course keeps the approved ones.
+  it('a redraft of a learning item in the course is what the text pass decides', async () => {
+    const s = setup(backend());
+    const courses = course(s.root);
+    drafts(courses, [
+      { ...draftedLi('r1', '2026-12-27T10:00:00Z'), learningItems: [learningItem] },
+      {
+        ...draftedLi('r2', '2026-12-27T20:04:45Z'),
+        learningItems: [
+          { ...learningItem, formItemIds: ['r2.d.form'], meaningItemId: 'r2.d.meaning' },
+        ],
+      },
+    ]);
+    const args = ['review', 'decide', '--learning-item', 'li.a', '--pass', 'text', '--approve'];
+    await run(s, courses, args);
+    expect(decisions(s).sort()).toEqual(['r2.d.form', 'r2.d.meaning']);
+  });
+
   it('a course record wins over a draft of the same learning item', async () => {
     const s = setup(backend());
     const courses = course(s.root);

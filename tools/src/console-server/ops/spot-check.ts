@@ -24,6 +24,7 @@ export const spotCheckOperations = [
   operation({
     method: 'POST',
     path: '/courses/:courseId/units/:unitId/spot-check',
+    saves: 'a spot check',
     gateway: 'R',
     body: z.strictObject({
       result: z.enum(['passed', 'problemsFixed']),

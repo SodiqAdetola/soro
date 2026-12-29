@@ -160,6 +160,7 @@ export const reportOperations = [
   operation({
     method: 'POST',
     path: '/reports/accept-answer',
+    saves: 'accepted answers',
     gateway: 'O',
     body: z.strictObject({
       courseId: id,
@@ -181,6 +182,7 @@ export const reportOperations = [
   operation({
     method: 'POST',
     path: '/content/correct',
+    saves: 'corrections',
     gateway: 'O',
     body: z.strictObject({
       itemId: id,
@@ -202,6 +204,7 @@ export const reportOperations = [
   operation({
     method: 'POST',
     path: '/content/withdraw',
+    saves: 'withdrawals',
     gateway: 'O',
     body: z.strictObject({
       itemId: id,

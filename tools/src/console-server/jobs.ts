@@ -82,6 +82,11 @@ export function createJobRunner(deps: {
         .filter((e) => tasks.includes(e.task))
         .reduce((s, e) => s + e.costUsd, 0);
       Object.assign(job, { state, outcome, result, actualUsd: Math.round(spent * 1e6) / 1e6 });
+      deps.config.saver?.changed({
+        token: job.token,
+        courseId: job.courseId,
+        reason: job.operation === 'synthesize' ? 'a voicing run' : 'a drafting run',
+      });
     };
     const fail = (code: string, message: string, data?: unknown) =>
       finish('failed', {

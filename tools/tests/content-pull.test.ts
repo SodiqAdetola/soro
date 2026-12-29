@@ -2,7 +2,16 @@
 // into a course's items.json. Only approved, non-withdrawn items with a valid approval record are
 // written; a course directory inside this public repository (except under content/fixtures/) is
 // refused; running it twice changes nothing. The backend is a fake fetch: no network.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -28,6 +37,8 @@ const row = (i: Json, over: Json = {}) => ({
   content_type: i.contentType ?? i.kind,
   text: i.text ?? null,
   media_path: i.mediaPath ?? null,
+  sha256: i.sha256 ?? null,
+  bytes: i.bytes ?? null,
   provenance: i.provenance,
   approval_status: i.approval.status,
   approval: i.approval,
@@ -402,6 +413,167 @@ describe('content pull: drafted records (T297)', () => {
     const before = readFileSync(s.itemsFile, 'utf8');
     expect(await s.run(['--drafts', drafts])).toBe(0);
     expect(readFileSync(s.itemsFile, 'utf8')).toBe(before);
+  });
+
+  // 2026-12-29: a redraft of approved words replaces them only once all of it is approved.
+  describe('redrafts of approved items', () => {
+    const newLi = { ...liI, formItemIds: ['zz.new.wI'], meaningItemId: 'en.new.wI' };
+    const newRows = (s: ReturnType<typeof setup>) => [
+      approved(s, 'zz.new.wI', '\u05E4\u05E5', 'zz.wB'),
+      approved(s, 'en.new.wI', 'test word I2', 'en.wB'),
+    ];
+    const first = runOf({
+      supersededBy: 'run2',
+      items: [{ itemId: 'zz.wI' }, { itemId: 'en.wI' }],
+      learningItems: [liI],
+    });
+    const second = runOf({
+      runId: 'run2',
+      createdAt: '2026-12-05T11:00:00Z',
+      items: [{ itemId: 'zz.new.wI' }, { itemId: 'en.new.wI' }],
+      learningItems: [newLi],
+    });
+    const li = (s: ReturnType<typeof setup>) =>
+      readJson(s, 'learning-items.json').filter((l) => l.learningItemId === 'li.wI');
+
+    it('the approved words come in, and stay, while the redraft waits for review', async () => {
+      const { s, drafts } = drafted(first, (s) => [newRows(s)[0]!]);
+      writeFileSync(path.join(drafts, COURSE, 'run2.json'), JSON.stringify(second));
+      for (let i = 0; i < 2; i++) {
+        expect(await s.run(['--drafts', drafts])).toBe(0);
+        expect(li(s)).toEqual([liI]);
+        expect(s.items().map((x) => x.itemId)).toEqual(expect.arrayContaining(['zz.wI', 'en.wI']));
+        expect(s.result().warnings).toContainEqual(
+          expect.objectContaining({ code: 'RECORD_NOT_READY', itemId: 'en.new.wI' }),
+        );
+      }
+    });
+
+    it('once all of it is approved the redraft takes their place, once', async () => {
+      const { s, drafts } = drafted(first);
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      expect(li(s)).toEqual([liI]);
+      writeFileSync(path.join(drafts, COURSE, 'run2.json'), JSON.stringify(second));
+      s.serve([
+        approved(s, 'zz.wI', '\u05E4\u05E4', 'zz.wB'),
+        approved(s, 'en.wI', 'test word I', 'en.wB'),
+        ...newRows(s),
+      ]);
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      expect(li(s)).toEqual([newLi]);
+      expect(s.result().data).toMatchObject({ records: { learningItems: 1, replaced: 1 } });
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      expect(li(s)).toEqual([newLi]);
+      expect(s.result().data).toMatchObject({ records: { learningItems: 0, replaced: 0 } });
+    });
+
+    it('a mistaken redraft, marked replaced by the approved run, changes nothing', async () => {
+      const { s, drafts } = drafted({ ...first, supersededBy: undefined }, newRows);
+      writeFileSync(
+        path.join(drafts, COURSE, 'run2.json'),
+        JSON.stringify({ ...second, supersededBy: 'run1' }),
+      );
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      expect(li(s)).toEqual([liI]);
+      expect(s.items().map((x) => x.itemId)).not.toContain('zz.new.wI');
+    });
+
+    it('replaced sentences leave only once every sentence that replaces them is approved', async () => {
+      const sNew = { ...sP6, sentenceId: 's.new', targetItemId: 'zz.p6n', meaningItemId: 'en.p6n' };
+      const old = runOf({ supersededBy: 'run2', learningItems: [liI], sentences: [sP6] });
+      const { s, drafts } = drafted({ ...old, supersededBy: undefined });
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      const inCourse = () =>
+        readJson(s, 'sentences.json')
+          .map((x) => x.sentenceId as string)
+          .filter((x) => x === 's.p6' || x === 's.new');
+      expect(inCourse()).toEqual(['s.p6']);
+      writeFileSync(path.join(drafts, COURSE, 'run1.json'), JSON.stringify(old));
+      writeFileSync(
+        path.join(drafts, COURSE, 'run2.json'),
+        JSON.stringify(
+          runOf({ runId: 'run2', createdAt: '2026-12-05T11:00:00Z', sentences: [sNew] }),
+        ),
+      );
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      expect(inCourse()).toEqual(['s.p6']);
+      s.serve([
+        approved(s, 'zz.p6n', '\u05E4\u05E4' + textOf(s, 'zz.wA'), 'zz.wB'),
+        approved(s, 'en.p6n', 'test phrase IA', 'en.wB'),
+      ]);
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      expect(inCourse()).toEqual(['s.new']);
+    });
+  });
+
+  // 2026-12-29: approved clips reach the course with their files, linked from their text.
+  describe('approved clips', () => {
+    const wav = Buffer.from('RIFF-a-clip');
+    const clipRow = (s: ReturnType<typeof setup>, over: Json = {}) => {
+      const like = [...s.byId.values()].find((i) => i.kind === 'audio')!;
+      const itemId = (over.itemId as string | undefined) ?? 'zz.wI.audio';
+      return row({
+        ...like,
+        itemId,
+        version: 1,
+        text: '\u05E4\u05E4',
+        mediaPath: `media/${itemId}.v1.wav`,
+        sha256: createHash('sha256').update(wav).digest('hex'),
+        bytes: wav.length,
+        provenance: { ...like.provenance, sourceItemId: 'zz.wI', sourceItemVersion: 1 },
+        approval: {
+          ...like.approval,
+          validation: { ...like.approval.validation, itemId, itemVersion: 1 },
+        },
+        ...over,
+      });
+    };
+    const withClip = (over: Json = {}, file: Buffer | null = wav) => {
+      const d = drafted(runOf({ learningItems: [liI] }), (s) => [clipRow(s, over)]);
+      mkdirSync(path.join(d.drafts, COURSE, 'media'), { recursive: true });
+      if (file) writeFileSync(path.join(d.drafts, COURSE, 'media/zz.wI.audio.v1.wav'), file);
+      return d;
+    };
+    const textItem = (s: ReturnType<typeof setup>) => s.items().find((i) => i.itemId === 'zz.wI')!;
+
+    it('come in with their file, and the text says which clip speaks it', async () => {
+      const { s, drafts } = withClip();
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      const clip = s.items().find((i) => i.itemId === 'zz.wI.audio')!;
+      expect(clip).toMatchObject({ bytes: wav.length, mediaPath: 'media/zz.wI.audio.v1.wav' });
+      expect(readFileSync(path.join(s.courseDir, clip.mediaPath))).toEqual(wav);
+      expect(textItem(s).audioItemId).toBe('zz.wI.audio');
+      expect(s.result().data).toMatchObject({ clips: { added: 1, linked: 1 } });
+      const before = readFileSync(s.itemsFile, 'utf8');
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      expect(readFileSync(s.itemsFile, 'utf8')).toBe(before);
+    });
+
+    it.each([
+      ['is missing', null, 'MEDIA_NOT_FOUND'],
+      ['is not the approved one', Buffer.from('another'), 'MEDIA_HASH_MISMATCH'],
+    ])('stay out, and say so, when the file %s', async (_, file, code) => {
+      const { s, drafts } = withClip({}, file);
+      expect(await s.run(['--drafts', drafts])).toBe(0);
+      expect(s.items().some((i) => i.itemId === 'zz.wI.audio')).toBe(false);
+      expect(textItem(s).audioItemId).toBeUndefined();
+      expect(s.result().warnings).toContainEqual(
+        expect.objectContaining({ code, itemId: 'zz.wI.audio' }),
+      );
+    });
+
+    it('a clip of other words, or of a text not in the course, is left out', async () => {
+      for (const over of [{ text: 'other' }, { sourceless: true }]) {
+        const { s, drafts } = withClip(over.text ? { text: over.text } : {});
+        if (!over.text) {
+          const r = clipRow(s);
+          s.serve([{ ...r, provenance: { ...r.provenance, sourceItemId: 'zz.gone' } }]);
+        }
+        expect(await s.run(['--drafts', drafts])).toBe(0);
+        expect(s.items().some((i) => i.itemId === 'zz.wI.audio')).toBe(false);
+        expect(existsSync(path.join(s.courseDir, 'media/zz.wI.audio.v1.wav'))).toBe(false);
+      }
+    });
   });
 
   it('starts from an empty items.json when the course has none yet', async () => {

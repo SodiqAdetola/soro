@@ -7,6 +7,7 @@ import type { Auth, Session } from './auth.ts';
 import type { EstimateStore } from './estimates.ts';
 import type { BuildStore, JobRunner } from './jobs.ts';
 import type { KeyReader } from './keychain.ts';
+import type { Saver } from './saver.ts';
 import type { ApiResult } from './server.ts';
 
 export type Gateway = 'R' | 'O';
@@ -28,6 +29,8 @@ export type BridgeConfig = {
   outdated?: () => boolean;
   /** Milliseconds since the epoch (tests set the clock). */
   now?: () => number;
+  /** Saves the content repository after a change; absent, nothing is saved by itself. */
+  saver?: Saver;
 };
 
 /** The bridge's in-memory state for paid runs (data-model.md §3). */
@@ -64,6 +67,9 @@ export type Operation<B = unknown, Q = unknown> = {
   gateway: Gateway;
   body?: z.ZodType<B>;
   query?: z.ZodType<Q>;
+  /** What a successful or partly successful call changes, in a commit message's words, when the
+   * content repository is to be saved after it (saver.ts). */
+  saves?: string;
   handle(args: OpArgs<B, Q>): Promise<Outcome | ApiResult>;
 };
 

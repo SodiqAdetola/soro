@@ -60,6 +60,7 @@ export const savedRunOperations = [
   operation({
     method: 'POST',
     path,
+    saves: 'a saved run',
     gateway: 'O',
     async handle(args) {
       const { params, session, run, paid } = args;

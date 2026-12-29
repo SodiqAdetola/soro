@@ -125,6 +125,7 @@ export const releaseOperations = [
   operation({
     method: 'POST',
     path: '/releases/publish',
+    saves: 'a release',
     gateway: 'O',
     body: z.strictObject({ buildId: z.string().max(100), confirmed: z.unknown().optional() }),
     async handle({ body, session, config, run, paid }) {

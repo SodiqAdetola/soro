@@ -118,6 +118,35 @@ export function currentDraftRecords(runs: DraftRunRecords[]) {
   return { learningItems, sentences };
 }
 
+/** Whether two records of one learning item are the same draft of it. A course's copy may have
+ * gained accepted answers, so the meaning and the first form decide. */
+export const sameLearningItem = (
+  a: Pick<LearningItem, 'learningItemId' | 'meaningItemId' | 'formItemIds'>,
+  b: Pick<LearningItem, 'learningItemId' | 'meaningItemId' | 'formItemIds'>,
+) =>
+  a.learningItemId === b.learningItemId &&
+  a.meaningItemId === b.meaningItemId &&
+  a.formItemIds[0] === b.formItemIds[0];
+
+/** The drafted learning items that are redrafts of ones in the course (2026-12-29): the newest
+ * draft, not superseded, of an item whose course record came from another run. They are reviewed
+ * while the course keeps its approved record, which `soro content pull` replaces once all of the
+ * redraft is approved. A course record from no known run is the maintainer's own: never redrafted. */
+export function redraftsOf(
+  courseItems: readonly LearningItem[],
+  runs: DraftRunRecords[],
+): Map<string, LearningItem> {
+  const { learningItems } = currentDraftRecords(runs);
+  const drafted = runs.flatMap((r) => r.learningItems);
+  const out = new Map<string, LearningItem>();
+  for (const has of courseItems) {
+    const draft = learningItems.get(has.learningItemId)?.record;
+    if (!draft || sameLearningItem(draft, has)) continue;
+    if (drafted.some((d) => sameLearningItem(d, has))) out.set(has.learningItemId, draft);
+  }
+  return out;
+}
+
 /** Marks every run superseded whose records newer runs have all drafted again, naming the newest
  * of those runs; a sentence run, by the unit's newest sentence run that replaces rather than adds.
  * Returns the runs it marked; a run already marked is left as it is. */

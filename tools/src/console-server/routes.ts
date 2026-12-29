@@ -178,6 +178,15 @@ export function createApi(config: BridgeConfig, operations: readonly Operation[]
       config,
       paid,
     });
+    if (op.saves && auth.session.isMaintainer) {
+      const courseId =
+        (body.data as { courseId?: string } | undefined)?.courseId ?? params.courseId;
+      config.saver?.changed({
+        token: auth.token,
+        reason: op.saves,
+        ...(courseId ? { courseId } : {}),
+      });
+    }
     return 'status' in result ? result : { status: 200, body: result };
   };
 }

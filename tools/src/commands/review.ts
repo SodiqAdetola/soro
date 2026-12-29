@@ -44,7 +44,12 @@ import {
   type Outcome,
   type Values,
 } from '../lib/command.ts';
-import { currentDraftRecords, readDraftRuns, supersededItemIds } from '../lib/draft-records.ts';
+import {
+  currentDraftRecords,
+  readDraftRuns,
+  redraftsOf,
+  supersededItemIds,
+} from '../lib/draft-records.ts';
 import type { Issue } from '../lib/issues.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 
@@ -163,8 +168,10 @@ const learningItemUnit = (li: LearningItem): ReviewUnit => ({
 
 /** The course's sentences and learning items, from the private course directory, then the
  * drafted ones not in it yet: the newest run of each, superseded runs left out (lib/draft-records.ts;
- * added 2026-12-27), so a drafted unit's content can be reviewed before it reaches the course. */
-function courseUnits(values: Values, ctx: Context): ReviewUnit[] | Outcome {
+ * added 2026-12-27), so a drafted unit's content can be reviewed before it reaches the course. In
+ * the text pass a redraft of a learning item takes its place (2026-12-29): the course keeps the
+ * approved one, which is also the one voiced, until all of the redraft is approved. */
+function courseUnits(values: Values, ctx: Context, pass: Pass): ReviewUnit[] | Outcome {
   if (typeof values.course !== 'string')
     throw new UsageError('--course is required with --by sentence');
   const dir = findCourseDir(contentRoot(values, ctx), values.course, coursesRoot(values, ctx));
@@ -177,10 +184,14 @@ function courseUnits(values: Values, ctx: Context): ReviewUnit[] | Outcome {
   if (!sentences.success) return failed('SCHEMA_INVALID', 'sentences.json');
   const items = learningItemSchema.array().safeParse(read('learning-items.json'));
   if (!items.success) return failed('SCHEMA_INVALID', 'learning-items.json');
-  const units = [...sentences.data.map(sentenceUnit), ...items.data.map(learningItemUnit)];
   const drafts = draftsRoot(values, ctx);
-  if (!drafts.ok) return units;
-  const current = currentDraftRecords(readDraftRuns(path.join(drafts.dir, values.course)));
+  const runs = drafts.ok ? readDraftRuns(path.join(drafts.dir, values.course)) : [];
+  const redrafts = pass === 'text' ? redraftsOf(items.data, runs) : new Map<string, LearningItem>();
+  const units = [
+    ...sentences.data.map(sentenceUnit),
+    ...items.data.map((li) => learningItemUnit(redrafts.get(li.learningItemId) ?? li)),
+  ];
+  const current = currentDraftRecords(runs);
   const inCourse = new Set(
     units.map((u) => (u.sentenceId ? `s:${u.sentenceId}` : `l:${u.learningItemId}`)),
   );
@@ -347,7 +358,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
       const by = (values.by as string | undefined) ?? 'item';
       if (by !== 'item' && by !== 'sentence') throw new UsageError('--by must be item or sentence');
       if (by === 'sentence') {
-        const units = courseUnits(values, ctx);
+        const units = courseUnits(values, ctx, pass);
         if (!Array.isArray(units)) return units;
         const out: unknown[] = [];
         const warnings: Issue[] = [];
@@ -519,7 +530,7 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
       const pass = passOf(values.pass);
 
       if (targets[0] !== 'item') {
-        const units = courseUnits(values, ctx);
+        const units = courseUnits(values, ctx, pass);
         if (!Array.isArray(units)) return units;
         const id = values[targets[0]!] as string;
         const unit = units.find((u) =>

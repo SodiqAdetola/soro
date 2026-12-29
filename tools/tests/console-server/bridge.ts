@@ -32,6 +32,7 @@ export function testApi(opts: {
   repoRootOverride?: string;
   keychain?: import('../../src/console-server/keychain.ts').KeyReader;
   now?: () => number;
+  saver?: import('../../src/console-server/saver.ts').Saver;
 }) {
   const auth = createAuth({
     ...BACKEND,
@@ -52,6 +53,7 @@ export function testApi(opts: {
       publicConfig: { backendUrl: BACKEND.url, publishableKey: BACKEND.publishableKey },
       ...(opts.keychain ? { keychain: opts.keychain } : {}),
       ...(opts.now ? { now: opts.now } : {}),
+      ...(opts.saver ? { saver: opts.saver } : {}),
     },
     opts.operations,
   );
