@@ -19,6 +19,11 @@ const SCREENS = [
     ready: (page: Page) => page.getByTestId('next-up'),
   },
   {
+    name: 'unit',
+    route: '/c/zz-synthetic-dev/u/u1',
+    ready: (page: Page) => page.getByTestId('unit-next'),
+  },
+  {
     name: 'text-review',
     route: '/c/zz-synthetic-dev/u/u1/text',
     ready: (page: Page) => page.getByRole('region', { name: /^(Learning item|Sentence) / }),
@@ -43,6 +48,33 @@ const SCREENS = [
   },
 ];
 
+// What the system check finds depends on the machine and on what the maintainer has approved in this
+// repository, so the screenshots use one fixed answer. The real one: tools/tests/doctor.test.ts.
+const DOCTOR = {
+  at: '2026-12-29T12:00:00.000Z',
+  healthy: false,
+  counts: { fault: 1, attention: 1, note: 0 },
+  problems: [
+    {
+      code: 'ITEMS_HELD_BACK',
+      level: 'fault',
+      message:
+        '2 items held back by a fault in the system, not by the content. Fix the cause, then check again.',
+      count: 2,
+      examples: [],
+      fix: 'soro check --language zz-synthetic',
+    },
+    {
+      code: 'COURSE_BEHIND',
+      level: 'attention',
+      message: 'Approved but not in the course yet: 3 clips.',
+      count: 3,
+      examples: [],
+      fix: 'soro content pull --course zz-synthetic-dev',
+    },
+  ],
+};
+
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
@@ -59,6 +91,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.setViewportSize(viewport);
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       // The maintainer sees everything the mockups show: owner links and the spend meters.
+      await page.route('**/local/v1/doctor', (r) =>
+        r.fulfill({ json: { ok: true, data: DOCTOR, errors: [], warnings: [] } }),
+      );
       await signIn(page, 'owner@example.test');
       for (const s of SCREENS) {
         await page.goto(`${origin()}${s.route}`);

@@ -14,9 +14,11 @@ import type {
   PreviewOutline,
   PublicConfig,
   ReportGroup,
+  SavedState,
   Session,
   SpotCheck,
   SpotCheckStatus,
+  SystemReport,
   TextReviewEntry,
 } from './types.ts';
 import { API_BASE } from './bridge.ts';
@@ -47,6 +49,14 @@ export interface ReviewGateway {
   /** This month's spend against each cap (`soro budget status`). Locally an owner operation
    * (GET /budget), shown to the maintainer only; a hosted adapter leaves it out (research D3). */
   budget?(): Promise<Result<BudgetStatus>>;
+  /** The system check (`soro doctor`), whether the content is saved, and making a unit's lessons:
+   * the maintainer's, left out of a hosted adapter like the budget. */
+  system?(): Promise<Result<SystemReport>>;
+  saved?(): Promise<Result<SavedState>>;
+  makeLessons?(
+    courseId: string,
+    unitId: string,
+  ): Promise<Result<{ made: boolean; textsToReview: number }>>;
   /** What a unit's spot check covers now (`soro review spot-check status`, as the caller). */
   spotCheckStatus(courseId: string, unitId: string): Promise<Result<SpotCheckStatus>>;
   /** Records the caller's spot check (`soro review spot-check record`). */
@@ -107,6 +117,13 @@ export function localReviewGateway(bridge: BridgeClient): ReviewGateway {
       bridge.post('/takes/choose', { courseId, itemId, version }),
     status: (courseId) => bridge.get(`/courses/${encodeURIComponent(courseId)}/status`),
     budget: () => bridge.get('/budget'),
+    system: () => bridge.get('/doctor'),
+    saved: () => bridge.get('/content/saved'),
+    makeLessons: (courseId, unitId) =>
+      bridge.post(
+        `/courses/${encodeURIComponent(courseId)}/units/${encodeURIComponent(unitId)}/lessons`,
+        {},
+      ),
     reports: () => bridge.get('/reports?status=open'),
     previewOutline: (courseId) =>
       bridge.get(`/courses/${encodeURIComponent(courseId)}/preview/outline`),

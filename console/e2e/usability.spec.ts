@@ -88,7 +88,7 @@ test('the theme can be chosen in the sidebar, follows the system by default, and
   await expect.poll(bg).toBe(light);
 });
 
-test('a whole unit row opens its next step, with hover feedback; icon buttons have tooltips', async ({
+test('a whole unit row opens the unit’s page, with hover feedback; icon buttons have tooltips', async ({
   page,
 }) => {
   await signIn(page);
@@ -104,7 +104,7 @@ test('a whole unit row opens its next step, with hover feedback; icon buttons ha
   await more.hover();
   await expect(page.getByRole('tooltip')).toHaveText('More actions for Unit 1');
   await row.click({ position: { x: 40, y: 20 } });
-  await expect(page).toHaveURL(/\/c\/zz-synthetic-dev\/u\/u1\/text$/);
+  await expect(page).toHaveURL(/\/c\/zz-synthetic-dev\/u\/u1$/);
 });
 
 test('Escape closes dialogs, and a dialog stays in view on a scrolled page', async ({ page }) => {

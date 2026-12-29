@@ -43,6 +43,8 @@ export type ActionProps = {
   disabled?: boolean;
   /** Running: shows `busyLabel` and cannot be pressed. */
   busy?: boolean;
+  /** For a button that shows or hides something: whether it is shown. */
+  expanded?: boolean;
   busyLabel?: string;
   /** For an icon-only control: shown on hover and focus. */
   tooltip?: string;
@@ -76,6 +78,7 @@ export function Action({
   disabled,
   busy,
   busyLabel,
+  expanded,
   tooltip,
   testID,
   style,
@@ -136,6 +139,7 @@ export function Action({
       disabled={off}
       aria-disabled={off || undefined}
       aria-busy={busy || undefined}
+      aria-expanded={expanded}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => box(pressed)}

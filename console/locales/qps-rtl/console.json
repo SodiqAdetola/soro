@@ -126,7 +126,8 @@
       "entryLabel": "{kind} {id}",
       "kind": {
         "sentence": "‮Sentence‬",
-        "learningItem": "‮Learning item‬"
+        "learningItem": "‮Learning item‬",
+        "unitTexts": "‮Goal and scenario‬"
       },
       "role": {
         "form": "‮Form‬",
@@ -134,7 +135,9 @@
         "sentence": "‮Sentence‬",
         "translation": "‮Translation‬",
         "acceptedAnswer": "‮Accepted answer‬",
-        "tile": "‮Tile‬"
+        "tile": "‮Tile‬",
+        "goal": "‮Goal‬",
+        "scenario": "‮Scenario‬"
       },
       "direction": {
         "targetToBase": "‮Target to base‬",
@@ -151,7 +154,6 @@
       },
       "checks": "‮Checks: score ‬{score}‮, ‬{verdict}",
       "noChecks": "‮No check results‬",
-      "failedChecks": "‮Failed checks: ‬{checks}",
       "approve": "‮Approve‬",
       "edit": "‮Correct‬",
       "reject": "‮Request changes‬",
@@ -167,13 +169,13 @@
       "reason": "‮Reason (required)‬",
       "rejectConfirm": "‮Request changes‬",
       "confirmSaveTitle": "‮Save this correction?‬",
-      "confirmSaveBody": "‮It becomes a new version of ‬{itemId}‮. The old version gets “changes requested”, and the checks run on the new one before you can approve.‬",
+      "confirmSaveBody": "‮It becomes a new version. The old version gets “changes requested”, and the checks run on the new one before you can approve.‬",
       "confirmSave": "‮Save‬",
       "approved": "‮Approved ‬{id}",
       "rejected": "‮Changes requested on ‬{id}",
       "decidedElsewhere": "{id}‮ was decided elsewhere first. Its entry has been refreshed.‬",
       "position": "{n}‮ of ‬{total}",
-      "partOption": "{role}‮ · ‬{itemId}",
+      "partOption": "{role}‮ · ‬{text}",
       "eyebrow": "{unitId}‮ · Pass 1 of 2: text‬",
       "eyebrowNoAudio": "{unitId}‮ · Text review‬",
       "back": "‮Dashboard‬",
@@ -185,11 +187,11 @@
       "itemPosition": "‮Item ‬{n}‮ of ‬{total}",
       "kindChip": {
         "learningItem": "‮Word or phrase‬",
-        "sentence": "‮Sentence‬"
+        "sentence": "‮Sentence‬",
+        "unitTexts": "‮Unit goal‬"
       },
       "alsoAccepted": "‮Also accepted‬",
       "tiles": "‮Tiles‬",
-      "autoChecks": "‮Automatic checks‬",
       "icon": {
         "approved": "‮Approved‬",
         "requested": "‮Changes requested‬",
@@ -216,7 +218,15 @@
       },
       "checkResult": "{verdict,select,error{‮Couldn’t run: ‬{label}} fail{‮Failed: ‬{label}} flag{‮Flagged: ‬{label}} other{{label}‮: ‬{verdict}} pass{{label}}}",
       "check": "{checkId}‮: ‬{verdict}‮ (‬{score}‮)‬",
-      "recording": "‮Recording…‬"
+      "recording": "‮Recording…‬",
+      "checksPassed": "{count,plural,one{‮The check passed‬} other{‮All ‬#‮ checks passed‬}}",
+      "checksFailed": "{count,plural,one{#‮ check needs your eye‬} other{#‮ checks need your eye‬}}",
+      "checkOn": "{check}‮ — in “‬{text}‮”‬",
+      "showChecks": "‮Show checks‬",
+      "hideChecks": "‮Hide checks‬",
+      "showDetails": "‮Details‬",
+      "hideDetails": "‮Hide details‬",
+      "partVersion": "{itemId}‮ · version ‬{version}"
     },
     "dialog": {
       "cancel": "‮Cancel‬"
@@ -392,10 +402,10 @@
         "sentences": "‮Replace the sentences waiting for review?‬"
       },
       "againApprovedLead": "‮You have already approved this step. It is finished, and nothing needs drafting.‬",
-      "againApprovedEffect": "‮Drafting again pays for a new set, sets your approved draft aside, and puts every new item back in review.‬",
+      "againApprovedEffect": "‮Drafting again pays for a new set and puts every new item in review. What you approved stays in the course until you have approved its replacement.‬",
       "againReviewEffect": "‮Drafting again pays for a new set. The ‬{count}‮ waiting now will be set aside and never reviewed.‬",
       "againUnderstand": "‮I want to replace approved work and review it all again‬",
-      "replacesApproved": "‮This run replaces approved work. Your approved draft of this step will be set aside.‬",
+      "replacesApproved": "‮This run drafts replacements for approved work. What you approved stays in the course until you have approved its replacement.‬",
       "startReplacing": "‮Spend up to $‬{usd}‮ and replace approved work‬",
       "againConfirm": "‮Yes, draft again‬",
       "againCancel": "‮Keep what’s there‬",
@@ -553,7 +563,10 @@
         "reviewAudio": "‮Listen‬",
         "spotCheck": "‮Spot check‬",
         "release": "‮Release‬",
-        "released": "‮Preview‬"
+        "released": "‮Preview‬",
+        "systemFault": "‮See why‬",
+        "makeLessons": "‮Make lessons‬",
+        "preview": "‮Preview‬"
       },
       "actionLabel": "{action}‮: Unit ‬{n}"
     },
@@ -564,7 +577,8 @@
         "title": "‮Finish reviewing Unit ‬{n}‮’s words and phrases‬",
         "titleSentences": "‮Finish reviewing Unit ‬{n}‮’s sentences‬",
         "body": "{count}‮ of ‬{total}‮ are waiting for you.‬",
-        "bodyThenSentences": "{count}‮ of ‬{total}‮ are waiting for you. Once they’re approved, you can draft Unit ‬{n}‮’s sentences.‬"
+        "bodyThenSentences": "{count}‮ of ‬{total}‮ are waiting for you. Once they’re approved, you can draft Unit ‬{n}‮’s sentences.‬",
+        "titleTexts": "‮Approve Unit ‬{n}‮’s goal and scenario‬"
       },
       "redoText": {
         "title": "‮Rework what came back in Unit ‬{n}",
@@ -600,6 +614,18 @@
         "title": "‮Nothing is waiting for you‬",
         "body": "‮New work shows here when a unit is drafted or voiced.‬",
         "bodyOwner": "‮Every unit is released.‬"
+      },
+      "systemFault": {
+        "title": "‮Unit ‬{n}‮ is held back by a system fault‬",
+        "body": "{count,plural,one{#‮ entry is‬} other{#‮ entries are‬}}‮ held back by a fault in the system, not in the content. The system check below says how to fix it. There is nothing to review.‬"
+      },
+      "makeLessons": {
+        "title": "‮Make Unit ‬{n}‮’s lessons‬",
+        "body": "‮Everything in it is approved. The lessons are built from it, free, with no AI.‬"
+      },
+      "preview": {
+        "title": "‮Look at Unit ‬{n}‮ as a learner‬",
+        "body": "‮It passed its spot check. Try a lesson before you release it.‬"
       }
     },
     "spend": {
@@ -638,7 +664,11 @@
         "voice": "‮Voice Unit ‬{n}",
         "reviewAudio": "‮Listen to Unit ‬{n}‮’s clips‬",
         "spotCheck": "‮Spot-check Unit ‬{n}",
-        "release": "‮Release Unit ‬{n}"
+        "release": "‮Release Unit ‬{n}",
+        "reviewTexts": "‮Approve Unit ‬{n}‮’s goal and scenario‬",
+        "systemFault": "‮See what is wrong with Unit ‬{n}",
+        "makeLessons": "‮Make Unit ‬{n}‮’s lessons‬",
+        "preview": "‮Preview Unit ‬{n}‮ as a learner‬"
       },
       "dashboard": "‮Back to the dashboard‬",
       "nothingNext": "‮Nothing else is waiting for you right now.‬",
@@ -648,7 +678,9 @@
         "draftSentences": "‮drafts Unit ‬{n}‮’s sentences‬",
         "redoText": "‮reworks Unit ‬{n}‮’s text‬",
         "voice": "‮voices Unit ‬{n}",
-        "release": "‮releases Unit ‬{n}"
+        "release": "‮releases Unit ‬{n}",
+        "systemFault": "‮fixes a system fault that holds back Unit ‬{n}",
+        "makeLessons": "‮makes Unit ‬{n}‮’s lessons‬"
       },
       "nextLabel": "‮Next step‬"
     },
@@ -669,7 +701,10 @@
       "notReady": "‮Not ready yet‬",
       "released": "‮Released‬",
       "releasedVersion": "‮Released · version ‬{version}",
-      "sentencesShort": "{count}‮ of about ‬{target}‮ sentences‬"
+      "sentencesShort": "{count}‮ of about ‬{target}‮ sentences‬",
+      "textsInReview": "‮Goal and scenario in review‬",
+      "heldBack": "{count,plural,one{#‮ entry‬} other{#‮ entries‬}}‮ held back by a system fault‬",
+      "lessonsStale": "‮Lessons are older than the approved content‬"
     },
     "whereNext": {
       "draftItems": "‮Next: draft words and phrases‬",
@@ -679,7 +714,10 @@
       "voice": "‮Next: voice the text‬",
       "reviewAudio": "‮Next: listen to the clips‬",
       "spotCheck": "‮Next: spot check‬",
-      "release": "‮Next: release‬"
+      "release": "‮Next: release‬",
+      "systemFault": "‮Next: see the system check‬",
+      "makeLessons": "‮Next: make the lessons‬",
+      "preview": "‮Next: preview‬"
     },
     "done": {
       "eyebrow": "‮Step complete‬",
@@ -701,6 +739,118 @@
       },
       "textEmpty": "‮Nothing is waiting for you in this unit’s text review‬",
       "audioEmpty": "‮Nothing is waiting for you in this unit’s audio review‬"
+    },
+    "system": {
+      "title": "‮System check‬",
+      "again": "‮Check again‬",
+      "checking": "‮Checking…‬",
+      "summary": "{faults,plural,one{#‮ fault to fix‬} other{#‮ faults to fix‬} =0{{attention,plural,one{‮No faults. ‬#‮ thing needs you.‬} other{‮No faults. ‬#‮ things need you.‬} =0{‮Everything agrees. Nothing needs you.‬}}}}",
+      "saved": {
+        "saving": "‮Saving your last changes to the content repository…‬",
+        "saved": "‮Your last changes are saved in the content repository.‬",
+        "failed": "‮Your last changes could not be saved in the content repository: ‬{reason}‮. The next change tries again.‬"
+      },
+      "level": {
+        "fault": "‮Fault:‬",
+        "attention": "‮To do:‬"
+      }
+    },
+    "unit": {
+      "name": "‮Unit ‬{n}",
+      "eyebrow": "‮Unit ‬{n}‮ · ‬{done}‮ of ‬{total}‮ steps done‬",
+      "stepsLabel": "‮Unit ‬{n}‮’s steps‬",
+      "here": "‮You are here‬",
+      "nextLine": "‮Next: ‬{step}",
+      "open": "‮Open‬",
+      "openStep": "‮Open ‬{step}",
+      "end": {
+        "released": "‮This unit is released. Nothing is left to do.‬",
+        "notReady": "‮This unit isn’t ready for release yet. The release page says what is missing.‬",
+        "systemFault": "‮Part of this unit is held back by a fault in the system, not in the content. The system check on the dashboard says how to fix it. There is nothing to review.‬"
+      },
+      "lessons": {
+        "make": "‮Make Unit ‬{n}‮’s lessons‬",
+        "again": "‮Make Unit ‬{n}‮’s lessons again‬",
+        "making": "‮Making the lessons…‬",
+        "free": "‮Free, with no AI: they are built from what you approved.‬",
+        "made": "‮The lessons are made. Next, the spot check.‬",
+        "texts": "‮First approve the unit’s goal and scenario, then make the lessons.‬",
+        "notEnough": "‮There isn’t enough approved content to fill this unit’s lessons yet. Add sentences, then try again.‬",
+        "blockedTitle": "‮Lessons can’t be made yet‬",
+        "blocked": "‮No kind of exercise has been approved, and that is your decision as maintainer. To approve them all as they are, run this once in the terminal:‬",
+        "command": "‮pnpm soro templates approve --reviewer ‬{reviewer}"
+      },
+      "redraft": {
+        "title": "‮Draft approved work again‬",
+        "body": "‮You don’t need to: this work is approved and finished. Drafting it again costs money. The new draft goes to review, and what you approved is replaced only once you approve the new one.‬",
+        "items": "‮Draft the words and phrases again…‬",
+        "sentences": "‮Draft the sentences again…‬"
+      }
+    },
+    "check": {
+      "state": {
+        "done": "‮Done‬",
+        "waiting": "‮Waiting for you‬",
+        "next": "‮Next‬",
+        "notYet": "‮Not yet‬",
+        "fault": "‮Held back‬"
+      },
+      "name": {
+        "items": "‮Words and phrases‬",
+        "sentences": "‮Sentences‬",
+        "audio": "‮Audio‬",
+        "lessons": "‮Lessons‬",
+        "spot": "‮Spot check‬",
+        "preview": "‮Preview‬",
+        "release": "‮Release‬"
+      },
+      "detail": {
+        "items": {
+          "none": "‮Nothing drafted yet‬",
+          "design": "‮The section’s design isn’t approved yet‬",
+          "review": "{count}‮ to review, ‬{done}‮ approved‬",
+          "redrafts": "{count,plural,one{#‮ new draft‬} other{#‮ new drafts‬}}‮ to review, beside ‬{done}‮ already approved‬",
+          "back": "{count}‮ sent back: correct them or draft them again‬",
+          "held": "{count}‮ held back by a system fault‬",
+          "done": "{count,plural,one{#‮ approved‬} other{‮All ‬#‮ approved‬}}"
+        },
+        "sentences": {
+          "none": "‮Nothing drafted yet‬",
+          "review": "{count}‮ to review, ‬{done}‮ approved‬",
+          "back": "{count}‮ sent back: correct them or draft them again‬",
+          "held": "{count}‮ held back by a system fault‬",
+          "short": "{count}‮ approved of about ‬{target}‮: more to draft‬",
+          "done": "{count,plural,one{#‮ approved‬} other{‮All ‬#‮ approved‬}}"
+        },
+        "audio": {
+          "none": "{count,plural,one{#‮ text to voice‬} other{#‮ texts to voice‬} =0{‮After the text is approved‬}}",
+          "more": "{done}‮ approved, ‬{count}‮ more to voice‬",
+          "review": "{count,plural,one{#‮ clip‬} other{#‮ clips‬}}‮ to listen to, ‬{done}‮ approved‬",
+          "back": "{count,plural,one{#‮ clip‬} other{#‮ clips‬}}‮ sent back: voice again‬",
+          "held": "{count,plural,one{#‮ clip‬} other{#‮ clips‬}}‮ held back by a system fault‬",
+          "done": "{count,plural,one{#‮ clip approved‬} other{‮All ‬#‮ clips approved‬}}"
+        },
+        "lessons": {
+          "none": "‮Built from the approved words, sentences and clips‬",
+          "texts": "‮The unit’s goal and scenario to approve‬",
+          "stale": "‮Older than the approved content: make them again‬",
+          "done": "‮Made from the approved content‬"
+        },
+        "spot": {
+          "none": "‮Go through the finished unit once‬",
+          "stale": "‮The unit changed since the last check‬",
+          "done": "‮Checked, and nothing changed since‬"
+        },
+        "preview": {
+          "none": "‮Try a lesson as a learner would‬",
+          "done": "‮You have looked at it‬"
+        },
+        "release": {
+          "none": "‮When everything above is done, and every unit of the course has its lessons‬",
+          "ready": "‮Ready to publish‬",
+          "done": "‮Released, version ‬{version}"
+        }
+      }
     }
   }
 }

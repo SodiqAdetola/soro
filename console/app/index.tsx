@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../src/auth/AuthProvider.tsx';
 import { WithConsoleData, useConsoleData } from '../src/data/ConsoleData.tsx';
+import { wasPreviewed } from '../src/preview/previewed.ts';
 import { BudgetPanel } from '../src/dashboard/BudgetPanel.tsx';
 import {
   courseProgress,
@@ -17,7 +18,14 @@ import {
   type UnitProgress,
 } from '../src/dashboard/progress.ts';
 import { goKey, stepForNeed } from '../src/dashboard/steps.ts';
-import { actionHref, ownerOnly, UnitsTable, type UnitView } from '../src/dashboard/UnitsTable.tsx';
+import { SystemPanel } from '../src/dashboard/SystemPanel.tsx';
+import {
+  actionHref,
+  ownerOnly,
+  unitPath,
+  UnitsTable,
+  type UnitView,
+} from '../src/dashboard/UnitsTable.tsx';
 import type { CourseSummary, UnitStatus } from '../src/gateway/types.ts';
 import { useConsoleT, type ConsoleKey } from '../src/i18n/index.ts';
 import { Action, card, fonts, Segment } from '../src/ui/controls.tsx';
@@ -152,7 +160,10 @@ function CourseBody({
   const styles = useStyles(makeStyles);
   const names = useNames();
   const hasAudio = course.hasAudio !== false;
-  const progress = useMemo(() => units.map((u) => unitProgress(u, hasAudio)), [units, hasAudio]);
+  const progress = useMemo(
+    () => units.map((u) => unitProgress(u, hasAudio, wasPreviewed(course.courseId, u))),
+    [units, hasAudio, course.courseId],
+  );
   const next = nextUpIndex(progress, owner);
   const upNext = progress.findIndex((p, i) => i !== next && !p.started);
   const totals = courseProgress(progress);
@@ -204,10 +215,10 @@ function CourseBody({
             next >= 0 ? { unit: units[next]!, progress: progress[next]!, n: next + 1 } : undefined
           }
           owner={owner}
-          onOpenUnit={(unitId) => onMenu(unitId)}
         />
         {spend}
       </View>
+      {owner ? <SystemPanel /> : null}
       {sections.map((s, i) => (
         <UnitsTable
           key={`${s.id}-${i}`}
@@ -231,12 +242,10 @@ function NextUp({
   course,
   view,
   owner,
-  onOpenUnit,
 }: {
   course: CourseSummary;
   view?: UnitView;
   owner: boolean;
-  onOpenUnit: (unitId: string) => void;
 }) {
   const t = useConsoleT();
   const styles = useStyles(makeStyles);
@@ -255,9 +264,11 @@ function NextUp({
     switch (k) {
       case 'reviewText':
         title = t(
-          u.counts.items.inReview > 0
+          u.counts.items.inReview + (u.redrafts ?? 0) > 0
             ? 'console.next.reviewText.title'
-            : 'console.next.reviewText.titleSentences',
+            : u.counts.sentences.inReview > 0
+              ? 'console.next.reviewText.titleSentences'
+              : 'console.next.reviewText.titleTexts',
           v,
         );
         body = t(
@@ -303,7 +314,7 @@ function NextUp({
           {action ? <Action variant="primary" label={action.label} href={action.href} /> : null}
           <Action
             label={t('console.next.open', { n: view.n })}
-            onPress={() => onOpenUnit(view.unit.unitId)}
+            href={unitPath(course.courseId, view.unit.unitId)}
           />
         </View>
       ) : null}

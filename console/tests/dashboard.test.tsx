@@ -3,6 +3,7 @@
 // and, for the maintainer, this month's spend.
 import { fireEvent, screen, within } from '@testing-library/react';
 import Dashboard from '../app/index.tsx';
+import { markPreviewed } from '../src/preview/previewed.ts';
 import { Guard } from '../src/auth/Guard.tsx';
 import type { UnitStatus } from '../src/gateway/types.ts';
 import { ownerLinksShown } from '../src/ui/owner-links.ts';
@@ -107,7 +108,10 @@ function show(session = REVIEWER, status: typeof STATUS = STATUS) {
   return bridge;
 }
 
-beforeEach(() => window.sessionStorage.clear());
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+});
 
 const row = (unitId: string) => screen.getByTestId(`unit-${unitId}`);
 async function openMenu(unitId: string, n: number) {
@@ -136,8 +140,12 @@ describe('dashboard', () => {
     );
     const u3 = row('u3');
     expect(
-      within(u3).getByRole('img', { name: 'Unit 2: Ready, Ready for release · Next: release' }),
+      within(u3).getByRole('img', { name: 'Unit 2: Ready, Ready for release · Next: preview' }),
     ).toBeTruthy();
+    // Looking at it as a learner comes before its release, for a reviewer too.
+    expect(within(u3).getByRole('link', { name: 'Preview: Unit 2' }).getAttribute('href')).toBe(
+      '/c/zz-synthetic-dev/preview',
+    );
     // Releasing is the maintainer's: a reviewer has no action on a ready unit.
     expect(within(u3).queryByRole('link', { name: /^Release/ })).toBeNull();
   });
@@ -196,6 +204,7 @@ describe('dashboard', () => {
   });
 
   it('gives the maintainer Draft in each unit’s menu and the owner actions', async () => {
+    markPreviewed('zz-synthetic-dev', 'u3');
     show({ ...REVIEWER, isMaintainer: true });
     await screen.findByTestId('unit-u1');
     for (const [id, n] of [

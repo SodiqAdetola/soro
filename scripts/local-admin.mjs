@@ -8,7 +8,8 @@
 // (Mailpit, http://127.0.0.1:54324), signs in, and runs `pnpm soro <command>` with
 // SORO_ADMIN_ACCESS_TOKEN set for that command only. The token is never printed or written. It
 // refuses any backend that is not on this computer: the hosted project's steps are run by hand.
-// Needs SORO_BACKEND_URL and SORO_BACKEND_PUBLISHABLE_KEY (the local stack's public values).
+// SORO_BACKEND_URL and SORO_BACKEND_PUBLISHABLE_KEY are the local stack's public values; without
+// them it asks `supabase status` for them.
 // The local auth server sends one code a minute per address: wait a minute between runs.
 import { spawnSync } from 'node:child_process';
 
@@ -16,6 +17,19 @@ const args = process.argv.slice(2);
 const at = args.indexOf('--email');
 const email = at >= 0 ? args[at + 1] : undefined;
 const command = at >= 0 ? [...args.slice(0, at), ...args.slice(at + 2)] : args;
+if (!process.env.SORO_BACKEND_URL && !process.env.SORO_BACKEND_PUBLISHABLE_KEY) {
+  const status = spawnSync('supabase', ['status', '-o', 'json'], {
+    cwd: new URL('../backend', import.meta.url),
+    encoding: 'utf8',
+  }).stdout;
+  try {
+    const s = JSON.parse(status.slice(status.indexOf('{'), status.lastIndexOf('}') + 1));
+    process.env.SORO_BACKEND_URL = s.API_URL;
+    process.env.SORO_BACKEND_PUBLISHABLE_KEY = s.PUBLISHABLE_KEY ?? s.ANON_KEY;
+  } catch {
+    // Not running: said below.
+  }
+}
 const url = process.env.SORO_BACKEND_URL?.replace(/\/$/, '');
 const key = process.env.SORO_BACKEND_PUBLISHABLE_KEY;
 
@@ -26,7 +40,7 @@ function fail(message, code = 2) {
 if (!email || !command.length) {
   fail('usage: node scripts/local-admin.mjs --email <you> <soro command…>');
 }
-if (!url || !key) fail('set SORO_BACKEND_URL and SORO_BACKEND_PUBLISHABLE_KEY (the local stack)');
+if (!url || !key) fail('the local backend is not running: `supabase start` in backend/');
 const host = new URL(url).hostname;
 if (host !== '127.0.0.1' && host !== 'localhost') {
   fail(`${url} is not the local backend; run hosted steps by hand with your own session`);

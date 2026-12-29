@@ -112,6 +112,19 @@ export const defaultDoctorDeps = (): DoctorDeps => ({
   consoleStarted,
 });
 
+/** Commands that never ask the backend anything, so they need no session. */
+const NO_SESSION = ['soro content migrate', 'soro content save', 'soro templates'];
+
+/** A fix as it is really run. Most commands need the maintainer's own session, which on a local
+ * backend `scripts/local-admin.mjs` gives them. */
+export function asRun(fix: string, ctx: { env: Record<string, string | undefined> }): string {
+  if (!fix.startsWith('soro ') || NO_SESSION.some((c) => fix.startsWith(c))) return fix;
+  const url = ctx.env.SORO_BACKEND_URL ?? '';
+  return /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)
+    ? `node scripts/local-admin.mjs --email <your email> ${fix.slice('soro '.length)}`
+    : fix;
+}
+
 const json = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'));
 const readable = (file: string) => {
   try {
@@ -150,13 +163,22 @@ export function doctorCommand(deps: DoctorDeps = defaultDoctorDeps()): Command {
         more: DoctorMore = {},
       ) => {
         if (!found.length) return;
+        const said = message(found.length);
+        // One problem of the whole system, met once per language, is said once.
+        const same = problems.find((p) => p.code === code && p.message === said);
+        if (same && !more.courseId && !more.languageCode) {
+          same.count += found.length;
+          same.examples = uniq([...same.examples, ...found]).slice(0, EXAMPLES);
+          return;
+        }
         problems.push({
           code,
           level,
-          message: message(found.length),
+          message: said,
           count: found.length,
           examples: found.slice(0, EXAMPLES),
           ...more,
+          ...(more.fix ? { fix: asRun(more.fix, ctx) } : {}),
         });
       };
       const n = (count: number, one: string, many = `${one}s`) =>

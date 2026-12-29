@@ -13,8 +13,12 @@ test('the dashboard shows each unit’s state and leads to its review', async ({
   ).toBeVisible();
   await expect(page.getByTestId('next-up')).toContainText('Finish reviewing Unit 1');
   await axeClean(page);
-  // Keyboard only: j focuses the first unit's text review, Enter opens it.
+  // Keyboard only: j focuses the first unit, Enter opens its page, whose one button is the review.
   await page.keyboard.press('j');
   await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/c\/zz-synthetic-dev\/u\/u1$/);
+  await expect(page.getByTestId('check-items')).toContainText('Waiting for you');
+  await page.getByTestId('unit-next').click();
   await expect(page).toHaveURL(/\/c\/zz-synthetic-dev\/u\/u1\/text$/);
+  await expect(page.getByTestId('unit-steps')).toContainText('You are here');
 });

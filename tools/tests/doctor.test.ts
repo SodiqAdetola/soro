@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { doctorCommand, type DoctorReport } from '../src/commands/doctor.ts';
+import { asRun, doctorCommand, type DoctorReport } from '../src/commands/doctor.ts';
 import { buildConsoleFixtures, COURSE_ID, LANGUAGE } from './fixtures/console/build.ts';
 import { filtersOf, matches } from './fixtures/console/fake-backend.ts';
 import { backendEnv, fakeBackend } from './helpers/fake-backend.ts';
@@ -239,6 +239,24 @@ describe('soro doctor', () => {
     expect((await s.run()).problem('RECORD_INVALID')?.count).toBe(1);
     writeFileSync(s.file('items.json'), '{');
     expect((await s.run()).problem('FILE_UNREADABLE')).toMatchObject({ examples: ['items.json'] });
+  });
+
+  it('a database behind the code is one problem, however many languages there are', async () => {
+    const s = setup();
+    delete s.tables.content_item_faults;
+    const { data } = await s.run();
+    expect(data.problems.filter((p) => p.code === 'BACKEND_BEHIND')).toHaveLength(1);
+  });
+
+  it('a fix that needs a session is given as it runs on a local backend', () => {
+    const local = { env: { SORO_BACKEND_URL: 'http://127.0.0.1:54321' } };
+    expect(asRun('soro content pull --course c', local)).toBe(
+      'node scripts/local-admin.mjs --email <your email> content pull --course c',
+    );
+    expect(asRun('soro content save', local)).toBe('soro content save');
+    expect(
+      asRun('soro content pull --course c', { env: { SORO_BACKEND_URL: 'https://x.example' } }),
+    ).toBe('soro content pull --course c');
   });
 
   it('a console older than the code', async () => {

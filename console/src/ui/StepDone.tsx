@@ -14,6 +14,7 @@ import { canAct, nextUpIndex, unitProgress } from '../dashboard/progress.ts';
 import { finishedWords, goKey, stepForNeed, type Finished } from '../dashboard/steps.ts';
 import { actionHref, ownerOnly } from '../dashboard/UnitsTable.tsx';
 import type { UnitStatus } from '../gateway/types.ts';
+import { wasPreviewed } from '../preview/previewed.ts';
 import { useConsoleT, type ConsoleKey } from '../i18n/index.ts';
 import { Action, card, fonts } from './controls.tsx';
 import { useAnnounce } from './LiveRegion.tsx';
@@ -73,7 +74,7 @@ export function StepDone({
 
   let next: Next = { kind: 'none' };
   if (units) {
-    const progress = units.map((u) => unitProgress(u, hasAudio));
+    const progress = units.map((u) => unitProgress(u, hasAudio, wasPreviewed(courseId, u)));
     // This unit's next step if it has one; else the course's next unit with something to do.
     const mine = at >= 0 && progress[at]!.need !== 'released' && progress[at]!.need !== 'notReady';
     const i = mine ? at : nextUpIndex(progress, owner);

@@ -1,6 +1,6 @@
 // The text review screen, pass 1 (spec 002 T046; US1; FR-015 to FR-019; contracts/console-ui.md).
-// A unit's items and sentences in review, one at a time: every part side by side with its check
-// results, decided with the keyboard. Approve and reject record one decision per part still in
+// A unit's items and sentences in review, one at a time: every part side by side, its quality checks
+// summed up once (ChecksSummary.tsx) and its internal IDs under Details, decided with the keyboard. Approve and reject record one decision per part still in
 // review through `soro review decide` (FR-017); a partial failure lists what was and was not
 // recorded, and nothing is shown as decided that was not. Correct (maintainer) saves a new
 // version through `soro review correct` and shows its new checks before Approve is offered again.
@@ -36,7 +36,7 @@ import {
   ShortcutLegend,
 } from '../ReviewLayout.tsx';
 import { ConfirmDialog, ReasonDialog } from './dialogs.tsx';
-import { PartRow } from './PartRow.tsx';
+import { ChecksSummary } from './ChecksSummary.tsx';
 
 type Dialog = { kind: 'reject' } | { kind: 'confirmSave' } | undefined;
 type Editing = { itemId: string; text: string } | undefined;
@@ -121,6 +121,14 @@ export function TextReview({
     }
   };
 
+  /** A part in words: what it is and its text; IDs are only in Details. */
+  const partName = (e: TextReviewEntry, itemId: string) => {
+    const p = e.parts.find((x) => x.itemId === itemId);
+    return p
+      ? t('console.text.partOption', { role: t(`console.text.role.${p.role}`), text: p.text })
+      : itemId;
+  };
+
   /** A decision on the current entry: held for Undo, then sent (undo.ts). The next undecided
    * entry is shown at once; if recording fails, the entry comes back with the reason. */
   const decide = (decision: 'approve' | 'requestChanges', note?: string) => {
@@ -138,7 +146,7 @@ export function TextReview({
     setFocusTick((n) => n + 1);
     undoable.hold({
       label: t(decision === 'approve' ? 'console.undo.approving' : 'console.undo.requesting', {
-        id: target.id,
+        id: nameOf(target),
       }),
       send: () => record(target, at, decision, note),
       restore: () => {
@@ -146,7 +154,7 @@ export function TextReview({
         resetEntryState();
         setIndex(at);
         setFocusTick((n) => n + 1);
-        announce(t('console.undo.undone', { id: target.id }));
+        announce(t('console.undo.undone', { id: nameOf(target) }));
       },
     });
   };
@@ -161,7 +169,12 @@ export function TextReview({
     setBusy(true);
     const r = await auth.review.decide({
       courseId,
-      target: target.kind === 'sentence' ? { sentence: target.id } : { learningItem: target.id },
+      target:
+        target.kind === 'sentence'
+          ? { sentence: target.id }
+          : target.kind === 'unitTexts'
+            ? { unitTexts: target.id }
+            : { learningItem: target.id },
       pass: 'text',
       decision,
       ...(note ? { note } : {}),
@@ -175,7 +188,7 @@ export function TextReview({
       setOutcomes((m) => new Map(m).set(target.id, decision));
       announce(
         t(decision === 'approve' ? 'console.text.approved' : 'console.text.rejected', {
-          id: target.id,
+          id: nameOf(target),
         }),
       );
       return;
@@ -185,14 +198,14 @@ export function TextReview({
     setFocusTick((n) => n + 1);
     if (data?.failed) {
       setPartial([
-        ...(data.decided ?? []).map((id) => ({ label: id, recorded: true })),
-        { label: data.failed, recorded: false, code: r.outcome.errors[0]?.code },
-        ...(data.undone ?? []).map((id) => ({ label: id, recorded: false })),
+        ...(data.decided ?? []).map((id) => ({ label: partName(target, id), recorded: true })),
+        { label: partName(target, data.failed), recorded: false, code: r.outcome.errors[0]?.code },
+        ...(data.undone ?? []).map((id) => ({ label: partName(target, id), recorded: false })),
       ]);
       return;
     }
     if (r.outcome.errors[0]?.code === 'CONFLICT') {
-      setNotice(t('console.text.decidedElsewhere', { id: target.id }));
+      setNotice(t('console.text.decidedElsewhere', { id: nameOf(target) }));
       await load(target.id);
       return;
     }
@@ -293,8 +306,9 @@ export function TextReview({
   const allDone = entries.every((e) => decided.has(e.id));
   const done = entries.filter((e) => decided.has(e.id)).length;
   const left = entries.length - done;
-  const hero = entry?.parts.find((p) => p.role === 'form' || p.role === 'sentence');
+  const hero = entry && heroOf(entry);
   const meaning = entry?.parts.find((p) => p.role === 'meaning' || p.role === 'translation');
+  const goals = entry?.kind === 'unitTexts' ? entry.parts : [];
   const accepted = entry?.parts.filter((p) => p.role === 'acceptedAnswer') ?? [];
   const tiles = entry?.parts.filter((p) => p.role === 'tile') ?? [];
   const isDecided = !!entry && (decided.has(entry.id) || entry.id === heldId);
@@ -344,26 +358,20 @@ export function TextReview({
             <View style={styles.heroBlock}>
               {hero ? <PartText part={hero} style={styles.hero} /> : null}
               {meaning ? <PartText part={meaning} style={styles.meaning} /> : null}
+              {goals.map((p) => (
+                <View key={p.itemId} style={styles.goal}>
+                  <Text style={styles.small} color="textMuted">
+                    {t(`console.text.role.${p.role}`)}
+                  </Text>
+                  <PartText part={p} style={styles.goalText} />
+                </View>
+              ))}
             </View>
             {accepted.length ? (
               <PartGroup title={t('console.text.alsoAccepted')} parts={accepted} />
             ) : null}
             {tiles.length ? <PartGroup title={t('console.text.tiles')} parts={tiles} /> : null}
-            <View style={styles.checks}>
-              <Text style={styles.small} color="textMuted">
-                {t('console.text.autoChecks')}
-              </Text>
-              {entry.validation.failedChecks.length ? (
-                <Text style={styles.checkLine} color="incorrect">
-                  {t('console.text.failedChecks', {
-                    checks: entry.validation.failedChecks.join(', '),
-                  })}
-                </Text>
-              ) : null}
-              {entry.parts.map((p: Part) => (
-                <PartRow key={`${p.itemId}.${p.role}`} part={p} />
-              ))}
-            </View>
+            <ChecksSummary key={entry.id} parts={entry.parts} />
             {editUnavailable ? (
               <View role="alert">
                 <Text>{t('console.text.editUnavailable')}</Text>
@@ -416,7 +424,7 @@ export function TextReview({
           title={t('console.text.queueTitle', { unitId })}
           label={t('console.text.listLabel')}
           rows={entries.map((e, i) => {
-            const front = e.parts.find((p) => p.role === 'form' || p.role === 'sentence');
+            const front = heroOf(e) ?? e.parts.find((p) => p.role === 'goal');
             const gloss = e.parts.find((p) => p.role === 'meaning' || p.role === 'translation');
             const kind = outcomes.get(e.id);
             const state =
@@ -445,7 +453,7 @@ export function TextReview({
               ) : (
                 <Text style={styles.queueText}>{e.id}</Text>
               ),
-              secondary: gloss?.text ?? e.id,
+              secondary: gloss?.text ?? t(`console.text.kindChip.${e.kind}`),
               onPress: () => {
                 resetEntryState();
                 setIndex(i);
@@ -467,7 +475,7 @@ export function TextReview({
       />
       {dialog?.kind === 'reject' && entry ? (
         <ReasonDialog
-          title={t('console.text.rejectTitle', { id: entry.id })}
+          title={t('console.text.rejectTitle', { id: nameOf(entry) })}
           body={t('console.text.rejectBody')}
           confirmLabel={t('console.text.rejectConfirm')}
           busy={busy}
@@ -478,7 +486,7 @@ export function TextReview({
       {dialog?.kind === 'confirmSave' && editing ? (
         <ConfirmDialog
           title={t('console.text.confirmSaveTitle')}
-          body={t('console.text.confirmSaveBody', { itemId: editing.itemId })}
+          body={t('console.text.confirmSaveBody')}
           confirmLabel={t('console.text.confirmSave')}
           busy={busy}
           onConfirm={() => void saveCorrection()}
@@ -488,6 +496,15 @@ export function TextReview({
     </View>
   );
 }
+
+const heroOf = (e: TextReviewEntry) =>
+  e.parts.find((p) => p.role === 'form' || p.role === 'sentence');
+
+/** An entry in words: its text in quotes, or its ID when it has none of its own. */
+const nameOf = (e: TextReviewEntry) => {
+  const p = heroOf(e) ?? e.parts.find((x) => x.role === 'goal');
+  return p ? `“${p.text}”` : e.id;
+};
 
 /** A part's text exactly as stored, with its language's `lang` and writing direction. */
 function PartText({
@@ -563,7 +580,7 @@ function EditForm({
               <Text>
                 {t('console.text.partOption', {
                   role: t(`console.text.role.${p.role}`),
-                  itemId: p.itemId,
+                  text: p.text,
                 })}
               </Text>
             </Pressable>
@@ -607,21 +624,15 @@ const makeStyles = (t: Theme) => {
       flexDirection: 'row',
       alignItems: 'baseline',
       gap: t.space[2],
-      paddingVertical: 6,
-      paddingHorizontal: t.space[3],
+      paddingVertical: 2,
+      paddingHorizontal: 10,
       borderRadius: t.radius.s,
       backgroundColor: t.color.surfaceSunken,
     },
     pillText: { fontFamily: f.target, fontSize: 17, lineHeight: 24 },
     small: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18 },
-    checks: {
-      gap: 10,
-      paddingVertical: t.space[4],
-      paddingHorizontal: 18,
-      borderRadius: t.radius.m,
-      backgroundColor: t.color.surfaceSunken,
-    },
-    checkLine: { fontFamily: f.regular, fontSize: 15, lineHeight: 20 },
+    goal: { gap: 2 },
+    goalText: { fontFamily: f.regular, fontSize: 24, lineHeight: 34 },
     actions: {
       flexDirection: 'row',
       flexWrap: 'wrap',

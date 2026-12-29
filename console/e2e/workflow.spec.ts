@@ -35,7 +35,7 @@ test('the draft page lists the unit’s steps; a finished one opens only behind 
   const dialog = page.getByRole('dialog', {
     name: /^Replace \d+ approved words? (and|or) phrases?\?$/,
   });
-  await expect(dialog).toContainText('sets your approved draft aside');
+  await expect(dialog).toContainText('stays in the course until you have approved its replacement');
   await expect(dialog.getByRole('button', { name: 'Yes, draft again' })).toBeDisabled();
   await axeClean(page);
   await page.getByRole('button', { name: 'Keep what’s there' }).click();

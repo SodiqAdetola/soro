@@ -140,9 +140,16 @@ describe('text review screen', () => {
     expect(form.getAttribute('lang')).toBe('und');
     expect(form.getAttribute('dir')).toBe('rtl');
     expect(within(region).getByText('test word li.wA').getAttribute('dir')).toBe('ltr');
+    // The checks once, as one line; the list opens on request, each check once, in plain words.
+    expect(within(region).getByTestId('checks-summary').textContent).toBe('All 2 checks passed');
+    expect(within(region).queryByText('Marks and spelling are valid')).toBeNull();
+    fireEvent.click(within(region).getByRole('button', { name: 'Show checks' }));
+    expect(within(region).getAllByText('Marks and spelling are valid')).toHaveLength(1);
+    // Internal IDs only under Details.
+    expect(within(region).queryByText(/zz\.li\.wA/)).toBeNull();
+    fireEvent.click(within(region).getByRole('button', { name: 'Details' }));
+    expect(within(region).getByText('zz.li.wA · version 1')).toBeTruthy();
     expect(within(region).getAllByText('Checks: score 1, approve')).toHaveLength(2);
-    // Checks in plain words, from the locale file.
-    expect(within(region).getAllByText('Marks and spelling are valid')).toHaveLength(2);
   });
 
   it('a sentence shows its translation, accepted answers by direction, tiles and failed checks', async () => {
@@ -150,12 +157,15 @@ describe('text review screen', () => {
     await screen.findByRole('region', { name: 'Learning item li.wA' });
     await key('j');
     const region = screen.getByRole('region', { name: 'Sentence s.p1' });
+    // The failure stands out without opening anything, beside the text it is about.
+    expect(within(region).getByTestId('checks-summary').textContent).toBe('1 check needs your eye');
+    expect(within(region).getByText('Failed: spelling — in “test phrase too”')).toBeTruthy();
+    fireEvent.click(within(region).getByRole('button', { name: 'Details' }));
     for (const label of ['Sentence', 'Translation', 'Accepted answer', 'Tile']) {
       expect(within(region).getAllByText(label).length).toBeGreaterThan(0);
     }
     expect(within(region).getByText('Target to base')).toBeTruthy();
     expect(within(region).getByText('Base to target')).toBeTruthy();
-    expect(within(region).getByText('Failed checks: spelling')).toBeTruthy();
     expect(within(region).getByText('Failed: spelling')).toBeTruthy();
   });
 
@@ -182,6 +192,7 @@ describe('text review screen', () => {
       ]),
     });
     const region = await screen.findByRole('region', { name: 'Learning item li.wA' });
+    fireEvent.click(within(region).getByRole('button', { name: 'Show checks' }));
     for (const line of [
       'Matches the plan’s form',
       'Failed: Uses only taught words',
@@ -210,7 +221,7 @@ describe('text review screen', () => {
       },
     ]);
     expect(document.activeElement).toBe(current());
-    expect(screen.getByTestId('live-region').textContent).toBe('Approved li.wA');
+    expect(screen.getByTestId('live-region').textContent).toBe(`Approved “${marked}”`);
     // Decided entries are skipped when moving: with li.wA and s.p1 decided, k stays on li.wB.
     await key('a');
     await waitFor(() => expect(current().getAttribute('aria-label')).toBe('Learning item li.wB'));
@@ -222,7 +233,7 @@ describe('text review screen', () => {
     const bridge = setup();
     await screen.findByRole('region', { name: 'Learning item li.wA' });
     await key('r');
-    const dialog = screen.getByRole('dialog', { name: 'Request changes on li.wA' });
+    const dialog = screen.getByRole('dialog', { name: `Request changes on “${marked}”` });
     const confirm = within(dialog).getByRole('button', { name: 'Request changes' });
     expect(confirm.getAttribute('aria-disabled')).toBe('true');
     const reason = within(dialog).getByLabelText('Reason (required)');
@@ -268,8 +279,10 @@ describe('text review screen', () => {
     await screen.findByRole('region', { name: 'Learning item li.wA' });
     await key('a');
     const partial = await screen.findByTestId('state-partial');
-    expect(within(partial).getByText('zz.li.wA').nextSibling?.textContent).toBe('Recorded');
-    expect(within(partial).getByText('en.li.wA').nextSibling?.textContent).toBe('Not recorded');
+    expect(within(partial).getByText(`Form · ${marked}`).nextSibling?.textContent).toBe('Recorded');
+    expect(within(partial).getByText('Meaning · test word li.wA').nextSibling?.textContent).toBe(
+      'Not recorded',
+    );
     expect(current().getAttribute('aria-label')).toBe('Learning item li.wA');
   });
 
@@ -287,7 +300,9 @@ describe('text review screen', () => {
     await screen.findByRole('region', { name: 'Learning item li.wA' });
     await key('a');
     const partial = await screen.findByTestId('state-partial');
-    expect(within(partial).getByText('zz.li.wA').nextSibling?.textContent).toBe('Not recorded');
+    expect(within(partial).getByText(`Form · ${marked}`).nextSibling?.textContent).toBe(
+      'Not recorded',
+    );
     expect(within(partial).getByTestId('partial-reason-POLICY_MISMATCH').textContent).toMatch(
       /^Nothing was recorded: the backend has no approval policy for this language yet.*soro policy publish --language/,
     );
@@ -305,7 +320,9 @@ describe('text review screen', () => {
     await screen.findByRole('region', { name: 'Learning item li.wA' });
     await key('a');
     expect(
-      await screen.findByText('li.wA was decided elsewhere first. Its entry has been refreshed.'),
+      await screen.findByText(
+        `“${marked}” was decided elsewhere first. Its entry has been refreshed.`,
+      ),
     ).toBeTruthy();
     await waitFor(() => expect(current().getAttribute('aria-label')).toBe('Sentence s.p1'));
     expect(bridge.calls.filter((c) => c.path.startsWith('/courses/')).length).toBe(2);
@@ -355,6 +372,7 @@ describe('text review screen', () => {
       itemId: 'zz.li.wA',
       text: 'בָּכָ',
     });
+    fireEvent.click(within(current()).getByRole('button', { name: 'Details' }));
     expect(within(current()).getByText('Checks: score 0.9, approve')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled')).not.toBe(
       'true',
@@ -367,13 +385,13 @@ describe('text review screen', () => {
     await key('a');
     // The next entry is shown at once; the decision is held, not sent.
     expect(current().getAttribute('aria-label')).toBe('Sentence s.p1');
-    expect(screen.getByTestId('undo-bar').textContent).toMatch(/^Approving li\.wA\./);
+    expect(screen.getByTestId('undo-bar').textContent).toContain(`Approving “${marked}”.`);
     expect(decisions(bridge.calls)).toEqual([]);
     await key('u');
     expect(current().getAttribute('aria-label')).toBe('Learning item li.wA');
     expect(screen.queryByTestId('undo-bar')).toBeNull();
     expect(screen.getByTestId('live-region').textContent).toBe(
-      'Undone: nothing was recorded for li.wA.',
+      `Undone: nothing was recorded for “${marked}”.`,
     );
     await new Promise((r) => setTimeout(r, 400));
     expect(decisions(bridge.calls)).toEqual([]);
@@ -386,7 +404,7 @@ describe('text review screen', () => {
     expect(decisions(bridge.calls)).toEqual([]);
     await waitFor(() => expect(decisions(bridge.calls)).toHaveLength(1));
     await waitFor(() =>
-      expect(screen.getByTestId('live-region').textContent).toBe('Approved li.wA'),
+      expect(screen.getByTestId('live-region').textContent).toBe(`Approved “${marked}”`),
     );
     expect(screen.queryByTestId('undo-bar')).toBeNull();
   });
@@ -401,7 +419,7 @@ describe('text review screen', () => {
         { learningItem: 'li.wA' },
       ]),
     );
-    expect(screen.getByTestId('undo-bar').textContent).toMatch(/^Approving s\.p1\./);
+    expect(screen.getByTestId('undo-bar').textContent).toContain(`Approving “${marked}”.`);
   });
 
   // Added 2026-12-27: a finished queue says so in plain words and offers the next step.

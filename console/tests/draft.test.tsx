@@ -211,7 +211,9 @@ describe('draft and voice: the unit’s steps', () => {
       name: 'Replace 13 approved words and phrases?',
     });
     expect(dialog.textContent).toMatch(/already approved this step/);
-    expect(dialog.textContent).toMatch(/pays for a new set, sets your approved draft aside/);
+    expect(dialog.textContent).toMatch(
+      /pays for a new set.*What you approved stays in the course until you have approved its replacement/,
+    );
     // It cannot go on until the tick; keeping what's there sends nothing.
     const yes = () => screen.getByRole('button', { name: 'Yes, draft again' });
     expect(yes().getAttribute('aria-disabled')).toBe('true');
@@ -250,7 +252,7 @@ describe('draft and voice: the unit’s steps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, draft again' }));
     const start = await within(items).findByRole('button', { name: START_REPLACING });
     expect(within(items).getByTestId('replaces-approved').textContent).toMatch(
-      /replaces approved work/,
+      /drafts replacements for approved work\. What you approved stays/,
     );
     fireEvent.click(start);
     await screen.findByTestId('job-status');

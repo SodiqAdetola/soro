@@ -44,7 +44,7 @@ export function PreviewCourse({ courseId }: { courseId: string }) {
               {u.lessons.map((l) => (
                 <Link
                   key={l}
-                  href={`/c/${encodeURIComponent(courseId)}/preview/${encodeURIComponent(l)}`}
+                  href={`/c/${encodeURIComponent(courseId)}/preview/${encodeURIComponent(l)}?unit=${encodeURIComponent(u.unitId)}`}
                   style={styles.link}
                 >
                   <Text color="link">{t('console.preview.lesson', { lessonId: l })}</Text>

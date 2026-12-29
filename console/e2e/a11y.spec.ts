@@ -9,12 +9,15 @@ const C = '/c/zz-synthetic-dev';
 const REVIEWER_ROUTES = [
   '/',
   '/reports',
+  `${C}/u/u1`,
   `${C}/u/u1/text`,
   `${C}/u/u2/audio`,
   `${C}/u/u3/spot-check`,
   `${C}/preview`,
 ];
 const OWNER_ROUTES = [
+  '/',
+  `${C}/u/u3`,
   '/owner/c/zz-synthetic-dev/u/u1/draft',
   '/owner/design',
   '/owner/c/zz-synthetic-dev/release',

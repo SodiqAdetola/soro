@@ -110,10 +110,12 @@ describe('spot-check screen', () => {
       expect(posts(bridge.calls)).toEqual([{ result: 'problemsFixed', note: 'one clip redone' }]),
     );
     expect(await screen.findByText('Spot check recorded for u3')).toBeTruthy();
-    // The step's completion state: releasing is the maintainer's, so a reviewer is told so.
+    // The step's completion state: the preview comes next, and a reviewer may do it.
     const done = await screen.findByTestId('step-done');
     expect(await within(done).findByText('Spot check recorded for Unit 2')).toBeTruthy();
-    expect(within(done).getByText('Next, the maintainer releases Unit 2.')).toBeTruthy();
+    expect(
+      within(done).getByRole('link', { name: 'Preview Unit 2 as a learner' }).getAttribute('href'),
+    ).toBe('/c/zz-synthetic-dev/preview');
     expect(within(done).getByRole('link', { name: 'Back to the dashboard' })).toBeTruthy();
   });
 });

@@ -5,20 +5,23 @@
 // generated yet is marked so. j/k move between rows (app/index.tsx).
 import { Text } from '@soro/frontend/ui';
 import { useStyles, type Theme } from '@soro/frontend/theme';
-import { useRouter } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import type { UnitStatus } from '../gateway/types.ts';
 import { useConsoleT, type ConsoleKey } from '../i18n/index.ts';
 import { Action, card, Chip, fonts, Segment } from '../ui/controls.tsx';
 import { Glyph } from '../ui/icons.tsx';
-import { clickableRow } from '../ui/hover.ts';
+import { clickableRow, hover } from '../ui/hover.ts';
 import { Menu, type MenuItem } from '../ui/Menu.tsx';
 import { STAGES, type Need, type UnitProgress } from './progress.ts';
+import { wasPreviewed } from '../preview/previewed.ts';
 import { stepForNeed, unitWhere, type StepId } from './steps.ts';
 
 export type UnitView = { unit: UnitStatus; progress: UnitProgress; n: number };
 
 const enc = encodeURIComponent;
+export const unitPath = (courseId: string, unitId: string) =>
+  `/c/${enc(courseId)}/u/${enc(unitId)}`;
 
 /** Where a unit's next action leads; a draft-page link names the step it opens on. */
 export function actionHref(
@@ -27,7 +30,7 @@ export function actionHref(
   need: Need,
   step?: StepId,
 ): string | undefined {
-  const unit = `/c/${enc(courseId)}/u/${enc(unitId)}`;
+  const unit = unitPath(courseId, unitId);
   const draft = `/owner/c/${enc(courseId)}/u/${enc(unitId)}/draft${step ? `?step=${step}` : ''}`;
   switch (need) {
     case 'reviewText':
@@ -41,6 +44,12 @@ export function actionHref(
     case 'redoText':
     case 'voice':
       return draft;
+    case 'makeLessons':
+      return unit;
+    case 'systemFault':
+      return '/';
+    case 'preview':
+      return `/c/${enc(courseId)}/preview`;
     case 'release':
       return `/owner/c/${enc(courseId)}/release`;
     case 'released':
@@ -55,6 +64,8 @@ const OWNER_NEEDS: ReadonlySet<Need> = new Set([
   'draftSentences',
   'redoText',
   'voice',
+  'systemFault',
+  'makeLessons',
   'release',
 ]);
 export const ownerOnly = (need: Need) => OWNER_NEEDS.has(need);
@@ -157,13 +168,14 @@ function UnitRow({
           ? t('console.stage.upNext')
           : t('console.stage.notStarted');
   // Where it stands in words, and what comes next (for a unit begun, or the next one up).
-  const w = unitWhere(u, hasAudio);
+  const w = unitWhere(u, hasAudio, wasPreviewed(courseId, u));
   const whereText = t(`console.where.${w.where}` as ConsoleKey, w.whereValues as never);
   const nextText =
     w.next && (active || upNext) ? t(`console.whereNext.${w.next}` as ConsoleKey) : '';
   const line = nextText ? `${whereText} · ${nextText}` : whereText;
   const href = actionHref(courseId, u.unitId, p.need, stepForNeed(u, p.need));
-  const showAction = !!href && (!ownerOnly(p.need) || ownerLinks);
+  const showAction = !!href && href !== '/' && (!ownerOnly(p.need) || ownerLinks);
+  const overview = unitPath(courseId, u.unitId);
   const actionLabel = t(`console.stage.action.${p.need as Exclude<Need, 'notReady'>}`);
 
   const enc2 = (s: string) => encodeURIComponent(s);
@@ -228,18 +240,15 @@ function UnitRow({
         last && styles.rowLast,
         menuOpen && styles.rowRaised,
       ]}
-      // The whole row opens its next step; its own link and menu keep theirs. Keyboard users reach
-      // the same step through the row's action link.
-      {...((showAction
-        ? {
-            ...clickableRow,
-            onClick: (e: { target: EventTarget | null }) => {
-              if ((e.target as Element | null)?.closest?.('a, [role="button"], [role="menu"]'))
-                return;
-              router.push(href as never);
-            },
-          }
-        : {}) as object)}
+      // The whole row opens the unit's page (2026-12-29); its own link and menu keep theirs. Keyboard
+      // users reach the same page through the unit's name.
+      {...({
+        ...clickableRow,
+        onClick: (e: { target: EventTarget | null }) => {
+          if ((e.target as Element | null)?.closest?.('a, [role="button"], [role="menu"]')) return;
+          router.push(overview as never);
+        },
+      } as object)}
     >
       <View style={styles.who}>
         <View style={[styles.num, current ? styles.numCurrent : styles.numIdle]}>
@@ -248,7 +257,9 @@ function UnitRow({
           </Text>
         </View>
         <View style={styles.whoText}>
-          <Text style={styles.goal}>{u.title}</Text>
+          <Link href={overview as never} style={styles.goalLink as never} {...hover('link')}>
+            <Text style={styles.goal}>{u.title}</Text>
+          </Link>
           <Text style={styles.meta} color="textMuted">
             {meta}
           </Text>
@@ -356,6 +367,7 @@ const makeStyles = (t: Theme) => {
     numIdle: { backgroundColor: t.color.surfaceSunken },
     numText: { fontFamily: f.semibold, fontSize: 15, lineHeight: 20 },
     whoText: { gap: 2, minWidth: 0, flexShrink: 1 },
+    goalLink: { textDecorationLine: 'none', alignSelf: 'flex-start' },
     goal: { fontFamily: f.semibold, fontSize: 16, lineHeight: 22 },
     meta: { fontFamily: f.regular, fontSize: 13, lineHeight: 18 },
     stage: { fontFamily: f.semibold, fontSize: 13, lineHeight: 18 },

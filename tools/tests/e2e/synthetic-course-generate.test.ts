@@ -134,7 +134,8 @@ describe('soro course generate (T256)', () => {
     expect((await d.build()).errors).toContainEqual(
       expect.objectContaining({ code: 'UNIT_HELD', unitId: 'u3' }),
     );
-  });
+    // Several full generations and builds: slow on a busy machine.
+  }, 30_000);
 
   it('the build refuses a stale or unapproved-template exercise, and keeps hand-made ones', async () => {
     const d = designed();

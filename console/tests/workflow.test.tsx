@@ -17,7 +17,10 @@ import { DraftRun } from '../src/owner/draft/DraftRun.tsx';
 import { Release } from '../src/owner/release/Release.tsx';
 import { AudioReview } from '../src/review/audio/AudioReview.tsx';
 import { SpotCheck } from '../src/review/spot-check/SpotCheck.tsx';
+import { ConsoleDataProvider } from '../src/data/ConsoleData.tsx';
+import { markPreviewed } from '../src/preview/previewed.ts';
 import { TextReview } from '../src/review/text/TextReview.tsx';
+import { UnitOverview } from '../src/unit/UnitOverview.tsx';
 import {
   CONFIG,
   fakeAuthClient,
@@ -265,6 +268,12 @@ function screenFor(href: string) {
     return <AudioReview courseId={C} unitId={U} undoMs={0} audio={audioDeps as never} />;
   if (href.endsWith('/spot-check'))
     return <SpotCheck courseId={C} unitId={U} audio={audioDeps as never} />;
+  if (href === `/c/${C}/u/${U}`)
+    return (
+      <ConsoleDataProvider>
+        <UnitOverview courseId={C} unitId={U} />
+      </ConsoleDataProvider>
+    );
   if (href === `/owner/c/${C}/release`) return <Release courseId={C} />;
   throw new Error(`no screen for ${href}`);
 }
@@ -312,7 +321,10 @@ async function startRun(step: RegExp) {
   fireEvent.click(await screen.findByRole('button', { name: 'Spend up to $0.10 and start' }));
 }
 
-beforeEach(() => window.sessionStorage.clear());
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+});
 afterEach(() => {
   view?.unmount();
   view = undefined;
@@ -368,14 +380,22 @@ test('one unit, from its first draft to its release, by following each next-step
   next = await finished('All 5 clips approved', 'Spot-check Unit 1');
   expect(next).toBe(`/c/${C}/u/${U}/spot-check`);
 
-  // 7. Spot check: the release comes next.
+  // 7. Spot check: looking at it as a learner comes next.
   open(bridge.fetch, next!);
   fireEvent.click(await screen.findByRole('radio', { name: 'Passed' }));
   fireEvent.click(screen.getByRole('button', { name: 'Record the spot check' }));
-  next = await finished('Spot check recorded for Unit 1', 'Release Unit 1');
+  next = await finished('Spot check recorded for Unit 1', 'Preview Unit 1 as a learner');
+  expect(next).toBe(`/c/${C}/preview`);
+
+  // 8. Once a lesson was opened in the preview, the unit's page offers the release.
+  markPreviewed(C, U);
+  open(bridge.fetch, `/c/${C}/u/${U}`);
+  const button = await screen.findByTestId('unit-next');
+  expect(button.textContent).toBe('Release Unit 1');
+  next = button.getAttribute('href')!;
   expect(next).toBe(`/owner/c/${C}/release`);
 
-  // 8. Release: published, and nothing else waits.
+  // 9. Release: published, and nothing else waits.
   open(bridge.fetch, next!);
   fireEvent.click(await screen.findByRole('button', { name: 'Build and check' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));

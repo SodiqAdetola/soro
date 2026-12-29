@@ -13,6 +13,7 @@
 // Run directly (`tsx fake-backend.ts`), it builds the fixture set into a temporary directory,
 // starts on a free port and prints one line: `<url> <fixtures base directory>`.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -24,6 +25,31 @@ import {
 } from './build.ts';
 
 export const E2E_CODE = '123456';
+
+const EMPTY_TABLES = new Set(
+  ['content_item_faults', 'content_review_events', 'content_event_annotations'].map(
+    (t) => `/rest/v1/${t}`,
+  ),
+);
+const languages = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../../content/languages',
+);
+function policyState(languageCode: string) {
+  const file = path.join(languages, path.basename(languageCode), 'approval-policy.json');
+  if (!existsSync(file)) return [];
+  const policy = JSON.parse(readFileSync(file, 'utf8')) as {
+    version: number;
+    contentTypes: Record<string, { mode: string }>;
+  };
+  return Object.entries(policy.contentTypes).map(([content_type, { mode }]) => ({
+    language_code: languageCode,
+    content_type,
+    declared_version: policy.version,
+    declared_mode: mode,
+    effective_mode: mode,
+  }));
+}
 
 type User = {
   id: string;
@@ -189,6 +215,9 @@ export function startFakeBackend(fx: ConsoleFixtures, port = 0) {
         return send(res, 200, found);
       }
 
+      // No fault, decision or note is recorded here: nothing for `soro doctor` to find.
+      if (EMPTY_TABLES.has(p) && req.method === 'GET') return send(res, 200, []);
+
       // RPCs.
       const rpc = /^\/rest\/v1\/rpc\/(\w+)$/.exec(p)?.[1];
       if (rpc && req.method === 'POST') {
@@ -269,8 +298,8 @@ export function startFakeBackend(fx: ConsoleFixtures, port = 0) {
             return send(res, 200, null);
           }
           case 'content_policy_state':
-            // No automatic approval anywhere: every type is under human review.
-            return send(res, 200, []);
+            // The policy the language's own files declare, published: nothing approved automatically.
+            return send(res, 200, policyState(String(body.language_code)));
           case 'problem_reports_list': {
             const q = (body.p ?? {}) as { status?: string; languageCode?: string };
             const open = reports.filter(

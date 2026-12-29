@@ -18,7 +18,8 @@ export type CourseSummary = {
 
 export type PublicConfig = { backendUrl: string; publishableKey: string };
 
-export type DecisionTarget = { sentence: string } | { learningItem: string } | { item: string };
+export type DecisionTarget =
+  { sentence: string } | { learningItem: string } | { unitTexts: string } | { item: string };
 
 export type DecisionRequest = {
   /** The course: a sentence's or learning item's parts are read from it. */
@@ -50,7 +51,15 @@ export type ValidationResult = { score: number; verdict: string; checks: CheckRe
 
 /** data-model.md `Part`, with its language's writing direction and screen-reader language. */
 export type Part = {
-  role: 'form' | 'meaning' | 'sentence' | 'translation' | 'acceptedAnswer' | 'tile';
+  role:
+    | 'form'
+    | 'meaning'
+    | 'sentence'
+    | 'translation'
+    | 'acceptedAnswer'
+    | 'tile'
+    | 'goal'
+    | 'scenario';
   direction?: 'targetToBase' | 'baseToTarget';
   itemId: string;
   version: number;
@@ -64,7 +73,8 @@ export type Part = {
 
 /** data-model.md `TextReviewEntry`. */
 export type TextReviewEntry = {
-  kind: 'learningItem' | 'sentence';
+  /** `unitTexts`: the unit's goal and scenario, from its plan. */
+  kind: 'learningItem' | 'sentence' | 'unitTexts';
   id: string;
   unitId: string;
   languageCode: string;
@@ -144,12 +154,48 @@ export type UnitStatus = {
   spotCheck: { at?: string; coversCurrentScope: boolean };
   released: { packVersion?: number };
   ready: boolean;
+  /** Work a system fault holds back: in no other count. */
+  heldBack?: { items: number; sentences: number; clips: number };
+  /** Approved words and phrases with a newer draft in review. */
+  redrafts?: number;
+  /** The unit's goal and scenario, for a unit in the plan. */
+  texts?: 'none' | 'drafted' | 'inReview' | 'changesRequested' | 'approved';
+  /** Whether its lessons are made, and still what would be made from the approved content. */
+  lessons?: 'none' | 'made' | 'outOfDate';
   /** False for a unit of the plan not yet in course.json (`soro course generate`): listed from
    * the plan so it can be drafted (FR-012). */
   generated: boolean;
 };
 
-export type CourseStatus = { courseId: string; languageCode: string; units: UnitStatus[] };
+export type CourseStatus = {
+  courseId: string;
+  languageCode: string;
+  units: UnitStatus[];
+  /** Why no unit's lessons can be made: no exercise template is approved. */
+  lessonsBlocked?: 'templates';
+};
+
+/** What `soro doctor` found (GET /doctor). Its messages are the command's own words. */
+export type SystemReport = {
+  at: string;
+  healthy: boolean;
+  counts: { fault: number; attention: number; note: number };
+  problems: {
+    code: string;
+    level: 'fault' | 'attention' | 'note';
+    message: string;
+    count: number;
+    examples: string[];
+    fix?: string;
+  }[];
+};
+
+/** Whether the last changes are in the content repository (GET /content/saved). */
+export type SavedState = {
+  state: 'idle' | 'saving' | 'saved' | 'failed';
+  at?: string;
+  error?: { code: string; message?: string };
+};
 
 /** data-model.md `BudgetStatus`. */
 export type BudgetStatus = {

@@ -60,6 +60,7 @@ export function DraftRun({
   unitId,
   hasAudio,
   initialStep,
+  askAgain,
   pollMs = 1000,
 }: {
   courseId: string;
@@ -67,6 +68,8 @@ export function DraftRun({
   hasAudio: boolean;
   /** The step a link asked for (`?step=`); pre-selected when it can start. */
   initialStep?: string;
+  /** The finished step a link asked to draft again (`?again=`): its warning opens first. */
+  askAgain?: string;
   pollMs?: number;
 }) {
   const t = useConsoleT();
@@ -123,8 +126,11 @@ export function DraftRun({
   useEffect(() => {
     if (!unit || chosen.current) return;
     chosen.current = true;
-    setSelected(preselect(unitSteps(unit.status, hasAudio), initialStep));
-  }, [unit, hasAudio, initialStep]);
+    const all = unitSteps(unit.status, hasAudio);
+    setSelected(preselect(all, initialStep));
+    const finished = all.find((s) => s.id === askAgain && s.state === 'done');
+    if (finished && isTextStep(finished.id)) setAsking(finished.id);
+  }, [unit, hasAudio, initialStep, askAgain]);
 
   const ask = useCallback(
     async (s: StepId, replace: boolean) => {

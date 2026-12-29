@@ -16,7 +16,11 @@ export type Need =
   | 'redoText'
   | 'voice'
   | 'reviewAudio'
+  /** Only work a system fault holds back is left: nothing to review or draft again. */
+  | 'systemFault'
+  | 'makeLessons'
   | 'spotCheck'
+  | 'preview'
   | 'notReady'
   | 'release'
   | 'released';
@@ -50,9 +54,11 @@ const add = (a: StateCounts, b: StateCounts) =>
 export const needsSentences = (u: UnitStatus) =>
   !!u.sentencePlan && total(u.counts.sentences) < u.sentencePlan.enough;
 
-export function unitProgress(u: UnitStatus, hasAudio = true): UnitProgress {
-  const items = total(u.counts.items);
-  const sentences = total(u.counts.sentences);
+/** `previewed`: the unit's lessons were opened in the preview since its spot check. */
+export function unitProgress(u: UnitStatus, hasAudio = true, previewed = true): UnitProgress {
+  const held = u.heldBack ?? { items: 0, sentences: 0, clips: 0 };
+  const items = total(u.counts.items) + held.items;
+  const sentences = total(u.counts.sentences) + held.sentences;
   const text = add(u.counts.items, u.counts.sentences);
   const all = items + sentences;
   const at = (stage: number, need: Need, count = 0): UnitProgress => ({
@@ -65,23 +71,39 @@ export function unitProgress(u: UnitStatus, hasAudio = true): UnitProgress {
   });
   // A plan unit not generated yet can have drafts in review (soro status counts them).
   if (items === 0) return at(0, 'draftItems');
-  if (text.inReview > 0) return at(1, 'reviewText', text.inReview);
+  // A redraft and the unit's goal are reviewed with the rest, each one entry.
+  const waiting = text.inReview + (u.redrafts ?? 0) + (u.texts === 'inReview' ? 1 : 0);
+  if (waiting > 0) return at(1, 'reviewText', waiting);
   if (text.changesRequested + text.drafted > 0)
     return at(1, 'redoText', text.changesRequested + text.drafted);
+  // Clips waiting to be heard come before anything that costs money.
+  if (hasAudio && u.counts.clips.inReview > 0) return at(2, 'reviewAudio', u.counts.clips.inReview);
+  if (held.items + held.sentences + held.clips > 0)
+    return at(
+      hasAudio && held.clips ? 2 : 1,
+      'systemFault',
+      held.items + held.sentences + held.clips,
+    );
   if (sentences === 0) return at(0, 'draftSentences');
   if (text.released === all) return at(6, 'released');
   if (needsSentences(u)) return at(0, 'draftSentences');
   if (hasAudio) {
-    if (u.counts.clips.inReview > 0) return at(2, 'reviewAudio', u.counts.clips.inReview);
     const unvoiced = all - text.voiced - text.released;
     if (unvoiced > 0) return at(2, 'voice', unvoiced);
   }
+  if (u.lessons === 'none' || u.lessons === 'outOfDate') return at(3, 'makeLessons');
   if (!u.spotCheck.coversCurrentScope) return at(3, 'spotCheck');
-  return u.ready ? at(4, 'release') : at(4, 'notReady');
+  if (!u.ready) return at(4, 'notReady');
+  return previewed ? at(4, 'release') : at(4, 'preview');
 }
 
 /** Needs a reviewer can act on; the maintainer (with the owner screens) can act on all but two. */
-const REVIEWER_NEEDS: ReadonlySet<Need> = new Set(['reviewText', 'reviewAudio', 'spotCheck']);
+const REVIEWER_NEEDS: ReadonlySet<Need> = new Set([
+  'reviewText',
+  'reviewAudio',
+  'spotCheck',
+  'preview',
+]);
 export const canAct = (need: Need, owner: boolean) =>
   owner ? need !== 'released' && need !== 'notReady' : REVIEWER_NEEDS.has(need);
 

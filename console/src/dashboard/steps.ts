@@ -142,12 +142,21 @@ export function stepForNeed(u: UnitStatus, need: Need): StepId | undefined {
   }
 }
 
+/** What is waiting in text review, the first of: words and phrases (redrafts too), sentences, the
+ * unit's goal and scenario. */
+export const reviewing = (u: UnitStatus): 'items' | 'sentences' | 'texts' =>
+  u.counts.items.inReview + (u.redrafts ?? 0) > 0
+    ? 'items'
+    : u.counts.sentences.inReview > 0
+      ? 'sentences'
+      : 'texts';
+
 /** The words of a "go to the next step" button (`console.flow.go.*`), with `{n}`. */
 export function goKey(u: UnitStatus, need: Need): `console.flow.go.${string}` {
   if (need === 'reviewText')
-    return u.counts.items.inReview > 0
-      ? 'console.flow.go.reviewItems'
-      : 'console.flow.go.reviewSentences';
+    return `console.flow.go.${
+      { items: 'reviewItems', sentences: 'reviewSentences', texts: 'reviewTexts' }[reviewing(u)]
+    }`;
   return `console.flow.go.${need}`;
 }
 
@@ -160,8 +169,8 @@ export type Where = {
   next?: Need;
 };
 
-export function unitWhere(u: UnitStatus, hasAudio = true): Where {
-  const p = unitProgress(u, hasAudio);
+export function unitWhere(u: UnitStatus, hasAudio = true, previewed = true): Where {
+  const p = unitProgress(u, hasAudio, previewed);
   const v = { count: p.count };
   switch (p.need) {
     case 'draftItems':
@@ -178,7 +187,7 @@ export function unitWhere(u: UnitStatus, hasAudio = true): Where {
       return { where: 'itemsApproved', whereValues: { count: p.items }, next: 'draftSentences' };
     case 'reviewText':
       return {
-        where: u.counts.items.inReview > 0 ? 'itemsInReview' : 'sentencesInReview',
+        where: `${reviewing(u)}InReview`,
         whereValues: v,
         next: 'reviewText',
       };
@@ -195,6 +204,17 @@ export function unitWhere(u: UnitStatus, hasAudio = true): Where {
       return { where: 'textApproved', whereValues: v, next: 'voice' };
     case 'reviewAudio':
       return { where: 'clipsInReview', whereValues: v, next: 'reviewAudio' };
+    case 'systemFault':
+      return { where: 'heldBack', whereValues: v, next: 'systemFault' };
+    case 'makeLessons':
+      return {
+        where:
+          u.lessons === 'outOfDate' ? 'lessonsStale' : hasAudio ? 'allApproved' : 'textAllApproved',
+        whereValues: {},
+        next: 'makeLessons',
+      };
+    case 'preview':
+      return { where: 'ready', whereValues: {}, next: 'preview' };
     case 'spotCheck':
       return {
         where: u.spotCheck.at ? 'spotStale' : hasAudio ? 'allApproved' : 'textAllApproved',

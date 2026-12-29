@@ -1,4 +1,4 @@
-// One part of an entry in review (FR-015, FR-019), in the automatic checks panel: its role and
+// One part of an entry in review (FR-015, FR-019), under Details (ChecksSummary.tsx): its role and
 // direction, its status in words, its item and version, and its check results, each named in plain
 // words from the locale file (`console.text.checkLabel.<checkId>`, the raw ID for a check with no
 // label) and marked passed or failed by an icon and in words. Its text is shown above, exactly as
@@ -41,7 +41,7 @@ export function PartRow({ part }: { part: Part }) {
         ) : null}
         <StateChip status={part.status} />
         <Text style={styles.meta} color="textMuted">
-          {part.itemId}
+          {t('console.text.partVersion', { itemId: part.itemId, version: part.version })}
         </Text>
         {v ? (
           <Text style={styles.meta} color="textMuted">

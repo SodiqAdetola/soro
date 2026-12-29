@@ -1,19 +1,22 @@
 // `/owner/c/:course/u/:unit/draft` (contracts/console-ui.md): draft and voice a unit, with the
 // cost shown first (US4), as the unit's ordered steps. `?step=items|sentences|voice|redo` opens on
-// that step when it can start (else the unit's next step); `?run=redo` is the older link for redo.
+// that step when it can start (else the unit's next step); `?again=items|sentences` opens the
+// "Draft again" warning of a finished step; `?run=redo` is the older link for redo.
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../../../../../src/auth/AuthProvider.tsx';
 import type { Issue } from '../../../../../../src/gateway/bridge.ts';
 import { DraftRun } from '../../../../../../src/owner/draft/DraftRun.tsx';
+import { UnitScreen } from '../../../../../../src/unit/UnitSteps.tsx';
 import { ErrorState, Loading } from '../../../../../../src/ui/states.tsx';
 
 export default function DraftRoute() {
-  const { course, unit, run, step } = useLocalSearchParams<{
+  const { course, unit, run, step, again } = useLocalSearchParams<{
     course: string;
     unit: string;
     run?: string;
     step?: string;
+    again?: string;
   }>();
   const { review } = useAuth();
   const [hasAudio, setHasAudio] = useState<boolean>();
@@ -31,11 +34,14 @@ export default function DraftRoute() {
   if (errors) return <ErrorState errors={errors} onRetry={() => void load()} />;
   if (hasAudio === undefined) return <Loading />;
   return (
-    <DraftRun
-      courseId={String(course)}
-      unitId={String(unit)}
-      hasAudio={hasAudio}
-      {...(step ? { initialStep: String(step) } : run === 'redo' ? { initialStep: 'redo' } : {})}
-    />
+    <UnitScreen courseId={String(course)} unitId={String(unit)} here="draft">
+      <DraftRun
+        courseId={String(course)}
+        unitId={String(unit)}
+        hasAudio={hasAudio}
+        {...(again ? { askAgain: String(again) } : {})}
+        {...(step ? { initialStep: String(step) } : run === 'redo' ? { initialStep: 'redo' } : {})}
+      />
+    </UnitScreen>
   );
 }
