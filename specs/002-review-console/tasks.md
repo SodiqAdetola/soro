@@ -471,6 +471,12 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
 - [X] T130 A test build of one finished unit for the maintainer's iPhone, in Expo Go (FR-046;
   research D21): `soro pack test`, `start:unit`, the `only` seed, and the journey's plan with units
   not started
+- [X] T132 Clear Unit 1 (yo-from-en u01) to start again, on the local stack and in soro-content only
+  (maintainer's decision, 2026-12-29). Its 171 text decisions are kept in
+  `content_decision_archive` (backend 0017) and still count towards agreement; the 12 audio
+  decisions a system fault distorted are not. The language check of T126 ran on the cleared texts:
+  it runs again on the new drafts, after its cost is confirmed. The 9 exercise templates are
+  approved by rev-yo-01.
 - [ ] T131 The maintainer plays Unit 1 on the iPhone 15 with `start:unit u01`
   (docs/dev/test-on-iphone.md), once its lessons are made
 

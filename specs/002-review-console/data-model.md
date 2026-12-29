@@ -31,6 +31,7 @@ than the item's own version.
 | `content_item_faults` | One row for each item version held back by a failed integrity check, with the checks and when it was reported and resolved | Opened and resolved only by the functions that record checks |
 | `content_event_annotations` | Decisions made while a fault distorted their checks, with the reason | Append-only; accepted only where the event's own recorded checks show a fault |
 | `content_shadow_checks` | Verdicts of checks being measured (`check_id`, `verdict`, `result`, `provenance`), beside the item version | Append-only; change no status |
+| `content_decision_archive` (0017) | Decisions kept after their content was cleared, with their check results, under a label ("before Unit 1 reset"); no content text of their own | Append-only; no API adds a row; `content_agreement_report` counts them and says how many (`archived`) |
 
 A check's kind comes from `checkKindOf` (content-schema) and `content_check_kind` (SQL), which a test
 keeps equal. Draft and course records are upgraded by `tools/src/lib/record-migrations.ts`

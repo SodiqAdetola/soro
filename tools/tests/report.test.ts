@@ -34,6 +34,7 @@ const REPORT = {
     row('text.word', 'marks', 10, 9, 0, 0),
     row('text.sentence', null, 4, 2, 0, 1),
   ],
+  archived: [{ label: 'before reset', count: 34 }],
   excluded: {
     total: 1,
     reasons: [{ reason: 'systemFault', count: 1 }],
@@ -75,6 +76,7 @@ describe('soro report agreement', () => {
     const out = cap.last();
     expect(out.data.reportId).toBe(REPORT.reportId);
     expect(out.data.excluded).toEqual(REPORT.excluded);
+    expect(out.data.archived).toEqual(REPORT.archived);
     expect(out.data.rows.map((r: { sampleSize: number }) => r.sampleSize)).toEqual([10, 10, 4]);
   });
 
