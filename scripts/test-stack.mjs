@@ -53,8 +53,6 @@ function prepare() {
   };
   swap('"project_id": "soro"', `"project_id": "${PROJECT}"`);
   for (const [a, b] of Object.entries({ ...PORTS, ...MORE_PORTS })) swap(a, String(b));
-  // Tests sign in more than once a minute.
-  swap('"max_frequency": "60s"', '"max_frequency": "1s"');
   writeFileSync(path.join(to, 'config.jsonc'), config);
 }
 

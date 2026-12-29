@@ -10,7 +10,7 @@
 // refuses any backend that is not on this computer: the hosted project's steps are run by hand.
 // SORO_BACKEND_URL and SORO_BACKEND_PUBLISHABLE_KEY are the local stack's public values; without
 // them it asks `supabase status` for them.
-// The local auth server sends one code a minute per address: wait a minute between runs.
+// This signs in as the address given: only its owner runs it. Tests use an account of their own.
 import { spawnSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
@@ -59,7 +59,11 @@ const otp = await fetch(`${url}/auth/v1/otp`, {
   headers,
   body: JSON.stringify({ email, create_user: false }),
 });
-if (!otp.ok) fail(`the local auth server refused to send a code (${otp.status}); wait a minute`, 1);
+if (!otp.ok)
+  fail(
+    `the local auth server refused to send a code (${otp.status}): ${(await otp.json().catch(() => ({}))).msg ?? 'no reason given'}`,
+    1,
+  );
 
 let code;
 for (let i = 0; i < 40 && !code; i++) {

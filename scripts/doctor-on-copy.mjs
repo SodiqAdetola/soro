@@ -3,10 +3,11 @@
 // handed back (CLAUDE.md). Your own local database is only read (pg_dump), and your private content
 // repository only copied:
 //
-//   node scripts/doctor-on-copy.mjs --email you@example.com
+//   node scripts/doctor-on-copy.mjs
 //
 // It empties the test stack (scripts/test-stack.mjs), loads the copy, applies any newer migration,
-// runs doctor with this working tree's code, and removes every copy, also when a step fails.
+// runs doctor with this working tree's code, and removes every copy, also when a step fails. It
+// signs in as a maintainer made only on the copy, never as you.
 // SORO_CONTENT_REPO names the private repository; it is ../soro-content without it.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,11 +16,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const at = process.argv.indexOf('--email');
-const email = at >= 0 ? process.argv[at + 1] : undefined;
+const email = 'doctor-copy@soro.test';
 const content = path.resolve(process.env.SORO_CONTENT_REPO ?? path.join(root, '../soro-content'));
-if (!email || !existsSync(path.join(content, 'content'))) {
-  console.error('usage: node scripts/doctor-on-copy.mjs --email <you>  (needs ../soro-content)');
+if (!existsSync(path.join(content, 'content'))) {
+  console.error('usage: node scripts/doctor-on-copy.mjs  (needs ../soro-content)');
   process.exit(2);
 }
 
@@ -50,6 +50,7 @@ try {
   console.log('Loading the copy into the test stack…');
   loaded = true;
   stack('restore', dump);
+  stack('reviewer', email, 'rev-doctor-copy', 'zz');
   const env = JSON.parse(String(stack('env')).trim().split('\n').at(-1));
   const copy = (d) => path.join(dir, 'soro-content/content', d);
   code =

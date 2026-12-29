@@ -8,6 +8,35 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useConsoleT } from '../i18n/index.ts';
 import { useAuth } from './AuthProvider.tsx';
+import type { SignInFailure } from './client.ts';
+
+/** The real reason in plain words; an unknown one is named rather than guessed at. */
+function reason(t: ReturnType<typeof useConsoleT>, r: SignInFailure): string {
+  switch (r.code) {
+    case 'over_email_send_rate_limit': {
+      const s = r.retryAfterSeconds;
+      if (!s) return t('console.signIn.tooManyEmails');
+      return s < 60
+        ? t('console.signIn.tooManyEmailsSeconds', { count: s })
+        : t('console.signIn.tooManyEmailsMinutes', { count: Math.ceil(s / 60) });
+    }
+    case 'over_request_rate_limit':
+      return t('console.signIn.tooManyAttempts');
+    case 'otp_disabled':
+    case 'user_not_found':
+      return t('console.signIn.noAccount');
+    case 'validation_failed':
+    case 'email_address_invalid':
+      return t('console.signIn.badEmail');
+    case 'otp_expired':
+      return t('console.signIn.badCode');
+    case 'UNREACHABLE':
+    case 'NOT_READY':
+      return t('console.signIn.unreachable');
+    default:
+      return t('console.signIn.failed', { code: r.code });
+  }
+}
 
 export function SignIn({ ended = false }: { ended?: boolean }) {
   const t = useConsoleT();
@@ -25,7 +54,7 @@ export function SignIn({ ended = false }: { ended?: boolean }) {
     setBusy(true);
     const r = await auth.sendCode(address);
     setBusy(false);
-    if (!r.ok) return setError(t('console.signIn.failed'));
+    if (!r.ok) return setError(reason(t, r));
     setError(undefined);
     setSentTo(address);
   };
@@ -35,7 +64,7 @@ export function SignIn({ ended = false }: { ended?: boolean }) {
     setBusy(true);
     const r = await auth.verifyCode(sentTo, code.trim());
     setBusy(false);
-    if (!r.ok) setError(t('console.signIn.failed'));
+    if (!r.ok) setError(reason(t, r));
   };
 
   return (

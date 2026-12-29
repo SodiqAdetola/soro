@@ -3,6 +3,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { Guard } from '../src/auth/Guard.tsx';
 import { useAuth } from '../src/auth/AuthProvider.tsx';
+import { signInFailure } from '../src/auth/client.ts';
 import {
   CONFIG,
   fakeAuthClient,
@@ -107,8 +108,64 @@ describe('sign-in', () => {
       target: { value: '000000' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText(/That didn’t work/)).toBeTruthy();
+    expect(await screen.findByText(/That code is wrong or has expired/)).toBeTruthy();
     expect(screen.queryByText('signed in')).toBeNull();
+  });
+
+  // What the auth server and supabase-js really give, and what the reviewer reads.
+  it.each([
+    [
+      {
+        code: 'over_email_send_rate_limit',
+        status: 429,
+        message: 'For security purposes, you can only request this after 55 seconds.',
+      },
+      'Too many sign-in emails. Try again in 55 seconds.',
+    ],
+    [
+      {
+        code: 'over_email_send_rate_limit',
+        status: 429,
+        message: 'For security purposes, you can only request this after 150 seconds.',
+      },
+      'Too many sign-in emails. Try again in 3 minutes.',
+    ],
+    [
+      { code: 'over_email_send_rate_limit', status: 429, message: 'email rate limit exceeded' },
+      'Too many sign-in emails. Wait a few minutes, then try again.',
+    ],
+    [
+      { code: 'over_request_rate_limit', status: 429, message: 'Request rate limit reached' },
+      'Too many sign-in attempts from this computer. Try again in about 5 minutes.',
+    ],
+    [
+      { code: 'otp_disabled', status: 422, message: 'Signups not allowed for otp' },
+      'No Soro account uses this email address. Check it for typing mistakes.',
+    ],
+    [
+      { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' },
+      /^Can’t reach the Soro backend/,
+    ],
+    [
+      { status: 500, message: 'x' },
+      'Sign-in failed, and the reason given was “HTTP 500”. Try again.',
+    ],
+  ])('says why no code was sent: %j', async (error, words) => {
+    withConsoleToken();
+    const bridge = fakeBridge({ 'GET /config': CONFIG });
+    const client = { ...fakeAuthClient(false), sendCode: async () => signInFailure(error) };
+    renderWith(
+      <Guard>
+        <Probe />
+      </Guard>,
+      { fetch: bridge.fetch, makeAuthClient: () => client },
+    );
+    fireEvent.change(await screen.findByLabelText('Email address'), {
+      target: { value: 'a@b.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByLabelText('Code from the email')).toBeNull();
   });
 
   it('a signed-in account that is not a reviewer is told so', async () => {

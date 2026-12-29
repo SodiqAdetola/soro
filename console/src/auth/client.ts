@@ -4,12 +4,30 @@
 import { createClient } from '@supabase/supabase-js';
 import type { PublicConfig } from '../gateway/types.ts';
 
+/** Why the auth server refused: its own code, and the wait it named, if it named one. */
+export type SignInFailure = { ok: false; code: string; retryAfterSeconds?: number };
+export type SignInResult = { ok: true } | SignInFailure;
+
 export type AuthClient = {
   accessToken(): Promise<string | undefined>;
-  sendCode(email: string): Promise<{ ok: true } | { ok: false; code: string }>;
-  verifyCode(email: string, code: string): Promise<{ ok: true } | { ok: false; code: string }>;
+  sendCode(email: string): Promise<SignInResult>;
+  verifyCode(email: string, code: string): Promise<SignInResult>;
   signOut(): Promise<void>;
 };
+
+type AuthErrorLike = { name?: string; code?: string; message?: string; status?: number };
+
+/** The auth server names a wait only in its message ("… after 55 seconds"), not in a field. */
+export function signInFailure(e: AuthErrorLike): SignInFailure {
+  // supabase-js gives this error, with status 0, when no answer came at all.
+  if (e.name === 'AuthRetryableFetchError' && !e.status) return { ok: false, code: 'UNREACHABLE' };
+  const wait = /after (\d+) seconds?/.exec(e.message ?? '')?.[1];
+  return {
+    ok: false,
+    code: e.code ?? (e.status ? `HTTP ${e.status}` : 'SIGN_IN_FAILED'),
+    ...(wait ? { retryAfterSeconds: Number(wait) } : {}),
+  };
+}
 
 export function supabaseAuthClient(config: PublicConfig): AuthClient {
   const supabase = createClient(config.backendUrl, config.publishableKey, {
@@ -19,10 +37,6 @@ export function supabaseAuthClient(config: PublicConfig): AuthClient {
       autoRefreshToken: true,
       detectSessionInUrl: false,
     },
-  });
-  const fail = (e: { code?: string; message?: string } | null) => ({
-    ok: false as const,
-    code: e?.code ?? e?.message ?? 'SIGN_IN_FAILED',
   });
   return {
     async accessToken() {
@@ -35,11 +49,11 @@ export function supabaseAuthClient(config: PublicConfig): AuthClient {
         email,
         options: { shouldCreateUser: false },
       });
-      return error ? fail(error) : { ok: true };
+      return error ? signInFailure(error) : { ok: true };
     },
     async verifyCode(email, code) {
       const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
-      return error ? fail(error) : { ok: true };
+      return error ? signInFailure(error) : { ok: true };
     },
     async signOut() {
       await supabase.auth.signOut();

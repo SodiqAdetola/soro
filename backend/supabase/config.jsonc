@@ -249,10 +249,12 @@
       "anonymous_users": 30,
       // Number of sessions that can be refreshed in a 5 minute interval per IP address.
       "token_refresh": 150,
+      // LOCAL ONLY, like auth.email.max_frequency below: raised for development, where everything
+      // comes from one IP address. The hosted project keeps 30 for both.
       // Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
-      "sign_in_sign_ups": 30,
+      "sign_in_sign_ups": 300,
       // Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-      "token_verifications": 30,
+      "token_verifications": 300,
       // Number of Web3 logins that can be made in a 5 minute interval per IP address.
       "web3": 30,
     },
@@ -282,8 +284,10 @@
       // they signed in with a one-time password, magic link, or recovery link.
       // "require_current_password": true,
       // Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-      // R-03: one code per 60 s per user (Supabase's hosted default).
-      "max_frequency": "60s",
+      // LOCAL ONLY: a script's sign-in must not lock a person out for a minute. The hosted project
+      // keeps one code per 60 s per user (R-03). This file is never pushed to it: its settings are
+      // made in the dashboard (tools/tests/local-config.test.ts checks that nothing pushes it).
+      "max_frequency": "1s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).

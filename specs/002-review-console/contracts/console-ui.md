@@ -144,6 +144,8 @@ A decision already recorded is changed only the usual way (a correction, or chan
   **error** (plain words and
   what to do; FR-038), **signed out** (session expired: says whether the last action was recorded,
   then returns to the same place after sign-in).
+- When sign-in is refused, the form says the real reason (too many emails and how long to wait, no
+  account, wrong or expired code, backend not reachable); an unknown reason is named by its code.
 - An action shows as done only after the bridge returns `ok: true`. Partial results (FR-017) list
   decided and undecided parts.
 - A clip that fails to load shows "Can't play this clip" and disables Approve for it.

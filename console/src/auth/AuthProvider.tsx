@@ -23,7 +23,7 @@ import { createBridgeClient, type BridgeClient } from '../gateway/bridge.ts';
 import { forgetConsoleToken, takeConsoleToken, consoleToken } from '../gateway/console-token.ts';
 import { localReviewGateway, type ReviewGateway } from '../gateway/review.ts';
 import type { PublicConfig, Session } from '../gateway/types.ts';
-import { supabaseAuthClient, type AuthClient } from './client.ts';
+import { supabaseAuthClient, type AuthClient, type SignInResult } from './client.ts';
 
 export type AuthState =
   | { kind: 'loading' }
@@ -37,8 +37,8 @@ export type Auth = {
   state: AuthState;
   review: ReviewGateway;
   bridge: BridgeClient;
-  sendCode(email: string): Promise<{ ok: true } | { ok: false; code: string }>;
-  verifyCode(email: string, code: string): Promise<{ ok: true } | { ok: false; code: string }>;
+  sendCode(email: string): Promise<SignInResult>;
+  verifyCode(email: string, code: string): Promise<SignInResult>;
   signOut(): Promise<void>;
 };
 

@@ -51,8 +51,7 @@ node scripts/local-admin.mjs --email you@example.com policy publish --language e
 node scripts/local-admin.mjs --email you@example.com policy show --language yo
 ```
 
-(Wait a minute between runs: the local auth server sends one code a minute per address.) Each
-publishes the bundle's declared policy (`content/languages/<code>/approval-policy.json`, today
+Each publishes the bundle's declared policy (`content/languages/<code>/approval-policy.json`, today
 `shadow` for every content type) with its change-log entries, recorded as published by your
 reviewer ID. `policy show` should list `effectiveMode: shadow`. The backend never accepts
 `auto_with_audit` without a qualifying agreement report ([adding a
@@ -68,6 +67,11 @@ recorded and signs you in again in place.
 
 Reviewers see only their own languages. The reviewer of a course also needs its **base**
 language, because the meanings, translations and base-language answers are reviewed too.
+
+If no code can be sent, the console says why: too many emails and how long to wait, no account for
+that address, or no answer from the backend. On a local backend the codes arrive in Mailpit,
+http://127.0.0.1:54324. The sign-in limits in `backend/supabase/config.jsonc` are raised for local
+use only; that file is never pushed to the hosted project.
 
 ## What it does, and who can
 
@@ -120,7 +124,7 @@ make no paid call:
 ```sh
 pnpm --filter @soro/console build
 pnpm --filter @soro/console journey                             # about 3 minutes
-node scripts/doctor-on-copy.mjs --email you@example.com
+node scripts/doctor-on-copy.mjs
 node scripts/test-stack.mjs stop                                # when you are finished
 ```
 
