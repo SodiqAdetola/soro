@@ -15,6 +15,7 @@ export function capName(tasks: string[], t: ReturnType<typeof useConsoleT>) {
   if (tasks.length && tasks.every((k) => k.startsWith('draft.'))) return t('console.spend.draft');
   if (tasks.length && tasks.every((k) => k.startsWith('tts.') || k === 'synthesize'))
     return t('console.spend.voice');
+  if (tasks.length && tasks.every((k) => k.startsWith('check.'))) return t('console.spend.check');
   return tasks.join(', ');
 }
 

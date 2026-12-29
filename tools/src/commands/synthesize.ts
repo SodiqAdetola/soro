@@ -216,7 +216,7 @@ export function synthesizeCommand(deps: SynthesizeDeps): Command {
       // The clip each text stands on in the backend (clip-takes.ts). A text whose clip is there already, waiting for
       // review, decided or sent back, is not voiced again by --unit (2026-12-28: a clip in review is
       // not in the course yet, so it used to be voiced, and refused, again).
-      // --redo-requested (FR-023): also the clips with no take to use, the last one sent back,
+      // --redo-requested (FR-023): also the clips whose takes were all sent back,
       // voiced as a new version after the backend's latest.
       const backendVersion = new Map<string, number>();
       const redo = new Set<string>();

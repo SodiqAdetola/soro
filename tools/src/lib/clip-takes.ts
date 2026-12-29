@@ -9,13 +9,26 @@ export type ClipRow = {
   version: number;
   approval_status: string;
   withdrawn?: boolean;
-  provenance?: { sourceItemVersion?: number } | null | undefined;
+  provenance?:
+    { sourceItemVersion?: number; take?: { index: number; of: number } } | null | undefined;
 };
 
+/** The takes voiced together with the newest version: going back, their take numbers fall. */
+function newestTakes<T extends ClipRow>(sorted: readonly T[]): T[] {
+  const out = sorted.slice(0, 1);
+  for (const row of sorted.slice(1)) {
+    const [later, take] = [out.at(-1)!.provenance?.take, row.provenance?.take];
+    if (!later || !take || take.of !== later.of || take.index >= later.index) break;
+    out.push(row);
+  }
+  return out;
+}
+
 /**
- * Of one text's clip versions: the newest still to decide, else the newest approved, else the
- * newest. A withdrawn clip, or one made from an earlier version of the text than the newest clip
- * was, stands only when nothing else does.
+ * Of one text's clip versions: the newest still to decide, else the approved one of the takes
+ * voiced last, else the newest. An approved clip older than those takes does not stand: sending all
+ * of them back asks for a new one. Nor does a withdrawn clip, or one of an earlier version of the
+ * text than the newest clip's.
  */
 export function standingClip<T extends ClipRow>(rows: readonly T[]): T | undefined {
   const sorted = [...rows].sort((a, b) => b.version - a.version);
@@ -26,7 +39,7 @@ export function standingClip<T extends ClipRow>(rows: readonly T[]): T | undefin
   );
   return (
     usable.find((r) => UNDECIDED.has(r.approval_status)) ??
-    usable.find((r) => r.approval_status === 'approved') ??
+    newestTakes(sorted).find((r) => r.approval_status === 'approved' && usable.includes(r)) ??
     newest
   );
 }

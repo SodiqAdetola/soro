@@ -219,8 +219,8 @@ Principle IV evidence).
 - Takes are successive versions of one audio item (001 T300). Picking take *n* records
   `approve` on version *n* and `changes_requested` on the other takes still in review, with the
   note "another take chosen". This uses `content_review_decision` per version, unchanged.
-- The clip a text stands on (added 2026-12-29) is its newest version still to decide, else its
-  newest approved one, else its newest. Status, the review queue and voicing share this rule
+- The clip a text stands on (added 2026-12-29) is its newest version still to decide, else the
+  approved one of the takes voiced last, else its newest. Status, the review queue and voicing share this rule
   (tools/src/lib/clip-takes.ts): with take 1 approved and take 2 passed over, the clip is done, and
   is never voiced again as if it had been sent back.
 - "Request a new take" says none of the takes will do: it records `changes_requested` with the

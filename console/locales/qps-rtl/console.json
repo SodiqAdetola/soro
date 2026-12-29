@@ -632,6 +632,7 @@
       "title": "‮Spend this month‬",
       "draft": "‮Drafting text‬",
       "voice": "‮Voice audio‬",
+      "check": "‮Language check‬",
       "amount": "‮$‬{spent}‮ of $‬{limit}",
       "reached": "‮Cap reached: $‬{spent}‮ of $‬{limit}",
       "none": "‮No spending caps are in force this month.‬",
