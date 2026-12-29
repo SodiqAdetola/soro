@@ -6,7 +6,12 @@ import { Icon } from './Icon.tsx';
 import { Text } from './Text.tsx';
 import { useStyles, useTheme, type Theme } from './theme.tsx';
 
-export type Segment<K extends string> = { key: K; label: string };
+export type Segment<K extends string> = {
+  key: K;
+  label: string;
+  /** Spoken instead of `label`, when that is a symbol or a number such as "0.9×". */
+  accessibilityLabel?: string;
+};
 
 export function SegmentedControl<K extends string>({
   segments,
@@ -39,7 +44,7 @@ export function SegmentedControl<K extends string>({
             key={s.key}
             testID={testID ? `${testID}-${s.key}` : undefined}
             accessibilityRole="radio"
-            accessibilityLabel={s.label}
+            accessibilityLabel={s.accessibilityLabel ?? s.label}
             accessibilityState={{ checked: on, disabled: !!disabled }}
             disabled={disabled}
             onPress={() => onChange(s.key)}

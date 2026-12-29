@@ -147,9 +147,9 @@ describe('the listening components', () => {
       const p = players[0]!;
       expect(p.play).toHaveBeenCalledTimes(14);
       expect(p.seekTo).toHaveBeenCalledTimes(14);
-      expect(p.setPlaybackRate.mock.calls.at(-1)).toEqual([0.7, 'high']);
-      expect(p.setPlaybackRate.mock.calls[0]).toEqual([1, 'high']);
-      expect(screen.getByText('0.7×')).toBeTruthy();
+      expect(p.setPlaybackRate.mock.calls.at(-1)).toEqual([0.65, 'high']);
+      expect(p.setPlaybackRate.mock.calls[0]).toEqual([0.9, 'high']);
+      expect(screen.getByText('0.65×')).toBeTruthy();
     });
 
     it('can still replay while feedback shows', async () => {

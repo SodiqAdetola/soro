@@ -9,7 +9,7 @@
 # skipped from the start: the dev course has no speech source (us3-speech-off.yaml).
 #
 # Maestro cannot hear audio. The flow checks that play and slow play can be pressed again and
-# again without the exercise changing or the controls disabling (unlimited replay), that "0.7×" is
+# again without the exercise changing or the controls disabling (unlimited replay), that "0.65×" is
 # shown, and the learner-visible effects of "can't listen now" and the listening switch. Whether
 # slow play keeps its pitch is the native-speaker listening test (research R-08), heard on the
 # iPhone 15.
@@ -42,7 +42,7 @@ appId: ${APP_ID}
 
 # Scenario 1: unlimited replay at normal and slow speed. l3.e01 choose what you hear ("A").
 - assertVisible: 'Choose what you hear'
-- assertVisible: '0.7×'
+- assertVisible: '0.65×'
 - repeat:
     times: 5
     commands:

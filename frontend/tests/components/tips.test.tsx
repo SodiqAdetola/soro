@@ -89,7 +89,7 @@ describe('TipSheet', () => {
     ]);
     // One clip at a time: the first is freed when the second starts.
     expect(players[0]!.remove).toHaveBeenCalled();
-    expect(players[0]!.setPlaybackRate).toHaveBeenCalledWith(1, 'high');
+    expect(players[0]!.setPlaybackRate).toHaveBeenCalledWith(0.9, 'high');
   });
 
   it('shows no play button for an example without audio', async () => {

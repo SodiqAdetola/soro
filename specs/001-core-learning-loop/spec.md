@@ -911,6 +911,12 @@ Tips are course content data, validated by content-schema and checked by the pac
   language's grapheme-to-phoneme adapter, configured in its bundle. The displayed text and the
   approved transcript never change, the pronunciation input is never shown to learners, and the
   clip's provenance records which input was used. No code path names a language.
+- **FR-107**: Learners MUST be able to choose how fast target-language audio plays, with an "Audio
+  speed" setting in Settings → Lessons: 0.75×, 0.9× or 1× of the recorded speed, 0.9× by default
+  (decided 2026-12-28). It MUST apply to every clip in every language (prompts, listening exercises,
+  tiles, options, word hints, Tips and guidebook phrases), keep the pitch unchanged, work offline and
+  sync with the other learner settings. Slow play MUST stay noticeably slower than the chosen speed, and
+  never below 0.6×.
 
 **Curriculum design and content production (decided 2026-11-30)**
 
@@ -1699,3 +1705,5 @@ No rule in this group or the next two may name a language. "The maintainer" is t
     the fixed pass bar, is still required before release.
   - Designed voices expire after a year unused: design descriptions and reference sample clips are
     kept (the Voices assumption). English lines for the characters are a future spec.
+- Revision 2026-12-28 (playback speed): target-language audio plays at 0.9× by default, with an
+  "Audio speed" setting (0.75×, 0.9×, 1×), pitch preserved, synced (FR-107).

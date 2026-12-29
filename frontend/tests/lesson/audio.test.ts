@@ -1,6 +1,5 @@
-// T107: the audio player service. Unlimited replay at normal and slow speed with pitch
-// correction; a clip that cannot load is reported once as a media failure.
-import { createClip, RATES, type PlayerLike } from '../../src/lesson/audio.ts';
+// T107: the audio player service. Unlimited replay at any rate with pitch correction; a clip that cannot load is reported once as a media failure.
+import { createClip, type PlayerLike } from '../../src/lesson/audio.ts';
 
 jest.mock('expo-audio', () => ({
   createAudioPlayer: jest.fn(),
@@ -41,21 +40,20 @@ describe('createClip', () => {
   it('replays without limit, from the start each time', async () => {
     const p = fakePlayer();
     const clip = createClip('file:///a.m4a', { onFailure: jest.fn() }, () => p);
-    for (let i = 0; i < 25; i++) await clip.play('normal');
+    for (let i = 0; i < 25; i++) await clip.play(0.9);
     expect(p.play).toHaveBeenCalledTimes(25);
     expect(p.seekTo).toHaveBeenCalledTimes(25);
     expect(p.seekTo).toHaveBeenLastCalledWith(0);
   });
 
-  it('plays slow at 0.7 with high-quality pitch correction, and normal at 1', async () => {
+  it('plays at the rate asked for each time, with high-quality pitch correction', async () => {
     const p = fakePlayer();
     const clip = createClip('file:///a.m4a', { onFailure: jest.fn() }, () => p);
-    await clip.play('slow');
-    expect(p.setPlaybackRate).toHaveBeenLastCalledWith(0.7, 'high');
-    await clip.play('normal');
-    expect(p.setPlaybackRate).toHaveBeenLastCalledWith(1, 'high');
-    await clip.play('slow');
-    expect(p.setPlaybackRate).toHaveBeenLastCalledWith(RATES.slow, 'high');
+    for (const rate of [0.65, 0.9, 1]) {
+      await clip.play(rate);
+      expect(p.setPlaybackRate).toHaveBeenLastCalledWith(rate, 'high');
+    }
+    expect(p.shouldCorrectPitch).toBe(true);
     expect(p.play).toHaveBeenCalledTimes(3);
   });
 
@@ -63,7 +61,7 @@ describe('createClip', () => {
     const onFailure = jest.fn();
     const clip = createClip(undefined, { onFailure }, jest.fn());
     await flush();
-    await clip.play('normal');
+    await clip.play(0.9);
     expect(onFailure).toHaveBeenCalledTimes(1);
   });
 
@@ -82,7 +80,7 @@ describe('createClip', () => {
     const clip = createClip('file:///a.m4a', { onFailure }, () => p);
     p.emit({ error: 'file not found' });
     p.emit({ error: 'file not found' });
-    await clip.play('normal');
+    await clip.play(0.9);
     expect(onFailure).toHaveBeenCalledTimes(1);
     expect(p.play).not.toHaveBeenCalled();
   });
@@ -91,7 +89,7 @@ describe('createClip', () => {
     const p = fakePlayer();
     p.seekTo.mockImplementation(() => Promise.reject(new Error('not loaded')));
     const onFailure = jest.fn();
-    await createClip('file:///a.m4a', { onFailure }, () => p).play('normal');
+    await createClip('file:///a.m4a', { onFailure }, () => p).play(0.9);
     expect(onFailure).toHaveBeenCalledTimes(1);
   });
 
@@ -110,7 +108,7 @@ describe('createClip', () => {
     const clip = createClip('file:///a.m4a', { onFailure }, () => p);
     clip.release();
     clip.release();
-    await clip.play('normal');
+    await clip.play(0.9);
     p.emit({ error: 'late' });
     expect(p.remove).toHaveBeenCalledTimes(1);
     expect(p.play).not.toHaveBeenCalled();

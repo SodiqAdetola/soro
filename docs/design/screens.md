@@ -43,7 +43,7 @@ Global rules for every screen:
 
 ## 4. Exercise: listen and repeat (speaking)
 - Title "Say this phrase".
-- Card (`surface`, `radius-l`, `shadow-raised` in light): play and slow-play buttons (slow shows "0.7×"), the phrase in `target-hero`, the gloss in `body-s` muted, and a live status line ("2 of 4 words heard" with a check icon in `correct`).
+- Card (`surface`, `radius-l`, `shadow-raised` in light): play and slow-play buttons (slow shows its rate, "0.65×" at the default audio speed), the phrase in `target-hero`, the gloss in `body-s` muted, and a live status line ("2 of 4 words heard" with a check icon in `correct`).
 - Per-word state inside the phrase: recognised words in `correct` with a thick underline; not-yet-heard words in `text`; upcoming words in `text-muted`. Never colour alone: the underline and the status line carry it too.
 - Centre: a 112px microphone button. Idle = `primary`; listening = `accent` with a soft double ring and the label "Listening…".
 - Bottom bar: text button "Can’t speak now" (`link`), no primary button (the attempt is judged automatically).
@@ -106,7 +106,7 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 - **Built** (T296): deleting a lesson of a completed unit asks first, in place on its card: "Reviews use this lesson. If you delete it, they leave it out until you download it again.", then a `secondary` "Delete anyway" and a ghost "Keep it". Other lessons delete at once, as before. The app never deletes a download by itself; missing packs of completed units come back quietly in the background, never ones the learner deleted.
 
 ## 12. Listening exercises (Phase 6, T108; not from a mockup)
-- Type, choose and build what you hear share one layout: the instruction in `title` ("Type what you hear", "Choose what you hear", "Build what you hear from the words below"), the listen card (screens.md 4's play and slow-play buttons, "0.7×", on a `surface` card), then the answer: an `AnswerField`, `ChoiceOption`s, or the word bank's answer line and tiles.
+- Type, choose and build what you hear share one layout: the instruction in `title` ("Type what you hear", "Choose what you hear", "Build what you hear from the words below"), the listen card (screens.md 4's play and slow-play buttons, "0.65×" at the default audio speed, on a `surface` card), then the answer: an `AnswerField`, `ChoiceOption`s, or the word bank's answer line and tiles.
 - Below the answer, the accessible alternative as a ghost button (FR-032): "Skip this exercise" skips it without penalty. Only while a screen reader is running, or with "I can't use audio" on, an exercise whose alternative is a text version shows "Show as text" instead, which reveals a `surface-sunken` "Text version" card (decided 2026-11-29: the text version is not offered to everyone, so it cannot be used to bypass listening practice).
 - Bottom bar: "Can't listen now" (full-width ghost, `link`) above Check. It skips the rest of the lesson's listening (FR-027).
 - **Autoplay (Phase 7A, T238; amended 2026-11-30)**: the listen card plays its clip once as the exercise opens, unless a screen reader is running (so it is never talked over), "Autoplay audio" is off, "I can't use audio" is on, or listening is off or skipped. It waits for a Tip sheet over the exercise to close. Play and slow play work as before.
@@ -127,6 +127,7 @@ Same as screen 1 in the dark theme: the page is a deep slate with a faint indigo
 - **Tiles and options**: Yorùbá word-bank tiles and answer options show a small speaker icon after the word (16px, `text-muted`). The tap that places, removes or selects them also plays them; one clip plays at a time. With "I can't use audio" on there is no icon and nothing plays.
 - **Word hints**: in a Yorùbá prompt sentence, each word that is a learning item of the lesson has a dotted `border-strong` underline. Tapping it plays the word and opens a WordHint under the sentence, its pointer towards the word, with the meaning and a close button. Tapping another word moves it; tapping anywhere else, or close, dismisses it. A word whose meaning or form is the answer being tested has no hint. Screen readers read each hinted word as a button, "word, meaning".
 - **Settings → Lessons**: "Autoplay audio" (on by default, synced) sits after "Listening exercises" (7).
+- **Audio speed** (T304; FR-107): directly after "Autoplay audio", the label "Audio speed", "How fast words and sentences play" in `body-s` `text-muted`, and a SegmentedControl: "0.75×", "0.9×" (default), "1×". Screen readers hear "0.75 times, slower", "0.9 times, slightly slower" and "1 times, as recorded". Every clip plays at the chosen speed with its pitch unchanged; the slow-play button shows its own rate: 0.6×, 0.65× or 0.7×. Hidden, like "Listening exercises", when no installed course has audio.
 
 ## 16. Course path: unit header, review nodes and score (Phase 8e, T274; not from a mockup)
 - Top bar: the title, then the `ScoreChip` ("Score 25 · A1") under it at the start; the Downloads button stays at the end. The chip opens a short explanation sheet.
