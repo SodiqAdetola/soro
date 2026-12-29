@@ -34,6 +34,7 @@ import { contentRoot, coursesRoot, draftsRoot } from '../lib/paths.ts';
 import { migrateRecords } from '../lib/record-migrations.ts';
 import { mediaCheck } from '../validators/clip.ts';
 import { contentPullCommand } from './content-pull.ts';
+import { readTemplates, unapprovedTemplates } from './templates.ts';
 
 export type DoctorLevel = 'fault' | 'attention' | 'note';
 export type DoctorProblem = {
@@ -183,6 +184,19 @@ export function doctorCommand(deps: DoctorDeps = defaultDoctorDeps()): Command {
       if (!courseIds.length) {
         report('fault', 'NO_COURSES', [courses], () => `No course was found in ${courses}.`);
       }
+      const templates = readTemplates(contentRoot(values, ctx));
+      report(
+        'attention',
+        'TEMPLATES_NOT_APPROVED',
+        !templates
+          ? ['templates.json']
+          : templates.templates.length
+            ? []
+            : unapprovedTemplates(templates),
+        () =>
+          'No kind of exercise is approved yet, so no unit’s lessons can be made. Approving them is the maintainer’s decision.',
+        { fix: 'soro templates approve --reviewer <your reviewer ID>' },
+      );
       const byLanguage = new Map<string, { bundle: LoadedBundle; rows: Row[] }>();
       const course = new Map<string, { targetLanguage: string; baseLanguage: string }>();
       for (const id of courseIds) {

@@ -16,6 +16,13 @@
 // section's for a plan unit not generated yet (absent when the spine cannot be read).
 // `sentencePlan` (2026-12-28), for a unit in the plan: how many sentences it should have, and how
 // many are enough, by the plan's sentence rules.
+// Added 2026-12-29:
+// - `heldBack`: items, sentences and clips with a part a system fault holds back (`soro faults
+//   list`). They are in no other count, since nobody is to review, correct or draft them again.
+// - `redrafts`: learning items approved in the course that have a newer draft in review.
+// - `texts`: the unit's goal and scenario, for a unit in the plan.
+// - `lessons`: `none` until `soro course generate` makes them, `outOfDate` once it would make
+//   others from what is approved now; `lessonsBlocked` says why none can be made.
 // `ready` is what `pack build --env prod` asks of the unit: everything voiced, a spot check that
 // covers its current scope (lib/spot-check.ts, the build's own rule) and, for a designed course,
 // its section's design approved.
@@ -34,13 +41,16 @@ import {
   type CoursePlan,
   type SpotCheck,
 } from '@soro/content-schema';
-import { get, type FetchFn } from '../lib/backend.ts';
+import { get, getAll, type FetchFn } from '../lib/backend.ts';
 import { failed, UsageError, type Command, type Outcome } from '../lib/command.ts';
 import { spineFile } from '../lib/content-roots.ts';
-import { currentDraftRecords, readDraftRuns } from '../lib/draft-records.ts';
+import { currentDraftRecords, readDraftRuns, redraftsOf, UNDECIDED } from '../lib/draft-records.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 import { languageHasVoices } from '../lib/voices.ts';
 import { readCourseForSpotCheck, unitScope } from '../lib/spot-check.ts';
+import { unitsWithTexts, unitTextIds } from '../lib/unit-texts.ts';
+import { generateCourse, loadGenerationInput } from './course-generate.ts';
+import { readTemplates } from './templates.ts';
 
 type Raw = Record<string, unknown>;
 type Row = {
@@ -150,6 +160,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
       const course = JSON.parse(readFileSync(path.join(dir, 'course.json'), 'utf8')) as {
         courseId: string;
         targetLanguage: string;
+        baseLanguage: string;
         sections: {
           sectionId: string;
           cefrLevel?: CefrLevel;
@@ -163,9 +174,13 @@ export function statusCommand(fetchFn: FetchFn): Command {
       const courseLearning = readList(dir, 'learning-items.json');
       const courseSentences = readList(dir, 'sentences.json');
       const drafts = draftsRoot(values, ctx);
-      const current = drafts.ok
-        ? currentDraftRecords(readDraftRuns(path.join(drafts.dir, course.courseId)))
-        : { learningItems: new Map(), sentences: new Map() };
+      const runsDir = drafts.ok ? path.join(drafts.dir, course.courseId) : undefined;
+      const runs = runsDir ? readDraftRuns(runsDir) : [];
+      const current = currentDraftRecords(runs);
+      const redrafts = [...redraftsOf(courseLearning as never, runs).values()].map(
+        (r) => r as unknown as Raw,
+      );
+      const madeTexts = runsDir ? unitsWithTexts(runsDir) : new Map<string, string[]>();
       const known = (list: Raw[], key: string) => new Set(list.map((o) => String(o[key])));
       const learning = [
         ...courseLearning,
@@ -240,7 +255,16 @@ export function statusCommand(fetchFn: FetchFn): Command {
         ...learning.map((o) => ({ o, kind: 'learningItem' as const })),
         ...sentences.map((o) => ({ o, kind: 's' as const })),
       ].filter(({ o }) => wanted(String(o.unitId)));
-      const textIds = owners.flatMap(({ o, kind }) => partsOf(o, kind).text);
+      const goalIds = (u: string) => Object.values(unitTextIds(course.baseLanguage, u));
+      const textIds = [
+        ...owners.flatMap(({ o, kind }) => partsOf(o, kind).text),
+        ...redrafts
+          .filter((o) => wanted(String(o.unitId)))
+          .flatMap((o) => partsOf(o, 'learningItem').text),
+        ...units
+          .filter((u) => wanted(u.unitId) && madeTexts.has(u.unitId))
+          .flatMap((u) => goalIds(u.unitId)),
+      ];
       const targetIds = owners.flatMap(({ o, kind }) => partsOf(o, kind).target);
       const text = await latest(fetchFn, ctx, textIds, false);
       if (!text.ok) return text.outcome;
@@ -248,6 +272,10 @@ export function statusCommand(fetchFn: FetchFn): Command {
         ? await latest(fetchFn, ctx, targetIds, true)
         : { ok: true as const, rows: new Map<string, Row>() };
       if (!clips.ok) return clips.outcome;
+      const faulty = await openFaults(fetchFn, ctx, [course.targetLanguage, course.baseLanguage]);
+      const isHeld = (row: Row | undefined) =>
+        !!row && UNDECIDED.has(row.approval_status) && faulty.has(`${row.item_id}@${row.version}`);
+      const lessonsOf = lessonStates(dir, root, values, ctx);
 
       const out = units
         .filter((u) => wanted(u.unitId))
@@ -260,10 +288,16 @@ export function statusCommand(fetchFn: FetchFn): Command {
             : undefined;
           const sentencePlan = plannedUnits?.find((p) => p.unitId === u.unitId)?.sentencePlan;
           const counts = { items: zero(), sentences: zero(), clips: zero() };
+          const heldBack = { items: 0, sentences: 0, clips: 0 };
           let allVoiced = true;
           const clipSeen = new Set<string>();
           for (const { o, kind } of owners.filter(({ o }) => String(o.unitId) === u.unitId)) {
             const p = partsOf(o, kind);
+            if (p.text.some((id) => isHeld(text.rows.get(id)))) {
+              heldBack[kind === 'learningItem' ? 'items' : 'sentences']++;
+              allVoiced = false;
+              continue;
+            }
             let b = least(p.text.map((id) => bucketOf(text.rows.get(id)?.approval_status)));
             if (b === 'approved') {
               const voiced = p.target.every(
@@ -277,6 +311,10 @@ export function statusCommand(fetchFn: FetchFn): Command {
               const c = clips.rows.get(id);
               if (!c || clipSeen.has(c.item_id)) continue;
               clipSeen.add(c.item_id);
+              if (isHeld(c)) {
+                heldBack.clips++;
+                continue;
+              }
               let cb = bucketOf(c.approval_status);
               if (cb === 'approved' && packVersion !== undefined) cb = 'released';
               counts.clips[cb]++;
@@ -287,6 +325,21 @@ export function statusCommand(fetchFn: FetchFn): Command {
           const covers =
             spotCheckCoverage(unitScope(spot, u.unitId), spot.checks as SpotCheck[]).status ===
             'covered';
+          const status = (id: string) => text.rows.get(id)?.approval_status;
+          const more = {
+            ...(heldBack.items + heldBack.sentences + heldBack.clips ? { heldBack } : {}),
+            ...(plannedUnits?.some((p) => p.unitId === u.unitId)
+              ? { texts: textsState(goalIds(u.unitId).map(status)) }
+              : {}),
+            redrafts: redrafts.filter(
+              (o) =>
+                String(o.unitId) === u.unitId &&
+                partsOf(o, 'learningItem').text.some((id) =>
+                  ['auto_checked', 'in_review'].includes(status(id) ?? ''),
+                ),
+            ).length,
+            lessons: lessonsOf(u.unitId, !u.planned),
+          };
           if (u.planned) {
             return {
               unitId: u.unitId,
@@ -295,6 +348,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
               ...(u.planned.level ? { sectionLevel: u.planned.level } : {}),
               sectionApproved: u.planned.approved,
               generated: false,
+              ...more,
               counts,
               ...(sentencePlan ? { sentencePlan } : {}),
               spotCheck: { ...(last ? { at: last.at } : {}), coversCurrentScope: covers },
@@ -319,6 +373,7 @@ export function statusCommand(fetchFn: FetchFn): Command {
             ...(u.section.cefrLevel ? { sectionLevel: u.section.cefrLevel } : {}),
             sectionApproved,
             generated: true,
+            ...more,
             counts,
             ...(sentencePlan ? { sentencePlan } : {}),
             spotCheck: { ...(last ? { at: last.at } : {}), coversCurrentScope: covers },
@@ -328,11 +383,79 @@ export function statusCommand(fetchFn: FetchFn): Command {
         });
       return {
         ok: true,
-        data: { courseId: course.courseId, languageCode: course.targetLanguage, units: out },
+        data: {
+          courseId: course.courseId,
+          languageCode: course.targetLanguage,
+          units: out,
+          ...(plannedUnits && !readTemplates(root)?.templates.length
+            ? { lessonsBlocked: 'templates' }
+            : {}),
+        },
         errors: [],
         warnings: [],
       };
     },
+  };
+}
+
+/** The unit's goal and scenario together: their least advanced state; `none` until made. */
+function textsState(statuses: (string | undefined)[]) {
+  if (statuses.every((s) => s === 'approved')) return 'approved';
+  if (statuses.some((s) => s === undefined)) return 'none';
+  if (statuses.some((s) => s === 'changes_requested')) return 'changesRequested';
+  return statuses.some((s) => s === 'drafted') ? 'drafted' : 'inReview';
+}
+
+/** The item versions a system fault holds back. A database from before 0016_system_faults.sql has
+ * no such table: nothing is held back there, and `soro doctor` says it is behind. */
+async function openFaults(
+  fetchFn: FetchFn,
+  ctx: Parameters<Command['run']>[1],
+  languages: string[],
+): Promise<Set<string>> {
+  const r = await getAll(
+    fetchFn,
+    ctx,
+    `/rest/v1/content_item_faults?select=item_id,version&resolved_at=is.null&language_code=in.(${languages.map(encodeURIComponent).join(',')})&order=id`,
+  );
+  return new Set(
+    r.ok
+      ? (r.data as { item_id: string; version: number }[]).map((x) => `${x.item_id}@${x.version}`)
+      : [],
+  );
+}
+
+/** Whether each unit's lessons are made and still what would be made from the approved content. A
+ * course without a plan is hand-made: its lessons are its own. */
+function lessonStates(
+  dir: string,
+  root: string,
+  values: Parameters<Command['run']>[0],
+  ctx: Parameters<Command['run']>[1],
+): (unitId: string, generated: boolean) => 'none' | 'made' | 'outOfDate' {
+  let fresh: ReturnType<typeof generateCourse> | undefined;
+  let input: ReturnType<typeof loadGenerationInput> | undefined;
+  return (unitId, generated) => {
+    if (!generated) return 'none';
+    if (!existsSync(path.join(dir, 'plan.json'))) return 'made';
+    if (!input) {
+      const spine = spineFile(values, ctx, dir);
+      input = spine.ok
+        ? loadGenerationInput(dir, root, spine.file)
+        : failed(spine.code, spine.message);
+      if (!('ok' in input)) fresh = generateCourse(input);
+    }
+    if (!fresh || 'ok' in input || fresh.errors.some((e) => e.unitId === unitId))
+      return 'outOfDate';
+    const of = (files: { lessons: Raw[]; exercises: unknown[] }) => {
+      const lessons = files.lessons.filter((l) => l.unitId === unitId);
+      const used = new Set(lessons.flatMap((l) => ids(l.exerciseIds)));
+      return JSON.stringify([
+        lessons,
+        (files.exercises as Raw[]).filter((e) => used.has(String(e.exerciseId))),
+      ]);
+    };
+    return of(fresh) === of(input) ? 'made' : 'outOfDate';
   };
 }
 

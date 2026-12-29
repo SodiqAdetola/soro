@@ -26,6 +26,7 @@ type Validation = { score: number; verdict: string; checks: Check[] } | null;
 type QueueUnit = {
   sentenceId?: string;
   learningItemId?: string;
+  unitTexts?: string;
   /** The unit, as the queue gives it (drafted content is in no course file yet). */
   unitId?: string;
   pass: string;
@@ -40,7 +41,8 @@ type QueueUnit = {
   }[];
 };
 
-export type Role = 'form' | 'meaning' | 'sentence' | 'translation' | 'acceptedAnswer' | 'tile';
+export type Role =
+  'form' | 'meaning' | 'sentence' | 'translation' | 'acceptedAnswer' | 'tile' | 'goal' | 'scenario';
 export type Direction = 'targetToBase' | 'baseToTarget';
 
 export type Part = {
@@ -58,7 +60,8 @@ export type Part = {
 };
 
 export type TextReviewEntry = {
-  kind: 'learningItem' | 'sentence';
+  /** `unitTexts`: the unit's goal and scenario, from its plan (2026-12-29). */
+  kind: 'learningItem' | 'sentence' | 'unitTexts';
   id: string;
   unitId: string;
   languageCode: string;
@@ -69,6 +72,8 @@ export type TextReviewEntry = {
 
 /** The command's part roles as data-model.md names them. */
 const ROLES: Record<string, { role: Role; direction?: Direction }> = {
+  goal: { role: 'goal' },
+  scenario: { role: 'scenario' },
   form: { role: 'form' },
   meaning: { role: 'meaning' },
   target: { role: 'sentence' },
@@ -138,8 +143,8 @@ export function toTextReviewEntries(
       }
     }
     out.push({
-      kind: u.sentenceId ? 'sentence' : 'learningItem',
-      id: (u.sentenceId ?? u.learningItemId)!,
+      kind: u.sentenceId ? 'sentence' : u.unitTexts ? 'unitTexts' : 'learningItem',
+      id: (u.sentenceId ?? u.unitTexts ?? u.learningItemId)!,
       unitId: opts.unitId,
       languageCode:
         parts.find((p) => p.role === 'sentence' || p.role === 'form')?.languageCode ??

@@ -8,6 +8,17 @@ import { operation } from '../operation.ts';
 import { courseFor } from './common.ts';
 
 export const dashboardOperations = [
+  // `soro doctor` (added 2026-12-29): read-only. What it finds is its answer, so a fault it reports
+  // is not a refusal of the call.
+  operation({
+    method: 'GET',
+    path: '/doctor',
+    gateway: 'O',
+    async handle({ run }) {
+      const r = await run('doctor', {});
+      return r.data ? { ...r, ok: true, errors: [] } : r;
+    },
+  }),
   // Whether the last changes are in the content repository (saver.ts; added 2026-12-29).
   operation({
     method: 'GET',

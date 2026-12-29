@@ -14,14 +14,24 @@ export function courseFor(
   config: BridgeConfig,
   session: Session,
   courseId: string,
-): { ok: true; dir: string; targetLanguage: string } | { ok: false; result: ApiResult } {
+):
+  | { ok: true; dir: string; targetLanguage: string; baseLanguage: string }
+  | { ok: false; result: ApiResult } {
   const root = config.roots.courses;
   const file = root && ID.test(courseId) ? path.join(root, courseId, 'course.json') : undefined;
   if (!file || !existsSync(file)) {
     return { ok: false, result: asResult(refuse(404, 'COURSE_NOT_FOUND', courseId)) };
   }
-  const course = JSON.parse(readFileSync(file, 'utf8')) as { targetLanguage?: string };
+  const course = JSON.parse(readFileSync(file, 'utf8')) as {
+    targetLanguage?: string;
+    baseLanguage?: string;
+  };
   const refused = requireLanguage(session, course.targetLanguage ?? '');
   if (refused) return { ok: false, result: asResult(refused) };
-  return { ok: true, dir: path.dirname(file), targetLanguage: course.targetLanguage! };
+  return {
+    ok: true,
+    dir: path.dirname(file),
+    targetLanguage: course.targetLanguage!,
+    baseLanguage: course.baseLanguage ?? '',
+  };
 }

@@ -50,6 +50,7 @@ import {
   redraftsOf,
   supersededItemIds,
 } from '../lib/draft-records.ts';
+import { unitsWithTexts } from '../lib/unit-texts.ts';
 import type { Issue } from '../lib/issues.ts';
 import { contentRoot, coursesRoot, draftsRoot, findCourseDir } from '../lib/paths.ts';
 
@@ -122,6 +123,8 @@ type Part = { role: string; itemId: string };
 type ReviewUnit = {
   sentenceId?: string;
   learningItemId?: string;
+  /** The unit's goal and scenario (lib/unit-texts.ts). */
+  unitTexts?: string;
   unitId: string;
   text: Part[];
   target: string[];
@@ -187,10 +190,23 @@ function courseUnits(values: Values, ctx: Context, pass: Pass): ReviewUnit[] | O
   const drafts = draftsRoot(values, ctx);
   const runs = drafts.ok ? readDraftRuns(path.join(drafts.dir, values.course)) : [];
   const redrafts = pass === 'text' ? redraftsOf(items.data, runs) : new Map<string, LearningItem>();
-  const units = [
+  const units: ReviewUnit[] = [
     ...sentences.data.map(sentenceUnit),
     ...items.data.map((li) => learningItemUnit(redrafts.get(li.learningItemId) ?? li)),
   ];
+  if (pass === 'text' && drafts.ok) {
+    for (const [unitId, [goal, scenario]] of unitsWithTexts(path.join(drafts.dir, values.course))) {
+      units.push({
+        unitTexts: unitId,
+        unitId,
+        text: [
+          { role: 'goal', itemId: goal! },
+          { role: 'scenario', itemId: scenario! },
+        ],
+        target: [],
+      });
+    }
+  }
   const current = currentDraftRecords(runs);
   const inCourse = new Set(
     units.map((u) => (u.sentenceId ? `s:${u.sentenceId}` : `l:${u.learningItemId}`)),
@@ -376,7 +392,9 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
           out.push({
             ...(unit.sentenceId
               ? { sentenceId: unit.sentenceId }
-              : { learningItemId: unit.learningItemId }),
+              : unit.unitTexts
+                ? { unitTexts: unit.unitTexts }
+                : { learningItemId: unit.learningItemId }),
             unitId: unit.unitId,
             pass,
             parts: r.parts.map(({ row, ...p }) => ({
@@ -496,12 +514,13 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
     summary:
       'Approve or request changes, under the policy in force: one item, or every part of a sentence or learning item in one pass.',
     usage:
-      'soro review decide (--item <id> [--version <n>] | --sentence <id> | --learning-item <id>) [--pass text|audio] (--approve | --request-changes) [--except <id,…>] [--note <text>] [--course <id>] [--courses <dir>] [--drafts <dir>] [--content <dir>]',
+      'soro review decide (--item <id> [--version <n>] | --sentence <id> | --learning-item <id> | --unit-texts <unit id>) [--pass text|audio] (--approve | --request-changes) [--except <id,…>] [--note <text>] [--course <id>] [--courses <dir>] [--drafts <dir>] [--content <dir>]',
     options: {
       item: { type: 'string' },
       version: { type: 'string' },
       sentence: { type: 'string' },
       'learning-item': { type: 'string' },
+      'unit-texts': { type: 'string' },
       pass: { type: 'string' },
       except: { type: 'string' },
       approve: { type: 'boolean' },
@@ -513,11 +532,13 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
       content: { type: 'string' },
     },
     async run(values, ctx): Promise<Outcome> {
-      const targets = ['item', 'sentence', 'learning-item'].filter(
+      const targets = ['item', 'sentence', 'learning-item', 'unit-texts'].filter(
         (k) => typeof values[k] === 'string',
       );
       if (targets.length !== 1) {
-        throw new UsageError('give exactly one of --item, --sentence or --learning-item');
+        throw new UsageError(
+          'give exactly one of --item, --sentence, --learning-item or --unit-texts',
+        );
       }
       if (!values.approve === !values['request-changes']) {
         throw new UsageError('give exactly one of --approve or --request-changes');
@@ -534,11 +555,19 @@ export function reviewCommands(fetchFn: FetchFn, now: () => Date = () => new Dat
         if (!Array.isArray(units)) return units;
         const id = values[targets[0]!] as string;
         const unit = units.find((u) =>
-          targets[0] === 'sentence' ? u.sentenceId === id : u.learningItemId === id,
+          targets[0] === 'sentence'
+            ? u.sentenceId === id
+            : targets[0] === 'unit-texts'
+              ? u.unitTexts === id
+              : u.learningItemId === id,
         );
         if (!unit) {
           return failed(
-            targets[0] === 'sentence' ? 'SENTENCE_NOT_FOUND' : 'LEARNING_ITEM_NOT_FOUND',
+            targets[0] === 'sentence'
+              ? 'SENTENCE_NOT_FOUND'
+              : targets[0] === 'unit-texts'
+                ? 'UNIT_NOT_FOUND'
+                : 'LEARNING_ITEM_NOT_FOUND',
             id,
           );
         }

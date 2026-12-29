@@ -14,6 +14,7 @@ export const decisionBody = z.strictObject({
   target: z.union([
     z.strictObject({ sentence: id }),
     z.strictObject({ learningItem: id }),
+    z.strictObject({ unitTexts: id }),
     z.strictObject({ item: id }),
   ]),
   version: z.int().min(1).optional(),
@@ -38,6 +39,7 @@ export const decisionOperations = [
         course: body.courseId,
         ...('sentence' in t ? { sentence: t.sentence } : {}),
         ...('learningItem' in t ? { 'learning-item': t.learningItem } : {}),
+        ...('unitTexts' in t ? { 'unit-texts': t.unitTexts } : {}),
         ...('item' in t ? { item: t.item } : {}),
         ...(body.version !== undefined ? { version: String(body.version) } : {}),
         pass: body.pass,

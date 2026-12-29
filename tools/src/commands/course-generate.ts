@@ -51,6 +51,7 @@ import { spineFile } from '../lib/content-roots.ts';
 import type { Issue } from '../lib/issues.ts';
 import { coverageShortfalls, unitCoverage } from '../lib/sentence-coverage.ts';
 import { contentRoot, coursesRoot, findCourseDir, isPublicLocation } from '../lib/paths.ts';
+import { unitTextIds } from '../lib/unit-texts.ts';
 
 type Json = Record<string, unknown>;
 const readJson = <T = unknown>(f: string, fallback?: T): T =>
@@ -253,9 +254,10 @@ export function generateCourse(input: CourseFilesIn): Generated {
         unitId: pu.unitId,
         order: pu.order,
         stage: pu.stage,
-        canDoItemId: (oldUnit?.canDoItemId as string | undefined) ?? `${base}.cando.${pu.unitId}`,
+        canDoItemId:
+          (oldUnit?.canDoItemId as string | undefined) ?? unitTextIds(base, pu.unitId).goal,
         scenarioItemId:
-          (oldUnit?.scenarioItemId as string | undefined) ?? `${base}.scenario.${pu.unitId}`,
+          (oldUnit?.scenarioItemId as string | undefined) ?? unitTextIds(base, pu.unitId).scenario,
         spineUnitId: pu.spineUnitId,
         tipIds: pu.tips.map((t) => t.tipId),
         recycledItemIds: [...pu.recycledItems],

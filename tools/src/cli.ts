@@ -38,9 +38,11 @@ import { statusCommand } from './commands/status.ts';
 import { spotCheckRecordCommand, spotCheckStatusCommand } from './commands/spot-check.ts';
 import { supportOpenCommand, supportRecoverCommand } from './commands/support-recover.ts';
 import { defaultSynthesizeDeps, synthesizeCommand } from './commands/synthesize.ts';
+import { templatesCommands } from './commands/templates.ts';
 import { themeGenerateCommand } from './commands/theme-generate.ts';
 import { defaultTtsExperimentDeps, ttsExperimentCommand } from './commands/tts-experiment.ts';
 import { defaultTtsSmokeDeps, ttsSmokeCommand } from './commands/tts-smoke.ts';
+import { unitTextsCommand } from './commands/unit-texts.ts';
 import { UsageError, type Command, type Context, type Outcome } from './lib/command.ts';
 import type { Issue } from './lib/issues.ts';
 
@@ -63,6 +65,8 @@ export const COMMANDS: Command[] = [
   draftPendingCommand((u, i) => fetch(u, i)),
   draftSubmitCommand((u, i) => fetch(u, i)),
   draftSupersedeCommand(),
+  unitTextsCommand((u, i) => fetch(u, i)),
+  ...templatesCommands(),
   synthesizeCommand(defaultSynthesizeDeps()),
   ttsSmokeCommand(defaultTtsSmokeDeps()),
   ttsExperimentCommand(defaultTtsExperimentDeps()),

@@ -5,6 +5,7 @@
 // reviewer with a newer token replaces it, so a long run does not outlive the session it started
 // with. The actual cost is read back from the cost log: the entries for the job's tasks appended
 // since it started.
+// After drafting, the unit's goal and scenario go to review too (unit-texts.ts).
 //
 // A job succeeds only when the run produced items and they were checked and put in the caller's
 // review queue; `result` says how many at each step. A run whose record cannot be read, or that
@@ -20,6 +21,7 @@ import type { Outcome, Values } from '../lib/command.ts';
 import type { Issue } from '../lib/issues.ts';
 import type { BridgeConfig, RunCommand } from './operation.ts';
 import { checkAndAssign } from './queue-run.ts';
+import { queueUnitTexts } from './unit-texts.ts';
 
 export type JobState = 'running' | 'succeeded' | 'failed';
 
@@ -61,6 +63,25 @@ export function createJobRunner(deps: {
 }) {
   const jobs = new Map<string, Job>();
   const view = ({ userId: _u, token: _t, startMs: _s, ...v }: Job): JobView => v;
+
+  /** The unit's goal and scenario go to review with its first drafts (ops/lessons.ts). The run is
+   * done and paid for by now, so nothing here fails it: making the lessons asks for them again. */
+  async function unitTexts(job: Job, p: { reviewerId: string }, step: RunCommand) {
+    const root = deps.config.roots.courses;
+    if (!job.unitId || !job.operation.startsWith('draft.') || !root) return;
+    try {
+      const file = path.join(root, job.courseId, 'course.json');
+      const { baseLanguage } = JSON.parse(readFileSync(file, 'utf8')) as { baseLanguage: string };
+      await queueUnitTexts(step, {
+        courseId: job.courseId,
+        unitId: job.unitId,
+        reviewerId: p.reviewerId,
+        baseLanguage,
+      });
+    } catch {
+      // As above.
+    }
+  }
 
   async function pipeline(
     job: Job,
@@ -160,6 +181,7 @@ export function createJobRunner(deps: {
         onAssigned: (n) => (result.assigned = n),
       });
       if (refused) return notSubmitted(refused, paid.data);
+      await unitTexts(job, p, step);
       job.progress = { done: 3, total: 3 };
       finish('succeeded', paid);
     } catch (e) {
