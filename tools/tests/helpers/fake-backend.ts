@@ -57,13 +57,11 @@ export function captureIo() {
   const io: Io = { out: (s) => out.push(s), err: () => {} };
   return {
     io,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    last: () =>
-      JSON.parse(out[out.length - 1]!) as {
-        ok: boolean;
-        data?: any;
-        errors: any[];
-        warnings?: any[];
-      },
+    last: () => JSON.parse(out[out.length - 1]!) as Printed,
   };
 }
+
+/** A command's outcome as `--json` prints it. */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Printed = { ok: boolean; data?: any; errors: any[]; warnings?: any[] };
+/* eslint-enable @typescript-eslint/no-explicit-any */
