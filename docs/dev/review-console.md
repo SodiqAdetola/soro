@@ -129,6 +129,10 @@ the real console, through runs killed half way, cut-off answers, redrafts, takes
 CI runs it on every pull request. The second command runs `soro doctor` with the code you have now on
 a copy of your real database and content, then deletes the copy.
 
+## Try a finished unit on your phone
+
+Before the rest of the plan is ready: [test-on-iphone.md](test-on-iphone.md).
+
 ## Checks on their way to approving content
 
 `soro report agreement --language <code>` compares each quality check with your decisions. Only a

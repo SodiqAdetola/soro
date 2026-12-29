@@ -513,6 +513,12 @@ for that month.
   spending cap and MUST NOT run unless asked for.
 - **FR-045**: An automated test MUST take a unit through every step in the real console against the
   real migrations and policies, with a messy history and faked providers, on every pull request.
+- **FR-046**: The maintainer MUST be able to play one finished unit (with any units before it) on
+  their own phone, from their own computer, while the rest of the plan is not ready. Such a test
+  build is not a release: it MUST be signed with the local development key only, MUST be refused by
+  the release checks and by production builds of the app, and MUST leave the course's files, its
+  released versions and the release rules unchanged. It MUST refuse a unit whose lessons are not
+  made or are out of date.
 
 ### Key Entities
 

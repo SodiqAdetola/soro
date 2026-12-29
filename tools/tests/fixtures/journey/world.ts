@@ -110,66 +110,115 @@ export function buildWorld(): string {
     pronunciation: { carrierPhrase: 'שש… {word}.', takes: 2 },
   });
 
-  const spineSection: Json = {
-    spineSectionId: 'sp.s1',
-    order: 1,
-    cefrLevel: 'A1',
-    units: [
-      {
-        spineUnitId: 'sp.u1',
-        order: 1,
-        canDo: 'Can greet people.',
-        scenarioBrief: 'Meeting a neighbour.',
-        points: 10,
-        benchmarks: [{ source: 'cefr-cv-2020', ref: 'Conversation' }],
-      },
-    ],
-  };
-  spineSection.approvals = [approval(spineSection)];
+  const spineUnit = (id: string, order: number, canDo: string) => ({
+    spineUnitId: id,
+    order,
+    canDo,
+    scenarioBrief: 'Meeting a neighbour.',
+    points: 10,
+    benchmarks: [{ source: 'cefr-cv-2020', ref: 'Conversation' }],
+  });
+  const spineSections: Json[] = [
+    {
+      spineSectionId: 'sp.s1',
+      order: 1,
+      cefrLevel: 'A1',
+      units: [
+        spineUnit('sp.u1', 1, 'Can greet people.'),
+        spineUnit('sp.u2', 2, 'Can name things at home.'),
+      ],
+    },
+    {
+      spineSectionId: 'sp.s2',
+      order: 2,
+      cefrLevel: 'A1',
+      units: [spineUnit('sp.u3', 1, 'Can ask for things.')],
+    },
+  ];
+  for (const s of spineSections) s.approvals = [approval(s)];
   const settings: Json = {
     bands: [{ cefrLevel: 'A1', fromScore: 0 }],
     jumpAhead: { questions: 20, passShare: 0.85, minAnswered: 10 },
     sectionReview: { questions: 20 },
   };
   settings.approvals = [approval(settings)];
-  const spine = { spineId: 'journey-spine', version: '1.0.0', sections: [spineSection], settings };
+  const spine = { spineId: 'journey-spine', version: '1.0.0', sections: spineSections, settings };
   write(path.join(p.private, 'content/spine/spine.json'), spine);
 
-  const section: Json = {
-    sectionId: 's1',
-    order: 1,
-    spineSectionId: 'sp.s1',
-    units: [
-      {
-        unitId: UNIT,
-        order: 1,
-        spineUnitId: 'sp.u1',
-        stage: 'mixed',
-        canDo: 'Greet a neighbour and thank them.',
-        scenario: 'A neighbour brings bread to your house.',
-        targetItems: ITEMS.map((i) => ({
-          learningItemId: i.id,
-          kind: i.kind,
-          gloss: i.gloss,
-          prerequisites: [],
-        })),
-        recycledItems: [],
-        keyPhraseIds: [ITEMS[0]!.id],
-        tips: [],
-        lessonCount: 3,
-        // The synthetic profile has no people, times of day or replies to ask for.
-        sentenceRules: { target: 18, minPeople: 0, minTimesOfDay: 0, minExchanges: 0 },
-        note: 'A short synthetic unit.',
-      },
-    ],
+  // Units after the first, in the plan and never started, as in a real course (2026-12-29).
+  const laterUnit = (unitId: string, order: number, spineUnitId: string) => {
+    const targetItems = ['lamp', 'chair', 'table', 'spoon', 'plate', 'door'].map((gloss, k) => ({
+      learningItemId: `li.${unitId}.${k}`,
+      kind: k < 3 ? 'phrase' : 'word',
+      gloss: `${gloss} (${unitId})`,
+      prerequisites: [],
+    }));
+    return {
+      unitId,
+      order,
+      spineUnitId,
+      stage: 'mixed',
+      canDo: `Name what is in the house (${unitId}).`,
+      scenario: 'You show a neighbour around your house.',
+      targetItems,
+      recycledItems: [ITEMS[0]!.id],
+      keyPhraseIds: [targetItems[0]!.learningItemId],
+      tips: [],
+      lessonCount: 3,
+      sentenceRules: { target: 18, minPeople: 0, minTimesOfDay: 0, minExchanges: 0 },
+      note: 'Not started.',
+    };
   };
-  section.approvals = [approval(section, spineSection)];
-  write(path.join(p.course, 'plan.json'), {
+  const sections: Json[] = [
+    {
+      sectionId: 's1',
+      order: 1,
+      spineSectionId: 'sp.s1',
+      units: [
+        {
+          unitId: UNIT,
+          order: 1,
+          spineUnitId: 'sp.u1',
+          stage: 'mixed',
+          canDo: 'Greet a neighbour and thank them.',
+          scenario: 'A neighbour brings bread to your house.',
+          targetItems: ITEMS.map((i) => ({
+            learningItemId: i.id,
+            kind: i.kind,
+            gloss: i.gloss,
+            prerequisites: [],
+          })),
+          recycledItems: [],
+          keyPhraseIds: [ITEMS[0]!.id],
+          tips: [],
+          lessonCount: 3,
+          // The synthetic profile has no people, times of day or replies to ask for.
+          sentenceRules: { target: 18, minPeople: 0, minTimesOfDay: 0, minExchanges: 0 },
+          note: 'A short synthetic unit.',
+        },
+        laterUnit('u2', 2, 'sp.u2'),
+      ],
+    },
+    {
+      sectionId: 's2',
+      order: 2,
+      spineSectionId: 'sp.s2',
+      units: [laterUnit('u3', 1, 'sp.u3')],
+    },
+  ];
+  const planOf = (list: Json[]) => ({
     courseId: COURSE,
     spineId: 'journey-spine',
     version: '0.1.0',
-    sections: [section],
+    sections: list.map((s, i) => ({ ...s, approvals: [approval(s, spineSections[i])] })),
   });
+  write(path.join(p.course, 'plan.json'), planOf(sections));
+  // The same course planned with its first unit only, for the journey's last step: a plan whose
+  // every unit is ready.
+  write(
+    path.join(base, 'plan-of-one-unit.json'),
+    planOf([{ ...sections[0], units: (sections[0]!.units as Json[]).slice(0, 1) }]),
+  );
   write(path.join(p.course, 'course.json'), {
     courseId: COURSE,
     targetLanguage: LANGUAGE,

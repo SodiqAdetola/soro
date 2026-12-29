@@ -184,6 +184,13 @@ jobs:
       - run: pnpm --filter @soro/console build
       - run: pnpm --filter @soro/console exec playwright install --with-deps chromium
       - run: pnpm --filter @soro/console journey
+      # One finished unit, built and played as `start:unit` puts it on a phone (FR-046, T130).
+      - name: test build of one unit
+        run: |
+          unit="$(cd tools && pnpm -s exec tsx tests/fixtures/journey/finished-unit.ts)"
+          export SORO_COURSES_ROOT="$(jq -r .courses <<<"$unit")" SORO_SPINE_FILE="$(jq -r .spine <<<"$unit")"
+          pnpm --filter @soro/frontend start:unit u1 --course zz-designed --content "$(jq -r .content <<<"$unit")" --build-only
+          SORO_TEST_BUILD=1 pnpm --filter @soro/frontend exec jest tests/packs/test-build.test.tsx
       - if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:

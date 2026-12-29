@@ -428,6 +428,29 @@ before the first call.
 **Record formats**: a field is required only if something uses it, and a changed format upgrades
 the existing records with a recorded migration (docs/dev/record-formats.md).
 
+## D21. Trying one unit on a phone (added 2026-12-29)
+
+**Decision**: `soro pack test --unit <id>` builds the unit and those before it in the plan, and
+`pnpm --filter @soro/frontend start:unit <id>` bundles those packs as the dev seed (001 T065) and
+starts Expo Go. The release rule is untouched: `course generate --check` and `pack build` still
+refuse a course while a unit of its plan is not ready.
+
+- The section's review (and jump-ahead test) need every unit of their section, so a course with one
+  finished unit cannot be packed as it is. The command works on a temporary copy cut down to the
+  units being tried, with section pools over just those. The units' own lessons are the course's,
+  and are refused if they are not what the approved content makes today.
+- Packs are signed with the dev key, which only a dev build of the app trusts.
+- Pack versions are kept in `~/.soro/test-builds/`, never in the course's `pack-versions.json`:
+  that file says what was released, and `soro status` reads it.
+- A test build's seed is marked `only`, so the app removes packs left by earlier dev runs and shows
+  one course. Progress is kept.
+- The generated seed holds private content inside this repository's folder. It is gitignored, as the
+  fixture seed is, and the next `start:dev` replaces it.
+
+**Alternatives considered**: a "draft" release channel (needs hosting, and a second set of release
+rules); marking later units as optional in the plan (weakens the release rule); the console's preview
+alone (it runs the lesson runner in a browser, not the app on a phone).
+
 ## Open items for tasks (not blockers)
 
 - **O1** (resolved 2026-12-27, T048): `content_review_decision` itself decides any version that

@@ -459,7 +459,7 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   accepted answers as chips in text review (FR-015a)
 - [X] T125 The language check in Shadow Mode (FR-044; research D18): `soro check language`, prompt
   `check.toneDiacritics/2`, its own $2 cap. Prepared; no call made
-- [ ] T126 Run the language check on Unit 1 (paid; the maintainer decides), then again after each
+- [ ] T126 (first run 2026-12-29: 31 texts of Unit 1, 4 calls, $0.0203) Run the language check on Unit 1 (paid; the maintainer decides), then again after each
   review round, and read its row in the agreement report. Only with enough decisions at the policy's
   bar is it proposed as a validator
 - [ ] T127 Research: an AI listening check for audio (research D19). No call before an estimate and
@@ -468,6 +468,11 @@ yet: it is open task 001 T283, over the backend function `content_item_error_rat
   policies
 - [X] T129 CLAUDE.md: the unit journey and `soro doctor` on a copy of real data before any pipeline
   or console change is handed back
+- [X] T130 A test build of one finished unit for the maintainer's iPhone, in Expo Go (FR-046;
+  research D21): `soro pack test`, `start:unit`, the `only` seed, and the journey's plan with units
+  not started
+- [ ] T131 The maintainer plays Unit 1 on the iPhone 15 with `start:unit u01`
+  (docs/dev/test-on-iphone.md), once its lessons are made
 
 ---
 

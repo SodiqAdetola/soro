@@ -85,6 +85,7 @@
     "typecheck": "tsc --noEmit",
     "prestart:dev": "pnpm -w -s soro theme generate && pnpm -s dev-seed",
     "start:dev": "SORO_APP_VARIANT=dev expo start --go",
+    "start:unit": "node scripts/start-unit.mjs",
     "start:devclient": "SORO_APP_VARIANT=dev expo start --dev-client",
     "dev-seed": "pnpm --filter @soro/tools exec tsx ../frontend/scripts/build-dev-seed.ts"
   },

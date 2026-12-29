@@ -4,27 +4,51 @@
 //
 //   pnpm --filter @soro/frontend dev-seed
 //
+// With `--unit`, the packs are a test build of one finished unit of a real course instead
+// (`soro pack test`; spec 002 FR-046), and the app shows only those. `start:unit` does this and
+// starts Expo. The generated file then holds private content: it is gitignored, and the next
+// `start:dev` replaces it.
+//
 // The dev signing key stays outside the repository (~/.config/soro/dev-signing-key.json, or
 // SORO_DEV_KEY_FILE); `soro pack build --env dev` creates it on first use. Only its public key
 // is written here.
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { manifestFor, publicKeyFor } from './dev-seed-lib.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
-const courseId = process.argv[2] ?? 'yo-from-en-dev';
+const { values, positionals } = parseArgs({
+  options: { unit: { type: 'string' }, content: { type: 'string' } },
+  allowPositionals: true,
+});
+const courseId = positionals[0] ?? 'yo-from-en-dev';
+const build = values.unit
+  ? ['pack', 'test', '--course', courseId, '--unit', values.unit]
+  : ['pack', 'build', '--course', courseId, '--env', 'dev'];
+if (values.content) build.push('--content', values.content);
+class NotBuilt extends Error {}
 const out = mkdtempSync(path.join(tmpdir(), 'soro-dev-seed-'));
 
 try {
-  execFileSync(
-    'pnpm',
-    ['-s', 'soro', 'pack', 'build', '--course', courseId, '--env', 'dev', '--out', out],
-    { cwd: repoRoot, stdio: 'inherit' },
-  );
+  const built = spawnSync('pnpm', ['-s', 'soro', ...build, '--out', out], {
+    cwd: repoRoot,
+    stdio: 'inherit',
+  });
+  if (built.status !== 0) {
+    // `soro` has said why, above.
+    console.error(
+      values.unit
+        ? `\n${values.unit} cannot be tried yet. The reasons are above; its page in the console has the next step.`
+        : '\ndev seed: the packs were not built. The reasons are above.',
+    );
+    process.exitCode = 1;
+    throw new NotBuilt();
+  }
   const keyFile =
     process.env.SORO_DEV_KEY_FILE ?? path.join(homedir(), '.config/soro/dev-signing-key.json');
   const devKey = JSON.parse(readFileSync(keyFile, 'utf8')) as { keyId: string; secretKey: string };
@@ -49,6 +73,7 @@ try {
 
   const seed = {
     trustedKey: { keyId: devKey.keyId, publicKey: publicKeyFor(devKey.secretKey) },
+    ...(values.unit ? { only: true } : {}),
     packs,
   };
   const target = path.join(here, '../src/packs/dev-seed.generated.ts');
@@ -61,6 +86,8 @@ try {
   console.log(
     `dev seed: ${packs.length} pack(s) from ${courseId} -> ${path.relative(repoRoot, target)}`,
   );
+} catch (e) {
+  if (!(e instanceof NotBuilt)) throw e;
 } finally {
   rmSync(out, { recursive: true, force: true });
 }

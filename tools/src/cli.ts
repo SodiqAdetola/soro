@@ -31,6 +31,7 @@ import { faultCommands } from './commands/faults.ts';
 import { languageAddCommand, languageExportCommand } from './commands/language-add.ts';
 import { localesLintCommand, localesPseudoCommand } from './commands/locales-lint.ts';
 import { packBuildCommand } from './commands/pack-build.ts';
+import { packTestCommand } from './commands/pack-test.ts';
 import { packPublishCommand } from './commands/pack-publish.ts';
 import { policyCommands } from './commands/policy.ts';
 import { reportCommands } from './commands/report.ts';
@@ -49,6 +50,7 @@ import type { Issue } from './lib/issues.ts';
 
 export const COMMANDS: Command[] = [
   packBuildCommand,
+  packTestCommand,
   courseInitCommand,
   courseGenerateCommand,
   contentVerifyCommand,

@@ -14,6 +14,9 @@ import { installPack, type PackStore } from './store.ts';
 
 export type DevSeed = {
   trustedKey: TrustedKey;
+  /** A test build of one unit (`start:unit`): the app shows these packs and no others, so packs of
+   * an earlier dev run or test build are removed. What the learner has done is kept. */
+  only?: boolean;
   packs: { packId: string; packVersion: number; files: Record<string, string> }[];
 };
 
@@ -40,6 +43,18 @@ export function hexToBytes(hex: string): Uint8Array {
 }
 
 export type SeedReport = { installed: string[]; skipped: string[]; refused: string[] };
+
+/** Removes every installed pack that is not in the seed. */
+async function removeOthers(db: Db, store: PackStore, seed: DevSeed): Promise<void> {
+  const keep = new Set(seed.packs.map((p) => p.packId));
+  const rows = await db.getAllAsync<{ pack_id: string; path: string }>(
+    'SELECT pack_id, path FROM packs',
+  );
+  for (const row of rows.filter((r) => !keep.has(r.pack_id))) {
+    await db.runAsync('DELETE FROM packs WHERE pack_id = ?', row.pack_id);
+    await store.removeDir(resolvePackDir(store, row.path));
+  }
+}
 
 /** True when the pack is recorded at this version and its files still read and verify, so a pack
  * whose files are missing or damaged is installed again. */
@@ -83,5 +98,6 @@ export async function installDevSeed(
     const r = await installPack(db, store, { ...p, files }, trustedKeys);
     (r.ok ? report.installed : report.refused).push(p.packId);
   }
+  if (seed.only) await removeOthers(db, store, seed);
   return report;
 }

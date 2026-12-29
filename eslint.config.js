@@ -86,6 +86,7 @@ export default tseslint.config(
       'backend/**',
       'spikes/**',
       'scripts/**',
+      'frontend/scripts/**/*.mjs',
     ],
     languageOptions: { globals: globals.node },
   },

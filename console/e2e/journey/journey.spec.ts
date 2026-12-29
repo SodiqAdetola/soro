@@ -5,7 +5,7 @@
 // killed half way so that some clips are cached, clips with no pause, takes sent back, a clip whose
 // file is damaged, and the console restarted between the steps. After each step it checks the
 // screen, the files and the backend.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { COURSE, LANGUAGE, UNIT, World, type Json } from './world.ts';
@@ -373,7 +373,33 @@ test('a unit goes from its plan to built packs, whatever happened on the way', a
     await stands({ preview: 'done' });
   });
 
-  await test.step('build the packs', async () => {
+  await test.step('try the unit on a phone while the rest of the plan is not started', async () => {
+    // The release rule holds: two units of the plan have nothing yet.
+    await open(`/owner/c/${COURSE}/release`);
+    await page.getByRole('button', { name: 'Build and check' }).click();
+    await expect(page.getByRole('alert')).toContainText('nothing can be published');
+    expect((await world.soro('course', 'generate', '--course', COURSE, '--check')).ok).toBe(false);
+    const out = path.join(world.base, 'phone');
+    const args = ['pack', 'test', '--course', COURSE, '--unit', UNIT, '--out', out];
+    const built = await world.soro(...args);
+    expect(built.errors).toEqual([]);
+    expect(built.data.units).toEqual([UNIT]);
+    expect(built.data.packs.length).toBe(5);
+    // Spot-checked already, so there is nothing to warn about there; and the course is untouched.
+    expect(JSON.stringify(built.warnings)).not.toContain('SPOT_CHECK');
+    await saved();
+    expect(existsSync(path.join(world.course, 'pack-versions.json'))).toBe(false);
+    expect((await world.soro('content', 'verify', '--env', 'prod', '--packs', out)).ok).toBe(false);
+  });
+
+  await test.step('build the packs, once every unit of the plan is ready', async () => {
+    // The maintainer cuts the plan to the unit that is ready, and makes its lessons again: the
+    // section's review now has all its units.
+    copyFileSync(
+      path.join(world.base, 'plan-of-one-unit.json'),
+      path.join(world.course, 'plan.json'),
+    );
+    expect((await world.soro('course', 'generate', '--course', COURSE)).errors).toEqual([]);
     // A synthetic language is never released: the console says so and offers nothing to publish.
     await open(`/owner/c/${COURSE}/release`);
     await page.getByRole('button', { name: 'Build and check' }).click();

@@ -118,10 +118,9 @@ export type Generated = {
   held: string[];
 };
 
-/** Generation as a pure function of the course files (apart from reading git history). */
-export function generateCourse(input: CourseFilesIn): Generated {
-  const errors: Issue[] = [];
-  const held: string[] = [];
+/** What exercises may be made from: the approved texts, each text's approved clip, and the learning
+ * items whose every part is approved. */
+export function generationSources(input: CourseFilesIn) {
   const approved = input.items.filter((i) => i.approval.status === 'approved' && !i.withdrawn);
   const texts = Object.fromEntries(
     approved
@@ -139,6 +138,14 @@ export function generateCourse(input: CourseFilesIn): Generated {
   const pool = input.learningItems.filter(
     (li) => approvedIds.has(li.meaningItemId) && li.formItemIds.every((f) => approvedIds.has(f)),
   );
+  return { texts, clips, pool };
+}
+
+/** Generation as a pure function of the course files (apart from reading git history). */
+export function generateCourse(input: CourseFilesIn): Generated {
+  const errors: Issue[] = [];
+  const held: string[] = [];
+  const { texts, clips, pool } = generationSources(input);
 
   const oldCourse = input.course;
   const oldSections = ((oldCourse.sections as Json[] | undefined) ?? []) as Json[];
