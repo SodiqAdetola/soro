@@ -66,13 +66,15 @@ describe('templates', () => {
     expect(isTemplateApproved(file, 'speak', 1)).toBe(false);
   });
 
-  it('content/templates/templates.json is valid and empty until the maintainer approves (T255)', () => {
+  it('content/templates/templates.json is valid: every template approved by the maintainer (T255)', () => {
     const file = JSON.parse(
       readFileSync(
         path.resolve(import.meta.dirname, '../../content/templates/templates.json'),
         'utf8',
       ),
     );
-    expect(templatesFileSchema.parse(file).templates).toEqual([]);
+    const { templates } = templatesFileSchema.parse(file);
+    expect(templates.map((x) => x.templateId)).toEqual([...TEMPLATE_IDS]);
+    expect(templates.every((x) => /^rev-/.test(x.approvedBy))).toBe(true);
   });
 });
